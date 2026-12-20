@@ -75,6 +75,8 @@ export interface TxMetadata {
   /** Set while an expense is switched to income, to undo the switch. */
   before_income?: Pick<Transaction, 'category' | 'payment_method' | 'card_id' | 'card_name_snapshot'>
   payment?: PaymentDetails
+  /** Set on items read from a slip. `ref` is "bank:reference" from its QR code. */
+  slip?: { ref?: string }
 }
 
 export interface Transaction {

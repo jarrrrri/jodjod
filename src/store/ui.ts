@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { Slip } from '../features/qr-slip-scanner/readSlip'
 import type { Transaction } from '../types/database'
 
 export type Tab = 'chat' | 'summary' | 'cards'
@@ -8,7 +9,7 @@ export type Sheet =
   | { kind: 'pins' }
   | { kind: 'cardForm'; cardId?: string }
   | { kind: 'day'; date: Date }
-  | { kind: 'tx'; tx?: Transaction; date: Date }
+  | { kind: 'tx'; tx?: Transaction; slip?: Slip; date: Date }
   | { kind: 'pay'; cardId: string }
   | { kind: 'installment'; id: string }
   | { kind: 'installmentForm'; cardId: string; id?: string }

@@ -1,14 +1,15 @@
-import { ArrowLeftRight, ArrowUp, Bell, Check, ChevronRight, CircleCheck, CreditCard, Minus, Plus, X } from 'lucide-react'
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeftRight, ArrowUp, Bell, Check, ChevronRight, CircleCheck, CreditCard, ImagePlus, LoaderCircle, Minus, Plus, X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CardSwatch } from '../../components/ui/Sheet'
 import { CategoryBadge } from '../../components/ui/CategoryBadge'
 import { cashSummary, round2, type CardView } from '../../lib/calculators'
 import { baht, shortDate, signed, timeOf } from '../../lib/format'
 import { parseMessage } from '../../lib/multiParser'
 import { logMessage, setDirection, useCardViews, useData } from '../../store/data'
-import { openSheet, useUi } from '../../store/ui'
+import { openSheet, showToast, useUi } from '../../store/ui'
 import type { Transaction } from '../../types/database'
 import { AccountButton } from '../auth/Account'
+import { readSlip } from '../qr-slip-scanner/readSlip'
 
 interface Group {
   id: string
@@ -157,7 +158,7 @@ function MessageGroup({ group, cards, isLast }: { group: Group; cards: CardView[
               <CircleCheck size={16} className="shrink-0 text-emerald-700" />
               <span className="shrink-0 text-xs font-semibold text-emerald-700">{allIncome ? 'บันทึกเป็นรายรับแล้ว' : 'บันทึกรายการแล้ว'}</span>
               <span className="min-w-0 flex-1 truncate text-[11px] text-muted">
-                · {edited ? 'แก้ไขแล้ว' : payment ? 'จากการชำระบิล' : items[0].metadata.message_id ? 'จัดหมวดอัตโนมัติ' : 'เพิ่มเอง'}
+                · {edited ? 'แก้ไขแล้ว' : payment ? 'จากการชำระบิล' : items[0].metadata.message_id ? 'จัดหมวดอัตโนมัติ' : items[0].metadata.slip ? 'จากสลิป' : 'เพิ่มเอง'}
               </span>
               <span className="shrink-0 text-[11px] text-muted">{timeOf(at)}</span>
             </div>
@@ -310,8 +311,9 @@ function Composer({ cards, onUnread }: { cards: CardView[]; onUnread: (text: str
             e.preventDefault()
             send()
           }}
-          className={`flex items-center gap-1.5 rounded-[22px] bg-white pr-1 pl-3.5 ${card ? 'border-2 border-indigo-500' : 'border border-slate-300'}`}
+          className={`flex items-center gap-1.5 rounded-[22px] bg-white px-1 ${card ? 'border-2 border-indigo-500' : 'border border-slate-300'}`}
         >
+          <SlipButton />
           {/* A textarea so a pasted list keeps its line breaks. */}
           <textarea
             aria-label="พิมพ์รายการค่าใช้จ่าย"
@@ -332,6 +334,58 @@ function Composer({ cards, onUnread }: { cards: CardView[]; onUnread: (text: str
         </form>
       </div>
     </div>
+  )
+}
+
+/** Picks a slip image, reads it, and opens the form to check the result. */
+function SlipButton() {
+  const input = useRef<HTMLInputElement>(null)
+  const open = useRef(true)
+  const [progress, setProgress] = useState<number | null>(null)
+  useEffect(() => {
+    open.current = true
+    return () => {
+      open.current = false
+    }
+  }, [])
+
+  async function read(file: File) {
+    setProgress(0)
+    try {
+      const slip = await readSlip(file, setProgress)
+      // Don't interrupt someone who has moved to another tab.
+      if (open.current) openSheet({ kind: 'tx', slip, date: slip.date ?? new Date() })
+    } catch (err) {
+      console.error('slip failed', err)
+      showToast('เปิดรูปนี้ไม่ได้ ลองเลือกรูปอื่น')
+    } finally {
+      setProgress(null)
+    }
+  }
+
+  const busy = progress !== null
+  return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          e.target.value = '' // so the same image can be picked again
+          if (file) void read(file)
+        }}
+      />
+      <button type="button" aria-label="เพิ่มจากรูปสลิป" disabled={busy} onClick={() => input.current?.click()} className="my-1 flex h-9 min-w-9 shrink-0 items-center justify-center gap-1 self-end rounded-full text-slate-600">
+        {busy ? <LoaderCircle size={20} className="animate-spin" /> : <ImagePlus size={20} />}
+      </button>
+      {busy && (
+        <span role="status" className="shrink-0 text-xs font-semibold text-slate-600">
+          กำลังอ่านสลิป{progress > 0 && ` ${progress}%`}
+        </span>
+      )}
+    </>
   )
 }
 

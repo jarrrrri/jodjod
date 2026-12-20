@@ -24,6 +24,7 @@ import {
   type Profile,
   type Subscription,
   type Transaction,
+  type TxMetadata,
 } from '../types/database'
 import { showToast, useUi } from './ui'
 
@@ -171,8 +172,8 @@ export function logMessage(text: string, items: ParsedItem[], cardId: string | n
   )
 }
 
-export const addTransaction = (input: TxInput) =>
-  addTransactions([{ id: newId(), ...methodFields(null), ...txFields(input), is_edited: false, metadata: {} }])
+export const addTransaction = (input: TxInput, metadata: TxMetadata = {}) =>
+  addTransactions([{ id: newId(), ...methodFields(null), ...txFields(input), is_edited: false, metadata }])
 
 function updateTx(id: string, patch: Partial<Transaction>) {
   const before = find(useData.getState().transactions, id)
