@@ -101,7 +101,7 @@ export function InstallmentSheet({ card, item }: { card: CardView; item: Install
 export function InstallmentForm({ card, item }: { card: CardView; item?: InstallmentView }) {
   const [name, setName] = useState(item?.item_name ?? '')
   const [monthly, setMonthly] = useState(item ? String(item.monthly_amount) : '')
-  const [paidText, setPaid] = useState(String(item?.paid ?? 0))
+  const [paidText, setPaid] = useState(item ? String(item.paid) : '')
   const [totalText, setTotal] = useState(item ? String(item.total_months) : '')
   const [tried, setTried] = useState(false)
 
