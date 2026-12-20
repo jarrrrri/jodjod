@@ -13,7 +13,7 @@ npm run build
 
 ## ต่อ Supabase
 
-1. สร้างโปรเจกต์ที่ [supabase.com](https://supabase.com) แล้ววาง `supabase/migrations/0001_init.sql` ทั้งไฟล์ใน SQL Editor กด Run ครั้งเดียว แล้วทำแบบเดียวกันกับ `0002_subscription_billing.sql`, `0003_cash_subscriptions.sql` และ `0004_subscription_cycles_card_order.sql` ตามลำดับ
+1. สร้างโปรเจกต์ที่ [supabase.com](https://supabase.com) แล้ววาง `supabase/migrations/0001_init.sql` ทั้งไฟล์ใน SQL Editor กด Run ครั้งเดียว แล้วทำแบบเดียวกันกับ `0002_subscription_billing.sql`, `0003_cash_subscriptions.sql`, `0004_subscription_cycles_card_order.sql` และ `0005_ai_consent_categories.sql` ตามลำดับ
 2. Project Settings → API Keys: คัดลอก Project URL กับ anon / publishable key (อย่าใช้ `service_role` / secret key)
    - ในเครื่อง: คัดลอก `.env.example` เป็น `.env.local` แล้วใส่ค่า
    - GitHub Pages: repo → Settings → Secrets and variables → Actions เพิ่ม (แท็บ Secrets หรือ Variables ก็ได้) `VITE_SUPABASE_URL` และ `VITE_SUPABASE_ANON_KEY`
@@ -23,9 +23,28 @@ npm run build
 4. Google login: สร้าง OAuth client แบบ Web application ใน Google Cloud Console ใส่ Authorized redirect URI เป็น `https://<project-ref>.supabase.co/auth/v1/callback` แล้วนำ Client ID กับ Secret ไปใส่ที่ Supabase → Authentication → Providers → Google
 5. ถ้าจะให้คนอื่นสมัครด้วยอีเมลหรือใช้ลืมรหัสผ่าน ต้องตั้ง SMTP ของตัวเองใน Supabase ตัวส่งอีเมลที่แถมมามีไว้ทดสอบเท่านั้น
 
+## AI (Gemini)
+
+ผู้ใช้ที่ยินยอมจะได้ AI แยกรายการ จัดหมวด และพูดแทนพิมพ์ คนที่ไม่ยินยอม หรือตอนที่ AI ใช้ไม่ได้ แอปใช้ `multiParser.ts` แทน
+
+แอปไม่เรียก Gemini จากเบราว์เซอร์ แต่เรียกผ่าน Edge Function `ai-parse` ซึ่งตรวจการเข้าสู่ระบบและความยินยอมในฐานข้อมูลก่อนทุกครั้ง **อย่าตั้งชื่อ key ขึ้นต้นด้วย `VITE_`** เพราะจะติดไปกับหน้าเว็บ
+
+```bash
+npx supabase login
+npx supabase secrets set GEMINI_API_KEY=... --remote=<project-ref>
+npx supabase functions deploy ai-parse --use-api --remote=<project-ref>
+```
+
+- แบบฟรีของ Gemini: Google นำข้อมูลไปพัฒนาบริการและอาจมีคนอ่าน ใช้ได้เฉพาะผู้ใช้อายุ 18 ปีขึ้นไป และห้ามเปิดให้ผู้ใช้ใน EEA/UK/สวิตเซอร์แลนด์ ถ้าจะเปิดให้คนทั่วไปใช้ควรเปลี่ยนเป็นแบบเสียเงิน
+- ก่อนให้คนอื่นใช้ ใส่ชื่อผู้ดูแลและอีเมลใน `src/features/ai/PrivacyPage.tsx`
+- ถ้าเปลี่ยนข้อมูลที่ส่งหรือผู้รับ ให้แก้ข้อความใน `ConsentSheet.tsx` และเพิ่ม `CONSENT_VERSION` ทั้งใน `src/lib/consent.ts` และ `supabase/functions/ai-parse/index.ts` แอปจะขอความยินยอมใหม่
+
 ## โครงสร้าง
 
 - `src/lib/multiParser.ts` แยกข้อความแชทเป็นรายการและเดาหมวด
+- `src/lib/categories.ts` หมวดของแอปและหมวดที่ผู้ใช้สร้าง ลบหมวดแล้วรายการกลับไปอยู่ “อื่นๆ” หรือ “รายรับ”
+- `src/features/ai/` หน้าขอความยินยอม นโยบายความเป็นส่วนตัว และการอัดเสียง
+- `supabase/functions/ai-parse/` ส่งข้อความหรือเสียงให้ Gemini
 - `src/features/qr-slip-scanner/` อ่านสลิปจากรูปในเครื่องผู้ใช้: ยอด วันที่ ผู้รับจาก OCR (tesseract.js) และเลขอ้างอิงจาก QR ไว้เตือนสลิปซ้ำ รูปไม่ถูกส่งออกหรือเก็บไว้ แต่ครั้งแรกต้องต่อเน็ตเพื่อโหลดข้อมูลภาษา
 - `src/lib/calculators.ts` สูตรทั้งหมด: เงินสด ยอดบัตร งวดผ่อน สรุปเดือน ลำดับปิดหนี้
 - `src/lib/subscriptions.ts` สร้างรายจ่ายของ subscription เมื่อถึงวันตัดเงิน (ตรวจตอนเปิดแอป)

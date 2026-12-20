@@ -1,13 +1,17 @@
-import { ArrowLeftRight, ArrowUp, Bell, Check, ChevronRight, CircleCheck, CreditCard, ImagePlus, LoaderCircle, Minus, Plus, X } from 'lucide-react'
+import { ArrowLeftRight, ArrowUp, Bell, Check, ChevronRight, CircleCheck, CreditCard, ImagePlus, LoaderCircle, Mic, Minus, Plus, Sparkles, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CardSwatch } from '../../components/ui/Sheet'
 import { CategoryBadge } from '../../components/ui/CategoryBadge'
 import { cashSummary, round2, type CardView } from '../../lib/calculators'
 import { baht, shortDate, signed, timeOf } from '../../lib/format'
 import { parseMessage } from '../../lib/multiParser'
-import { logMessage, setDirection, useCardViews, useData } from '../../store/data'
+import { aiConsent } from '../../lib/consent'
+import { isDemo } from '../../lib/supabase'
+import { askAi } from '../../services/aiService'
+import { logMessage, setDirection, useCardViews, useData, whenSaved } from '../../store/data'
 import { openSheet, showToast, useUi } from '../../store/ui'
 import type { Transaction } from '../../types/database'
+import { useRecorder } from '../ai/useRecorder'
 import { AccountButton } from '../auth/Account'
 import { readSlip } from '../qr-slip-scanner/readSlip'
 
@@ -36,6 +40,21 @@ function groupMessages(transactions: Transaction[]): Group[] {
     .sort((a, b) => a.at.getTime() - b.at.getTime())
 }
 
+/** A message the AI is still working on. `text` is null for a voice clip. */
+interface Waiting {
+  id: string
+  text: string | null
+}
+
+/** Why the items are in these categories, shown next to "บันทึกรายการแล้ว". */
+function sourceLabel(t: Transaction) {
+  if (t.type === 'CARD_BILL_PAYMENT') return 'จากการชำระบิล'
+  const { subscription_id, message_id, slip, ai, voice } = t.metadata
+  if (subscription_id) return 'subscription ตัดอัตโนมัติ'
+  if (message_id) return voice ? 'จากเสียงพูด · AI จัดหมวด' : ai ? 'AI จัดหมวดให้' : 'จัดหมวดจากคำที่ระบบรู้จัก'
+  return slip ? 'จากสลิป' : 'เพิ่มเอง'
+}
+
 const PAGE = 40
 
 export function ChatTab() {
@@ -43,6 +62,7 @@ export function ChatTab() {
   const today = useUi((s) => s.today)
   const cards = useCardViews()
   const [unread, setUnread] = useState<Group[]>([]) // messages without an amount; never saved
+  const [waiting, setWaiting] = useState<Waiting[]>([])
   const [limit, setLimit] = useState(PAGE)
   const feed = useRef<HTMLDivElement>(null)
 
@@ -53,7 +73,7 @@ export function ChatTab() {
   const lastId = groups.at(-1)?.id
   useLayoutEffect(() => {
     feed.current?.scrollTo({ top: feed.current.scrollHeight })
-  }, [lastId])
+  }, [lastId, waiting.length])
 
   const shown = groups.slice(-limit)
   return (
@@ -86,8 +106,29 @@ export function ChatTab() {
             </div>
           )
         })}
+        {waiting.map((w) => (
+          <div key={w.id} role="status" className="flex shrink-0 flex-col gap-2">
+            {w.text !== null && <div className="max-w-[80%] self-end rounded-[18px] rounded-br bg-slate-500 px-3.5 py-2 text-[15px] leading-normal break-words whitespace-pre-wrap text-white">{w.text}</div>}
+            <span className="flex items-center gap-2 self-start rounded-[18px] rounded-tl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-600">
+              <LoaderCircle size={15} className="animate-spin text-indigo-600" />
+              {w.text === null ? 'กำลังแปลงเสียงเป็นรายการ…' : 'AI กำลังแยกรายการ…'}
+            </span>
+          </div>
+        ))}
       </div>
-      <Composer cards={cards} onUnread={(text) => setUnread((u) => [...u, { id: crypto.randomUUID(), at: new Date(), text, items: [] }])} />
+      <Composer
+        cards={cards}
+        onUnread={(text) => setUnread((u) => [...u, { id: crypto.randomUUID(), at: new Date(), text, items: [] }])}
+        onWait={async (text, work) => {
+          const id = crypto.randomUUID()
+          setWaiting((w) => [...w, { id, text }])
+          try {
+            return await work
+          } finally {
+            setWaiting((w) => w.filter((x) => x.id !== id))
+          }
+        }}
+      />
     </div>
   )
 }
@@ -145,7 +186,10 @@ function MessageGroup({ group, cards, isLast }: { group: Group; cards: CardView[
     <div className="flex flex-col gap-2">
       {text !== null && (
         <div className="flex max-w-[80%] flex-col items-end gap-1 self-end">
-          <div className={`rounded-[18px] rounded-br px-3.5 py-2 text-[15px] leading-normal break-words whitespace-pre-wrap text-white ${charged.length ? 'bg-indigo-600' : 'bg-emerald-700'}`}>{text}</div>
+          <div className={`rounded-[18px] rounded-br px-3.5 py-2 text-[15px] leading-normal break-words whitespace-pre-wrap text-white ${charged.length ? 'bg-indigo-600' : 'bg-emerald-700'}`}>
+            {items[0]?.metadata.voice && <Mic size={14} aria-label="จากเสียงพูด" className="mr-1 inline align-[-2px]" />}
+            {text}
+          </div>
           <span className="text-[11px] text-muted">{timeOf(at)}</span>
         </div>
       )}
@@ -158,7 +202,7 @@ function MessageGroup({ group, cards, isLast }: { group: Group; cards: CardView[
               <CircleCheck size={16} className="shrink-0 text-emerald-700" />
               <span className="shrink-0 text-xs font-semibold text-emerald-700">{allIncome ? 'บันทึกเป็นรายรับแล้ว' : 'บันทึกรายการแล้ว'}</span>
               <span className="min-w-0 flex-1 truncate text-[11px] text-muted">
-                · {edited ? 'แก้ไขแล้ว' : payment ? 'จากการชำระบิล' : items[0].metadata.subscription_id ? 'subscription ตัดอัตโนมัติ' : items[0].metadata.message_id ? 'จัดหมวดอัตโนมัติ' : items[0].metadata.slip ? 'จากสลิป' : 'เพิ่มเอง'}
+                · {edited ? 'แก้ไขแล้ว' : sourceLabel(items[0])}
               </span>
               <span className="shrink-0 text-[11px] text-muted">{timeOf(at)}</span>
             </div>
@@ -177,7 +221,7 @@ function MessageGroup({ group, cards, isLast }: { group: Group; cards: CardView[
               >
                 <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
                   <span className="max-w-full text-[15px] font-semibold break-words">{t.item_title}</span>
-                  <CategoryBadge category={t.category} />
+                  <CategoryBadge of={t} />
                 </span>
                 <span className={`shrink-0 font-bold ${t.type === 'INCOME' ? 'text-emerald-700' : ''}`}>{signed(signedAmount(t))}</span>
                 <ChevronRight size={16} className="shrink-0 text-slate-400" />
@@ -258,46 +302,147 @@ function Note({ icon, className, children }: { icon: React.ReactNode; className:
   )
 }
 
-function Composer({ cards, onUnread }: { cards: CardView[]; onUnread: (text: string) => void }) {
+interface ComposerProps {
+  cards: CardView[]
+  onUnread: (text: string) => void
+  /** Shows a waiting bubble until `work` is done. */
+  onWait: <T>(text: string | null, work: Promise<T>) => Promise<T>
+}
+
+const CANCEL_DISTANCE = 70
+
+function Composer({ cards, onUnread, onWait }: ComposerProps) {
   const payWith = useUi((s) => s.payWith)
+  const consent = useData((s) => aiConsent(s.profile))
+  const aiOn = !isDemo && consent === 'yes'
   const [text, setText] = useState('')
+  const [micHint, setMicHint] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
+  const pressedAt = useRef<number | null>(null)
   const card = cards.find((c) => c.id === payWith)
 
-  function send() {
+  useEffect(() => {
+    if (!micHint) return
+    const timer = window.setTimeout(() => setMicHint(false), 3000)
+    return () => window.clearTimeout(timer)
+  }, [micHint])
+
+  const recorder = useRecorder({
+    onAudio: (audio) => void sendVoice(audio),
+    onTooShort: () => setMicHint(true),
+    onError: (reason) => showToast(reason === 'denied' ? 'ยังไม่ได้อนุญาตให้ใช้ไมค์ เปิดได้ในการตั้งค่าของเบราว์เซอร์' : 'เปิดไมค์ไม่ได้ พิมพ์แทนได้เลย'),
+  })
+  const { recording } = recorder
+  const showMic = aiOn && !text.trim()
+
+  /** Waits for the AI with a bubble in the chat. Null: it failed, or the account was switched meanwhile. */
+  async function ask(shown: string | null, input: () => Promise<{ text: string } | { audio: string }>) {
+    const user = useData.getState().user?.id
+    const work = async () => {
+      // The server checks the saved consent and categories.
+      await whenSaved()
+      return askAi(await input(), useData.getState().categories)
+    }
+    const answer = await onWait(shown, work()).catch((err: unknown) => {
+      console.error('ai failed', err)
+      return null
+    })
+    return { answer, sameUser: useData.getState().user?.id === user }
+  }
+
+  async function send() {
     const message = text.trim()
     if (!message) return
     setText('')
-    const items = parseMessage(message)
+    const at = new Date()
+    const cardId = card?.id ?? null
+    const { categories } = useData.getState()
+    let items = parseMessage(message, categories)
+    let ai = false
+    if (aiOn) {
+      const { answer, sameUser } = await ask(message, async () => ({ text: message }))
+      if (!sameUser) return
+      if (answer?.items.length) {
+        items = answer.items
+        ai = true
+      } else if (!answer && items.length) showToast('AI ไม่ว่าง จัดหมวดจากคำที่ระบบรู้จักให้แทน')
+    }
     if (!items.length) return onUnread(message)
-    void logMessage(message, items, card?.id ?? null).then((saved) => {
-      // Give the text back so nothing typed is lost.
-      if (!saved) setText((current) => current || message)
-    })
+    const saved = await logMessage(message, items, cardId, at, ai ? { ai } : {})
+    // Give the text back so nothing typed is lost.
+    if (!saved) setText((current) => current || message)
+  }
+
+  async function sendVoice(audio: Promise<string>) {
+    const at = new Date()
+    const cardId = card?.id ?? null
+    const { answer, sameUser } = await ask(null, async () => ({ audio: await audio }))
+    if (!sameUser) return
+    if (!answer) return showToast('แปลงเสียงไม่สำเร็จ ลองพูดใหม่หรือพิมพ์แทน')
+    if (!answer.transcript && !answer.items.length) return showToast('ไม่ได้ยินเสียงพูด ลองกดค้างแล้วพูดใหม่')
+    if (!answer.items.length) return onUnread(answer.transcript)
+    const said = answer.transcript || answer.items.map((i) => `${i.title} ${i.amount}`).join(', ')
+    const saved = await logMessage(said, answer.items, cardId, at, { ai: true, voice: true })
+    if (!saved) setText((current) => current || said)
+  }
+
+  function startVoice() {
+    setCancelling(false)
+    setMicHint(false)
+    void recorder.start()
   }
 
   return (
     <div className="flex shrink-0 flex-col gap-2 border-t border-slate-200 bg-white py-2.5">
-      <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-3">
-        <span className="shrink-0 text-[11px] font-semibold text-muted">จ่ายด้วย</span>
-        <PayChip active={!card} cash onClick={() => useUi.setState({ payWith: null })}>
-          <span className="size-[9px] rounded-full bg-emerald-500" />
-          โอน/เงินสด
-        </PayChip>
-        {cards
-          .filter((c) => c.is_pinned || c.id === card?.id)
-          .map((c) => (
-            <PayChip key={c.id} active={c.id === card?.id} onClick={() => useUi.setState({ payWith: c.id })}>
-              <CardSwatch color={c.card_color} className="h-3 w-[18px] rounded-[3px]" />
-              {c.card_name}
-            </PayChip>
-          ))}
-        <button onClick={() => openSheet({ kind: 'pins' })} className="flex h-10 shrink-0 items-center gap-1.5 rounded-full border-[1.5px] border-dashed border-slate-400 px-3 text-[13px] font-semibold whitespace-nowrap text-slate-700">
-          <Plus size={15} />
-          บัตรอื่น
-        </button>
-      </div>
+      {recording ? (
+        <div role="status" className={`mx-3 flex flex-col gap-2 rounded-2xl border px-3.5 py-3 ${cancelling ? 'border-rose-200 bg-rose-50' : 'border-slate-200'}`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className={`flex items-center gap-1.5 text-xs font-bold ${cancelling ? 'text-rose-700' : 'text-rose-600'}`}>
+              <Mic size={14} /> {cancelling ? 'ปล่อยนิ้วเพื่อยกเลิก' : 'กำลังฟัง…'}
+            </span>
+            <span className="truncate text-[11px] text-muted">บันทึกเข้า: {card?.card_name ?? 'โอน/เงินสด'}</span>
+          </div>
+          <span className="text-lg leading-snug font-semibold text-slate-400">พูดได้เลย เช่น “ข้าว 40 กาแฟ 65”</span>
+          <span className="text-[11px] text-muted">{cancelling ? 'เสียงนี้จะไม่ถูกส่งหรือบันทึก' : 'ปล่อยนิ้วเพื่อบันทึก · ระบบแยกยอดและหมวดให้อัตโนมัติ'}</span>
+        </div>
+      ) : (
+        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-3">
+          <span className="shrink-0 text-[11px] font-semibold text-muted">จ่ายด้วย</span>
+          <PayChip active={!card} cash onClick={() => useUi.setState({ payWith: null })}>
+            <span className="size-[9px] rounded-full bg-emerald-500" />
+            โอน/เงินสด
+          </PayChip>
+          {cards
+            .filter((c) => c.is_pinned || c.id === card?.id)
+            .map((c) => (
+              <PayChip key={c.id} active={c.id === card?.id} onClick={() => useUi.setState({ payWith: c.id })}>
+                <CardSwatch color={c.card_color} className="h-3 w-[18px] rounded-[3px]" />
+                {c.card_name}
+              </PayChip>
+            ))}
+          <button onClick={() => openSheet({ kind: 'pins' })} className="flex h-10 shrink-0 items-center gap-1.5 rounded-full border-[1.5px] border-dashed border-slate-400 px-3 text-[13px] font-semibold whitespace-nowrap text-slate-700">
+            <Plus size={15} />
+            บัตรอื่น
+          </button>
+        </div>
+      )}
       <div className="flex flex-col gap-1.5 px-3">
-        {card && (
+        {micHint && (
+          <div role="status" className="flex items-center gap-1.5 self-end rounded-[10px] bg-slate-900 px-2.5 py-1.5 text-xs text-white">
+            <Mic size={13} /> กดค้างที่ไมค์แล้วพูด ปล่อยนิ้วเพื่อบันทึก
+          </div>
+        )}
+        {!isDemo && !aiOn && (
+          <div className="flex items-center gap-2 rounded-xl bg-slate-100 py-1 pr-1 pl-3 text-xs text-slate-700">
+            <span className="min-w-0 flex-1 leading-snug">
+              <b>โหมดพิมพ์</b> · ไม่ใช้ AI ไม่มีสั่งด้วยเสียง
+            </span>
+            <button onClick={() => openSheet({ kind: 'consent' })} className="flex h-8 shrink-0 items-center gap-1 rounded-lg border border-indigo-200 bg-white px-2.5 font-bold text-indigo-700">
+              <Sparkles size={13} /> เปิดใช้ AI
+            </button>
+          </div>
+        )}
+        {card && !recording && (
           <div className="flex items-center gap-2 rounded-xl bg-indigo-50 py-1 pr-1 pl-3 text-xs font-semibold text-indigo-800">
             <CreditCard size={15} className="shrink-0" />
             <span className="min-w-0 flex-1">กำลังบันทึกยอดเข้า: บัตร {card.card_name}</span>
@@ -309,27 +454,87 @@ function Composer({ cards, onUnread }: { cards: CardView[]; onUnread: (text: str
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            send()
+            void send()
           }}
           className={`flex items-center gap-1.5 rounded-[22px] bg-white px-1 ${card ? 'border-2 border-indigo-500' : 'border border-slate-300'}`}
         >
-          <SlipButton />
+          <div className={recording ? 'hidden' : 'contents'}>
+            <SlipButton />
+          </div>
+          {aiOn && !recording && (
+            <button
+              type="button"
+              aria-label="AI ช่วยจดรายการเปิดอยู่ · ดูหรือถอนความยินยอม"
+              onClick={() => openSheet({ kind: 'consent' })}
+              className="relative flex h-7 shrink-0 items-center gap-1 rounded-full bg-indigo-50 px-2 text-[11px] font-bold text-indigo-700 before:absolute before:inset-x-0 before:-inset-y-2"
+            >
+              <Sparkles size={12} /> AI
+            </button>
+          )}
+          {recording && (
+            <div className="flex h-[46px] min-w-0 flex-1 items-center gap-2 pl-3">
+              <span className={`size-2 shrink-0 rounded-full ${cancelling ? 'bg-slate-400' : 'bg-rose-600 motion-safe:animate-pulse'}`} />
+              <span className="shrink-0 text-[13px] font-bold">0:{String(recorder.seconds).padStart(2, '0')}</span>
+              <span aria-hidden="true" className="flex h-6 min-w-0 flex-1 items-center gap-0.5 overflow-hidden">
+                {recorder.levels.map((level, i) => (
+                  <span key={i} className={`w-[3px] shrink-0 rounded-full ${cancelling ? 'bg-slate-300' : 'bg-rose-400'}`} style={{ height: 4 + level * 20 }} />
+                ))}
+              </span>
+              <span className={`shrink-0 text-[11px] font-semibold ${cancelling ? 'text-rose-700' : 'text-slate-500'}`}>{cancelling ? 'ปล่อยเพื่อยกเลิก' : '‹ ลากซ้ายเพื่อยกเลิก'}</span>
+            </div>
+          )}
           {/* A textarea so a pasted list keeps its line breaks. */}
           <textarea
             aria-label="พิมพ์รายการค่าใช้จ่าย"
             rows={1}
             value={text}
-            placeholder="พิมพ์รายการ เช่น ข้าว 40, กาแฟ 65..."
+            hidden={recording}
+            placeholder={aiOn ? 'พิมพ์ หรือกดค้างไมค์' : 'พิมพ์รายการ เช่น ข้าว 40, กาแฟ 65...'}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
               e.preventDefault()
-              send()
+              void send()
             }}
             className="field-sizing-content max-h-28 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-base leading-snug outline-none placeholder:text-sm placeholder:text-slate-400"
           />
-          <button aria-label="ส่งรายการ" className={`my-1 grid size-9 shrink-0 place-items-center self-end rounded-full text-white ${card ? 'bg-indigo-600' : 'bg-emerald-700'}`}>
-            <ArrowUp size={18} strokeWidth={2.6} />
+          {/* One button for both, so the press that started a recording also ends it. */}
+          <button
+            type={showMic ? 'button' : 'submit'}
+            aria-label={!showMic ? 'ส่งรายการ' : recording ? 'กำลังฟัง ปล่อยเพื่อบันทึก' : 'กดค้างเพื่อพูดแทนพิมพ์'}
+            onPointerDown={(e) => {
+              if (!showMic || recording || e.button !== 0) return
+              e.currentTarget.setPointerCapture(e.pointerId)
+              pressedAt.current = e.clientX
+              startVoice()
+            }}
+            onPointerMove={(e) => {
+              if (pressedAt.current !== null) setCancelling(pressedAt.current - e.clientX > CANCEL_DISTANCE)
+            }}
+            onPointerUp={(e) => {
+              if (pressedAt.current === null) return
+              recorder.finish(pressedAt.current - e.clientX > CANCEL_DISTANCE)
+              pressedAt.current = null
+            }}
+            onPointerCancel={() => {
+              if (pressedAt.current === null) return
+              pressedAt.current = null
+              recorder.finish(true)
+            }}
+            onContextMenu={(e) => showMic && e.preventDefault()}
+            onKeyDown={(e) => {
+              if (!showMic) return
+              if (e.key === 'Escape') recorder.finish(true)
+              if ((e.key !== ' ' && e.key !== 'Enter') || e.repeat) return
+              e.preventDefault()
+              if (recording) recorder.finish()
+              else startVoice()
+            }}
+            className={`my-1 grid shrink-0 touch-none place-items-center self-end rounded-full text-white select-none [-webkit-touch-callout:none] ${
+              recording ? `-mr-1 size-11 ${cancelling ? 'bg-slate-500' : 'bg-rose-600 ring-6 ring-rose-600/20'}` : `size-9 ${card ? 'bg-indigo-600' : 'bg-emerald-700'}`
+            }`}
+          >
+            {showMic ? <Mic size={18} /> : <ArrowUp size={18} strokeWidth={2.6} />}
           </button>
         </form>
       </div>

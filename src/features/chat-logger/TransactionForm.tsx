@@ -1,18 +1,26 @@
+import { Plus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Chip, ErrorNote, Field, FormButtons, moneyOnly } from '../../components/ui/controls'
 import { CardSwatch, Sheet } from '../../components/ui/Sheet'
-import { CATEGORY_STYLE } from '../../lib/categories'
+import { categoryStyle, customRef, type CategoryRef } from '../../lib/categories'
 import { baht, dateInput, longDate, shortDate, timeOf, toNumber } from '../../lib/format'
 import { addTransaction, deleteTransaction, editPayment, editTransaction, useData } from '../../store/data'
 import { closeSheet, openSheet, showToast } from '../../store/ui'
-import { EXPENSE_CATEGORIES, INCOME_CATEGORY, type Category, type Transaction } from '../../types/database'
+import { EXPENSE_CATEGORIES, INCOME_CATEGORY, type CustomCategory, type Transaction } from '../../types/database'
 import type { Slip } from '../qr-slip-scanner/readSlip'
 
-const CATEGORIES: Category[] = [...EXPENSE_CATEGORIES, INCOME_CATEGORY]
+const builtIn = (category: CategoryRef['category']): CategoryRef => ({ category, category_id: null })
+const choices = (custom: CustomCategory[]): CategoryRef[] => [
+  ...EXPENSE_CATEGORIES.map(builtIn),
+  ...custom.filter((c) => c.kind === 'out').map(customRef),
+  builtIn(INCOME_CATEGORY),
+  ...custom.filter((c) => c.kind === 'in').map(customRef),
+]
 
 /** Adds a transaction on `date`, filled in from `slip` if there is one, or edits `tx`. Used from the chat, the calendar and the cards tab. */
 export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: Slip; date: Date }) {
   const cards = useData((s) => s.cards)
+  const custom = useData((s) => s.categories)
   const isPayment = tx?.type === 'CARD_BILL_PAYMENT'
   const deletedCard = tx?.payment_method === 'CREDIT_CARD' && !tx.card_id
   const [title, setTitle] = useState(tx?.item_title ?? slip?.payee ?? '')
@@ -20,7 +28,9 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
   const [day, setDay] = useState(dateInput(date))
   const [time, setTime] = useState(timeOf(tx || slip ? date : new Date()))
   // A slip doesn't say what the money was for, so the user has to pick.
-  const [category, setCategory] = useState<Category | null>(tx?.category ?? (slip ? null : 'อาหาร'))
+  const [picked, setPicked] = useState<CategoryRef | null>(tx ?? (slip ? null : builtIn('อาหาร')))
+  // The category may be deleted from here, through "จัดการหมวด".
+  const category = picked && { category: picked.category, category_id: custom.some((c) => c.id === picked.category_id) ? picked.category_id : null }
   const savedBefore = useData((s) => (slip?.ref ? s.transactions.find((t) => t.metadata.slip?.ref === slip.ref) : undefined))
   const unread = slip && [!slip.amount && 'จำนวนเงิน', !slip.date && 'วันที่', !slip.payee && 'ชื่อผู้รับ'].filter(Boolean)
   // undefined: keep paying with a card that was deleted.
@@ -41,7 +51,7 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
     }
     // Keep the seconds of an unchanged time, so chat order stays the same.
     if (h !== date.getHours() || m !== date.getMinutes()) when.setHours(h, m, 0, 0)
-    const input = { title: title.trim(), amount: value, category, date: when, cardId }
+    const input = { title: title.trim(), amount: value, ...category, date: when, cardId }
     closeSheet()
     if (slip) {
       void addTransaction(input, { slip: { ref: slip.ref } }).then((saved) => {
@@ -91,16 +101,41 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
         ) : (
           <>
             <div className="flex flex-col gap-2">
-              <span className="text-[13px] font-semibold text-slate-700">หมวด</span>
+              <div className="flex items-center justify-between">
+                <span className="text-[13px] font-semibold text-slate-700">หมวด</span>
+                <button type="button" onClick={() => openSheet({ kind: 'categories' })} className="-my-1.5 h-8 px-1 text-xs font-bold text-indigo-700">
+                  จัดการหมวด
+                </button>
+              </div>
               <div className="flex flex-wrap gap-2">
-                {CATEGORIES.map((c) => (
-                  <Chip key={c} active={category === c} colors={CATEGORY_STYLE[c]} onClick={() => setCategory(c)}>
-                    {CATEGORY_STYLE[c].label}
-                  </Chip>
-                ))}
+                {choices(custom).map((c) => {
+                  const style = categoryStyle(c, custom)
+                  return (
+                    <Chip key={c.category_id ?? c.category} active={category?.category === c.category && category.category_id === c.category_id} colors={style} onClick={() => setPicked(c)}>
+                      {style.label}
+                    </Chip>
+                  )
+                })}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const type = category?.category === INCOME_CATEGORY ? 'in' : 'out'
+                    openSheet({
+                      kind: 'categoryForm',
+                      type,
+                      onCreated: (id) => {
+                        const made = useData.getState().categories.find((c) => c.id === id)
+                        if (made) setPicked(customRef(made))
+                      },
+                    })
+                  }}
+                  className="flex h-[38px] items-center gap-1 rounded-full border-[1.5px] border-dashed border-slate-400 px-3 text-[13px] font-semibold text-slate-700"
+                >
+                  <Plus size={14} /> หมวดใหม่
+                </button>
               </div>
             </div>
-            {category !== INCOME_CATEGORY && (
+            {category?.category !== INCOME_CATEGORY && (
               <div className="flex flex-col gap-2">
                 <span className="text-[13px] font-semibold text-slate-700">จ่ายด้วย</span>
                 <div className="flex flex-wrap gap-2">

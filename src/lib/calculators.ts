@@ -1,5 +1,4 @@
 import type {
-  Category,
   CreditCard,
   Installment,
   PaymentDetails,
@@ -8,6 +7,7 @@ import type {
   Subscription,
   Transaction,
 } from '../types/database'
+import type { CategoryRef } from './categories'
 
 /** Money is summed in baht with satang; rounding each result keeps floats from drifting. */
 export const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
@@ -243,10 +243,11 @@ export function monthSummary(transactions: Transaction[], year: number, month: n
   const highest = Math.max(...days.map((d) => d.expense), 1)
   for (const d of days) d.heat = d.expense > 0 ? Math.max(1, Math.ceil((d.expense / highest) * 4)) : 0
 
-  const byCategory = new Map<Category, { amount: number; count: number }>()
+  const byCategory = new Map<string, CategoryRef & { key: string; amount: number; count: number }>()
   for (const t of expenses) {
-    const entry = byCategory.get(t.category) ?? { amount: 0, count: 0 }
-    byCategory.set(t.category, { amount: round2(entry.amount + t.amount), count: entry.count + 1 })
+    const key = t.category_id ?? t.category
+    const entry = byCategory.get(key) ?? { amount: 0, count: 0 }
+    byCategory.set(key, { key, category: t.category, category_id: t.category_id, amount: round2(entry.amount + t.amount), count: entry.count + 1 })
   }
 
   const elapsed = isSameMonth(today, new Date(year, month, 1)) ? today.getDate() : total
@@ -259,8 +260,8 @@ export function monthSummary(transactions: Transaction[], year: number, month: n
     cardPaid: sumBy(payments, (t) => t.amount),
     cardPaidCount: payments.length,
     days,
-    categories: [...byCategory]
-      .map(([category, entry]) => ({ category, ...entry, percent: (entry.amount / expense) * 100 }))
+    categories: [...byCategory.values()]
+      .map((entry) => ({ ...entry, percent: (entry.amount / expense) * 100 }))
       .sort((a, b) => b.amount - a.amount),
   }
 }

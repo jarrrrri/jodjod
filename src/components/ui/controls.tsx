@@ -90,3 +90,23 @@ export function ProgressBar({ percent, className }: { percent: number; className
     </div>
   )
 }
+
+export function Segmented<T extends string>({ label, options, value, disabled, onValue }: { label: string; options: { id: T; label: string }[]; value: T; disabled?: boolean; onValue: (value: T) => void }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="grid shrink-0 auto-cols-fr grid-flow-col gap-1 rounded-xl bg-slate-200/70 p-1">
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          role="radio"
+          aria-checked={value === o.id}
+          disabled={disabled && value !== o.id}
+          onClick={() => onValue(o.id)}
+          className={`h-[38px] rounded-[9px] text-[13px] font-bold disabled:opacity-50 ${value === o.id ? 'bg-white shadow-sm' : 'text-muted'}`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}

@@ -26,3 +26,6 @@ dist-ssr
 
 # Design source (kept local)
 /แอปจดรายรับรายจ่ายแบบแชท.html
+
+# Supabase CLI
+supabase/.temp

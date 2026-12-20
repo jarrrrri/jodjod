@@ -1,7 +1,7 @@
-import { ChevronDown, CreditCard } from 'lucide-react'
+import { ChevronDown, ChevronRight, CreditCard } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { monthSummary, type DayTotal } from '../../lib/calculators'
-import { CATEGORY_STYLE } from '../../lib/categories'
+import { categoryStyle } from '../../lib/categories'
 import { baht, compact, longDate, monthYear, shortMonthYear } from '../../lib/format'
 import { useData } from '../../store/data'
 import { openSheet, useUi } from '../../store/ui'
@@ -117,7 +117,9 @@ export function SummaryTab() {
       <section className="flex shrink-0 flex-col gap-3.5 rounded-[20px] border border-slate-200 bg-white p-4">
         <div className="flex items-baseline justify-between">
           <h2 className="font-bold">ใช้จ่ายตามหมวด</h2>
-          <span className="text-[11px] text-muted">{monthYear(month)}</span>
+          <button onClick={() => openSheet({ kind: 'categories' })} className="-my-1.5 flex h-8 items-center gap-0.5 pl-2 text-xs font-bold text-indigo-700">
+            จัดการหมวด <ChevronRight size={15} />
+          </button>
         </div>
         {s.categories.length === 0 ? <p className="py-4 text-center text-[13px] text-muted">ยังไม่มีรายจ่ายในเดือนนี้</p> : <CategoryPie categories={s.categories} total={s.expense} />}
       </section>
@@ -153,9 +155,11 @@ function DayCell({ day, date }: { day: DayTotal; date: Date }) {
 }
 
 function CategoryPie({ categories, total }: { categories: ReturnType<typeof monthSummary>['categories']; total: number }) {
+  const custom = useData((s) => s.categories)
+  const style = (c: (typeof categories)[number]) => categoryStyle(c, custom)
   const upTo = (n: number) => categories.slice(0, n).reduce((sum, c) => sum + c.percent, 0)
-  const stops = categories.map((c, i) => `${CATEGORY_STYLE[c.category].pie} ${upTo(i)}% ${upTo(i + 1)}%`)
-  const label = (c: (typeof categories)[number]) => CATEGORY_STYLE[c.category].label
+  const stops = categories.map((c, i) => `${style(c).pie} ${upTo(i)}% ${upTo(i + 1)}%`)
+  const label = (c: (typeof categories)[number]) => style(c).label
   return (
     <>
       <div className="flex items-center gap-4">
@@ -172,8 +176,8 @@ function CategoryPie({ categories, total }: { categories: ReturnType<typeof mont
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2 text-xs">
           {categories.map((c) => (
-            <div key={c.category} className="flex items-center gap-2">
-              <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: CATEGORY_STYLE[c.category].pie }} />
+            <div key={c.key} className="flex items-center gap-2">
+              <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: style(c).pie }} />
               <span className="min-w-0 flex-1 truncate text-slate-700">{label(c)}</span>
               <span className="font-bold">{c.percent.toFixed(1)}%</span>
             </div>
@@ -182,8 +186,8 @@ function CategoryPie({ categories, total }: { categories: ReturnType<typeof mont
       </div>
       <div className="flex flex-col">
         {categories.map((c) => (
-          <div key={c.category} className="flex items-center gap-2.5 border-t border-slate-100 py-2">
-            <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: CATEGORY_STYLE[c.category].pie }} />
+          <div key={c.key} className="flex items-center gap-2.5 border-t border-slate-100 py-2">
+            <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: style(c).pie }} />
             <div className="flex min-w-0 flex-1 flex-col">
               <span className="text-sm font-semibold">{label(c)}</span>
               <span className="text-[11px] text-muted">

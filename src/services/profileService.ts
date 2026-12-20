@@ -7,8 +7,11 @@ export async function loadProfile(userId: string, name: string): Promise<Profile
   if (existing) return existing
   const profile = { id: userId, display_name: name || null, monthly_income: 0, payoff_strategy: 'AVALANCHE' as const }
   await db.insert('profiles', [profile as Profile])
-  return { ...profile, created_at: new Date().toISOString() }
+  return { ...profile, ai_consent: null, ai_consent_at: null, ai_consent_version: null, created_at: new Date().toISOString() }
 }
 
 export const setPayoffStrategy = (userId: string, payoff_strategy: PayoffStrategy) =>
   db.update('profiles', userId, { payoff_strategy })
+
+export type ConsentAnswer = Pick<Profile, 'ai_consent' | 'ai_consent_at' | 'ai_consent_version'>
+export const setAiConsent = (userId: string, answer: ConsentAnswer) => db.update('profiles', userId, answer)

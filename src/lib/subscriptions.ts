@@ -97,6 +97,7 @@ export function dueCharges(subs: Subscription[], transactions: Transaction[], ca
         tx_date: (noon < now ? noon : now).toISOString(),
         type: 'EXPENSE',
         category: 'บิล',
+        category_id: null,
         item_title: sub.service_name,
         amount: sub.monthly_amount,
         payment_method,

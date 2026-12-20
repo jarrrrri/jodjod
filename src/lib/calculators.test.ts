@@ -14,7 +14,7 @@ const iphone: Installment = {
 }
 let seq = 0
 const tx = (over: Partial<Transaction>): Transaction => ({
-  id: `t${++seq}`, user_id: 'u', tx_date: today.toISOString(), type: 'EXPENSE', category: 'อาหาร', item_title: 'x', amount: 100,
+  id: `t${++seq}`, user_id: 'u', tx_date: today.toISOString(), type: 'EXPENSE', category: 'อาหาร', category_id: null, item_title: 'x', amount: 100,
   payment_method: 'CASH_TRANSFER', card_id: null, card_name_snapshot: null, is_edited: false, metadata: {}, created_at: '', ...over,
 })
 const charge = (amount: number) => tx({ amount, payment_method: 'CREDIT_CARD', card_id: 'ktc' })
