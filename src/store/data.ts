@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { create } from 'zustand'
 import { allocatePayment, cardView, type CardView, type InstallmentView } from '../lib/calculators'
+import { switchDirection } from '../lib/direction'
 import type { ParsedItem } from '../lib/multiParser'
 import type { AuthUser } from '../services/authService'
 import * as cardService from '../services/cardService'
@@ -86,10 +87,12 @@ export async function refresh() {
 
 let pending = 0
 let version = 0
+let lastSave: Promise<unknown> = Promise.resolve()
 
 /**
  * Shows a change at once, then saves it. If saving fails the change is taken back
- * by `undo`, so other edits made meanwhile are kept.
+ * by `undo`, so other edits made meanwhile are kept. Saves run one at a time, so an
+ * item changed right after it was added is never updated before it exists.
  */
 async function commit(apply: (d: Data) => Partial<Data>, undo: (d: Data) => Partial<Data>, save: () => Promise<void>) {
   const userId = useData.getState().user?.id
@@ -97,7 +100,9 @@ async function commit(apply: (d: Data) => Partial<Data>, undo: (d: Data) => Part
   version++
   useData.setState(apply)
   try {
-    await save()
+    const saving = lastSave.then(save)
+    lastSave = saving.catch(() => {})
+    await saving
     return true
   } catch (err) {
     console.error('save failed', err)
@@ -180,6 +185,21 @@ function updateTx(id: string, patch: Partial<Transaction>) {
 }
 
 export const editTransaction = (id: string, input: TxInput) => updateTx(id, { ...txFields(input), is_edited: true })
+
+/** Marks every item of a chat message as money in or money out. */
+export async function setDirection(items: Transaction[], income: boolean) {
+  const changes = switchDirection(items, income, useData.getState().cards)
+  if (!changes.length) return
+  const saved = await commit(
+    (d) => ({ transactions: changes.reduce((list, c) => patched(list, c.before.id, c.patch), d.transactions) }),
+    (d) => ({ transactions: changes.reduce((list, c) => patched(list, c.before.id, c.before), d.transactions) }),
+    async () => {
+      await Promise.all(changes.map((c) => transactionService.updateTransaction(c.before.id, c.patch)))
+    },
+  )
+  // Some of the items may have been saved: show what is really stored.
+  if (!saved) void refresh()
+}
 
 /** A bill payment stays a bill payment of the same card. */
 export const editPayment = (id: string, input: { title: string; amount: number; date: Date }) =>

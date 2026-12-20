@@ -72,6 +72,8 @@ export interface TxMetadata {
   message_text?: string
   /** Keeps items in the order they were typed. */
   item_index?: number
+  /** Set while an expense is switched to income, to undo the switch. */
+  before_income?: Pick<Transaction, 'category' | 'payment_method' | 'card_id' | 'card_name_snapshot'>
   payment?: PaymentDetails
 }
 

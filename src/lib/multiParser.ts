@@ -33,16 +33,20 @@ const KEYWORDS: Record<Exclude<ExpenseCategory, 'อื่นๆ'>, string[]> = 
   ],
 }
 
-/** The longest matching keyword wins, so "น้ำมันรถ" beats "น้ำ" and "ค่าน้ำ" beats "น้ำ". */
 export function detectCategory(title: string): Category {
   const text = title.toLowerCase()
-  if (INCOME_WORDS.some((w) => text.includes(w))) return INCOME_CATEGORY
-  let best: Category = 'อื่นๆ'
+  return INCOME_WORDS.some((w) => text.includes(w)) ? INCOME_CATEGORY : detectExpenseCategory(title)
+}
+
+/** The longest matching keyword wins, so "น้ำมันรถ" beats "น้ำ" and "ค่าน้ำ" beats "น้ำ". */
+export function detectExpenseCategory(title: string): ExpenseCategory {
+  const text = title.toLowerCase()
+  let best: ExpenseCategory = 'อื่นๆ'
   let length = 0
   for (const [category, words] of Object.entries(KEYWORDS)) {
     for (const word of words) {
       if (word.length > length && text.includes(word)) {
-        best = category as Category
+        best = category as ExpenseCategory
         length = word.length
       }
     }

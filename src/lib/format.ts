@@ -8,6 +8,9 @@ export function baht(n: number) {
   return `${n < 0 ? '-' : ''}฿${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`
 }
 
+/** +฿1,200 or −฿1,200 */
+export const signed = (n: number) => `${n < 0 ? '−' : '+'}${baht(Math.abs(n))}`
+
 /** 1.2k, for the calendar cells. */
 export const compact = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : String(Math.round(n)))
 
