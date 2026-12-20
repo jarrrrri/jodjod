@@ -2,7 +2,7 @@
 // The API key stays here, and nothing is sent unless the user's saved consent says so.
 // Never log the message, the audio or the answer.
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { buildRequest, readAnswer, type UserCategory } from './parse.ts'
+import { buildRequest, isAppWav, readAnswer, type UserCategory } from './parse.ts'
 
 const CONSENT_VERSION = 1 // same as in src/lib/consent.ts
 const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] // the second is tried when the first is busy or out of quota
@@ -34,6 +34,9 @@ Deno.serve(async (req) => {
   if (!input) return reply(400, { error: 'input' })
   if ('audio' in input ? input.audio.length > MAX_AUDIO : input.text.length > MAX_TEXT) return reply(413, { error: 'too_long' })
 
+  // Only recordings from the app: no pictures, slips or other files.
+  if ('audio' in input && !isAppWav(input.audio)) return reply(415, { error: 'audio' })
+
   // Row-level security limits both to the caller's own rows.
   const [profile, own] = await Promise.all([
     supabase.from('profiles').select('ai_consent, ai_consent_version').eq('id', auth.user.id).maybeSingle(),
@@ -58,7 +61,7 @@ Deno.serve(async (req) => {
       }
       const data = await res.json()
       const parts = (data.candidates?.[0]?.content?.parts ?? []) as { text?: string; thought?: boolean }[]
-      return reply(200, readAnswer(parts.filter((p) => !p.thought).map((p) => p.text ?? '').join(''), categories))
+      return reply(200, readAnswer(parts.filter((p) => !p.thought).map((p) => p.text ?? '').join(''), categories, 'text' in input ? input.text : undefined))
     } catch (err) {
       console.error('gemini', model, err instanceof Error ? err.name : 'error')
     }
