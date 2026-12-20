@@ -7,12 +7,13 @@ import { CardForm } from './features/cards-and-debt/CardForm'
 import { CardsTab } from './features/cards-and-debt/CardsTab'
 import { InstallmentForm, InstallmentSheet } from './features/cards-and-debt/InstallmentSheets'
 import { PaySheet } from './features/cards-and-debt/PaySheet'
-import { SubscriptionForm } from './features/cards-and-debt/SubscriptionForm'
 import { ChatTab } from './features/chat-logger/ChatTab'
 import { PinSheet } from './features/chat-logger/PinSheet'
 import { TransactionForm } from './features/chat-logger/TransactionForm'
 import { DaySheet } from './features/monthly-summary/DaySheet'
 import { SummaryTab } from './features/monthly-summary/SummaryTab'
+import { SubscriptionForm } from './features/subscriptions/SubscriptionForm'
+import { SubscriptionsPage } from './features/subscriptions/SubscriptionsPage'
 import { onAuthChange, signOut, type AuthUser } from './services/authService'
 import { refresh, startSession, useCardViews, useData } from './store/data'
 import { closeSheet, listenToBack, useUi, watchToday, type Sheet, type Tab } from './store/ui'
@@ -67,7 +68,7 @@ const TABS: { id: Tab; label: string; icon: typeof CreditCard }[] = [
 
 function Main({ user }: { user: AuthUser }) {
   const status = useData((s) => s.status)
-  const { tab, sheets } = useUi()
+  const { tab, sheets, today } = useUi()
 
   useEffect(() => {
     const stops = [listenToBack(), watchToday()]
@@ -85,6 +86,9 @@ function Main({ user }: { user: AuthUser }) {
       window.removeEventListener('keydown', onKey)
     }
   }, [])
+
+  // A new day may bring subscription charges. Does nothing while the first load is running.
+  useEffect(() => void refresh(), [today])
 
   if (status === 'error') {
     return (
@@ -148,8 +152,10 @@ function SheetView({ sheet }: { sheet: Sheet }) {
     }
     case 'installmentForm':
       return card && <InstallmentForm card={card} item={card.installments.find((i) => i.id === sheet.id)} />
+    case 'subscriptions':
+      return <SubscriptionsPage />
     case 'subscriptionForm':
-      return card && <SubscriptionForm card={card} item={card.subscriptions.find((s) => s.id === sheet.id)} />
+      return <SubscriptionForm cardId={sheet.cardId} id={sheet.id} />
     case 'confirm':
       return <ConfirmDialog sheet={sheet} />
   }

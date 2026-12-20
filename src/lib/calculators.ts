@@ -20,7 +20,7 @@ export const daysInMonth = (year: number, month: number) => new Date(year, month
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
 
 /** Day 31 falls on the last day of shorter months. */
-function dayInMonth(year: number, month: number, day: number) {
+export function dayInMonth(year: number, month: number, day: number) {
   const first = new Date(year, month, 1)
   return new Date(year, month, Math.min(day, daysInMonth(first.getFullYear(), first.getMonth())))
 }
@@ -95,6 +95,8 @@ export interface CardView extends CreditCard {
   installmentMonthly: number
   /** This month's bill before payments, what was paid, and what is left. */
   statement: number
+  /** What `statement` is made of; the parts always add up to it. */
+  billParts: { normal: number; subscriptions: number; installments: number }
   paidThisMonth: number
   remaining: number
   minimumDue: number
@@ -135,17 +137,26 @@ export function cardView(
   const minimumNormal = normalBeforePayment > 0 ? Math.max(Math.min(normalBeforePayment, 500), Math.round(normalBeforePayment * 0.08)) : 0
   const minimum = Math.min(statement, minimumNormal + installmentDue + paidToInstallments)
 
+  const monthCharges = charges.filter((t) => isSameMonth(new Date(t.tx_date), today))
+  // Never more than what is owed, e.g. when last month was overpaid.
+  const billedSubs = Math.min(normalBeforePayment, sumBy(monthCharges.filter((t) => t.metadata.subscription_id), (t) => t.amount))
+
   const dueDate = nextDate(card.due_day, today)
   return {
     ...card,
     normalSigned,
     normal,
-    chatAdded: sumBy(charges.filter((t) => isSameMonth(new Date(t.tx_date), today)), (t) => t.amount),
+    chatAdded: sumBy(monthCharges, (t) => t.amount),
     installments: insts,
     subscriptions: subscriptions.filter((s) => s.card_id === card.id && s.is_active),
     payments,
     installmentMonthly: sumBy(active, (i) => i.monthly_amount),
     statement,
+    billParts: {
+      normal: round2(normalBeforePayment - billedSubs),
+      subscriptions: billedSubs,
+      installments: round2(statement - normalBeforePayment),
+    },
     paidThisMonth,
     remaining,
     minimumDue: Math.min(remaining, Math.max(0, round2(minimum - paidThisMonth))),

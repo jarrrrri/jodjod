@@ -1,4 +1,5 @@
 import type { TableName, Tables } from '../types/database'
+import { dateInput } from './format'
 import { supabase } from './supabase'
 
 type Row<T extends TableName> = Tables[T]
@@ -8,6 +9,8 @@ type NewRow<T extends TableName> = Omit<Row<T>, 'user_id' | 'created_at'>
 export interface Db {
   list<T extends TableName>(table: T): Promise<Row<T>[]>
   insert<T extends TableName>(table: T, rows: NewRow<T>[]): Promise<void>
+  /** Like insert, but leaves rows whose id already exists as they are. */
+  insertMissing<T extends TableName>(table: T, rows: NewRow<T>[]): Promise<void>
   update<T extends TableName>(table: T, id: string, patch: Partial<Row<T>>): Promise<void>
   remove(table: TableName, id: string): Promise<void>
 }
@@ -29,6 +32,10 @@ const remoteDb: Db = {
     const { error } = await supabase!.from(table).insert(rows as never)
     if (error) throw error
   },
+  async insertMissing(table, rows) {
+    const { error } = await supabase!.from(table).upsert(rows as never, { onConflict: 'id', ignoreDuplicates: true })
+    if (error) throw error
+  },
   async update(table, id, patch) {
     // Asking for the row back turns "nothing matched" into an error.
     const { error } = await supabase!.from(table).update(patch as never).eq('id', id).select('id').single()
@@ -47,7 +54,12 @@ type Store = { [T in TableName]: Row<T>[] }
 
 function readDemo(): Store {
   const empty: Store = { profiles: [], credit_cards: [], installments: [], subscriptions: [], transactions: [] }
-  return { ...empty, ...(JSON.parse(localStorage.getItem(DEMO_KEY) ?? '{}') as Partial<Store>) }
+  const store = { ...empty, ...(JSON.parse(localStorage.getItem(DEMO_KEY) ?? '{}') as Partial<Store>) }
+  // Saved before billed_through existed: start with this month, like migration 0002.
+  const now = new Date()
+  const lastMonth = dateInput(new Date(now.getFullYear(), now.getMonth(), 0))
+  store.subscriptions = store.subscriptions.map((s) => ({ ...s, billed_through: s.billed_through ?? lastMonth }))
+  return store
 }
 function changeDemo(change: (store: Record<TableName, { id: string; card_id?: string | null }[]>) => void) {
   const store = readDemo()
@@ -62,6 +74,10 @@ const demoDb: Db = {
   async insert(table, rows) {
     const extra = { user_id: 'demo', created_at: new Date().toISOString() }
     changeDemo((s) => s[table].push(...rows.map((r) => ({ ...r, ...extra }))))
+  },
+  async insertMissing(table, rows) {
+    const known = new Set(readDemo()[table].map((r) => r.id))
+    await demoDb.insert(table, rows.filter((r) => !known.has(r.id)))
   },
   async update(table, id, patch) {
     changeDemo((s) => {

@@ -48,11 +48,14 @@ export interface Installment {
 export interface Subscription {
   id: string
   user_id: string
-  card_id: string
+  /** null: paid by transfer or cash. */
+  card_id: string | null
   service_name: string
   monthly_amount: number
   billing_day: number
   is_active: boolean
+  /** A date in the last month already recorded as an expense; see `dueCharges`. */
+  billed_through: string
   created_at: string
 }
 
@@ -77,6 +80,8 @@ export interface TxMetadata {
   payment?: PaymentDetails
   /** Set on items read from a slip. `ref` is "bank:reference" from its QR code. */
   slip?: { ref?: string }
+  /** Set on expenses recorded automatically on a subscription's billing day. */
+  subscription_id?: string
 }
 
 export interface Transaction {

@@ -13,7 +13,7 @@ npm run build
 
 ## ต่อ Supabase
 
-1. สร้างโปรเจกต์ที่ [supabase.com](https://supabase.com) แล้ววาง `supabase/migrations/0001_init.sql` ทั้งไฟล์ใน SQL Editor กด Run ครั้งเดียว
+1. สร้างโปรเจกต์ที่ [supabase.com](https://supabase.com) แล้ววาง `supabase/migrations/0001_init.sql` ทั้งไฟล์ใน SQL Editor กด Run ครั้งเดียว แล้วทำแบบเดียวกันกับ `0002_subscription_billing.sql` และ `0003_cash_subscriptions.sql` ตามลำดับ
 2. Project Settings → API Keys: คัดลอก Project URL กับ anon / publishable key (อย่าใช้ `service_role` / secret key)
    - ในเครื่อง: คัดลอก `.env.example` เป็น `.env.local` แล้วใส่ค่า
    - GitHub Pages: repo → Settings → Secrets and variables → Actions เพิ่ม (แท็บ Secrets หรือ Variables ก็ได้) `VITE_SUPABASE_URL` และ `VITE_SUPABASE_ANON_KEY`
@@ -28,6 +28,7 @@ npm run build
 - `src/lib/multiParser.ts` แยกข้อความแชทเป็นรายการและเดาหมวด
 - `src/features/qr-slip-scanner/` อ่านสลิปจากรูปในเครื่องผู้ใช้: ยอด วันที่ ผู้รับจาก OCR (tesseract.js) และเลขอ้างอิงจาก QR ไว้เตือนสลิปซ้ำ รูปไม่ถูกส่งออกหรือเก็บไว้ แต่ครั้งแรกต้องต่อเน็ตเพื่อโหลดข้อมูลภาษา
 - `src/lib/calculators.ts` สูตรทั้งหมด: เงินสด ยอดบัตร งวดผ่อน สรุปเดือน ลำดับปิดหนี้
+- `src/lib/subscriptions.ts` สร้างรายจ่ายของ subscription เมื่อถึงวันตัดเงิน (ตรวจตอนเปิดแอป)
 - `src/lib/db.ts` อ่านเขียน Supabase (หรือ localStorage ในโหมดทดลอง)
 - `src/services/` คำสั่งข้อมูลแยกตามตาราง
 - `src/store/` state กลาง แก้แล้วทุกแท็บคำนวณใหม่ทันที

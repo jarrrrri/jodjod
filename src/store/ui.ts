@@ -13,7 +13,9 @@ export type Sheet =
   | { kind: 'pay'; cardId: string }
   | { kind: 'installment'; id: string }
   | { kind: 'installmentForm'; cardId: string; id?: string }
-  | { kind: 'subscriptionForm'; cardId: string; id?: string }
+  | { kind: 'subscriptions' }
+  /** `cardId` is the payment method picked at first; null is cash. */
+  | { kind: 'subscriptionForm'; cardId: string | null; id?: string }
   | { kind: 'confirm'; title: string; body: string; yes: string; danger?: boolean; closes?: number; onYes: () => void }
 
 interface UiState {

@@ -30,7 +30,7 @@ function groupMessages(transactions: Transaction[]): Group[] {
       items.sort((a, b) => (a.metadata.item_index ?? 0) - (b.metadata.item_index ?? 0))
       const first = items[0]
       const at = new Date(Math.min(...items.map((t) => new Date(t.tx_date).getTime())))
-      const text = first.type === 'CARD_BILL_PAYMENT' ? null : (first.metadata.message_text ?? `${first.item_title} ${first.amount}`)
+      const text = first.type === 'CARD_BILL_PAYMENT' || first.metadata.subscription_id ? null : (first.metadata.message_text ?? `${first.item_title} ${first.amount}`)
       return { id, at, text, items }
     })
     .sort((a, b) => a.at.getTime() - b.at.getTime())
@@ -158,7 +158,7 @@ function MessageGroup({ group, cards, isLast }: { group: Group; cards: CardView[
               <CircleCheck size={16} className="shrink-0 text-emerald-700" />
               <span className="shrink-0 text-xs font-semibold text-emerald-700">{allIncome ? 'บันทึกเป็นรายรับแล้ว' : 'บันทึกรายการแล้ว'}</span>
               <span className="min-w-0 flex-1 truncate text-[11px] text-muted">
-                · {edited ? 'แก้ไขแล้ว' : payment ? 'จากการชำระบิล' : items[0].metadata.message_id ? 'จัดหมวดอัตโนมัติ' : items[0].metadata.slip ? 'จากสลิป' : 'เพิ่มเอง'}
+                · {edited ? 'แก้ไขแล้ว' : payment ? 'จากการชำระบิล' : items[0].metadata.subscription_id ? 'subscription ตัดอัตโนมัติ' : items[0].metadata.message_id ? 'จัดหมวดอัตโนมัติ' : items[0].metadata.slip ? 'จากสลิป' : 'เพิ่มเอง'}
               </span>
               <span className="shrink-0 text-[11px] text-muted">{timeOf(at)}</span>
             </div>
