@@ -1,0 +1,78 @@
+import { create } from 'zustand'
+import type { Transaction } from '../types/database'
+
+export type Tab = 'chat' | 'summary' | 'cards'
+
+export type Sheet =
+  | { kind: 'account' }
+  | { kind: 'pins' }
+  | { kind: 'cardForm'; cardId?: string }
+  | { kind: 'day'; date: Date }
+  | { kind: 'tx'; tx?: Transaction; date: Date }
+  | { kind: 'pay'; cardId: string }
+  | { kind: 'installment'; id: string }
+  | { kind: 'installmentForm'; cardId: string; id?: string }
+  | { kind: 'subscriptionForm'; cardId: string; id?: string }
+  | { kind: 'confirm'; title: string; body: string; yes: string; danger?: boolean; closes?: number; onYes: () => void }
+
+interface UiState {
+  tab: Tab
+  /** Card shown in the cards tab. */
+  cardId: string | null
+  /** Payment method for the next chat message: null is cash. Never saved, so it starts as cash. */
+  payWith: string | null
+  sheets: Sheet[]
+  toast: string | null
+  today: Date
+}
+
+export const useUi = create<UiState>(() => ({
+  tab: 'chat',
+  cardId: null,
+  payWith: null,
+  sheets: [],
+  toast: null,
+  today: new Date(),
+}))
+
+// Each open sheet is one browser history entry, so the phone's back gesture closes it.
+export function openSheet(sheet: Sheet) {
+  const sheets = [...useUi.getState().sheets, sheet]
+  history.pushState({ depth: sheets.length }, '')
+  useUi.setState({ sheets })
+}
+
+export function closeSheet(count = 1) {
+  const open = useUi.getState().sheets.length
+  if (open) history.go(-Math.min(count, open))
+}
+
+export function listenToBack() {
+  const onPop = (e: PopStateEvent) => {
+    const depth = (e.state as { depth?: number } | null)?.depth ?? 0
+    useUi.setState((s) => ({ sheets: s.sheets.slice(0, depth) }))
+  }
+  window.addEventListener('popstate', onPop)
+  return () => window.removeEventListener('popstate', onPop)
+}
+
+/** Moves "today" forward when the app stays open past midnight. */
+export function watchToday() {
+  const check = () => {
+    const now = new Date()
+    if (now.toDateString() !== useUi.getState().today.toDateString()) useUi.setState({ today: now })
+  }
+  const timer = window.setInterval(check, 60_000)
+  document.addEventListener('visibilitychange', check)
+  return () => {
+    window.clearInterval(timer)
+    document.removeEventListener('visibilitychange', check)
+  }
+}
+
+let toastTimer: number | undefined
+export function showToast(toast: string) {
+  window.clearTimeout(toastTimer)
+  useUi.setState({ toast })
+  toastTimer = window.setTimeout(() => useUi.setState({ toast: null }), 4000)
+}

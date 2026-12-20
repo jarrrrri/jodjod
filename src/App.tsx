@@ -1,161 +1,156 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { CloseIcon } from './components/Icons'
-import type { Nav, Screen } from './lib/nav'
-import { useAppStore } from './lib/store'
-import type { Category, Transaction } from './lib/types'
-import { CategoriesScreen } from './screens/CategoriesScreen'
-import { ChatScreen } from './screens/ChatScreen'
-import { EditScreen } from './screens/EditScreen'
-import { SummaryScreen } from './screens/SummaryScreen'
-
-interface Toast {
-  text: string
-  undo?: () => void
-}
+import { CalendarDays, CreditCard, MessageSquare } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ConfirmDialog } from './components/ui/ConfirmDialog'
+import { AccountSheet } from './features/auth/Account'
+import { AuthScreens, Logo, NewPassword } from './features/auth/AuthScreens'
+import { CardForm } from './features/cards-and-debt/CardForm'
+import { CardsTab } from './features/cards-and-debt/CardsTab'
+import { InstallmentForm, InstallmentSheet } from './features/cards-and-debt/InstallmentSheets'
+import { PaySheet } from './features/cards-and-debt/PaySheet'
+import { SubscriptionForm } from './features/cards-and-debt/SubscriptionForm'
+import { ChatTab } from './features/chat-logger/ChatTab'
+import { PinSheet } from './features/chat-logger/PinSheet'
+import { TransactionForm } from './features/chat-logger/TransactionForm'
+import { DaySheet } from './features/monthly-summary/DaySheet'
+import { SummaryTab } from './features/monthly-summary/SummaryTab'
+import { onAuthChange, signOut, type AuthUser } from './services/authService'
+import { refresh, startSession, useCardViews, useData } from './store/data'
+import { closeSheet, listenToBack, useUi, watchToday, type Sheet, type Tab } from './store/ui'
 
 export default function App() {
-  const [state, dispatch] = useAppStore()
-  const [screen, setScreen] = useState<Screen>({ name: 'chat' })
-  const [lightbox, setLightbox] = useState<string | null>(null)
-  const [toast, setToast] = useState<Toast | null>(null)
-  const toastTimer = useRef<number>(undefined)
-
-  // Screens live in browser history so the phone's back gesture works.
-  useEffect(() => {
-    history.replaceState({ screen: { name: 'chat' } }, '')
-    const onPop = (e: PopStateEvent) => {
-      setLightbox(null)
-      setScreen((e.state as { screen?: Screen } | null)?.screen ?? { name: 'chat' })
-    }
-    window.addEventListener('popstate', onPop)
-    return () => window.removeEventListener('popstate', onPop)
-  }, [])
-
-  const nav: Nav = useMemo(
-    () => ({
-      go: (next) => {
-        history.pushState({ screen: next }, '')
-        setScreen(next)
-      },
-      back: () => history.back(),
-    }),
+  // undefined while the saved login is being restored.
+  const [user, setUser] = useState<AuthUser | null | undefined>(undefined)
+  const [recovering, setRecovering] = useState(false)
+  useEffect(
+    () =>
+      onAuthChange((next, isRecovery) => {
+        setUser(next)
+        if (isRecovery) setRecovering(true)
+      }),
     [],
   )
-
-  const showToast = useCallback((t: Toast) => {
-    window.clearTimeout(toastTimer.current)
-    setToast(t)
-    toastTimer.current = window.setTimeout(() => setToast(null), 5000)
-  }, [])
-
-  function onDeleted(tx: Transaction) {
-    showToast({
-      text: 'ลบรายการแล้ว',
-      undo: () => {
-        dispatch({ type: 'add-transactions', transactions: [tx] })
-        setToast(null)
-      },
-    })
-  }
-
-  function onCategoryCreated(category: Category) {
-    if (screen.name !== 'categories' || !screen.assignTo) return
-    const target = screen.assignTo
-    if (target.type === 'slip') {
-      dispatch({ type: 'update-message', id: target.messageId, patch: { selectedCategoryId: category.id } })
-    } else {
-      dispatch({ type: 'update-transaction', id: target.txId, patch: { categoryId: category.id } })
-    }
-    showToast({ text: `เพิ่มหมวด "${category.name}" แล้ว` })
-    nav.back()
-  }
-
-  let content
-  switch (screen.name) {
-    case 'chat':
-      content = <ChatScreen state={state} dispatch={dispatch} nav={nav} onViewImage={setLightbox} />
-      break
-    case 'summary':
-      content = <SummaryScreen state={state} nav={nav} />
-      break
-    case 'categories':
-      content = (
-        <CategoriesScreen
-          key={screen.kind ?? 'all'}
-          state={state}
-          dispatch={dispatch}
-          nav={nav}
-          initialKind={screen.kind}
-          onCreated={screen.assignTo ? onCategoryCreated : undefined}
-        />
-      )
-      break
-    case 'edit-tx': {
-      const tx = state.transactions.find((t) => t.id === screen.txId)
-      content = tx ? (
-        <EditScreen key={tx.id} target={{ type: 'tx', tx }} state={state} dispatch={dispatch} nav={nav} onViewImage={setLightbox} onDeleted={onDeleted} />
-      ) : (
-        <Missing nav={nav} />
-      )
-      break
-    }
-    case 'review-slip': {
-      const message = state.messages.find((m) => m.id === screen.messageId)
-      if (message?.role === 'bot' && message.type === 'slip' && message.status === 'saved' && message.txId) {
-        // Already saved (e.g. via back/forward) — edit the stored transaction instead.
-        const tx = state.transactions.find((t) => t.id === message.txId)
-        content = tx ? (
-          <EditScreen key={tx.id} target={{ type: 'tx', tx }} state={state} dispatch={dispatch} nav={nav} onViewImage={setLightbox} onDeleted={onDeleted} />
-        ) : (
-          <Missing nav={nav} />
-        )
-      } else if (message?.role === 'bot' && message.type === 'slip' && message.draft) {
-        content = (
-          <EditScreen
-            key={message.id}
-            target={{ type: 'slip', message }}
-            state={state}
-            dispatch={dispatch}
-            nav={nav}
-            onViewImage={setLightbox}
-            onDeleted={onDeleted}
-          />
-        )
-      } else {
-        content = <Missing nav={nav} />
-      }
-      break
-    }
-  }
+  useEffect(() => {
+    if (user !== undefined) void startSession(user)
+  }, [user])
 
   return (
-    <div className="app">
-      {content}
-      {lightbox && (
-        <div className="lightbox" role="dialog" aria-label="รูปสลิป" onClick={() => setLightbox(null)}>
-          <button className="icon-btn" aria-label="ปิด" onClick={() => setLightbox(null)}>
-            <CloseIcon />
-          </button>
-          <img src={lightbox} alt="รูปสลิป" onClick={(e) => e.stopPropagation()} />
-        </div>
-      )}
-      {toast && (
-        <div className="toast" role="status">
-          {toast.text}
-          {toast.undo && <button onClick={toast.undo}>เลิกทำ</button>}
-        </div>
-      )}
+    <div className="relative mx-auto flex h-dvh max-w-[480px] flex-col overflow-hidden bg-page pt-[env(safe-area-inset-top)]">
+      {user === undefined ? <Splash /> : !user ? <AuthScreens /> : recovering ? <NewPassword onDone={() => setRecovering(false)} /> : <Main user={user} />}
+      <Toast />
     </div>
   )
 }
 
-function Missing({ nav }: { nav: Nav }) {
+function Splash() {
   return (
-    <div className="screen" style={{ alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-      <p className="hint">ไม่พบรายการนี้แล้ว</p>
-      <button className="btn-secondary" onClick={nav.back}>
-        กลับ
-      </button>
+    <div role="status" className="m-auto flex flex-col items-center gap-3 text-sm text-muted">
+      <Logo />
+      กำลังโหลด…
     </div>
   )
+}
+
+function Toast() {
+  const toast = useUi((s) => s.toast)
+  return (
+    <div role="status" className="pointer-events-none absolute inset-x-4 top-[max(16px,env(safe-area-inset-top))] z-60 flex justify-center">
+      {toast && <span className="rounded-xl bg-slate-900 px-4 py-2.5 text-center text-[13px] font-medium text-white shadow-lg">{toast}</span>}
+    </div>
+  )
+}
+
+const TABS: { id: Tab; label: string; icon: typeof CreditCard }[] = [
+  { id: 'chat', label: 'แชทจดบันทึก', icon: MessageSquare },
+  { id: 'summary', label: 'สรุปรายเดือน', icon: CalendarDays },
+  { id: 'cards', label: 'บัตรและหนี้', icon: CreditCard },
+]
+
+function Main({ user }: { user: AuthUser }) {
+  const status = useData((s) => s.status)
+  const { tab, sheets } = useUi()
+
+  useEffect(() => {
+    const stops = [listenToBack(), watchToday()]
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void refresh()
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeSheet()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      for (const stop of stops) stop()
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [])
+
+  if (status === 'error') {
+    return (
+      <div className="m-auto flex max-w-72 flex-col items-center gap-3 text-center text-sm text-slate-600">
+        <p>โหลดข้อมูลไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่</p>
+        <button onClick={() => void startSession(user)} className="h-11 rounded-xl bg-indigo-600 px-5 font-semibold text-white">
+          ลองใหม่
+        </button>
+        <button onClick={() => void signOut().catch(() => {})} className="h-11 px-4 font-semibold text-slate-700">
+          ออกจากระบบ
+        </button>
+      </div>
+    )
+  }
+  if (status !== 'ready') return <Splash />
+
+  return (
+    <>
+      <main className="flex min-h-0 flex-1 flex-col" inert={sheets.length > 0}>
+        {tab === 'chat' && <ChatTab />}
+        {tab === 'summary' && <SummaryTab />}
+        {tab === 'cards' && <CardsTab />}
+        <nav aria-label="เมนูหลัก" className="grid shrink-0 grid-cols-3 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]">
+          {TABS.map(({ id, label, icon: Icon }) => (
+            <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => useUi.setState({ tab: id })} className={`flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${tab === id ? 'text-indigo-600' : 'text-slate-500'}`}>
+              <Icon size={22} />
+              {label}
+            </button>
+          ))}
+        </nav>
+      </main>
+      {sheets.map((sheet, i) => (
+        <div key={i} inert={i < sheets.length - 1}>
+          <SheetView sheet={sheet} />
+        </div>
+      ))}
+    </>
+  )
+}
+
+function SheetView({ sheet }: { sheet: Sheet }) {
+  const cards = useCardViews()
+  const card = 'cardId' in sheet ? cards.find((c) => c.id === sheet.cardId) : undefined
+  const installments = cards.flatMap((c) => c.installments.map((item) => ({ card: c, item })))
+  switch (sheet.kind) {
+    case 'account':
+      return <AccountSheet />
+    case 'pins':
+      return <PinSheet />
+    case 'cardForm':
+      return <CardForm card={card} />
+    case 'day':
+      return <DaySheet date={sheet.date} />
+    case 'tx':
+      return <TransactionForm tx={sheet.tx} date={sheet.date} />
+    case 'pay':
+      return card && <PaySheet card={card} />
+    case 'installment': {
+      const found = installments.find((x) => x.item.id === sheet.id)
+      return found && <InstallmentSheet {...found} />
+    }
+    case 'installmentForm':
+      return card && <InstallmentForm card={card} item={card.installments.find((i) => i.id === sheet.id)} />
+    case 'subscriptionForm':
+      return card && <SubscriptionForm card={card} item={card.subscriptions.find((s) => s.id === sheet.id)} />
+    case 'confirm':
+      return <ConfirmDialog sheet={sheet} />
+  }
 }

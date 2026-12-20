@@ -1,6 +1,6 @@
 // Keeps the app usable offline: pages are network-first, everything else
-// (hashed assets, fonts, the OCR engine and Thai language data) is cache-first.
-const CACHE = 'jodjod-v1'
+// (hashed assets and fonts) is cache-first. Supabase requests are never cached.
+const CACHE = 'jodjai-v1'
 
 self.addEventListener('install', () => self.skipWaiting())
 
@@ -19,10 +19,12 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url)
   const cacheable =
     url.origin === self.location.origin ||
-    ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net'].includes(url.hostname)
+    ['fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname)
   if (!cacheable) return
 
   if (request.mode === 'navigate') {
+    // Login redirects carry one-time codes in the URL; don't store those.
+    if (url.search) return
     event.respondWith(
       fetch(request)
         .then((res) => {

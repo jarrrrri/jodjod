@@ -1,0 +1,255 @@
+import type {
+  Category,
+  CreditCard,
+  Installment,
+  PaymentDetails,
+  PayoffStrategy,
+  PayType,
+  Subscription,
+  Transaction,
+} from '../types/database'
+
+/** Money is summed in baht with satang; rounding each result keeps floats from drifting. */
+export const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
+const sumBy = <T>(items: T[], pick: (item: T) => number) => round2(items.reduce((total, item) => total + pick(item), 0))
+
+// Dates -------------------------------------------------------------------
+
+export const isSameMonth = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth()
+export const daysInMonth = (year: number, month: number) => new Date(year, month + 1, 0).getDate()
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
+
+/** Day 31 falls on the last day of shorter months. */
+function dayInMonth(year: number, month: number, day: number) {
+  const first = new Date(year, month, 1)
+  return new Date(year, month, Math.min(day, daysInMonth(first.getFullYear(), first.getMonth())))
+}
+
+/** The next date (today included) that falls on `day` of a month. */
+export function nextDate(day: number, today: Date) {
+  const thisMonth = dayInMonth(today.getFullYear(), today.getMonth(), day)
+  return thisMonth >= startOfDay(today) ? thisMonth : dayInMonth(today.getFullYear(), today.getMonth() + 1, day)
+}
+
+/** The latest date (today included) that fell on `day` of a month. */
+export function lastDate(day: number, today: Date) {
+  const thisMonth = dayInMonth(today.getFullYear(), today.getMonth(), day)
+  return thisMonth <= startOfDay(today) ? thisMonth : dayInMonth(today.getFullYear(), today.getMonth() - 1, day)
+}
+
+export const daysUntil = (date: Date, today: Date) =>
+  Math.round((startOfDay(date).getTime() - startOfDay(today).getTime()) / 86_400_000)
+
+// Installments ------------------------------------------------------------
+
+const paymentOf = (t: Transaction) => (t.type === 'CARD_BILL_PAYMENT' ? t.metadata.payment : undefined)
+
+/** Part of a bill payment that went to installments rather than normal spending. */
+function installmentPart(t: Transaction) {
+  const p = paymentOf(t)
+  if (!p) return 0
+  // These pay an installment only, whatever the final amount was.
+  if (p.pay_type === 'installment' || p.pay_type === 'installment_close') return t.amount
+  return p.installment_amount
+}
+
+export interface InstallmentView extends Installment {
+  paid: number
+  left: number
+  remaining: number
+  closed: boolean
+  paidThisMonth: boolean
+  /** This month's "ผ่อนเดือนนี้แล้ว" payment, if it can be undone on its own. */
+  undoTxId: string | null
+}
+
+export function installmentView(inst: Installment, transactions: Transaction[], today: Date): InstallmentView {
+  let periods = 0
+  let paidThisMonth = false
+  let undoTxId: string | null = null
+  for (const t of transactions) {
+    const entry = paymentOf(t)?.installments.find((i) => i.id === inst.id)
+    if (!entry) continue
+    periods += entry.periods
+    if (isSameMonth(new Date(t.tx_date), today)) {
+      paidThisMonth = true
+      if (paymentOf(t)?.pay_type === 'installment') undoTxId = t.id
+    }
+  }
+  const paid = Math.min(inst.total_months, Math.max(0, inst.paid_months + periods))
+  const left = inst.total_months - paid
+  return { ...inst, paid, left, remaining: round2(left * inst.monthly_amount), closed: left === 0, paidThisMonth, undoTxId }
+}
+
+// Cards -------------------------------------------------------------------
+
+export interface CardView extends CreditCard {
+  /** Normal spending still owed; negative while a part-payment waits for an installment. */
+  normalSigned: number
+  normal: number
+  /** Charged from the app this month. */
+  chatAdded: number
+  installments: InstallmentView[]
+  subscriptions: Subscription[]
+  payments: Transaction[]
+  installmentMonthly: number
+  /** This month's bill before payments, what was paid, and what is left. */
+  statement: number
+  paidThisMonth: number
+  remaining: number
+  minimumDue: number
+  fullyPaid: boolean
+  /** Everything owed on the card, future installment periods included. */
+  owed: number
+  dueDate: Date
+  statementDate: Date
+  dueIn: number
+}
+
+export function cardView(
+  card: CreditCard,
+  installments: Installment[],
+  subscriptions: Subscription[],
+  transactions: Transaction[],
+  today: Date,
+): CardView {
+  const own = transactions.filter((t) => t.card_id === card.id)
+  const charges = own.filter((t) => t.type === 'EXPENSE')
+  const allPayments = own.filter((t) => t.type === 'CARD_BILL_PAYMENT')
+  const payments = allPayments.filter((t) => isSameMonth(new Date(t.tx_date), today))
+  const insts = installments.filter((i) => i.card_id === card.id).map((i) => installmentView(i, own, today))
+
+  const active = insts.filter((i) => !i.closed)
+  const installmentDue = sumBy(active.filter((i) => !i.paidThisMonth), (i) => i.monthly_amount)
+  const normalSigned = round2(
+    card.initial_balance + sumBy(charges, (t) => t.amount) - sumBy(allPayments, (t) => t.amount - installmentPart(t)),
+  )
+  const normal = Math.max(0, normalSigned)
+  const remaining = Math.max(0, round2(normalSigned + installmentDue))
+
+  const paidThisMonth = sumBy(payments, (t) => t.amount)
+  const paidToInstallments = sumBy(payments, installmentPart)
+  const statement = round2(remaining + paidThisMonth)
+  const normalBeforePayment = Math.max(0, round2(normalSigned + paidThisMonth - paidToInstallments))
+  // Estimate: 8% of normal spending, at least ฿500, plus installments in full.
+  const minimumNormal = normalBeforePayment > 0 ? Math.max(Math.min(normalBeforePayment, 500), Math.round(normalBeforePayment * 0.08)) : 0
+  const minimum = Math.min(statement, minimumNormal + installmentDue + paidToInstallments)
+
+  const dueDate = nextDate(card.due_day, today)
+  return {
+    ...card,
+    normalSigned,
+    normal,
+    chatAdded: sumBy(charges.filter((t) => isSameMonth(new Date(t.tx_date), today)), (t) => t.amount),
+    installments: insts,
+    subscriptions: subscriptions.filter((s) => s.card_id === card.id && s.is_active),
+    payments,
+    installmentMonthly: sumBy(active, (i) => i.monthly_amount),
+    statement,
+    paidThisMonth,
+    remaining,
+    minimumDue: Math.min(remaining, Math.max(0, round2(minimum - paidThisMonth))),
+    fullyPaid: remaining === 0 && paidThisMonth > 0,
+    owed: Math.max(0, round2(normalSigned + sumBy(insts, (i) => i.remaining))),
+    dueDate,
+    statementDate: lastDate(card.statement_day, today),
+    dueIn: daysUntil(dueDate, today),
+  }
+}
+
+/**
+ * Splits a bill payment: installment periods due this month are ticked off first,
+ * as far as the money (plus any earlier part-payment) goes; the rest pays normal spending.
+ */
+export function allocatePayment(card: CardView, amount: number, payType: PayType): PaymentDetails {
+  let pool = round2(amount + Math.max(0, -card.normalSigned))
+  const paid: InstallmentView[] = []
+  for (const inst of card.installments) {
+    if (inst.closed || inst.paidThisMonth || inst.monthly_amount > pool) continue
+    pool = round2(pool - inst.monthly_amount)
+    paid.push(inst)
+  }
+  return {
+    pay_type: payType,
+    installment_amount: sumBy(paid, (i) => i.monthly_amount),
+    installments: paid.map((i) => ({ id: i.id, periods: 1 })),
+  }
+}
+
+/** Avalanche: highest interest first. Snowball: smallest debt first. */
+export function payoffOrder(cards: CardView[], strategy: PayoffStrategy) {
+  return cards
+    .filter((c) => c.owed > 0)
+    .sort((a, b) =>
+      strategy === 'AVALANCHE' ? b.interest_rate - a.interest_rate || b.owed - a.owed : a.owed - b.owed,
+    )
+}
+
+// Cash and monthly summary ------------------------------------------------
+
+const isCashOut = (t: Transaction) => t.type === 'CARD_BILL_PAYMENT' || (t.type === 'EXPENSE' && t.payment_method === 'CASH_TRANSFER')
+
+export function cashSummary(transactions: Transaction[], cards: CardView[], today: Date) {
+  const month = transactions.filter((t) => isSameMonth(new Date(t.tx_date), today))
+  const income = sumBy(month.filter((t) => t.type === 'INCOME'), (t) => t.amount)
+  const cashLeft = round2(income - sumBy(month.filter(isCashOut), (t) => t.amount))
+  return { income, cashLeft, afterCards: round2(cashLeft - sumBy(cards, (c) => c.remaining)) }
+}
+
+export interface DayTotal {
+  day: number
+  income: number
+  expense: number
+  transactions: Transaction[]
+  /** 0 = nothing spent, 4 = close to the highest day of the month. */
+  heat: number
+  isToday: boolean
+  isFuture: boolean
+}
+
+export function monthSummary(transactions: Transaction[], year: number, month: number, today: Date) {
+  const list = transactions.filter((t) => isSameMonth(new Date(t.tx_date), new Date(year, month, 1)))
+  const expenses = list.filter((t) => t.type === 'EXPENSE')
+  const payments = list.filter((t) => t.type === 'CARD_BILL_PAYMENT')
+  const income = sumBy(list.filter((t) => t.type === 'INCOME'), (t) => t.amount)
+  const expense = sumBy(expenses, (t) => t.amount)
+  const total = daysInMonth(year, month)
+  const todayStart = startOfDay(today)
+
+  const days: DayTotal[] = Array.from({ length: total }, (_, i) => {
+    const date = new Date(year, month, i + 1)
+    const own = list.filter((t) => new Date(t.tx_date).getDate() === i + 1)
+    return {
+      day: i + 1,
+      income: sumBy(own.filter((t) => t.type === 'INCOME'), (t) => t.amount),
+      expense: sumBy(own.filter((t) => t.type === 'EXPENSE'), (t) => t.amount),
+      transactions: own.sort((a, b) => a.tx_date.localeCompare(b.tx_date)),
+      heat: 0,
+      isToday: date.getTime() === todayStart.getTime(),
+      isFuture: date > todayStart,
+    }
+  })
+  const highest = Math.max(...days.map((d) => d.expense), 1)
+  for (const d of days) d.heat = d.expense > 0 ? Math.max(1, Math.ceil((d.expense / highest) * 4)) : 0
+
+  const byCategory = new Map<Category, { amount: number; count: number }>()
+  for (const t of expenses) {
+    const entry = byCategory.get(t.category) ?? { amount: 0, count: 0 }
+    byCategory.set(t.category, { amount: round2(entry.amount + t.amount), count: entry.count + 1 })
+  }
+
+  const elapsed = isSameMonth(today, new Date(year, month, 1)) ? today.getDate() : total
+  return {
+    income,
+    expense,
+    net: round2(income - expense),
+    dailyAverage: expense / elapsed,
+    count: list.length,
+    cardPaid: sumBy(payments, (t) => t.amount),
+    cardPaidCount: payments.length,
+    days,
+    categories: [...byCategory]
+      .map(([category, entry]) => ({ category, ...entry, percent: (entry.amount / expense) * 100 }))
+      .sort((a, b) => b.amount - a.amount),
+  }
+}

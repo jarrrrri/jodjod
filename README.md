@@ -1,38 +1,35 @@
-# จดจด — จดรายรับรายจ่ายแบบแชท
+# จดจ่าย — จดรายรับรายจ่ายแบบแชท พร้อมจัดการหนี้บัตรเครดิต
 
-พิมพ์รายการเหมือนแชท หรือส่งรูปสลิปมาให้อ่าน แอปจะแยกหมวดและสรุปยอดให้
+React (Vite) + TypeScript + Tailwind + Supabase
 
 ```bash
 npm install
 npm run dev      # http://localhost:5173
+npm test
 npm run build
 ```
 
-## ใช้บนมือถือ
+ถ้ายังไม่ได้ใส่ key ของ Supabase แอปจะเปิดเป็นโหมดทดลอง เก็บข้อมูลในเบราว์เซอร์เครื่องนั้น
 
-เปิด https://jarrrrri.github.io/jodjod/ แล้วติดตั้งเป็นแอป:
+## ต่อ Supabase
 
-- **iPhone (Safari):** ปุ่มแชร์ → "เพิ่มไปยังหน้าจอโฮม"
-- **Android (Chrome):** เมนู ⋮ → "ติดตั้งแอป" หรือ "เพิ่มลงในหน้าจอหลัก"
-
-push ขึ้น `main` แล้ว GitHub Actions จะ build และ deploy ให้เอง
-
-## ใช้ยังไง
-
-- `ข้าวมันไก่ 50` → รายจ่ายหมวดอาหาร
-- `แท็กซี่ 120 กับลาเต้ 75` → แยกเป็น 2 รายการ
-- `ได้เงินคืน 200`, `เงินเดือน 35000` → รายรับ
-- `เพิ่มหมวด สัตว์เลี้ยง` → สร้างหมวดใหม่
-- `สรุป` → ยอดเดือนนี้
-- ปุ่มรูป/กล้อง → อ่านสลิปโอนเงิน (จำนวนเงิน, วันเวลา, ผู้รับ, ธนาคาร, บันทึกช่วยจำ) แล้วให้ยืนยันหมวด
-
-เปลี่ยนหมวดของรายการที่พิมพ์ในแชทแล้ว แอปจะจำคำนั้นไว้ใช้กับครั้งต่อไป สลิปที่โอนให้คนเดิมจะแนะนำหมวดเดิม
+1. สร้างโปรเจกต์ที่ [supabase.com](https://supabase.com) แล้ววาง `supabase/migrations/0001_init.sql` ทั้งไฟล์ใน SQL Editor กด Run ครั้งเดียว
+2. Project Settings → API Keys: คัดลอก Project URL กับ anon / publishable key (อย่าใช้ `service_role` / secret key)
+   - ในเครื่อง: คัดลอก `.env.example` เป็น `.env.local` แล้วใส่ค่า
+   - GitHub Pages: repo → Settings → Secrets and variables → Actions → **Variables** เพิ่ม `VITE_SUPABASE_URL` และ `VITE_SUPABASE_ANON_KEY`
+3. Authentication → URL Configuration
+   - Site URL: `https://jarrrrri.github.io/jodjod/`
+   - Redirect URLs: เพิ่ม URL ด้านบน และ `http://localhost:5173/`
+4. Google login: สร้าง OAuth client แบบ Web application ใน Google Cloud Console ใส่ Authorized redirect URI เป็น `https://<project-ref>.supabase.co/auth/v1/callback` แล้วนำ Client ID กับ Secret ไปใส่ที่ Supabase → Authentication → Providers → Google
+5. ถ้าจะให้คนอื่นสมัครด้วยอีเมลหรือใช้ลืมรหัสผ่าน ต้องตั้ง SMTP ของตัวเองใน Supabase ตัวส่งอีเมลที่แถมมามีไว้ทดสอบเท่านั้น
 
 ## โครงสร้าง
 
-- `src/lib/parse.ts` — แยกข้อความแชทเป็นรายการ + เดาหมวด
-- `src/lib/slip.ts` — OCR สลิปด้วย tesseract.js (ไทย+อังกฤษ) และดึงข้อมูลจากข้อความ
-- `src/lib/store.ts` — state ทั้งหมด เก็บใน localStorage
-- `src/screens/` — แชท, ตรวจสลิป/แก้ไขรายการ, หมวดหมู่, สรุปเดือน
+- `src/lib/multiParser.ts` แยกข้อความแชทเป็นรายการและเดาหมวด
+- `src/lib/calculators.ts` สูตรทั้งหมด: เงินสด ยอดบัตร งวดผ่อน สรุปเดือน ลำดับปิดหนี้
+- `src/lib/db.ts` อ่านเขียน Supabase (หรือ localStorage ในโหมดทดลอง)
+- `src/services/` คำสั่งข้อมูลแยกตามตาราง
+- `src/store/` state กลาง แก้แล้วทุกแท็บคำนวณใหม่ทันที
+- `src/features/` หน้าจอแยกตามฟีเจอร์
 
-ข้อมูลอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น OCR ทำงานในเครื่อง แต่ครั้งแรกจะโหลดไฟล์ภาษาจาก CDN ของ tesseract
+ยอดบัตร สถานะจ่ายแล้ว และงวดผ่อน คำนวณจากตาราง `transactions` เสมอ การยกเลิกการชำระจึงเป็นแค่การลบรายการนั้น

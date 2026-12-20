@@ -1,69 +1,29 @@
-import type { Kind } from './types'
+export const MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม']
+const MONTHS_SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
+const WEEKDAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์']
 
-const money = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const moneyShort = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
-
-export function formatBaht(amount: number) {
-  return `฿${money.format(amount)}`
+/** ฿1,200 or ฿1,200.50: satang only when there are any. */
+export function baht(n: number) {
+  const digits = Math.round(Math.abs(n) * 100) % 100 === 0 ? 0 : 2
+  return `${n < 0 ? '-' : ''}฿${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`
 }
 
-export function formatBahtShort(amount: number) {
-  return `฿${moneyShort.format(amount)}`
-}
+/** 1.2k, for the calendar cells. */
+export const compact = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : String(Math.round(n)))
 
-export function formatAmount(amount: number) {
-  return money.format(amount)
-}
+const pad = (n: number) => String(n).padStart(2, '0')
+export const timeOf = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`
+/** 20 ธ.ค. */
+export const dayMonth = (d: Date) => `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`
+/** 20 ธ.ค. 69 */
+export const shortDate = (d: Date) => `${dayMonth(d)} ${(d.getFullYear() + 543) % 100}`
+/** อาทิตย์ที่ 20 ธันวาคม 2569 */
+export const longDate = (d: Date) => `${WEEKDAYS[d.getDay()]}ที่ ${d.getDate()} ${monthYear(d)}`
+export const monthYear = (d: Date) => `${MONTHS[d.getMonth()]} ${d.getFullYear() + 543}`
+export const shortMonthYear = (d: Date) => `${MONTHS_SHORT[d.getMonth()]} ${d.getFullYear() + 543}`
 
-export function formatSigned(amount: number, kind: Kind) {
-  return `${kind === 'income' ? '+' : '−'}${formatBaht(amount)}`
-}
-
-const dayLabel = new Intl.DateTimeFormat('th-TH', { weekday: 'short', day: 'numeric', month: 'short' })
-const slipDate = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })
-const time = new Intl.DateTimeFormat('th-TH', { hour: '2-digit', minute: '2-digit', hour12: false })
-const monthYear = new Intl.DateTimeFormat('th-TH', { month: 'long', year: 'numeric' })
-
-export function dayKey(d: Date) {
-  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
-}
-
-export function monthKey(d: Date) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-}
-
-export function formatMonthKey(key: string) {
-  const [y, m] = key.split('-').map(Number)
-  return monthYear.format(new Date(y, m - 1, 1)).replace('พ.ศ. ', '')
-}
-
-export function formatDayDivider(d: Date, now = new Date()) {
-  const label = dayLabel.format(d)
-  const yesterday = new Date(now)
-  yesterday.setDate(now.getDate() - 1)
-  if (dayKey(d) === dayKey(now)) return `วันนี้ · ${label}`
-  if (dayKey(d) === dayKey(yesterday)) return `เมื่อวาน · ${label}`
-  return label
-}
-
-/** "25 ก.ย. 69 · 14:02" */
-export function formatSlipDate(iso: string) {
-  const d = new Date(iso)
-  return `${slipDate.format(d)} · ${time.format(d)}`
-}
-
-export function formatShortDate(iso: string) {
-  const d = new Date(iso)
-  return `${d.getDate()} ${dayLabel.formatToParts(d).find((p) => p.type === 'month')?.value ?? ''}`
-}
-
-/** Value for <input type="datetime-local"> in local time. */
-export function toLocalInput(iso: string) {
-  const d = new Date(iso)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
-
-export function uid() {
-  return crypto.randomUUID()
+/** Text typed in a money field → number, or NaN. */
+export const toNumber = (text: string) => {
+  const t = text.replace(/,/g, '').trim()
+  return /^\d*\.?\d*$/.test(t) && /\d/.test(t) ? Math.round(parseFloat(t) * 100) / 100 : NaN
 }

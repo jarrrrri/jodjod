@@ -1,0 +1,373 @@
+import { useMemo } from 'react'
+import { create } from 'zustand'
+import { allocatePayment, cardView, type CardView, type InstallmentView } from '../lib/calculators'
+import type { ParsedItem } from '../lib/multiParser'
+import type { AuthUser } from '../services/authService'
+import * as cardService from '../services/cardService'
+import * as installmentService from '../services/installmentService'
+import { loadProfile, setPayoffStrategy } from '../services/profileService'
+import * as subscriptionService from '../services/subscriptionService'
+import * as transactionService from '../services/transactionService'
+import {
+  INCOME_CATEGORY,
+  PAYMENT_CATEGORY,
+  type CreditCard,
+  type Installment,
+  type NewCard,
+  type NewInstallment,
+  type NewSubscription,
+  type NewTransaction,
+  type PaymentDetails,
+  type PayoffStrategy,
+  type PayType,
+  type Profile,
+  type Subscription,
+  type Transaction,
+} from '../types/database'
+import { showToast, useUi } from './ui'
+
+interface Data {
+  cards: CreditCard[]
+  installments: Installment[]
+  subscriptions: Subscription[]
+  transactions: Transaction[]
+  profile: Profile | null
+}
+interface DataState extends Data {
+  user: AuthUser | null
+  status: 'idle' | 'loading' | 'ready' | 'error'
+}
+
+const EMPTY: Data = { cards: [], installments: [], subscriptions: [], transactions: [], profile: null }
+
+export const useData = create<DataState>(() => ({ ...EMPTY, user: null, status: 'idle' }))
+
+async function fetchAll(user: AuthUser): Promise<Data> {
+  const [profile, cards, installments, subscriptions, transactions] = await Promise.all([
+    loadProfile(user.id, user.name),
+    cardService.listCards(),
+    installmentService.listInstallments(),
+    subscriptionService.listSubscriptions(),
+    transactionService.listTransactions(),
+  ])
+  return { profile, cards, installments, subscriptions, transactions }
+}
+
+/** Loads everything for an account, or clears it all on logout. */
+export async function startSession(user: AuthUser | null) {
+  if (user && user.id === useData.getState().user?.id && useData.getState().status !== 'error') return
+  useData.setState({ ...EMPTY, user, status: user ? 'loading' : 'idle' })
+  if (!user) {
+    useUi.setState({ tab: 'chat', cardId: null, payWith: null, sheets: [] })
+    return
+  }
+  try {
+    const data = await fetchAll(user)
+    if (useData.getState().user?.id === user.id) useData.setState({ ...data, status: 'ready' })
+  } catch (err) {
+    console.error('load failed', err)
+    if (useData.getState().user?.id === user.id) useData.setState({ status: 'error' })
+  }
+}
+
+/** Picks up changes made on another device. */
+export async function refresh() {
+  const { user, status } = useData.getState()
+  if (!user || status !== 'ready' || pending) return
+  const before = version
+  try {
+    const data = await fetchAll(user)
+    // Skip if something was changed here in the meantime.
+    if (before === version && useData.getState().user?.id === user.id) useData.setState(data)
+  } catch {
+    // Offline: keep what is on screen.
+  }
+}
+
+let pending = 0
+let version = 0
+
+/**
+ * Shows a change at once, then saves it. If saving fails the change is taken back
+ * by `undo`, so other edits made meanwhile are kept.
+ */
+async function commit(apply: (d: Data) => Partial<Data>, undo: (d: Data) => Partial<Data>, save: () => Promise<void>) {
+  const userId = useData.getState().user?.id
+  pending++
+  version++
+  useData.setState(apply)
+  try {
+    await save()
+    return true
+  } catch (err) {
+    console.error('save failed', err)
+    if (useData.getState().user?.id === userId) useData.setState(undo)
+    showToast('บันทึกไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่')
+    return false
+  } finally {
+    pending--
+  }
+}
+
+const without = <T extends { id: string }>(list: T[], id: string) => list.filter((x) => x.id !== id)
+const patched = <T extends { id: string }>(list: T[], id: string, patch: Partial<T>) =>
+  list.map((x) => (x.id === id ? { ...x, ...patch } : x))
+const find = <T extends { id: string }>(list: T[], id: string) => list.find((x) => x.id === id)
+const serverFields = () => ({ user_id: useData.getState().user?.id ?? '', created_at: new Date().toISOString() })
+const newId = () => crypto.randomUUID()
+
+// Transactions --------------------------------------------------------------
+
+function addTransactions(items: NewTransaction[]) {
+  const rows = items.map((i) => ({ ...i, ...serverFields() }))
+  const ids = new Set(items.map((i) => i.id))
+  return commit(
+    (d) => ({ transactions: [...d.transactions, ...rows] }),
+    (d) => ({ transactions: d.transactions.filter((t) => !ids.has(t.id)) }),
+    () => transactionService.addTransactions(items),
+  )
+}
+
+function methodFields(cardId: string | null) {
+  const card = cardId ? find(useData.getState().cards, cardId) : undefined
+  return {
+    payment_method: card ? ('CREDIT_CARD' as const) : ('CASH_TRANSFER' as const),
+    card_id: card?.id ?? null,
+    card_name_snapshot: card?.card_name ?? null,
+  }
+}
+
+export interface TxInput extends ParsedItem {
+  date: Date
+  /** null is cash. undefined keeps the current method (e.g. a deleted card). */
+  cardId: string | null | undefined
+}
+
+const txFields = ({ title, amount, category, date, cardId }: TxInput) => ({
+  item_title: title,
+  amount,
+  category,
+  type: category === INCOME_CATEGORY ? ('INCOME' as const) : ('EXPENSE' as const),
+  tx_date: date.toISOString(),
+  ...(category === INCOME_CATEGORY ? methodFields(null) : cardId === undefined ? {} : methodFields(cardId)),
+})
+
+export function logMessage(text: string, items: ParsedItem[], cardId: string | null) {
+  const message_id = newId()
+  const date = new Date()
+  return addTransactions(
+    items.map((item, item_index) => ({
+      id: newId(),
+      ...methodFields(null),
+      ...txFields({ ...item, date, cardId }),
+      is_edited: false,
+      metadata: { message_id, message_text: text, item_index },
+    })),
+  )
+}
+
+export const addTransaction = (input: TxInput) =>
+  addTransactions([{ id: newId(), ...methodFields(null), ...txFields(input), is_edited: false, metadata: {} }])
+
+function updateTx(id: string, patch: Partial<Transaction>) {
+  const before = find(useData.getState().transactions, id)
+  if (!before) return Promise.resolve(false)
+  return commit(
+    (d) => ({ transactions: patched(d.transactions, id, patch) }),
+    (d) => ({ transactions: patched(d.transactions, id, before) }),
+    () => transactionService.updateTransaction(id, patch),
+  )
+}
+
+export const editTransaction = (id: string, input: TxInput) => updateTx(id, { ...txFields(input), is_edited: true })
+
+/** A bill payment stays a bill payment of the same card. */
+export const editPayment = (id: string, input: { title: string; amount: number; date: Date }) =>
+  updateTx(id, { item_title: input.title, amount: input.amount, tx_date: input.date.toISOString(), is_edited: true })
+
+export function deleteTransaction(id: string) {
+  const before = find(useData.getState().transactions, id)
+  if (!before) return Promise.resolve(false)
+  return commit(
+    (d) => ({ transactions: without(d.transactions, id) }),
+    (d) => ({ transactions: [...d.transactions, before] }),
+    () => transactionService.deleteTransaction(id),
+  )
+}
+
+// Payments ------------------------------------------------------------------
+
+const addPayment = (card: { id: string; card_name: string }, title: string, amount: number, payment: PaymentDetails) =>
+  addTransactions([
+    {
+      id: newId(),
+      tx_date: new Date().toISOString(),
+      type: 'CARD_BILL_PAYMENT',
+      category: PAYMENT_CATEGORY,
+      item_title: title,
+      amount,
+      payment_method: 'CASH_TRANSFER',
+      card_id: card.id,
+      card_name_snapshot: card.card_name,
+      is_edited: false,
+      metadata: { payment },
+    },
+  ])
+
+export const PAY_LABEL: Record<PayType, string> = {
+  min: 'ขั้นต่ำ',
+  custom: 'ระบุเอง',
+  full: 'ตามยอด',
+  installment: 'ผ่อนรายเดือน',
+  installment_close: 'ปิดยอดผ่อน',
+}
+
+export const payBill = (card: CardView, amount: number, type: 'min' | 'custom' | 'full') =>
+  addPayment(card, `ชำระบัตร ${card.card_name} (${PAY_LABEL[type]})`, amount, allocatePayment(card, amount, type))
+
+export const payInstallmentMonth = (card: CardView, inst: InstallmentView) =>
+  addPayment(card, `ผ่อน ${inst.item_name} (งวด ${inst.paid + 1}/${inst.total_months})`, inst.monthly_amount, {
+    pay_type: 'installment',
+    installment_amount: inst.monthly_amount,
+    installments: [{ id: inst.id, periods: 1 }],
+  })
+
+export const closeInstallment = (card: CardView, inst: InstallmentView) =>
+  addPayment(card, `ปิดยอดผ่อน ${inst.item_name}`, inst.remaining, {
+    pay_type: 'installment_close',
+    installment_amount: inst.remaining,
+    installments: [{ id: inst.id, periods: inst.left }],
+  })
+
+// Cards ---------------------------------------------------------------------
+
+export function addCard(card: Omit<NewCard, 'id'>) {
+  const row = { id: newId(), ...card }
+  useUi.setState({ cardId: row.id })
+  return commit(
+    (d) => ({ cards: [...d.cards, { ...row, ...serverFields() }] }),
+    (d) => ({ cards: without(d.cards, row.id) }),
+    () => cardService.addCard(row),
+  )
+}
+
+export function updateCard(id: string, patch: Partial<CreditCard>) {
+  const before = find(useData.getState().cards, id)
+  if (!before) return Promise.resolve(false)
+  return commit(
+    (d) => ({ cards: patched(d.cards, id, patch) }),
+    (d) => ({ cards: patched(d.cards, id, before) }),
+    () => cardService.updateCard(id, patch),
+  )
+}
+
+export function deleteCard(id: string) {
+  const before = useData.getState()
+  const card = find(before.cards, id)
+  if (!card || before.cards.length <= 1) return Promise.resolve(false)
+  const installments = before.installments.filter((i) => i.card_id === id)
+  const subscriptions = before.subscriptions.filter((s) => s.card_id === id)
+  const txIds = new Set(before.transactions.filter((t) => t.card_id === id).map((t) => t.id))
+  useUi.setState((s) => ({ cardId: null, payWith: s.payWith === id ? null : s.payWith }))
+  return commit(
+    (d) => ({
+      cards: without(d.cards, id),
+      installments: d.installments.filter((i) => i.card_id !== id),
+      subscriptions: d.subscriptions.filter((s) => s.card_id !== id),
+      transactions: d.transactions.map((t) => (t.card_id === id ? { ...t, card_id: null } : t)),
+    }),
+    (d) => ({
+      cards: [...d.cards, card],
+      installments: [...d.installments, ...installments],
+      subscriptions: [...d.subscriptions, ...subscriptions],
+      transactions: d.transactions.map((t) => (txIds.has(t.id) ? { ...t, card_id: id } : t)),
+    }),
+    () => cardService.deleteCard(id),
+  )
+}
+
+// Installments --------------------------------------------------------------
+
+export function addInstallment(item: Omit<NewInstallment, 'id'>) {
+  const row = { id: newId(), ...item }
+  return commit(
+    (d) => ({ installments: [...d.installments, { ...row, ...serverFields() }] }),
+    (d) => ({ installments: without(d.installments, row.id) }),
+    () => installmentService.addInstallment(row),
+  )
+}
+
+export function updateInstallment(id: string, patch: Partial<Installment>) {
+  const before = find(useData.getState().installments, id)
+  if (!before) return Promise.resolve(false)
+  return commit(
+    (d) => ({ installments: patched(d.installments, id, patch) }),
+    (d) => ({ installments: patched(d.installments, id, before) }),
+    () => installmentService.updateInstallment(id, patch),
+  )
+}
+
+export function deleteInstallment(id: string) {
+  const before = find(useData.getState().installments, id)
+  if (!before) return Promise.resolve(false)
+  return commit(
+    (d) => ({ installments: without(d.installments, id) }),
+    (d) => ({ installments: [...d.installments, before] }),
+    () => installmentService.deleteInstallment(id),
+  )
+}
+
+// Subscriptions -------------------------------------------------------------
+
+export function addSubscription(item: Omit<NewSubscription, 'id'>) {
+  const row = { id: newId(), ...item }
+  return commit(
+    (d) => ({ subscriptions: [...d.subscriptions, { ...row, ...serverFields() }] }),
+    (d) => ({ subscriptions: without(d.subscriptions, row.id) }),
+    () => subscriptionService.addSubscription(row),
+  )
+}
+
+export function updateSubscription(id: string, patch: Partial<Subscription>) {
+  const before = find(useData.getState().subscriptions, id)
+  if (!before) return Promise.resolve(false)
+  return commit(
+    (d) => ({ subscriptions: patched(d.subscriptions, id, patch) }),
+    (d) => ({ subscriptions: patched(d.subscriptions, id, before) }),
+    () => subscriptionService.updateSubscription(id, patch),
+  )
+}
+
+export function deleteSubscription(id: string) {
+  const before = find(useData.getState().subscriptions, id)
+  if (!before) return Promise.resolve(false)
+  return commit(
+    (d) => ({ subscriptions: without(d.subscriptions, id) }),
+    (d) => ({ subscriptions: [...d.subscriptions, before] }),
+    () => subscriptionService.deleteSubscription(id),
+  )
+}
+
+// Profile -------------------------------------------------------------------
+
+export function changeStrategy(payoff_strategy: PayoffStrategy) {
+  const profile = useData.getState().profile
+  if (!profile || profile.payoff_strategy === payoff_strategy) return
+  void commit(
+    (d) => ({ profile: d.profile && { ...d.profile, payoff_strategy } }),
+    () => ({ profile }),
+    () => setPayoffStrategy(profile.id, payoff_strategy),
+  )
+}
+
+// Derived -------------------------------------------------------------------
+
+/** Every card with its balance, bill and installments worked out from the latest data. */
+export function useCardViews(): CardView[] {
+  const { cards, installments, subscriptions, transactions } = useData()
+  const today = useUi((s) => s.today)
+  return useMemo(
+    () => cards.map((c) => cardView(c, installments, subscriptions, transactions, today)),
+    [cards, installments, subscriptions, transactions, today],
+  )
+}

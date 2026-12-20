@@ -1,0 +1,158 @@
+import { ChevronLeft, Lock } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { Chip, digitsOnly, ErrorNote, Field, moneyOnly, Switch } from '../../components/ui/controls'
+import { round2, type CardView } from '../../lib/calculators'
+import { baht, toNumber } from '../../lib/format'
+import { addCard, updateCard } from '../../store/data'
+import { closeSheet } from '../../store/ui'
+import { PinBadge } from './CardsTab'
+
+const BANKS = [
+  ['KTC', '#3730A3'], ['KBank', '#6D28D9'], ['SCB', '#1E293B'], ['Krungsri', '#92400E'],
+  ['UOB', '#0F766E'], ['TTB', '#475569'], ['BBL', '#0369A1'], ['อื่นๆ', '#BE185D'],
+]
+const COLORS = [
+  ['คราม', '#3730A3'], ['ม่วง', '#6D28D9'], ['กรมท่า', '#1E293B'], ['เขียวหัวเป็ด', '#0F766E'],
+  ['น้ำตาล', '#92400E'], ['เทา', '#475569'], ['ฟ้า', '#0369A1'], ['ชมพู', '#BE185D'],
+]
+const isDay = (n: number) => n >= 1 && n <= 31
+
+export function CardForm({ card }: { card?: CardView }) {
+  const [f, setF] = useState({
+    bank: card?.bank_name ?? '',
+    name: card?.card_name ?? '',
+    last4: card?.last_four_digits ?? '',
+    limit: card ? String(card.credit_limit) : '',
+    balance: card ? String(card.normal) : '',
+    apr: card ? String(card.interest_rate) : '16',
+    statement: card ? String(card.statement_day) : '',
+    due: card ? String(card.due_day) : '',
+    color: card?.card_color ?? '#475569',
+    pinned: card?.is_pinned ?? false,
+  })
+  const [tried, setTried] = useState(false)
+  const set = (patch: Partial<typeof f>) => setF((old) => ({ ...old, ...patch }))
+
+  const limit = toNumber(f.limit)
+  const balance = f.balance.trim() ? toNumber(f.balance) : 0
+  const apr = toNumber(f.apr)
+  const due = Number(f.due)
+  // Most banks close the bill about 20 days before it is due.
+  const statement = f.statement ? Number(f.statement) : ((due - 20 + 30) % 31) + 1
+  const missing = [
+    !f.bank && 'ธนาคาร',
+    !f.name.trim() && 'ชื่อบัตร',
+    f.last4.length !== 4 && 'เลข 4 หลักท้าย',
+    !(limit > 0) && 'วงเงิน',
+    !(balance >= 0) && 'ยอดค้าง',
+    !(apr >= 0 && apr < 100) && 'ดอกเบี้ย',
+    !isDay(due) && 'วันครบกำหนด (1–31)',
+    f.statement !== '' && !isDay(statement) && 'วันสรุปยอด (1–31)',
+  ].filter(Boolean)
+
+  function save(e: FormEvent) {
+    e.preventDefault()
+    if (missing.length) return setTried(true)
+    const row = {
+      bank_name: f.bank,
+      card_name: f.name.trim(),
+      last_four_digits: f.last4,
+      card_color: f.color,
+      credit_limit: limit,
+      // The form shows today's balance; store it as the starting point before app entries.
+      initial_balance: !card ? balance : balance === card.normal ? card.initial_balance : round2(card.initial_balance + balance - card.normalSigned),
+      interest_rate: apr,
+      statement_day: statement,
+      due_day: due,
+      is_pinned: f.pinned,
+    }
+    closeSheet()
+    void (card ? updateCard(card.id, row) : addCard(row))
+  }
+
+  return (
+    <form noValidate onSubmit={save} role="dialog" aria-modal="true" aria-label={card ? 'แก้ไขบัตร' : 'เพิ่มบัตรเครดิต'} className="absolute inset-0 z-30 flex flex-col bg-page">
+      <header className="flex h-14 shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-2">
+        <button type="button" aria-label="ย้อนกลับ" onClick={() => closeSheet()} className="grid size-11 place-items-center rounded-xl">
+          <ChevronLeft size={22} />
+        </button>
+        <h2 className="text-[17px] font-bold">{card ? 'แก้ไขบัตร' : 'เพิ่มบัตรเครดิต'}</h2>
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+        <div aria-label="ตัวอย่างบัตร" style={{ background: f.color }} className="flex h-[180px] w-[300px] max-w-full shrink-0 flex-col justify-between self-center rounded-[20px] px-5 py-[18px] text-white shadow-xl">
+          <div className="flex items-center justify-between">
+            <span className="text-[15px] font-bold">{f.bank === 'อื่นๆ' ? 'บัตรเครดิต' : f.bank || 'เลือกธนาคาร'}</span>
+            {f.pinned && <PinBadge label="ปุ่มด่วน" />}
+          </div>
+          <span className="h-[26px] w-9 rounded-md bg-white/30" />
+          <div className="flex flex-col gap-0.5">
+            <span className="text-sm tracking-[2px]">•••• {f.last4.padEnd(4, '•')}</span>
+            <div className="flex items-baseline justify-between gap-2.5">
+              <span className="truncate text-[15px] font-semibold">{f.name.trim() || 'ชื่อบัตร'}</span>
+              <span className="shrink-0 text-xs">วงเงิน {limit > 0 ? baht(limit) : '฿—'}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <span className="text-[13px] font-semibold text-slate-700">ธนาคาร / ผู้ออกบัตร</span>
+          <div className="flex flex-wrap gap-2">
+            {BANKS.map(([bank, color]) => (
+              <Chip key={bank} active={f.bank === bank} onClick={() => set({ bank, color })}>
+                {bank}
+              </Chip>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-3.5 rounded-[18px] border border-slate-200 bg-white p-4">
+          <Field label="ชื่อบัตร / รุ่นบัตร" placeholder="เช่น Visa Signature" value={f.name} onValue={(name) => set({ name })} />
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="เลข 4 หลักท้าย" placeholder="0000" inputMode="numeric" value={f.last4} onValue={(v) => set({ last4: digitsOnly(v, 4) })} />
+            <Field label="วงเงิน (บาท)" placeholder="เช่น 50,000" inputMode="decimal" value={f.limit} onValue={(v) => set({ limit: moneyOnly(v) })} />
+            <Field label="ยอดค้างตอนนี้" placeholder="0" inputMode="decimal" value={f.balance} onValue={(v) => set({ balance: moneyOnly(v) })} />
+            <Field label="ดอกเบี้ย (%/ปี)" placeholder="16" inputMode="decimal" value={f.apr} onValue={(v) => set({ apr: moneyOnly(v).slice(0, 5) })} />
+            <Field label="วันสรุปยอด" placeholder="เช่น 25" inputMode="numeric" value={f.statement} onValue={(v) => set({ statement: digitsOnly(v, 2) })} />
+            <Field label="วันครบกำหนด" placeholder="เช่น 15" inputMode="numeric" value={f.due} onValue={(v) => set({ due: digitsOnly(v, 2) })} />
+          </div>
+          <p className="text-xs leading-relaxed text-muted">ยอดค้างไม่ต้องรวมรายการผ่อน เพิ่มรายการผ่อนแยกได้หลังบันทึกบัตร</p>
+          <div className="flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-xs leading-relaxed text-slate-600">
+            <Lock size={16} className="mt-px shrink-0" />
+            ไม่ต้องกรอกเลขบัตรเต็มหรือ CVV แอปใช้แค่ 4 หลักท้ายเพื่อแยกบัตรแต่ละใบ
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <span className="text-[13px] font-semibold text-slate-700">สีบัตร</span>
+          <div className="flex flex-wrap gap-2.5">
+            {COLORS.map(([name, color]) => (
+              <button
+                key={color}
+                type="button"
+                aria-pressed={f.color === color}
+                aria-label={`สีบัตร ${name}`}
+                onClick={() => set({ color })}
+                style={{ background: color }}
+                className={`size-9 rounded-full ${f.color === color ? 'ring-2 ring-indigo-600 ring-offset-3 ring-offset-page' : ''}`}
+              />
+            ))}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 rounded-[18px] border border-slate-200 bg-white px-4 py-3.5">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="text-sm font-semibold">ปักหมุดเป็นปุ่มด่วนหน้าแชท</span>
+            <span className="text-xs text-muted">แสดงบัตรนี้เป็นปุ่มลัดเหนือช่องพิมพ์</span>
+          </div>
+          <Switch on={f.pinned} label="ปักหมุดเป็นปุ่มด่วนหน้าแชท" onClick={() => set({ pinned: !f.pinned })} />
+        </div>
+        {tried && missing.length > 0 && <ErrorNote>กรุณากรอกให้ครบ: {missing.join(', ')}</ErrorNote>}
+      </div>
+
+      <div className="shrink-0 border-t border-slate-200 bg-white px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
+        <button className={`h-[50px] w-full rounded-[14px] text-[15px] font-semibold ${missing.length ? 'bg-slate-200 text-slate-600' : 'bg-indigo-600 text-white'}`}>{card ? 'บันทึกการแก้ไข' : 'บันทึกบัตร'}</button>
+      </div>
+    </form>
+  )
+}
