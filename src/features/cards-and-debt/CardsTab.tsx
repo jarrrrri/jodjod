@@ -1,8 +1,9 @@
-import { Check, ChevronRight, CreditCard, Flame, Pencil, Pin, Plus, Repeat, Snowflake, Trash2 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { Check, ChevronRight, CircleAlert, CreditCard, Flame, Info, Pencil, Pin, Plus, Repeat, Snowflake, Trash2 } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { ProgressBar } from '../../components/ui/controls'
 import { CardSwatch } from '../../components/ui/Sheet'
-import { nextDate, payoffOrder, round2, type CardView } from '../../lib/calculators'
+import { payoffOrder, round2, type CardView } from '../../lib/calculators'
+import { nextBilling } from '../../lib/subscriptions'
 import { baht, dayMonth, shortDate, timeOf } from '../../lib/format'
 import { changeStrategy, deleteCard, PAY_LABEL, useCardViews, useData } from '../../store/data'
 import { openSheet, useUi } from '../../store/ui'
@@ -15,7 +16,7 @@ export function CardsTab() {
   const cards = useCardViews()
   const selectedId = useUi((s) => s.cardId)
   const selected = cards.find((c) => c.id === selectedId) ?? cards[0]
-  const subscriptions = cards.flatMap((c) => c.subscriptions)
+  const subscriptions = useData((s) => s.subscriptions).filter((s) => s.is_active)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-6">
@@ -37,11 +38,18 @@ export function CardsTab() {
             <span className="text-lg font-bold break-words">{baht(total(cards, (c) => c.owed))}</span>
           </div>
         </div>
-        <div className="flex items-center gap-2.5 rounded-[14px] bg-violet-50 px-3 py-2.5 text-violet-800">
-          <Repeat size={16} className="shrink-0" />
-          <span className="min-w-0 flex-1 text-[13px] font-semibold">Subscription ทั้งหมด {subscriptions.length} รายการ</span>
-          <span className="shrink-0 text-sm font-bold">{baht(round2(subscriptions.reduce((sum, s) => sum + s.monthly_amount, 0)))} / เดือน</span>
-        </div>
+        <button onClick={() => openSheet({ kind: 'subscriptions' })} className="flex items-center gap-3 rounded-[14px] border border-violet-200 bg-violet-50 p-3 text-left text-violet-900">
+          <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-violet-100 text-violet-800">
+            <Repeat size={18} />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-sm font-bold">Subscription {subscriptions.length} รายการ</span>
+            <span className="text-xs text-violet-700">{baht(round2(subscriptions.reduce((sum, s) => sum + s.monthly_amount, 0)))} / เดือน</span>
+          </span>
+          <span className="flex shrink-0 items-center gap-0.5 text-[13px] font-semibold text-violet-800">
+            ดูทั้งหมด <ChevronRight size={18} />
+          </span>
+        </button>
       </header>
 
       <div className="flex items-center justify-between px-5 pt-3.5">
@@ -121,6 +129,7 @@ function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
 
 function CardDetail({ card, canDelete }: { card: CardView; canDelete: boolean }) {
   const today = useUi((s) => s.today)
+  const [showSource, setShowSource] = useState(false)
   const unpaid = card.remaining > 0
   const urgent = unpaid && card.dueIn <= 3
   const badge = card.fullyPaid
@@ -194,7 +203,7 @@ function CardDetail({ card, canDelete }: { card: CardView; canDelete: boolean })
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate text-sm font-semibold">{s.service_name}</span>
               <span className="text-xs text-muted">
-                ตัดทุกวันที่ {s.billing_day} · ครั้งถัดไป {dayMonth(nextDate(s.billing_day, today))}
+                ตัดทุกวันที่ {s.billing_day} · ครั้งถัดไป {dayMonth(nextBilling(s, today))}
               </span>
             </span>
             <span className="shrink-0 text-sm font-bold">{baht(s.monthly_amount)}</span>
@@ -219,7 +228,18 @@ function CardDetail({ card, canDelete }: { card: CardView; canDelete: boolean })
       <div className="flex flex-col gap-3 border-t border-slate-100 pt-3.5">
         <div className="grid grid-cols-2 gap-2.5">
           <div className="flex flex-col">
-            <span className="text-xs text-muted">ยอดที่ยังต้องชำระ</span>
+            <span className="flex items-center gap-1 text-xs text-muted">
+              ยอดที่ยังต้องชำระ
+              {/* The ::before makes the tap area larger than the icon. */}
+              <button
+                aria-expanded={showSource}
+                aria-label="ยอดนี้คำนวณมาจากอะไร"
+                onClick={() => setShowSource(!showSource)}
+                className={`relative before:absolute before:-inset-3.5 ${showSource ? 'text-indigo-600' : 'text-slate-500'}`}
+              >
+                <Info size={16} />
+              </button>
+            </span>
             <span className="text-xl font-bold">{baht(card.remaining)}</span>
           </div>
           <div className="flex flex-col">
@@ -227,6 +247,7 @@ function CardDetail({ card, canDelete }: { card: CardView; canDelete: boolean })
             <span className="text-xl font-bold text-slate-600">{baht(card.minimumDue)}</span>
           </div>
         </div>
+        {showSource && <BillSource card={card} />}
         {card.payments.length > 0 && (
           <div className="flex flex-col gap-2 rounded-[14px] border border-emerald-100 bg-emerald-50/70 p-3 text-xs text-emerald-800">
             <div className="flex justify-between gap-2">
@@ -281,6 +302,42 @@ function CardDetail({ card, canDelete }: { card: CardView; canDelete: boolean })
         )}
       </div>
     </section>
+  )
+}
+
+/** Explains what the amount due is made of. */
+function BillSource({ card }: { card: CardView }) {
+  const { normal, installments, subscriptions } = card.billParts
+  const rows = [
+    ['ยอดรูดใช้จ่าย (รวมยอดค้างเดิม)', normal],
+    ['+ ยอดผ่อนชำระเดือนนี้', installments],
+    ['+ Subscription ที่ตัดแล้วเดือนนี้', subscriptions],
+  ] as const
+  return (
+    <div role="region" aria-label="ที่มาของยอดที่ยังต้องชำระ" className="flex flex-col gap-2 rounded-[14px] border border-slate-200 bg-slate-50 px-3.5 py-3 text-[13px] text-slate-700">
+      <span className="text-xs font-bold">ยอดนี้คำนวณจาก</span>
+      {rows.map(([label, amount]) => (
+        <div key={label} className="flex justify-between gap-2">
+          <span>{label}</span>
+          <span className="font-semibold">{baht(amount)}</span>
+        </div>
+      ))}
+      {card.paidThisMonth > 0 && (
+        <div className="flex justify-between gap-2 text-emerald-700">
+          <span>− ชำระแล้วเดือนนี้</span>
+          <span className="font-semibold">{baht(card.paidThisMonth)}</span>
+        </div>
+      )}
+      <div className="flex justify-between gap-2 border-t border-dashed border-slate-300 pt-2 font-bold text-slate-900">
+        <span>ยอดที่ยังต้องชำระ (ประมาณ)</span>
+        <span>{baht(card.remaining)}</span>
+      </div>
+      <span className="text-[11px] leading-normal text-muted">ขั้นต่ำ = 8% ของยอดรูดและ Subscription (อย่างน้อย ฿500) + ยอดผ่อนเดือนนี้{card.paidThisMonth > 0 && ' − ที่ชำระแล้ว'}</span>
+      <div className="flex items-start gap-1.5 rounded-[10px] bg-amber-50 px-2.5 py-2 text-[11px] leading-normal text-amber-800">
+        <CircleAlert size={14} className="mt-px shrink-0" />
+        <span>เป็นการประมาณการจากข้อมูลที่บันทึกในแอปเท่านั้น ยอดจริงให้ยึดตามใบแจ้งยอดของธนาคาร ซึ่งอาจมีดอกเบี้ย ค่าธรรมเนียม หรือรายการที่ไม่ได้บันทึกไว้</span>
+      </div>
+    </div>
   )
 }
 

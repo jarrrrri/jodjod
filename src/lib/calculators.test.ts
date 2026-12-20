@@ -55,6 +55,19 @@ describe('cardView', () => {
     expect(second.installments[0].paid).toBe(5)
   })
 
+  it('splits the bill into parts that add up, before and after paying', () => {
+    const netflix = { ...charge(419), metadata: { subscription_id: 's1' } }
+    const parts = { normal: 6100, subscriptions: 419, installments: 3500 }
+    const list = [charge(100), netflix]
+    expect(view(list)).toMatchObject({ statement: 10019, billParts: parts })
+    for (const amount of [50, 4000, 10019]) {
+      const v = view([...list, pay(list, amount)])
+      expect(v).toMatchObject({ statement: 10019, billParts: parts, remaining: 10019 - amount })
+    }
+    const credit = cardView(card({ initial_balance: -300 }), [iphone], [], [netflix], today)
+    expect(credit).toMatchObject({ remaining: 3619, billParts: { normal: 0, subscriptions: 119, installments: 3500 } })
+  })
+
   it('starts a new cycle next month without resetting anything', () => {
     const v = view([pay([], 9500, 'full')], nextMonth)
     expect(v).toMatchObject({ remaining: 3500, paidThisMonth: 0, fullyPaid: false })

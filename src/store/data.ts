@@ -2,7 +2,9 @@ import { useMemo } from 'react'
 import { create } from 'zustand'
 import { allocatePayment, cardView, type CardView, type InstallmentView } from '../lib/calculators'
 import { switchDirection } from '../lib/direction'
+import { baht } from '../lib/format'
 import type { ParsedItem } from '../lib/multiParser'
+import { dueCharges, startBilling } from '../lib/subscriptions'
 import type { AuthUser } from '../services/authService'
 import * as cardService from '../services/cardService'
 import * as installmentService from '../services/installmentService'
@@ -65,7 +67,9 @@ export async function startSession(user: AuthUser | null) {
   }
   try {
     const data = await fetchAll(user)
-    if (useData.getState().user?.id === user.id) useData.setState({ ...data, status: 'ready' })
+    if (useData.getState().user?.id !== user.id) return
+    useData.setState({ ...data, status: 'ready' })
+    void billSubscriptions()
   } catch (err) {
     console.error('load failed', err)
     if (useData.getState().user?.id === user.id) useData.setState({ status: 'error' })
@@ -80,7 +84,9 @@ export async function refresh() {
   try {
     const data = await fetchAll(user)
     // Skip if something was changed here in the meantime.
-    if (before === version && useData.getState().user?.id === user.id) useData.setState(data)
+    if (before !== version || useData.getState().user?.id !== user.id) return
+    useData.setState(data)
+    void billSubscriptions()
   } catch {
     // Offline: keep what is on screen.
   }
@@ -340,23 +346,61 @@ export function deleteInstallment(id: string) {
 
 // Subscriptions -------------------------------------------------------------
 
-export function addSubscription(item: Omit<NewSubscription, 'id'>) {
-  const row = { id: newId(), ...item }
-  return commit(
+/**
+ * Records every subscription whose billing day has arrived as an expense. Runs on
+ * fresh data only, so a charge the user deleted on another device does not come back.
+ */
+async function billSubscriptions() {
+  const { subscriptions, transactions, cards } = useData.getState()
+  const { charges, billed } = dueCharges(subscriptions, transactions, cards, new Date())
+  if (!billed.length) return
+  const rows = charges.map((c) => ({ ...c, ...serverFields() }))
+  const ids = new Set(charges.map((c) => c.id))
+  const before = subscriptions.filter((s) => billed.some((b) => b.id === s.id))
+  const saved = await commit(
+    (d) => ({
+      transactions: [...d.transactions, ...rows],
+      subscriptions: billed.reduce((list, b) => patched(list, b.id, b), d.subscriptions),
+    }),
+    (d) => ({
+      transactions: d.transactions.filter((t) => !ids.has(t.id)),
+      subscriptions: before.reduce((list, b) => patched(list, b.id, { billed_through: b.billed_through }), d.subscriptions),
+    }),
+    async () => {
+      // Charges first: if the second step fails, the next run skips the ones already saved.
+      if (charges.length) await transactionService.addSubscriptionCharges(charges)
+      await Promise.all(billed.map(({ id, ...patch }) => subscriptionService.updateSubscription(id, patch)))
+    },
+  )
+  if (!saved || !charges.length) return
+  showToast(
+    charges.length === 1
+      ? `บันทึก ${charges[0].item_title} ${baht(charges[0].amount)} เป็นรายจ่ายแล้ว`
+      : `บันทึก subscription ที่ถึงวันตัดแล้ว ${charges.length} รายการ`,
+  )
+}
+
+export async function addSubscription(item: Omit<NewSubscription, 'id' | 'billed_through'>) {
+  const row = { id: newId(), ...item, billed_through: startBilling(item.billing_day, new Date()) }
+  const saved = await commit(
     (d) => ({ subscriptions: [...d.subscriptions, { ...row, ...serverFields() }] }),
     (d) => ({ subscriptions: without(d.subscriptions, row.id) }),
     () => subscriptionService.addSubscription(row),
   )
+  if (saved) void billSubscriptions()
+  return saved
 }
 
-export function updateSubscription(id: string, patch: Partial<Subscription>) {
+export async function updateSubscription(id: string, patch: Partial<Subscription>) {
   const before = find(useData.getState().subscriptions, id)
-  if (!before) return Promise.resolve(false)
-  return commit(
+  if (!before) return false
+  const saved = await commit(
     (d) => ({ subscriptions: patched(d.subscriptions, id, patch) }),
     (d) => ({ subscriptions: patched(d.subscriptions, id, before) }),
     () => subscriptionService.updateSubscription(id, patch),
   )
+  if (saved) void billSubscriptions()
+  return saved
 }
 
 export function deleteSubscription(id: string) {
