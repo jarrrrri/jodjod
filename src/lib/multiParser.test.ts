@@ -25,6 +25,14 @@ describe('parseMessage', () => {
     expect(brief('เงินเดือน 35000')).toEqual([['เงินเดือน', 35000, 'รายรับ']])
     expect(parseMessage('สวัสดี')).toEqual([])
   })
+  it('reads "+500" as income, but not a plus that joins items or ends a name', () => {
+    expect(brief('ข้าว +500')).toEqual([['ข้าว', 500, 'รายรับ']])
+    expect(brief('+500 ค่าขนม')).toEqual([['ค่าขนม', 500, 'รายรับ']])
+    expect(brief('ข้าว 40, เพื่อนคืน + 200')).toEqual([['ข้าว', 40, 'อาหาร'], ['เพื่อนคืน', 200, 'รายรับ']])
+    expect(brief('ข้าว 40 + กาแฟ 65')).toEqual([['ข้าว', 40, 'อาหาร'], ['กาแฟ', 65, 'อาหาร']])
+    expect(brief('ข้าว 40+65').map((i) => i[2])).not.toContain('รายรับ')
+    expect(brief('iCloud+ 99')).toEqual([['iCloud+', 99, 'บิล']])
+  })
 })
 
 describe('detectCategory', () => {

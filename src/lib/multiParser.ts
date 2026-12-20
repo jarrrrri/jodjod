@@ -59,6 +59,8 @@ const UNIT_AFTER = /^\s*(จาน|แก้ว|ชิ้น|อัน|ขวด
 // "1,200" is one number, but "40,65" and "40, 200" are not.
 const AMOUNT = /(\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:\.(\d{1,2}))?\s*(k(?![a-z])|พัน|หมื่น)?/gi
 const LEAD = /^(?:กับ(?!ข้าว)|และ|แล้วก็|แล้ว|ส่วน|อีก|[,+&/\s])+/
+// "+500" marks income. Not "iCloud+ 99", where the plus belongs to the name.
+const PLUS = /(?:^|[\s,])\+\s*$|\+$/
 const TRAIL = /(?:บาท|฿|[\s,=:-])+$/
 
 function clean(text: string, stripLead: boolean) {
@@ -67,9 +69,10 @@ function clean(text: string, stripLead: boolean) {
 }
 
 function amountsIn(text: string) {
-  const found: { start: number; end: number; value: number }[] = []
+  const found: { start: number; end: number; value: number; income: boolean }[] = []
   for (const m of text.matchAll(AMOUNT)) {
     const start = m.index
+    const before = text.slice(found.at(-1)?.end ?? 0, start)
     const end = start + m[0].length
     const after = text.slice(end)
     // Skip numbers inside codes, dates and times: "B12", "12:30", "1/2", "50%".
@@ -79,7 +82,7 @@ function amountsIn(text: string) {
     const unit = m[3]?.toLowerCase()
     const multiplier = !unit ? 1 : unit === 'หมื่น' ? 10000 : 1000
     const value = Math.round(parseFloat(`${m[1].replace(/,/g, '')}.${m[2] ?? '0'}`) * multiplier * 100) / 100
-    if (value > 0) found.push({ start, end, value })
+    if (value > 0) found.push({ start, end, value, income: PLUS.test(before) && !(found.length && before.trim() === '+') })
   }
   return found
 }
@@ -87,7 +90,10 @@ function amountsIn(text: string) {
 function parseLine(line: string): ParsedItem[] {
   const amounts = amountsIn(line)
   if (!amounts.length) return []
-  const titles = amounts.map((a, i) => clean(line.slice(i ? amounts[i - 1].end : 0, a.start), i > 0))
+  const titles = amounts.map((a, i) => {
+    const before = line.slice(i ? amounts[i - 1].end : 0, a.start)
+    return clean(a.income ? before.replace(/\+\s*$/, '') : before, i > 0)
+  })
   // "50 ข้าวมันไก่": the name comes after the number.
   const trailing = clean(line.slice(amounts[amounts.length - 1].end), true)
   if (trailing) {
@@ -101,7 +107,7 @@ function parseLine(line: string): ParsedItem[] {
   }
   return amounts.map((a, i) => {
     const title = titles[i] || 'รายการ'
-    return { title, amount: a.value, category: detectCategory(title) }
+    return { title, amount: a.value, category: a.income ? INCOME_CATEGORY : detectCategory(title) }
   })
 }
 

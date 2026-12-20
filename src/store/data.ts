@@ -4,7 +4,7 @@ import { allocatePayment, cardView, type CardView, type InstallmentView } from '
 import { switchDirection } from '../lib/direction'
 import { baht } from '../lib/format'
 import type { ParsedItem } from '../lib/multiParser'
-import { dueCharges, startBilling } from '../lib/subscriptions'
+import { dueCharges, editedBilling, startBilling } from '../lib/subscriptions'
 import type { AuthUser } from '../services/authService'
 import * as cardService from '../services/cardService'
 import * as installmentService from '../services/installmentService'
@@ -268,8 +268,9 @@ export const closeInstallment = (card: CardView, inst: InstallmentView) =>
 
 // Cards ---------------------------------------------------------------------
 
-export function addCard(card: Omit<NewCard, 'id'>) {
-  const row = { id: newId(), ...card }
+export function addCard(card: Omit<NewCard, 'id' | 'sort_order'>) {
+  const sort_order = Math.max(0, ...useData.getState().cards.map((c) => c.sort_order)) + 1
+  const row = { id: newId(), ...card, sort_order }
   useUi.setState({ cardId: row.id })
   return commit(
     (d) => ({ cards: [...d.cards, { ...row, ...serverFields() }] }),
@@ -288,6 +289,22 @@ export function updateCard(id: string, patch: Partial<CreditCard>) {
   )
 }
 
+/** Saves the order of `ids` as the order cards are shown in everywhere. */
+export async function reorderCards(ids: string[]) {
+  const before = new Map(useData.getState().cards.map((c) => [c.id, c.sort_order]))
+  const order = new Map(ids.map((id, i) => [id, i + 1]))
+  const changed = ids.filter((id) => before.get(id) !== order.get(id))
+  if (!changed.length) return
+  const apply = (to: Map<string, number>) => (d: Data) => ({
+    cards: cardService.sortCards(d.cards.map((c) => ({ ...c, sort_order: to.get(c.id) ?? c.sort_order }))),
+  })
+  const saved = await commit(apply(order), apply(before), async () => {
+    await Promise.all(changed.map((id) => cardService.updateCard(id, { sort_order: order.get(id) })))
+  })
+  // Some of them may have been saved: show what is really stored.
+  if (!saved) void refresh()
+}
+
 export function deleteCard(id: string) {
   const before = useData.getState()
   const card = find(before.cards, id)
@@ -304,7 +321,7 @@ export function deleteCard(id: string) {
       transactions: d.transactions.map((t) => (t.card_id === id ? { ...t, card_id: null } : t)),
     }),
     (d) => ({
-      cards: [...d.cards, card],
+      cards: cardService.sortCards([...d.cards, card]),
       installments: [...d.installments, ...installments],
       subscriptions: [...d.subscriptions, ...subscriptions],
       transactions: d.transactions.map((t) => (txIds.has(t.id) ? { ...t, card_id: id } : t)),
@@ -394,6 +411,9 @@ export async function addSubscription(item: Omit<NewSubscription, 'id' | 'billed
 export async function updateSubscription(id: string, patch: Partial<Subscription>) {
   const before = find(useData.getState().subscriptions, id)
   if (!before) return false
+  const billed_through = editedBilling(before, { ...before, ...patch }, new Date())
+  // Sent only when it changes, so a date another device has moved on is not set back.
+  if (billed_through !== before.billed_through) patch = { ...patch, billed_through }
   const saved = await commit(
     (d) => ({ subscriptions: patched(d.subscriptions, id, patch) }),
     (d) => ({ subscriptions: patched(d.subscriptions, id, before) }),

@@ -7,6 +7,7 @@ import { CardForm } from './features/cards-and-debt/CardForm'
 import { CardsTab } from './features/cards-and-debt/CardsTab'
 import { InstallmentForm, InstallmentSheet } from './features/cards-and-debt/InstallmentSheets'
 import { PaySheet } from './features/cards-and-debt/PaySheet'
+import { SortSheet } from './features/cards-and-debt/SortSheet'
 import { ChatTab } from './features/chat-logger/ChatTab'
 import { PinSheet } from './features/chat-logger/PinSheet'
 import { TransactionForm } from './features/chat-logger/TransactionForm'
@@ -140,6 +141,8 @@ function SheetView({ sheet }: { sheet: Sheet }) {
       return <PinSheet />
     case 'cardForm':
       return <CardForm card={card} />
+    case 'sortCards':
+      return <SortSheet />
     case 'day':
       return <DaySheet date={sheet.date} />
     case 'tx':

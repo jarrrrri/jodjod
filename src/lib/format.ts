@@ -25,6 +25,8 @@ export const shortDate = (d: Date) => `${dayMonth(d)} ${(d.getFullYear() + 543) 
 /** อาทิตย์ที่ 20 ธันวาคม 2569 */
 export const longDate = (d: Date) => `${WEEKDAYS[d.getDay()]}ที่ ${d.getDate()} ${monthYear(d)}`
 export const monthYear = (d: Date) => `${MONTHS[d.getMonth()]} ${d.getFullYear() + 543}`
+/** มี.ค. 70 */
+export const monthShort = (d: Date) => `${MONTHS_SHORT[d.getMonth()]} ${(d.getFullYear() + 543) % 100}`
 export const shortMonthYear = (d: Date) => `${MONTHS_SHORT[d.getMonth()]} ${d.getFullYear() + 543}`
 
 /** Text typed in a money field → number, or NaN. */
