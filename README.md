@@ -16,7 +16,7 @@ npm run build
 1. สร้างโปรเจกต์ที่ [supabase.com](https://supabase.com) แล้ววาง `supabase/migrations/0001_init.sql` ทั้งไฟล์ใน SQL Editor กด Run ครั้งเดียว
 2. Project Settings → API Keys: คัดลอก Project URL กับ anon / publishable key (อย่าใช้ `service_role` / secret key)
    - ในเครื่อง: คัดลอก `.env.example` เป็น `.env.local` แล้วใส่ค่า
-   - GitHub Pages: repo → Settings → Secrets and variables → Actions → **Variables** เพิ่ม `VITE_SUPABASE_URL` และ `VITE_SUPABASE_ANON_KEY`
+   - GitHub Pages: repo → Settings → Secrets and variables → Actions เพิ่ม (แท็บ Secrets หรือ Variables ก็ได้) `VITE_SUPABASE_URL` และ `VITE_SUPABASE_ANON_KEY`
 3. Authentication → URL Configuration
    - Site URL: `https://jarrrrri.github.io/jodjod/`
    - Redirect URLs: เพิ่ม URL ด้านบน และ `http://localhost:5173/`
