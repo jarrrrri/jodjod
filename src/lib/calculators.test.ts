@@ -7,7 +7,7 @@ const nextMonth = new Date(2027, 0, 5, 12)
 
 const card = (over: Partial<CreditCard> = {}): CreditCard => ({
   id: 'ktc', user_id: 'u', bank_name: 'KTC', card_name: 'KTC Platinum', last_four_digits: '8812', card_color: '#3730A3',
-  credit_limit: 80000, initial_balance: 6000, interest_rate: 16, statement_day: 3, due_day: 23, is_pinned: true, created_at: '', ...over,
+  credit_limit: 80000, initial_balance: 6000, interest_rate: 16, statement_day: 3, due_day: 23, is_pinned: true, sort_order: 0, created_at: '', ...over,
 })
 const iphone: Installment = {
   id: 'i1', user_id: 'u', card_id: 'ktc', item_name: 'iPhone', total_amount: 35000, monthly_amount: 3500, total_months: 10, paid_months: 4, created_at: '',

@@ -41,6 +41,7 @@ export function DaySheet({ date }: { date: Date }) {
                 <CategoryBadge category={t.category} />
                 <span className="text-[11px] text-muted">
                   {timeOf(new Date(t.tx_date))} · {method(t)}
+                  {t.metadata.subscription_id && ' · บันทึกอัตโนมัติ'}
                   {t.is_edited && ' · แก้ไขแล้ว'}
                 </span>
               </div>

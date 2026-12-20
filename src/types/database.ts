@@ -29,6 +29,8 @@ export interface CreditCard {
   statement_day: number
   due_day: number
   is_pinned: boolean
+  /** Lower comes first. */
+  sort_order: number
   created_at: string
 }
 
@@ -51,10 +53,16 @@ export interface Subscription {
   /** null: paid by transfer or cash. */
   card_id: string | null
   service_name: string
+  /** Amount per cycle, which is a month unless `cycle_months` says otherwise. */
   monthly_amount: number
   billing_day: number
+  cycle_months: number
+  /** First day of a month it is billed in; null when monthly. */
+  anchor_month: string | null
+  /** Off: the user types the expense in the chat instead. */
+  auto_record: boolean
   is_active: boolean
-  /** A date in the last month already recorded as an expense; see `dueCharges`. */
+  /** A date in the last month already handled; see `dueCharges`. */
   billed_through: string
   created_at: string
 }

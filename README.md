@@ -13,7 +13,7 @@ npm run build
 
 ## ต่อ Supabase
 
-1. สร้างโปรเจกต์ที่ [supabase.com](https://supabase.com) แล้ววาง `supabase/migrations/0001_init.sql` ทั้งไฟล์ใน SQL Editor กด Run ครั้งเดียว แล้วทำแบบเดียวกันกับ `0002_subscription_billing.sql` และ `0003_cash_subscriptions.sql` ตามลำดับ
+1. สร้างโปรเจกต์ที่ [supabase.com](https://supabase.com) แล้ววาง `supabase/migrations/0001_init.sql` ทั้งไฟล์ใน SQL Editor กด Run ครั้งเดียว แล้วทำแบบเดียวกันกับ `0002_subscription_billing.sql`, `0003_cash_subscriptions.sql` และ `0004_subscription_cycles_card_order.sql` ตามลำดับ
 2. Project Settings → API Keys: คัดลอก Project URL กับ anon / publishable key (อย่าใช้ `service_role` / secret key)
    - ในเครื่อง: คัดลอก `.env.example` เป็น `.env.local` แล้วใส่ค่า
    - GitHub Pages: repo → Settings → Secrets and variables → Actions เพิ่ม (แท็บ Secrets หรือ Variables ก็ได้) `VITE_SUPABASE_URL` และ `VITE_SUPABASE_ANON_KEY`

@@ -1,16 +1,16 @@
-import { Check, ChevronRight, CircleAlert, CreditCard, Flame, Info, Pencil, Pin, Plus, Repeat, Snowflake, Trash2 } from 'lucide-react'
+import { ArrowDownUp, Check, ChevronRight, CircleAlert, CreditCard, Flame, Info, Pencil, Pin, Plus, Repeat, Snowflake, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { ProgressBar } from '../../components/ui/controls'
 import { CardSwatch } from '../../components/ui/Sheet'
 import { payoffOrder, round2, type CardView } from '../../lib/calculators'
-import { nextBilling } from '../../lib/subscriptions'
+import { cycleLabel, monthlyCost, nextBilling, perCycle } from '../../lib/subscriptions'
 import { baht, dayMonth, shortDate, timeOf } from '../../lib/format'
 import { changeStrategy, deleteCard, PAY_LABEL, useCardViews, useData } from '../../store/data'
 import { openSheet, useUi } from '../../store/ui'
 import { AccountButton } from '../auth/Account'
+import { CardCarousel } from './CardCarousel'
 
 const total = (cards: CardView[], pick: (c: CardView) => number) => round2(cards.reduce((sum, c) => sum + pick(c), 0))
-const shortName = (c: CardView) => (c.bank_name === 'อื่นๆ' ? 'บัตรเครดิต' : c.bank_name)
 
 export function CardsTab() {
   const cards = useCardViews()
@@ -44,7 +44,7 @@ export function CardsTab() {
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-sm font-bold">Subscription {subscriptions.length} รายการ</span>
-            <span className="text-xs text-violet-700">{baht(round2(subscriptions.reduce((sum, s) => sum + s.monthly_amount, 0)))} / เดือน</span>
+            <span className="text-xs text-violet-700">เฉลี่ย {baht(monthlyCost(subscriptions))} / เดือน</span>
           </span>
           <span className="flex shrink-0 items-center gap-0.5 text-[13px] font-semibold text-violet-800">
             ดูทั้งหมด <ChevronRight size={18} />
@@ -54,39 +54,13 @@ export function CardsTab() {
 
       <div className="flex items-center justify-between px-5 pt-3.5">
         <span className="text-[13px] font-semibold text-slate-700">บัตรทั้งหมด {cards.length} ใบ</span>
-        {cards.length > 0 && <span className="text-[11px] text-muted">แตะบัตรเพื่อดูรายละเอียด</span>}
-      </div>
-      <div className="no-scrollbar flex shrink-0 snap-x scroll-px-5 gap-3 overflow-x-auto px-5 py-3">
-        {cards.map((c) => (
-          <button
-            key={c.id}
-            aria-pressed={c.id === selected?.id}
-            aria-label={`ดูรายละเอียดบัตร ${c.card_name}`}
-            onClick={() => useUi.setState({ cardId: c.id })}
-            style={{ background: c.card_color }}
-            className={`flex h-[150px] w-[244px] shrink-0 snap-start flex-col justify-between rounded-[18px] px-4 py-3.5 text-left text-white ${c.id === selected?.id ? 'ring-3 ring-indigo-300 ring-offset-2 ring-offset-page' : ''}`}
-          >
-            <span className="flex w-full items-center justify-between">
-              <span className="text-sm font-bold">{shortName(c)}</span>
-              {c.is_pinned && <PinBadge label="ปักหมุด" />}
-            </span>
-            <span className="h-[23px] w-8 rounded-[5px] bg-white/30" />
-            <span className="flex w-full flex-col gap-0.5">
-              <span className="text-xs tracking-wider">•••• {c.last_four_digits}</span>
-              <span className="flex items-baseline justify-between gap-2">
-                <span className="truncate text-[15px] font-semibold">{c.card_name}</span>
-                <span className="text-[13px] font-semibold">{baht(c.normal)}</span>
-              </span>
-            </span>
+        {cards.length > 1 && (
+          <button onClick={() => openSheet({ kind: 'sortCards' })} className="-my-1 -mr-2 flex h-10 items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700">
+            <ArrowDownUp size={15} /> จัดลำดับ
           </button>
-        ))}
-        <button onClick={() => openSheet({ kind: 'cardForm' })} className="flex h-[150px] w-[120px] shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-[18px] border-2 border-dashed border-indigo-300 bg-indigo-50/50 text-[13px] font-semibold text-indigo-700">
-          <span className="grid size-10 place-items-center rounded-full bg-indigo-100">
-            <Plus size={20} />
-          </span>
-          เพิ่มบัตรใหม่
-        </button>
+        )}
       </div>
+      <CardCarousel cards={cards} index={selected ? cards.indexOf(selected) : 0} />
 
       {selected ? (
         <>
@@ -194,7 +168,7 @@ function CardDetail({ card, canDelete }: { card: CardView; canDelete: boolean })
       </div>
 
       <div className="flex flex-col gap-2.5">
-        <SectionTitle title="Subscription ที่ผูกกับบัตรนี้" right={`${baht(round2(card.subscriptions.reduce((sum, s) => sum + s.monthly_amount, 0)))} / เดือน`} />
+        <SectionTitle title="Subscription ที่ผูกกับบัตรนี้" right={`เฉลี่ย ${baht(monthlyCost(card.subscriptions))} / เดือน`} />
         {card.subscriptions.map((s) => (
           <button key={s.id} aria-label={`แก้ไข ${s.service_name}`} onClick={() => openSheet({ kind: 'subscriptionForm', cardId: card.id, id: s.id })} className="flex items-center gap-3 rounded-[14px] border border-slate-100 bg-slate-50 px-3 py-2.5 text-left">
             <span aria-hidden="true" className="grid size-[38px] shrink-0 place-items-center rounded-[10px] bg-violet-100 font-bold text-violet-800 uppercase">
@@ -203,10 +177,14 @@ function CardDetail({ card, canDelete }: { card: CardView; canDelete: boolean })
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate text-sm font-semibold">{s.service_name}</span>
               <span className="text-xs text-muted">
-                ตัดทุกวันที่ {s.billing_day} · ครั้งถัดไป {dayMonth(nextBilling(s, today))}
+                {s.cycle_months > 1 ? `${cycleLabel(s.cycle_months)} · ครั้งถัดไป ${shortDate(nextBilling(s, today))}` : `ตัดทุกวันที่ ${s.billing_day} · ครั้งถัดไป ${dayMonth(nextBilling(s, today))}`} ·{' '}
+                {s.auto_record ? 'บันทึกอัตโนมัติ' : 'บันทึกเอง'}
               </span>
             </span>
-            <span className="shrink-0 text-sm font-bold">{baht(s.monthly_amount)}</span>
+            <span className="flex shrink-0 flex-col items-end text-sm font-bold">
+              {baht(s.monthly_amount)}
+              {s.cycle_months > 1 && <span className="text-[11px] font-normal text-muted">{perCycle(s.cycle_months)}</span>}
+            </span>
             <ChevronRight size={16} className="shrink-0 text-slate-400" />
           </button>
         ))}
