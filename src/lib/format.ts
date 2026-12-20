@@ -16,6 +16,8 @@ export const compact = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10
 
 const pad = (n: number) => String(n).padStart(2, '0')
 export const timeOf = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`
+/** 2026-12-20, the value of a date input. */
+export const dateInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 /** 20 ธ.ค. */
 export const dayMonth = (d: Date) => `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`
 /** 20 ธ.ค. 69 */

@@ -139,7 +139,7 @@ function SheetView({ sheet }: { sheet: Sheet }) {
     case 'day':
       return <DaySheet date={sheet.date} />
     case 'tx':
-      return <TransactionForm tx={sheet.tx} date={sheet.date} />
+      return <TransactionForm tx={sheet.tx} slip={sheet.slip} date={sheet.date} />
     case 'pay':
       return card && <PaySheet card={card} />
     case 'installment': {

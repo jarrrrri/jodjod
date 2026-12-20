@@ -2,39 +2,53 @@ import { useState, type FormEvent } from 'react'
 import { Chip, ErrorNote, Field, FormButtons, moneyOnly } from '../../components/ui/controls'
 import { CardSwatch, Sheet } from '../../components/ui/Sheet'
 import { CATEGORY_STYLE } from '../../lib/categories'
-import { baht, longDate, timeOf, toNumber } from '../../lib/format'
+import { baht, dateInput, longDate, shortDate, timeOf, toNumber } from '../../lib/format'
 import { addTransaction, deleteTransaction, editPayment, editTransaction, useData } from '../../store/data'
-import { closeSheet, openSheet } from '../../store/ui'
+import { closeSheet, openSheet, showToast } from '../../store/ui'
 import { EXPENSE_CATEGORIES, INCOME_CATEGORY, type Category, type Transaction } from '../../types/database'
+import type { Slip } from '../qr-slip-scanner/readSlip'
 
 const CATEGORIES: Category[] = [...EXPENSE_CATEGORIES, INCOME_CATEGORY]
 
-/** Adds a transaction on `date`, or edits `tx`. Used from the chat, the calendar and the cards tab. */
-export function TransactionForm({ tx, date }: { tx?: Transaction; date: Date }) {
+/** Adds a transaction on `date`, filled in from `slip` if there is one, or edits `tx`. Used from the chat, the calendar and the cards tab. */
+export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: Slip; date: Date }) {
   const cards = useData((s) => s.cards)
   const isPayment = tx?.type === 'CARD_BILL_PAYMENT'
   const deletedCard = tx?.payment_method === 'CREDIT_CARD' && !tx.card_id
-  const [title, setTitle] = useState(tx?.item_title ?? '')
-  const [amount, setAmount] = useState(tx ? String(tx.amount) : '')
-  const [time, setTime] = useState(timeOf(tx ? date : new Date()))
-  const [category, setCategory] = useState<Category>(tx?.category ?? 'อาหาร')
+  const [title, setTitle] = useState(tx?.item_title ?? slip?.payee ?? '')
+  const [amount, setAmount] = useState(String(tx?.amount ?? slip?.amount ?? ''))
+  const [day, setDay] = useState(dateInput(date))
+  const [time, setTime] = useState(timeOf(tx || slip ? date : new Date()))
+  // A slip doesn't say what the money was for, so the user has to pick.
+  const [category, setCategory] = useState<Category | null>(tx?.category ?? (slip ? null : 'อาหาร'))
+  const savedBefore = useData((s) => (slip?.ref ? s.transactions.find((t) => t.metadata.slip?.ref === slip.ref) : undefined))
+  const unread = slip && [!slip.amount && 'จำนวนเงิน', !slip.date && 'วันที่', !slip.payee && 'ชื่อผู้รับ'].filter(Boolean)
   // undefined: keep paying with a card that was deleted.
   const [cardId, setCardId] = useState<string | null | undefined>(deletedCard ? undefined : (tx?.card_id ?? null))
   const [tried, setTried] = useState(false)
 
   const value = toNumber(amount)
-  const valid = title.trim() !== '' && value > 0
+  const valid = title.trim() !== '' && value > 0 && day !== ''
 
   function save(e: FormEvent) {
     e.preventDefault()
-    if (!valid) return setTried(true)
+    if (!valid || !category) return setTried(true)
     const [h, m] = (time || '12:00').split(':').map(Number)
     const when = new Date(date)
+    if (slip) {
+      const [year, month, dayOfMonth] = day.split('-').map(Number)
+      when.setFullYear(year, month - 1, dayOfMonth)
+    }
     // Keep the seconds of an unchanged time, so chat order stays the same.
     if (h !== date.getHours() || m !== date.getMinutes()) when.setHours(h, m, 0, 0)
     const input = { title: title.trim(), amount: value, category, date: when, cardId }
     closeSheet()
-    if (!tx) void addTransaction(input)
+    if (slip) {
+      void addTransaction(input, { slip: { ref: slip.ref } }).then((saved) => {
+        // An older slip lands further up the chat, out of view.
+        if (saved) showToast(`บันทึก ${baht(value)} ลงวันที่ ${shortDate(when)} แล้ว`)
+      })
+    } else if (!tx) void addTransaction(input)
     else if (isPayment) void editPayment(tx.id, input)
     else void editTransaction(tx.id, input)
   }
@@ -54,11 +68,20 @@ export function TransactionForm({ tx, date }: { tx?: Transaction; date: Date }) 
       }))
 
   return (
-    <Sheet title={tx ? 'แก้ไขรายการ' : 'เพิ่มรายการ'} subtitle={longDate(date)}>
+    <Sheet title={tx ? 'แก้ไขรายการ' : slip ? 'เพิ่มจากสลิป' : 'เพิ่มรายการ'} subtitle={slip ? 'ตรวจให้ถูกต้องก่อนบันทึก' : longDate(date)}>
       <form noValidate onSubmit={save} className="flex flex-col gap-3.5">
+        {savedBefore && (
+          <ErrorNote>
+            สลิปนี้บันทึกไปแล้ว: {savedBefore.item_title} {baht(savedBefore.amount)} วันที่ {shortDate(new Date(savedBefore.tx_date))}
+          </ErrorNote>
+        )}
+        {unread && unread.length > 0 && (
+          <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-[13px] leading-relaxed text-amber-800">อ่าน{unread.join(' ')}จากรูปไม่ได้ กรุณากรอกเอง</p>
+        )}
         <Field label="ชื่อรายการ" placeholder="เช่น ข้าวมันไก่" value={title} onValue={setTitle} />
         <div className="grid grid-cols-2 gap-3">
           <Field label="จำนวนเงิน (บาท)" inputMode="decimal" placeholder="0" value={amount} onValue={(v) => setAmount(moneyOnly(v))} />
+          {slip && <Field label="วันที่" type="date" value={day} onValue={setDay} />}
           <Field label="เวลา" type="time" value={time} onValue={setTime} />
         </div>
         {isPayment ? (
@@ -99,7 +122,8 @@ export function TransactionForm({ tx, date }: { tx?: Transaction; date: Date }) 
             )}
           </>
         )}
-        {tried && !valid && <ErrorNote>กรุณากรอกชื่อรายการและจำนวนเงิน</ErrorNote>}
+        {tried && !valid && <ErrorNote>กรุณากรอกชื่อรายการ{slip ? ' จำนวนเงิน และวันที่' : 'และจำนวนเงิน'}</ErrorNote>}
+        {tried && valid && !category && <ErrorNote>กรุณาเลือกหมวด</ErrorNote>}
         <FormButtons saveLabel={tx ? 'บันทึกการแก้ไข' : 'เพิ่มรายการ'} onDelete={remove} />
       </form>
     </Sheet>
