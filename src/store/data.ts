@@ -1,22 +1,26 @@
 import { useMemo } from 'react'
 import { create } from 'zustand'
+import { CONSENT_VERSION } from '../lib/consent'
 import { allocatePayment, cardView, type CardView, type InstallmentView } from '../lib/calculators'
 import { switchDirection } from '../lib/direction'
 import { baht } from '../lib/format'
 import type { ParsedItem } from '../lib/multiParser'
 import { dueCharges, editedBilling, startBilling } from '../lib/subscriptions'
 import type { AuthUser } from '../services/authService'
+import * as categoryService from '../services/categoryService'
 import * as cardService from '../services/cardService'
 import * as installmentService from '../services/installmentService'
-import { loadProfile, setPayoffStrategy } from '../services/profileService'
+import { loadProfile, setAiConsent, setPayoffStrategy } from '../services/profileService'
 import * as subscriptionService from '../services/subscriptionService'
 import * as transactionService from '../services/transactionService'
 import {
   INCOME_CATEGORY,
   PAYMENT_CATEGORY,
   type CreditCard,
+  type CustomCategory,
   type Installment,
   type NewCard,
+  type NewCategory,
   type NewInstallment,
   type NewSubscription,
   type NewTransaction,
@@ -31,6 +35,7 @@ import {
 import { showToast, useUi } from './ui'
 
 interface Data {
+  categories: CustomCategory[]
   cards: CreditCard[]
   installments: Installment[]
   subscriptions: Subscription[]
@@ -42,19 +47,20 @@ interface DataState extends Data {
   status: 'idle' | 'loading' | 'ready' | 'error'
 }
 
-const EMPTY: Data = { cards: [], installments: [], subscriptions: [], transactions: [], profile: null }
+const EMPTY: Data = { categories: [], cards: [], installments: [], subscriptions: [], transactions: [], profile: null }
 
 export const useData = create<DataState>(() => ({ ...EMPTY, user: null, status: 'idle' }))
 
 async function fetchAll(user: AuthUser): Promise<Data> {
-  const [profile, cards, installments, subscriptions, transactions] = await Promise.all([
+  const [profile, categories, cards, installments, subscriptions, transactions] = await Promise.all([
     loadProfile(user.id, user.name),
+    categoryService.listCategories(),
     cardService.listCards(),
     installmentService.listInstallments(),
     subscriptionService.listSubscriptions(),
     transactionService.listTransactions(),
   ])
-  return { profile, cards, installments, subscriptions, transactions }
+  return { profile, categories, cards, installments, subscriptions, transactions }
 }
 
 /** Loads everything for an account, or clears it all on logout. */
@@ -95,6 +101,8 @@ export async function refresh() {
 let pending = 0
 let version = 0
 let lastSave: Promise<unknown> = Promise.resolve()
+/** Settles once everything changed so far has been saved. */
+export const whenSaved = () => lastSave
 
 /**
  * Shows a change at once, then saves it. If saving fails the change is taken back
@@ -155,25 +163,25 @@ export interface TxInput extends ParsedItem {
   cardId: string | null | undefined
 }
 
-const txFields = ({ title, amount, category, date, cardId }: TxInput) => ({
+const txFields = ({ title, amount, category, category_id, date, cardId }: TxInput) => ({
   item_title: title,
   amount,
   category,
+  category_id: category_id ?? null,
   type: category === INCOME_CATEGORY ? ('INCOME' as const) : ('EXPENSE' as const),
   tx_date: date.toISOString(),
   ...(category === INCOME_CATEGORY ? methodFields(null) : cardId === undefined ? {} : methodFields(cardId)),
 })
 
-export function logMessage(text: string, items: ParsedItem[], cardId: string | null) {
+export function logMessage(text: string, items: ParsedItem[], cardId: string | null, date = new Date(), source: Pick<TxMetadata, 'ai' | 'voice'> = {}) {
   const message_id = newId()
-  const date = new Date()
   return addTransactions(
     items.map((item, item_index) => ({
       id: newId(),
       ...methodFields(null),
       ...txFields({ ...item, date, cardId }),
       is_edited: false,
-      metadata: { message_id, message_text: text, item_index },
+      metadata: { message_id, message_text: text, item_index, ...source },
     })),
   )
 }
@@ -195,7 +203,7 @@ export const editTransaction = (id: string, input: TxInput) => updateTx(id, { ..
 
 /** Marks every item of a chat message as money in or money out. */
 export async function setDirection(items: Transaction[], income: boolean) {
-  const changes = switchDirection(items, income, useData.getState().cards)
+  const changes = switchDirection(items, income, useData.getState().cards, useData.getState().categories)
   if (!changes.length) return
   const saved = await commit(
     (d) => ({ transactions: changes.reduce((list, c) => patched(list, c.before.id, c.patch), d.transactions) }),
@@ -231,6 +239,7 @@ const addPayment = (card: { id: string; card_name: string }, title: string, amou
       tx_date: new Date().toISOString(),
       type: 'CARD_BILL_PAYMENT',
       category: PAYMENT_CATEGORY,
+      category_id: null,
       item_title: title,
       amount,
       payment_method: 'CASH_TRANSFER',
@@ -442,6 +451,54 @@ export function changeStrategy(payoff_strategy: PayoffStrategy) {
     (d) => ({ profile: d.profile && { ...d.profile, payoff_strategy } }),
     () => ({ profile }),
     () => setPayoffStrategy(profile.id, payoff_strategy),
+  )
+}
+
+/** Saves the answer to the AI consent screen. */
+export function answerAiConsent(yes: boolean) {
+  const profile = useData.getState().profile
+  if (!profile) return Promise.resolve(false)
+  const { ai_consent, ai_consent_at, ai_consent_version } = profile
+  const answer = { ai_consent: yes, ai_consent_at: new Date().toISOString(), ai_consent_version: CONSENT_VERSION }
+  return commit(
+    (d) => ({ profile: d.profile && { ...d.profile, ...answer } }),
+    (d) => ({ profile: d.profile && { ...d.profile, ai_consent, ai_consent_at, ai_consent_version } }),
+    () => setAiConsent(profile.id, answer),
+  )
+}
+
+// Categories ----------------------------------------------------------------
+
+export function addCategory(item: Omit<NewCategory, 'id'>) {
+  const row = { id: newId(), ...item }
+  void commit(
+    (d) => ({ categories: [...d.categories, { ...row, ...serverFields() }] }),
+    (d) => ({ categories: without(d.categories, row.id) }),
+    () => categoryService.addCategory(row),
+  )
+  return row.id
+}
+
+export function updateCategory(id: string, patch: Partial<CustomCategory>) {
+  const before = find(useData.getState().categories, id)
+  if (!before) return Promise.resolve(false)
+  return commit(
+    (d) => ({ categories: patched(d.categories, id, patch) }),
+    (d) => ({ categories: patched(d.categories, id, before) }),
+    () => categoryService.updateCategory(id, patch),
+  )
+}
+
+/** Its transactions go back to 'อื่นๆ' or 'รายรับ', which they already hold in `category`. */
+export function deleteCategory(id: string) {
+  const { categories, transactions } = useData.getState()
+  const before = find(categories, id)
+  if (!before) return Promise.resolve(false)
+  const txIds = new Set(transactions.filter((t) => t.category_id === id).map((t) => t.id))
+  return commit(
+    (d) => ({ categories: without(d.categories, id), transactions: d.transactions.map((t) => (txIds.has(t.id) ? { ...t, category_id: null } : t)) }),
+    (d) => ({ categories: [...d.categories, before], transactions: d.transactions.map((t) => (txIds.has(t.id) ? { ...t, category_id: id } : t)) }),
+    () => categoryService.deleteCategory(id),
   )
 }
 

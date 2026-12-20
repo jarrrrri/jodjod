@@ -3,7 +3,7 @@ import type { Transaction } from '../types/database'
 import { switchDirection } from './direction'
 
 const tx = (over: Partial<Transaction>): Transaction => ({
-  id: 't', user_id: 'u', tx_date: '2026-12-20T10:00:00Z', type: 'EXPENSE', category: 'อาหาร', item_title: 'เงินค่าข้าว', amount: 1500,
+  id: 't', user_id: 'u', tx_date: '2026-12-20T10:00:00Z', type: 'EXPENSE', category: 'อาหาร', category_id: null, item_title: 'เงินค่าข้าว', amount: 1500,
   payment_method: 'CASH_TRANSFER', card_id: null, card_name_snapshot: null, is_edited: false, metadata: { message_id: 'm' }, created_at: '', ...over,
 })
 const flip = (t: Transaction, income: boolean, cards = [{ id: 'ktc' }]) => {

@@ -1,6 +1,8 @@
 import { CalendarDays, CreditCard, MessageSquare } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { ConfirmDialog } from './components/ui/ConfirmDialog'
+import { ConsentSheet } from './features/ai/ConsentSheet'
+import { PrivacyPage } from './features/ai/PrivacyPage'
 import { AccountSheet } from './features/auth/Account'
 import { AuthScreens, Logo, NewPassword } from './features/auth/AuthScreens'
 import { CardForm } from './features/cards-and-debt/CardForm'
@@ -8,6 +10,8 @@ import { CardsTab } from './features/cards-and-debt/CardsTab'
 import { InstallmentForm, InstallmentSheet } from './features/cards-and-debt/InstallmentSheets'
 import { PaySheet } from './features/cards-and-debt/PaySheet'
 import { SortSheet } from './features/cards-and-debt/SortSheet'
+import { CategoriesPage } from './features/categories/CategoriesPage'
+import { CategoryForm } from './features/categories/CategoryForm'
 import { ChatTab } from './features/chat-logger/ChatTab'
 import { PinSheet } from './features/chat-logger/PinSheet'
 import { TransactionForm } from './features/chat-logger/TransactionForm'
@@ -15,6 +19,8 @@ import { DaySheet } from './features/monthly-summary/DaySheet'
 import { SummaryTab } from './features/monthly-summary/SummaryTab'
 import { SubscriptionForm } from './features/subscriptions/SubscriptionForm'
 import { SubscriptionsPage } from './features/subscriptions/SubscriptionsPage'
+import { aiConsent } from './lib/consent'
+import { isDemo } from './lib/supabase'
 import { onAuthChange, signOut, type AuthUser } from './services/authService'
 import { refresh, startSession, useCardViews, useData } from './store/data'
 import { closeSheet, listenToBack, useUi, watchToday, type Sheet, type Tab } from './store/ui'
@@ -70,6 +76,7 @@ const TABS: { id: Tab; label: string; icon: typeof CreditCard }[] = [
 function Main({ user }: { user: AuthUser }) {
   const status = useData((s) => s.status)
   const { tab, sheets, today } = useUi()
+  const askConsent = useData((s) => !isDemo && aiConsent(s.profile) === 'ask')
 
   useEffect(() => {
     const stops = [listenToBack(), watchToday()]
@@ -108,7 +115,7 @@ function Main({ user }: { user: AuthUser }) {
 
   return (
     <>
-      <main className="flex min-h-0 flex-1 flex-col" inert={sheets.length > 0}>
+      <main className="flex min-h-0 flex-1 flex-col" inert={sheets.length > 0 || askConsent}>
         {tab === 'chat' && <ChatTab />}
         {tab === 'summary' && <SummaryTab />}
         {tab === 'cards' && <CardsTab />}
@@ -121,6 +128,11 @@ function Main({ user }: { user: AuthUser }) {
           ))}
         </nav>
       </main>
+      {askConsent && (
+        <div inert={sheets.length > 0}>
+          <ConsentSheet first />
+        </div>
+      )}
       {sheets.map((sheet, i) => (
         <div key={i} inert={i < sheets.length - 1}>
           <SheetView sheet={sheet} />
@@ -131,6 +143,7 @@ function Main({ user }: { user: AuthUser }) {
 }
 
 function SheetView({ sheet }: { sheet: Sheet }) {
+  const categories = useData((s) => s.categories)
   const cards = useCardViews()
   const card = 'cardId' in sheet ? cards.find((c) => c.id === sheet.cardId) : undefined
   const installments = cards.flatMap((c) => c.installments.map((item) => ({ card: c, item })))
@@ -159,6 +172,14 @@ function SheetView({ sheet }: { sheet: Sheet }) {
       return <SubscriptionsPage />
     case 'subscriptionForm':
       return <SubscriptionForm cardId={sheet.cardId} id={sheet.id} />
+    case 'consent':
+      return <ConsentSheet />
+    case 'privacy':
+      return <PrivacyPage />
+    case 'categories':
+      return <CategoriesPage />
+    case 'categoryForm':
+      return <CategoryForm category={categories.find((c) => c.id === sheet.id)} type={sheet.type} onCreated={sheet.onCreated} />
     case 'confirm':
       return <ConfirmDialog sheet={sheet} />
   }

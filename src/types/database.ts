@@ -13,6 +13,23 @@ export interface Profile {
   display_name: string | null
   monthly_income: number
   payoff_strategy: PayoffStrategy
+  /** null until the user has answered; see `aiConsent`. */
+  ai_consent: boolean | null
+  ai_consent_at: string | null
+  ai_consent_version: number | null
+  created_at: string
+}
+
+/** A category the user made. */
+export interface CustomCategory {
+  id: string
+  user_id: string
+  label: string
+  kind: 'in' | 'out'
+  /** Index into `PALETTE`. */
+  color: number
+  /** An item whose name contains one of these goes into this category. */
+  keywords: string[]
   created_at: string
 }
 
@@ -84,8 +101,12 @@ export interface TxMetadata {
   /** Keeps items in the order they were typed. */
   item_index?: number
   /** Set while an expense is switched to income, to undo the switch. */
-  before_income?: Pick<Transaction, 'category' | 'payment_method' | 'card_id' | 'card_name_snapshot'>
+  before_income?: Pick<Transaction, 'category' | 'payment_method' | 'card_id' | 'card_name_snapshot'> & { category_id?: string | null }
   payment?: PaymentDetails
+  /** The AI split and categorised the message. */
+  ai?: boolean
+  /** The message was spoken. */
+  voice?: boolean
   /** Set on items read from a slip. `ref` is "bank:reference" from its QR code. */
   slip?: { ref?: string }
   /** Set on expenses recorded automatically on a subscription's billing day. */
@@ -97,7 +118,9 @@ export interface Transaction {
   user_id: string
   tx_date: string
   type: TxType
+  /** Always a built-in name; 'อื่นๆ' or 'รายรับ' when `category_id` is set. */
   category: Category
+  category_id: string | null
   item_title: string
   amount: number
   payment_method: PaymentMethod
@@ -110,6 +133,7 @@ export interface Transaction {
 
 export interface Tables {
   profiles: Profile
+  categories: CustomCategory
   credit_cards: CreditCard
   installments: Installment
   subscriptions: Subscription
@@ -118,6 +142,7 @@ export interface Tables {
 export type TableName = keyof Tables
 
 type ServerSet = 'user_id' | 'created_at'
+export type NewCategory = Omit<CustomCategory, ServerSet>
 export type NewCard = Omit<CreditCard, ServerSet>
 export type NewInstallment = Omit<Installment, ServerSet>
 export type NewSubscription = Omit<Subscription, ServerSet>

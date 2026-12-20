@@ -1,12 +1,16 @@
-import { INCOME_CATEGORY, type Category, type ExpenseCategory } from '../types/database'
+import { INCOME_CATEGORY, type Category, type CustomCategory, type ExpenseCategory } from '../types/database'
+import { matchCustom } from './categories'
 
 export interface ParsedItem {
   title: string
   amount: number
   category: Category
+  /** One of the user's own categories. */
+  category_id?: string | null
 }
 
 const THAI_DIGITS = '๐๑๒๓๔๕๖๗๘๙'
+const arabicDigits = (text: string) => text.replace(/[๐-๙]/g, (d) => String(THAI_DIGITS.indexOf(d)))
 
 const INCOME_WORDS = [
   'ได้เงิน', 'เงินเดือน', 'รายได้', 'รายรับ', 'รับเงิน', 'ได้รับ', 'เงินคืน', 'คืนเงิน', 'ได้คืน', 'โบนัส',
@@ -87,7 +91,12 @@ function amountsIn(text: string) {
   return found
 }
 
-function parseLine(line: string): ParsedItem[] {
+/** Whether `text` has this amount written as income: "+500". */
+export function hasPlus(text: string, amount: number) {
+  return amountsIn(arabicDigits(text).replace(/\s+/g, ' ')).some((a) => a.income && a.value === amount)
+}
+
+function parseLine(line: string, custom: CustomCategory[]): ParsedItem[] {
   const amounts = amountsIn(line)
   if (!amounts.length) return []
   const titles = amounts.map((a, i) => {
@@ -107,14 +116,23 @@ function parseLine(line: string): ParsedItem[] {
   }
   return amounts.map((a, i) => {
     const title = titles[i] || 'รายการ'
-    return { title, amount: a.value, category: a.income ? INCOME_CATEGORY : detectCategory(title) }
+    const own = matchCustom(title, custom, a.income ? 'in' : undefined)
+    return { title, amount: a.value, ...(own ?? { category: a.income ? INCOME_CATEGORY : detectCategory(title) }) }
   })
 }
 
 /** "ข้าว 40, กาแฟ 65" → two items. Text without an amount gives none. */
-export function parseMessage(input: string): ParsedItem[] {
-  return input
-    .replace(/[๐-๙]/g, (d) => String(THAI_DIGITS.indexOf(d)))
+export function parseMessage(input: string, custom: CustomCategory[] = []): ParsedItem[] {
+  return arabicDigits(input)
     .split(/\n+/)
-    .flatMap((line) => parseLine(line.replace(/\s+/g, ' ').trim()))
+    .flatMap((line) => parseLine(line.replace(/\s+/g, ' ').trim(), custom))
+}
+
+/** What the user wrote or set up beats the AI's guess: "+500" is income, and their keywords pick the category. */
+export function withOwnRules(items: ParsedItem[], text: string, custom: CustomCategory[]): ParsedItem[] {
+  return items.map((item) => {
+    if (!hasPlus(text, item.amount)) return { ...item, ...matchCustom(item.title, custom) }
+    const own = matchCustom(item.title, custom, 'in')
+    return { ...item, ...(own ?? (item.category === INCOME_CATEGORY ? {} : { category: INCOME_CATEGORY, category_id: null })) }
+  })
 }

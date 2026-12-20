@@ -17,6 +17,11 @@ export type Sheet =
   | { kind: 'subscriptions' }
   /** `cardId` is the payment method picked at first; null is cash. */
   | { kind: 'subscriptionForm'; cardId: string | null; id?: string }
+  | { kind: 'consent' }
+  | { kind: 'privacy' }
+  | { kind: 'categories' }
+  /** `onCreated` gets the id of the new category. */
+  | { kind: 'categoryForm'; id?: string; type: 'in' | 'out'; onCreated?: (id: string) => void }
   | { kind: 'confirm'; title: string; body: string; yes: string; danger?: boolean; closes?: number; onYes: () => void }
 
 interface UiState {

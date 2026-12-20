@@ -38,7 +38,7 @@ export function DaySheet({ date }: { date: Date }) {
             <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
               <span className="max-w-full text-[15px] font-semibold break-words">{t.item_title}</span>
               <div className="flex flex-wrap items-center gap-1.5">
-                <CategoryBadge category={t.category} />
+                <CategoryBadge of={t} />
                 <span className="text-[11px] text-muted">
                   {timeOf(new Date(t.tx_date))} · {method(t)}
                   {t.metadata.subscription_id && ' · บันทึกอัตโนมัติ'}
