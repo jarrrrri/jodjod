@@ -1,11 +1,11 @@
-import { ArrowUp, Bell, Check, CircleCheck, CreditCard, Minus, Pencil, Plus, X } from 'lucide-react'
+import { ArrowLeftRight, ArrowUp, Bell, Check, ChevronRight, CircleCheck, CreditCard, Minus, Plus, X } from 'lucide-react'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CardSwatch } from '../../components/ui/Sheet'
 import { CategoryBadge } from '../../components/ui/CategoryBadge'
 import { cashSummary, round2, type CardView } from '../../lib/calculators'
-import { baht, dayMonth, shortDate, timeOf } from '../../lib/format'
+import { baht, shortDate, signed, timeOf } from '../../lib/format'
 import { parseMessage } from '../../lib/multiParser'
-import { logMessage, useCardViews, useData } from '../../store/data'
+import { logMessage, setDirection, useCardViews, useData } from '../../store/data'
 import { openSheet, useUi } from '../../store/ui'
 import type { Transaction } from '../../types/database'
 import { AccountButton } from '../auth/Account'
@@ -81,7 +81,7 @@ export function ChatTab() {
                   {shortDate(g.at)}
                 </div>
               )}
-              <MessageGroup group={g} cards={cards} />
+              <MessageGroup group={g} cards={cards} isLast={g.id === lastId} />
             </div>
           )
         })}
@@ -129,11 +129,14 @@ function Summary({ cards }: { cards: CardView[] }) {
   )
 }
 
-function MessageGroup({ group, cards }: { group: Group; cards: CardView[] }) {
+const signedAmount = (t: Transaction) => (t.type === 'INCOME' ? t.amount : -t.amount)
+
+function MessageGroup({ group, cards, isLast }: { group: Group; cards: CardView[]; isLast: boolean }) {
   const { items, text, at } = group
   const payment = items[0]?.type === 'CARD_BILL_PAYMENT' ? items[0] : null
   const methods = [...new Map(items.map((t) => [t.payment_method === 'CREDIT_CARD' ? (t.card_id ?? t.card_name_snapshot) : 'cash', t])).values()]
   const charged = methods.filter((t) => t.payment_method === 'CREDIT_CARD')
+  const allIncome = items.every((t) => t.type === 'INCOME')
   const edited = items.some((t) => t.is_edited)
   const cardOf = (t: Transaction) => cards.find((c) => c.id === t.card_id)
   const payCard = payment && cardOf(payment)
@@ -150,55 +153,65 @@ function MessageGroup({ group, cards }: { group: Group; cards: CardView[] }) {
           <span className="text-[13px] text-amber-700">ไม่พบจำนวนเงินในข้อความ ลองพิมพ์แบบ “ข้าว 40”</span>
         ) : (
           <>
-            <div className="flex items-center gap-1.5 text-emerald-700">
-              <CircleCheck size={16} className="shrink-0" />
-              <span className="text-xs font-semibold">บันทึกรายการแล้ว</span>
-              {edited ? (
-                <span className="rounded-full bg-amber-100 px-2 text-[11px] font-semibold text-amber-800">แก้ไขแล้ว</span>
-              ) : (
-                <span className="text-[11px] text-muted">· {payment ? 'จากการชำระบิล' : group.items[0].metadata.message_id ? 'จัดหมวดอัตโนมัติ' : 'เพิ่มเอง'}</span>
-              )}
+            <div className="flex items-center gap-1.5">
+              <CircleCheck size={16} className="shrink-0 text-emerald-700" />
+              <span className="shrink-0 text-xs font-semibold text-emerald-700">{allIncome ? 'บันทึกเป็นรายรับแล้ว' : 'บันทึกรายการแล้ว'}</span>
+              <span className="min-w-0 flex-1 truncate text-[11px] text-muted">
+                · {edited ? 'แก้ไขแล้ว' : payment ? 'จากการชำระบิล' : items[0].metadata.message_id ? 'จัดหมวดอัตโนมัติ' : 'เพิ่มเอง'}
+              </span>
+              <span className="shrink-0 text-[11px] text-muted">{timeOf(at)}</span>
             </div>
-            {items.map((t) => (
-              <div key={t.id} className="flex items-center gap-2.5">
-                <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-                  <span className="max-w-full text-[15px] font-semibold break-words">{t.item_title}</span>
-                  <CategoryBadge category={t.category} />
-                </div>
-                <span className={`font-bold ${t.type === 'INCOME' ? 'text-emerald-700' : ''}`}>
-                  {t.type === 'INCOME' && '+'}
-                  {baht(t.amount)}
-                </span>
-                <button aria-label={`แก้ไขหรือลบ ${t.item_title}`} onClick={() => openSheet({ kind: 'tx', tx: t, date: new Date(t.tx_date) })} className="-mr-1 grid size-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600">
-                  <Pencil size={15} />
-                </button>
-              </div>
-            ))}
-            {items.length > 1 && items.every((t) => t.type === items[0].type) && (
-              <div className="flex justify-between border-t border-dashed border-slate-200 pt-1.5 text-[13px] font-semibold text-slate-700">
-                <span>รวม</span>
-                <span>{baht(round2(items.reduce((sum, t) => sum + t.amount, 0)))}</span>
+            {isLast && !payment && (
+              <div className="flex items-center gap-1.5 rounded-[10px] bg-slate-50 px-2.5 py-1.5 text-[11px] leading-normal text-slate-600">
+                <ArrowLeftRight size={13} className="shrink-0" />
+                <span>ประเภทผิด? สลับ “− จ่าย / + รับ” ด้านล่าง · แตะรายการเพื่อแก้ไข</span>
               </div>
             )}
-            <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-              <div className="flex min-w-0 flex-wrap gap-1.5">
-                {methods.map((t) =>
-                  t.payment_method === 'CREDIT_CARD' ? (
-                    <span key={t.id} className="flex items-center gap-1.5 rounded-full bg-indigo-50 py-1 pr-2.5 pl-1.5 text-xs font-semibold text-indigo-700">
-                      <CardSwatch color={cardOf(t)?.card_color ?? '#94A3B8'} className="h-3 w-[18px] rounded-[3px]" />
-                      {cardOf(t)?.card_name ?? `${t.card_name_snapshot} (ลบแล้ว)`}
-                    </span>
-                  ) : (
-                    <span key={t.id} className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                      <span className="size-2 rounded-full bg-emerald-500" />
-                      โอน/เงินสด
-                    </span>
-                  ),
-                )}
+            {items.map((t) => (
+              <button
+                key={t.id}
+                aria-label={`แก้ไขหรือลบ ${t.item_title} ${signed(signedAmount(t))}`}
+                onClick={() => openSheet({ kind: 'tx', tx: t, date: new Date(t.tx_date) })}
+                className="flex w-full items-center gap-2.5 py-0.5 text-left"
+              >
+                <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                  <span className="max-w-full text-[15px] font-semibold break-words">{t.item_title}</span>
+                  <CategoryBadge category={t.category} />
+                </span>
+                <span className={`shrink-0 font-bold ${t.type === 'INCOME' ? 'text-emerald-700' : ''}`}>{signed(signedAmount(t))}</span>
+                <ChevronRight size={16} className="shrink-0 text-slate-400" />
+              </button>
+            ))}
+            {items.length > 1 && (
+              <div className="flex justify-between border-t border-dashed border-slate-200 pt-1.5 text-[13px] font-semibold text-slate-700">
+                <span>รวม</span>
+                <span>{signed(round2(items.reduce((sum, t) => sum + signedAmount(t), 0)))}</span>
               </div>
-              <span className="shrink-0 text-[11px] text-muted">
-                {dayMonth(at)} {timeOf(at)}
-              </span>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+              {!payment && (
+                <div role="group" aria-label="ประเภทรายการ" className="flex shrink-0 rounded-full bg-slate-100 p-[3px]">
+                  <DirectionButton active={items.every((t) => t.type === 'EXPENSE')} color="text-rose-700" onClick={() => void setDirection(items, false)}>
+                    − จ่าย
+                  </DirectionButton>
+                  <DirectionButton active={allIncome} color="text-emerald-700" onClick={() => void setDirection(items, true)}>
+                    + รับ
+                  </DirectionButton>
+                </div>
+              )}
+              {methods.map((t) =>
+                t.payment_method === 'CREDIT_CARD' ? (
+                  <span key={t.id} className="flex items-center gap-1.5 rounded-full bg-indigo-50 py-1 pr-2.5 pl-1.5 text-xs font-semibold text-indigo-700">
+                    <CardSwatch color={cardOf(t)?.card_color ?? '#94A3B8'} className="h-3 w-[18px] rounded-[3px]" />
+                    {cardOf(t)?.card_name ?? `${t.card_name_snapshot} (ลบแล้ว)`}
+                  </span>
+                ) : (
+                  <span key={t.id} className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                    <span className="size-2 rounded-full bg-emerald-500" />
+                    {allIncome ? 'เข้าบัญชี/เงินสด' : 'โอน/เงินสด'}
+                  </span>
+                ),
+              )}
             </div>
             {payCard && (
               <Note className="bg-indigo-50 text-indigo-800" icon={<Minus size={14} className="shrink-0" />}>
@@ -219,6 +232,19 @@ function MessageGroup({ group, cards }: { group: Group; cards: CardView[] }) {
         )}
       </div>
     </div>
+  )
+}
+
+function DirectionButton({ active, color, onClick, children }: { active: boolean; color: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    // The ::before makes the tap area taller than the button.
+    <button
+      aria-pressed={active}
+      onClick={onClick}
+      className={`relative h-[30px] rounded-full px-3 text-xs font-bold whitespace-nowrap before:absolute before:inset-x-0 before:-inset-y-[7px] ${active ? `bg-white shadow-sm ${color}` : 'text-slate-600'}`}
+    >
+      {children}
+    </button>
   )
 }
 
