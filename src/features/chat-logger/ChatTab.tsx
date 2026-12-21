@@ -4,7 +4,7 @@ import { CardSwatch } from '../../components/ui/Sheet'
 import { CategoryBadge } from '../../components/ui/CategoryBadge'
 import { cashSummary, round2, type CardView } from '../../lib/calculators'
 import { baht, shortDate, signed, timeOf } from '../../lib/format'
-import { parseMessage } from '../../lib/multiParser'
+import { keywordsAreSure, parseMessage } from '../../lib/multiParser'
 import { aiConsent } from '../../lib/consent'
 import { isDemo } from '../../lib/supabase'
 import { askAi } from '../../services/aiService'
@@ -359,7 +359,8 @@ function Composer({ cards, onUnread, onWait }: ComposerProps) {
     const { categories } = useData.getState()
     let items = parseMessage(message, categories)
     let ai = false
-    if (aiOn) {
+    // Typed text goes to the AI only when the keywords leave the amount or category in doubt.
+    if (aiOn && !keywordsAreSure(message, items)) {
       const { answer, sameUser } = await ask(message, async () => ({ text: message }))
       if (!sameUser) return
       if (answer?.items.length) {

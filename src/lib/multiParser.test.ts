@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { detectCategory, parseMessage } from './multiParser'
+import { detectCategory, keywordsAreSure, parseMessage } from './multiParser'
+import type { CustomCategory } from '../types/database'
 
 const brief = (text: string) => parseMessage(text).map((i) => [i.title, i.amount, i.category])
 
@@ -42,5 +43,40 @@ describe('detectCategory', () => {
     expect(detectCategory('น้ำเปล่า')).toBe('อาหาร')
     expect(detectCategory('Shopee')).toBe('ช้อปปิ้ง')
     expect(detectCategory('ทำบุญ')).toBe('อื่นๆ')
+  })
+})
+
+describe('keywordsAreSure', () => {
+  const sure = (text: string) => keywordsAreSure(text, parseMessage(text))
+
+  it('trusts keywords that match one category', () => {
+    expect(sure('ข้าว 40')).toBe(true)
+    expect(sure('ข้าวมันไก่ 50, กาแฟ 65')).toBe(true)
+    expect(sure('น้ำมันรถ 500')).toBe(true) // "น้ำ" sits inside "น้ำมันรถ"
+    expect(sure('ค่าน้ำ 120')).toBe(true)
+    expect(sure('เงินเดือน +30000')).toBe(true)
+    expect(sure('Grab 120')).toBe(true)
+    expect(sure('เงินเดือน 2 หมื่น')).toBe(true)
+  })
+
+  it('asks the AI when a name matches no keyword', () => {
+    expect(sure('ทำบุญ 100')).toBe(false)
+    expect(sure('ข้าว 40, ทำบุญ 100')).toBe(false)
+  })
+
+  it('asks the AI when keywords of two categories meet in one name', () => {
+    expect(sure('ข้าวกับค่ารถ 200')).toBe(false)
+  })
+
+  it('asks the AI when there is no amount in digits', () => {
+    expect(sure('ข้าวสี่สิบ')).toBe(false)
+    expect(sure('ข้าว 40 กาแฟหกสิบห้า')).toBe(false)
+    expect(sure('ค่าเช่า 1 แสน')).toBe(false)
+    expect(sure('สวัสดี')).toBe(false)
+  })
+
+  it("trusts the user's own keywords", () => {
+    const custom = [{ id: 'c1', label: 'ทำบุญ', kind: 'out', color: 0, keywords: ['ทำบุญ'] }] as CustomCategory[]
+    expect(keywordsAreSure('ทำบุญ 100', parseMessage('ทำบุญ 100', custom))).toBe(true)
   })
 })

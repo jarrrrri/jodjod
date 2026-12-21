@@ -68,7 +68,7 @@ export function ConsentSheet({ first = false }: { first?: boolean }) {
         <div className="flex flex-col gap-2 rounded-[14px] border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs leading-relaxed text-slate-700">
           <span className="text-[13px] font-bold text-slate-900">{on ? 'ข้อมูลอะไรถูกส่งออกไป' : 'ถ้ายอมรับ ข้อมูลอะไรจะถูกส่งออกไป'}</span>
           <span>
-            <b>ส่งให้ Google (Gemini)</b> ข้อความรายการที่พิมพ์ เสียงที่พูด และชื่อกับคำจับหมวดที่คุณสร้างเอง
+            <b>ส่งให้ Google (Gemini)</b> เสียงที่พูด ข้อความที่พิมพ์ (เฉพาะที่ระบบจับหมวดจากคำที่รู้จักเองไม่ได้) และชื่อกับคำจับหมวดที่คุณสร้างเอง
           </span>
           <span>
             <b>แอปไม่แนบ</b> ชื่อ อีเมล ข้อมูลบัตร และรูปสลิปของคุณไปด้วย
