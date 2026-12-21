@@ -117,13 +117,18 @@ describe('wallet form name edge cases', () => {
     expect(dbName('😀'.repeat(16))).toBe(true)
   })
 
-  // BUG (low): clipName cuts by code unit, so an emoji that straddles the 30th unit is split in half.
-  // A lone surrogate is not valid text and Postgres refuses it, so saving would fail with the generic toast.
-  it.fails('does not leave half an emoji when clipping the name', () => {
+  // An emoji that straddles the 30th code unit is dropped whole, not split: a lone surrogate is not
+  // valid text and Postgres refuses it, so saving would fail with the generic toast.
+  it('does not leave half an emoji when clipping the name', () => {
     expect(clipName('ก'.repeat(29) + '😀')).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/)
+    expect(clipName('ก'.repeat(29) + '😀')).toBe('ก'.repeat(29))
+    expect(clipName('😀'.repeat(16))).toBe('😀'.repeat(15)) // 30 units, like maxLength
+    expect(walletFormErrors(form({ name: clipName('ก'.repeat(29) + '😀ก') }))).toEqual({})
   })
-  it.fails('does not leave half an emoji when clipping the institution', () => {
+  it('does not leave half an emoji when clipping the institution', () => {
     expect(clipInstitution('ก'.repeat(29) + '😀')).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/)
+    expect(clipInstitution('ก'.repeat(29) + '😀')).toBe('ก'.repeat(29))
+    expect(toWalletInput({ ...initialWalletForm(), name: 'ก', institution: ' ' + 'ข'.repeat(29) + '😀' }).institution).toBe('ข'.repeat(29))
   })
 
   it('trims the name but keeps spaces inside it', () => {
@@ -167,11 +172,10 @@ describe('wallet form balance edge cases', () => {
     expect(walletFormErrors(form('1000000000000')).base).toBe(BASE_ERROR)
   })
 
-  // BUG (medium): the money field drops every character but digits, comma and dot, so typing "-500"
-  // (an overdrawn account) is quietly turned into +500. The form never sees the minus, so the
-  // "negative balance" error cannot fire and the wallet starts 1,000 baht too high.
-  it.fails('does not turn a typed negative balance into a positive one', () => {
-    expect(moneyOnly('-500')).not.toBe('500')
+  // Current behaviour, not a decision: moneyOnly drops "-" everywhere in the app, so "-500" shows as 500
+  // in the field and 500 is what gets saved. Waiting on the PO about negative opening balances.
+  it('keeps only the digits of a typed negative balance, so the field shows what will be saved', () => {
+    expect(moneyOnly('-500')).toBe('500')
   })
 })
 

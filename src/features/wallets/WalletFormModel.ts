@@ -47,9 +47,22 @@ export function pickWalletKind(form: WalletFormState, kind: WalletKind): WalletF
   return { ...form, kind, color: WALLET_DEFAULTS[kind].color, showInChat: WALLET_DEFAULTS[kind].showInChat }
 }
 
+/**
+ * Cuts text to `max` code units, like the input's maxLength, without splitting a character such as an
+ * emoji in half (Postgres refuses half a character). Never longer than char_length allows.
+ */
+function clip(text: string, max: number): string {
+  let out = ''
+  for (const ch of text) {
+    if (out.length + ch.length > max) break
+    out += ch
+  }
+  return out
+}
+
 /** Cuts typed text to the database limits. The name is checked again after trimming. */
-export const clipName = (text: string) => text.slice(0, NAME_MAX)
-export const clipInstitution = (text: string) => text.slice(0, INSTITUTION_MAX)
+export const clipName = (text: string) => clip(text, NAME_MAX)
+export const clipInstitution = (text: string) => clip(text, INSTITUTION_MAX)
 
 export interface WalletFormErrors {
   name?: string
@@ -69,7 +82,7 @@ export function walletFormErrors(form: WalletFormState): WalletFormErrors {
 
 /** What `addWallet` gets. Cash has no bank or app. The type is left to `addWallet`. */
 export function toWalletInput(form: WalletFormState): WalletInput {
-  const institution = KIND_COPY[form.kind].second ? form.institution.trim().slice(0, INSTITUTION_MAX) : ''
+  const institution = KIND_COPY[form.kind].second ? clipInstitution(form.institution.trim()) : ''
   return {
     kind: form.kind,
     name: form.name.trim(),
@@ -83,10 +96,14 @@ export function toWalletInput(form: WalletFormState): WalletInput {
 /**
  * Saves the form, or says it can't. Closes the page first, like the other forms; the new wallet
  * shows at once and goes away again (with a toast from the store) if saving fails.
+ * `saved` belongs to one opening of the page: the page only goes away when the browser's back step
+ * lands (popstate), so a second tap before that must not add the same wallet again.
  */
-export function saveWalletForm(form: WalletFormState): boolean {
+export function saveWalletForm(form: WalletFormState, saved: { current: boolean } = { current: false }): boolean {
+  if (saved.current) return true
   const errors = walletFormErrors(form)
   if (errors.name || errors.base) return false
+  saved.current = true
   const input = toWalletInput(form)
   closeSheet()
   void addWallet(input).then((ok) => ok && showToast(`เพิ่ม “${input.name}” แล้ว`))

@@ -1,7 +1,7 @@
 // JJ-17: add a wallet (W6), a full-screen page over the tab bar. Opened with
 // openSheet({ kind: 'walletForm' }) from the wallets tab or the chat; closing goes back to either.
 import { X } from 'lucide-react'
-import { useId, useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import { ErrorNote, Field, moneyOnly, Switch } from '../../components/ui/controls'
 import { WALLET_COLORS, WALLET_KIND_LABEL, WALLET_KINDS } from '../../lib/wallets'
 import { closeSheet } from '../../store/ui'
@@ -22,11 +22,12 @@ import {
 export function WalletForm() {
   const [form, setForm] = useState(initialWalletForm)
   const [tried, setTried] = useState(false)
+  const saved = useRef(false)
   const set = (patch: Partial<WalletFormState>) => setForm((old) => ({ ...old, ...patch }))
 
   function save(e: FormEvent) {
     e.preventDefault()
-    if (!saveWalletForm(form)) setTried(true)
+    if (!saveWalletForm(form, saved)) setTried(true)
   }
 
   return (

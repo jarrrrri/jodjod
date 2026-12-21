@@ -293,16 +293,17 @@ describe('saving the form: edge cases', () => {
     error.mockRestore()
   })
 
-  // BUG (medium): saving closes the page with history.go(-1), which the browser finishes later (popstate).
-  // Until then the form is still on screen, and a second tap or Enter saves the same wallet again.
-  // Here history.go is made asynchronous like the browser's, and nothing in the form guards the second save.
-  it.fails('does not add the same wallet twice when saved twice before the page has closed', async () => {
+  // Saving closes the page with history.go(-1), which the browser finishes later (popstate). Until then
+  // the form is still on screen, so a second tap or Enter must not save the same wallet again.
+  // Here history.go is made asynchronous like the browser's.
+  it('does not add the same wallet twice when saved twice before the page has closed', async () => {
     setup([main])
     const real = history.go
     vi.stubGlobal('history', { ...history, go: (n: number) => void setTimeout(() => real(n)) })
     const form = { ...initialWalletForm(), name: 'ซ้ำ' }
-    saveWalletForm(form)
-    saveWalletForm(form) // the page is still there
+    const saved = { current: false } // one per opening of the page, as WalletForm keeps it
+    expect(saveWalletForm(form, saved)).toBe(true)
+    expect(saveWalletForm(form, saved)).toBe(true) // the page is still there
     await whenSaved()
     vi.stubGlobal('history', { pushState: () => {}, replaceState: () => {}, go: real })
     expect(useData.getState().accounts.filter((a) => a.name === 'ซ้ำ')).toHaveLength(1)
