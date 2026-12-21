@@ -116,4 +116,79 @@ describe('WalletDetail', () => {
   it('copes with a wallet that is gone', () => {
     expect(render('nope')).toContain('ไม่พบกระเป๋านี้')
   })
+
+  it('shows exactly one page of 50 with no "ดูเพิ่ม", and the opening balance', () => {
+    const rows = Array.from({ length: PAGE_SIZE }, (_, i) => tx({ amount: 1, tx_date: new Date(2026, 11, 20, 12, 0, i).toISOString() }))
+    set(useData, { transactions: rows })
+    const html = render('main')
+    expect(count(html, /data-row="out"/g)).toBe(PAGE_SIZE)
+    expect(html).not.toContain('ดูเพิ่ม')
+    expect(html).toContain('data-row="opening"')
+  })
+
+  it('with 51 rows shows 50, "ดูเพิ่ม (1 รายการ)" and holds back the opening balance', () => {
+    const rows = Array.from({ length: PAGE_SIZE + 1 }, (_, i) => tx({ item_title: `รายการ-${i}`, amount: 1, tx_date: new Date(2026, 11, 20, 12, 0, i).toISOString() }))
+    set(useData, { transactions: rows })
+    const html = render('main')
+    expect(count(html, /data-row="out"/g)).toBe(PAGE_SIZE)
+    expect(html).toContain('ดูเพิ่ม (1 รายการ)')
+    expect(html).not.toContain('data-row="opening"')
+    // The oldest row (i = 0) is the one held back.
+    expect(html).not.toContain('รายการ-0<')
+    expect(html).toContain('รายการ-1<')
+  })
+
+  it('counts pages after the filter, not before', () => {
+    const outs = Array.from({ length: 30 }, (_, i) => tx({ amount: 1, tx_date: new Date(2026, 11, 20, 12, 0, i).toISOString() }))
+    const ins = Array.from({ length: 30 }, (_, i) => tx({ type: 'INCOME', amount: 1, tx_date: new Date(2026, 11, 19, 12, 0, i).toISOString() }))
+    set(useData, { transactions: [...outs, ...ins] })
+    expect(render('main', 'out')).not.toContain('ดูเพิ่ม')
+    expect(render('main')).toContain('ดูเพิ่ม (10 รายการ)')
+  })
+
+  it('shows the empty message and the opening balance together when there are no rows', () => {
+    set(useData, { transactions: [] })
+    const html = render('main')
+    expect(html).toContain('ยังไม่มีรายการในหมวดนี้')
+    expect(html).toContain('ยอดยกมา')
+  })
+
+  it('does not show the opening balance of a wallet that started at 0 or below', () => {
+    for (const base_amount of [0, -500]) {
+      set(useData, { accounts: [{ ...main, base_amount }, ew] })
+      expect(render('main')).not.toContain('ยอดยกมา')
+    }
+  })
+
+  it('shows no credit card rows, and counts a card bill as money out', () => {
+    set(useData, {
+      transactions: [
+        tx({ item_title: 'ร้านบัตร', payment_method: 'CREDIT_CARD', card_id: 'c', amount: 999 }),
+        tx({ type: 'CARD_BILL_PAYMENT', category: 'ชำระบัตรเครดิต', item_title: 'ชำระบัตร', amount: 400 }),
+      ],
+    })
+    const html = render('main', 'out')
+    expect(html).not.toContain('ร้านบัตร')
+    expect(html).toContain('ชำระบัตร')
+    expect(html).toContain('−฿400')
+    expect(count(html, /data-row="/g)).toBe(1)
+  })
+
+  it('shows an old deposit with no account and a transfer whose destination was deleted', () => {
+    set(useData, {
+      transactions: [
+        tx({ type: 'TRANSFER', item_title: 'ฝากเก่า', amount: 70, account_id: null, metadata: { transfer: 'deposit' } }),
+        tx({ type: 'TRANSFER', item_title: 'โอนไปปลายทางที่ลบแล้ว', amount: 30, account_id: 'main', to_account_id: null, metadata: { transfer: 'wallet' } }),
+      ],
+    })
+    const html = render('main', 'xfer')
+    expect(html).toContain('ฝากเก่า')
+    expect(html).toContain('โอนไปปลายทางที่ลบแล้ว')
+    expect(html).toContain('−฿70')
+    expect(html).toContain('−฿30')
+  })
+
+  // Rendering to a string cannot press a button. By the code, `pickFilter` sets the filter and the
+  // page size together, so a filter change goes back to the first page.
+  it.todo('goes back to the first page when the filter changes (needs a DOM to click in)')
 })
