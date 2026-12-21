@@ -58,8 +58,7 @@ const XFER_DETAIL = 'โอนระหว่างกระเป๋า · ไ�
  * `account_id` (none: the default wallet) to `to_account_id`; an old deposit goes from the default
  * wallet into `account_id`, a withdrawal the other way.
  */
-function transferTitle(wallet: Account, t: Transaction, effect: number, accounts: Account[]) {
-  const main = accounts.find((a) => a.is_default)
+function transferTitle(wallet: Account, t: Transaction, effect: number, accounts: Account[], main: Account | undefined) {
   const byId = (id: string | null | undefined) => (id == null ? undefined : accounts.find((a) => a.id === id))
   const [from, to] =
     t.metadata.transfer === 'wallet'
@@ -74,10 +73,16 @@ function transferTitle(wallet: Account, t: Transaction, effect: number, accounts
 }
 
 /** One row of the wallet's history, or null when the row does not touch the wallet. */
-export function walletRow(wallet: Account, t: Transaction, accounts: Account[], categories: CustomCategory[]): WalletRow | null {
+export function walletRow(
+  wallet: Account,
+  t: Transaction,
+  accounts: Account[],
+  categories: CustomCategory[],
+  main: Account | undefined = accounts.find((a) => a.is_default),
+): WalletRow | null {
   const amount = walletEffect(wallet, t)
   if (amount === 0) return null
-  if (t.type === 'TRANSFER') return { tx: t, kind: 'xfer', title: transferTitle(wallet, t, amount, accounts), detail: XFER_DETAIL, amount }
+  if (t.type === 'TRANSFER') return { tx: t, kind: 'xfer', title: transferTitle(wallet, t, amount, accounts, main), detail: XFER_DETAIL, amount }
   const label = categoryStyle(t, categories).label
   if (t.type === 'INCOME') return { tx: t, kind: 'in', title: t.item_title, detail: `รายรับ · ${label}`, amount }
   return { tx: t, kind: 'out', title: t.item_title, detail: `รายจ่าย · ${label}`, amount }
@@ -85,14 +90,15 @@ export function walletRow(wallet: Account, t: Transaction, accounts: Account[], 
 
 /** Every row of the wallet that passes the filter, newest first. */
 export function walletRows(wallet: Account, transactions: Transaction[], accounts: Account[], categories: CustomCategory[], filter: WalletFilter): WalletRow[] {
-  const rows: WalletRow[] = []
+  const main = accounts.find((a) => a.is_default)
+  const rows: { row: WalletRow; time: number }[] = []
   for (const t of transactions) {
     if (!matchesFilter(t, filter)) continue
-    const row = walletRow(wallet, t, accounts, categories)
-    if (row) rows.push(row)
+    const row = walletRow(wallet, t, accounts, categories, main)
+    if (row) rows.push({ row, time: new Date(t.tx_date).getTime() })
   }
-  const time = (r: WalletRow) => new Date(r.tx.tx_date).getTime()
-  return rows.sort((a, b) => time(b) - time(a) || b.tx.created_at.localeCompare(a.tx.created_at))
+  rows.sort((a, b) => b.time - a.time || b.row.tx.created_at.localeCompare(a.row.tx.created_at))
+  return rows.map((r) => r.row)
 }
 
 /** "วันนี้ · 20 ธ.ค.", "18 ธ.ค.", or with the year ("18 ธ.ค. 68") when it is not this year's. */

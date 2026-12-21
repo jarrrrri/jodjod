@@ -1,9 +1,9 @@
 // JJ-15: a wallet's details (W2). Shown by App in place of the accounts tab while
 // `useUi.walletDetailId` is set; see `openWalletDetail`.
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronLeft } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Segmented } from '../../components/ui/controls'
-import { baht } from '../../lib/format'
+import { baht, signed } from '../../lib/format'
 import { isWallet, walletBalance, walletColor, walletMonthFlow, WALLET_KIND_LABEL } from '../../lib/wallets'
 import { useData } from '../../store/data'
 import { closeWalletDetail, openSheet, useUi } from '../../store/ui'
@@ -34,16 +34,21 @@ function Details({ walletId, initialFilter = 'all' }: Props) {
   const [shown, setShown] = useState(PAGE_SIZE)
   const found = accounts.find((a) => a.id === walletId)
   const wallet = found && isWallet(found) ? found : undefined
+  const rows = useMemo(() => (wallet ? walletRows(wallet, transactions, accounts, categories, filter) : []), [wallet, transactions, accounts, categories, filter])
+  const totals = useMemo(
+    () => (wallet ? { balance: walletBalance(wallet, transactions), flow: walletMonthFlow(wallet, transactions, today) } : null),
+    [wallet, transactions, today],
+  )
 
   const header = (
     <header className="flex h-14 shrink-0 items-center gap-1 px-2">
-      <button aria-label="กลับไปหน้ากระเป๋าเงิน" onClick={closeWalletDetail} className="grid size-11 shrink-0 place-items-center rounded-xl">
+      <button type="button" aria-label="กลับไปหน้ากระเป๋าเงิน" onClick={closeWalletDetail} className="grid size-11 shrink-0 place-items-center rounded-xl">
         <ChevronLeft size={22} />
       </button>
       <h1 className="truncate text-lg font-bold">{wallet?.name ?? 'กระเป๋าเงิน'}</h1>
     </header>
   )
-  if (!wallet) {
+  if (!wallet || !totals) {
     return (
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-6">
         {header}
@@ -55,9 +60,7 @@ function Details({ walletId, initialFilter = 'all' }: Props) {
   const kind = wallet.kind as WalletKind
   const Icon = WALLET_ICON[kind]
   const color = walletColor(wallet)
-  const balance = walletBalance(wallet, transactions)
-  const flow = walletMonthFlow(wallet, transactions, today)
-  const rows = walletRows(wallet, transactions, accounts, categories, filter)
+  const { balance, flow } = totals
   const days = groupByDay(rows.slice(0, shown), today)
   const more = rows.length - shown
   const opening = more > 0 ? null : openingRow(wallet, filter)
@@ -152,8 +155,7 @@ function Row({ row }: { row: WalletRow }) {
         <span className="truncate text-[11px] text-muted">{row.detail}</span>
       </span>
       <span className="shrink-0 text-[15px] font-bold" style={{ color: ROW_COLOR[row.kind] }}>
-        {row.amount < 0 ? '−' : '+'}
-        {baht(Math.abs(row.amount))}
+        {signed(row.amount)}
       </span>
     </>
   )
