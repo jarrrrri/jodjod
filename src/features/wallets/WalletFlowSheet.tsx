@@ -1,15 +1,14 @@
 // JJ-16: money in, money out and transfers of a wallet (W3–W5), in one sheet with a tab per mode.
 // Opened with openSheet({ kind: 'walletFlow', walletId, mode }); `mode` is the tab it opens on.
-import { useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import { Chip, ErrorNote, Field, moneyOnly } from '../../components/ui/controls'
 import { Sheet } from '../../components/ui/Sheet'
 import { categoryStyle, customRef, type CategoryRef } from '../../lib/categories'
 import { baht, toNumber } from '../../lib/format'
 import { isWallet, walletBalance, walletColor, walletGroups } from '../../lib/wallets'
 import { useData } from '../../store/data'
-import { closeSheet, showToast } from '../../store/ui'
 import { EXPENSE_CATEGORIES, type Account, type CustomCategory } from '../../types/database'
-import { checkFlow, FLOW_MODES, FLOW_TEXT, flowPreview, flowToast, flowWarning, INCOME_SOURCES, saveFlow, type FlowMode } from './WalletFlowSheet.rules'
+import { checkFlow, FLOW_MODES, FLOW_TEXT, flowPreview, flowWarning, INCOME_SOURCES, submitFlow, type FlowMode } from './WalletFlowSheet.rules'
 
 export interface WalletFlowProps {
   walletId: string
@@ -39,6 +38,9 @@ export function WalletFlowSheet({ walletId, mode: opened }: WalletFlowProps) {
   const [picked, setPicked] = useState<CategoryRef>(builtIn('อาหาร'))
   const [toId, setToId] = useState<string | null>(null)
   const [tried, setTried] = useState(false)
+  // One per opening of the sheet: it stays on screen after save until the browser goes back.
+  const saved = useRef(false)
+  const ids = useId()
 
   if (!wallet) {
     return (
@@ -69,11 +71,7 @@ export function WalletFlowSheet({ walletId, mode: opened }: WalletFlowProps) {
   function save(e: FormEvent) {
     e.preventDefault()
     if (!wallet) return
-    if (!check.ok) return setTried(true)
-    closeSheet()
-    void saveFlow(wallet, draft).then((saved) => {
-      if (saved) showToast(flowToast(wallet, draft))
-    })
+    if (!submitFlow(wallet, draft, transactions, saved)) setTried(true)
   }
 
   return (
@@ -92,8 +90,10 @@ export function WalletFlowSheet({ walletId, mode: opened }: WalletFlowProps) {
         {FLOW_MODES.map((m) => (
           <button
             key={m}
+            id={`${ids}-tab-${m}`}
             type="button"
             role="tab"
+            aria-controls={`${ids}-panel`}
             aria-selected={m === mode}
             onClick={() => switchMode(m)}
             style={m === mode ? { color: FLOW_TEXT[m].color } : undefined}
@@ -103,7 +103,7 @@ export function WalletFlowSheet({ walletId, mode: opened }: WalletFlowProps) {
           </button>
         ))}
       </div>
-      <form noValidate onSubmit={save} className="flex flex-col gap-3.5">
+      <form id={`${ids}-panel`} role="tabpanel" aria-labelledby={`${ids}-tab-${mode}`} noValidate onSubmit={save} className="flex flex-col gap-3.5">
         <Field
           label="จำนวนเงิน (บาท)"
           autoFocus

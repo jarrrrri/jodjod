@@ -13,7 +13,7 @@ const { walletBalance, walletsTotal } = await import('../../lib/wallets')
 const { monthSummary } = await import('../../lib/calculators')
 const { toNumber } = await import('../../lib/format')
 const { moneyOnly } = await import('../../components/ui/controls')
-const { checkFlow, flowPreview, flowToast, flowWarning, saveFlow } = await import('./WalletFlowSheet.rules')
+const { checkFlow, flowPreview, flowToast, flowWarning, saveFlow, submitFlow } = await import('./WalletFlowSheet.rules')
 type FlowDraft = import('./WalletFlowSheet.rules').FlowDraft
 
 // Made-up wallets and amounts.
@@ -292,5 +292,53 @@ describe('month summary', () => {
     await saveFlow(main, draft({ mode: 'xfer', amount: 700, toId: 'save' }))
     const s = monthSummary(txs(), now.getFullYear(), now.getMonth(), now)
     expect([s.income, s.expense, s.net]).toEqual([0, 0, 0])
+  })
+})
+
+describe('submitFlow: pressing save again before the sheet closes', () => {
+  /** Lets the save started by submitFlow finish. */
+  const settle = () => new Promise((r) => setTimeout(r, 0))
+
+  it('saves one row however many times it is pressed, in every mode', async () => {
+    const drafts = [draft({ mode: 'in', amount: 100 }), draft({ mode: 'out', amount: 50, title: 'ข้าว' }), draft({ mode: 'xfer', amount: 20, toId: 'save' })]
+    for (const d of drafts) {
+      useData.setState({ transactions: [] })
+      const ref = { current: false }
+      expect(submitFlow(ew, d, txs(), ref)).toBe(true)
+      expect(submitFlow(ew, d, txs(), ref)).toBe(true)
+      expect(submitFlow(ew, d, txs(), ref)).toBe(true)
+      await settle()
+      expect(txs()).toHaveLength(1)
+    }
+  })
+
+  it('saves one row from a wallet below zero already, where the check would pass again', async () => {
+    for (const d of [draft({ mode: 'out', amount: 100, title: 'ข้าว' }), draft({ mode: 'xfer', amount: 100, toId: 'ew' })]) {
+      useData.setState({ transactions: [spent(2500)] })
+      const ref = { current: false }
+      submitFlow(main, d, txs(), ref)
+      await settle()
+      expect(checkFlow(main, d, txs()).ok).toBe(true)
+      submitFlow(main, d, txs(), ref)
+      await settle()
+      expect(txs()).toHaveLength(2)
+    }
+  })
+
+  it('a press that fails the check saves nothing and can be pressed again once fixed', async () => {
+    const ref = { current: false }
+    expect(submitFlow(ew, draft({ mode: 'out', amount: 50, title: '' }), txs(), ref)).toBe(false)
+    expect(ref.current).toBe(false)
+    expect(submitFlow(ew, draft({ mode: 'out', amount: 50, title: 'ข้าว' }), txs(), ref)).toBe(true)
+    await settle()
+    expect(txs()).toHaveLength(1)
+  })
+
+  it('a new opening of the sheet, with its own ref, saves again', async () => {
+    const d = draft({ mode: 'in', amount: 10 })
+    submitFlow(ew, d, txs(), { current: false })
+    submitFlow(ew, d, txs(), { current: false })
+    await settle()
+    expect(txs()).toHaveLength(2)
   })
 })

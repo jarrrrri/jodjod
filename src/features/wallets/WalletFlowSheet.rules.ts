@@ -5,6 +5,7 @@ import { round2 } from '../../lib/calculators'
 import { baht } from '../../lib/format'
 import { checkSpend, walletBalance } from '../../lib/wallets'
 import { recordWalletExpense, recordWalletIncome, recordWalletTransfer } from '../../store/data'
+import { closeSheet, showToast } from '../../store/ui'
 import type { Account, Transaction } from '../../types/database'
 
 export type FlowMode = 'in' | 'out' | 'xfer'
@@ -105,4 +106,19 @@ export function saveFlow(wallet: Pick<Account, 'id'>, draft: FlowDraft): Promise
   if (draft.mode === 'in') return recordWalletIncome(wallet.id, draft.amount, draft.source)
   if (draft.mode === 'out') return recordWalletExpense(wallet.id, draft.amount, draft.title, draft.category)
   return recordWalletTransfer(wallet.id, draft.toId ?? '', draft.amount)
+}
+
+/**
+ * The sheet's save button: checks the draft, then closes the sheet and saves it with a toast.
+ * `saved` is one ref per opening of the sheet. The sheet stays on screen until the browser goes back,
+ * so a second press is ignored once a draft has been sent; one that failed the check may be pressed again.
+ * Returns false only when the check failed.
+ */
+export function submitFlow(wallet: FlowWallet, draft: FlowDraft, transactions: Transaction[], saved: { current: boolean } = { current: false }): boolean {
+  if (saved.current) return true
+  if (!checkFlow(wallet, draft, transactions).ok) return false
+  saved.current = true
+  closeSheet()
+  void saveFlow(wallet, draft).then((ok) => ok && showToast(flowToast(wallet, draft)))
+  return true
 }
