@@ -25,15 +25,21 @@ export async function readSlip(file: Blob, onProgress: (percent: number) => void
   } catch (err) {
     console.error('qr failed', err)
   }
+  // Huge digits, like the amount on ttb slips, are skipped by the OCR: read again smaller if the amount is missing.
+  const small = draw(bitmap, ocrScale / 2)
   bitmap.close()
-  flattenBackground(image)
-  ctx.putImageData(image, 0, 0)
   try {
-    return { ref, ...parseSlipText(await readText(canvas, onProgress)) }
+    return { ref, ...(await readText(prepare(canvas, ctx, image), () => prepare(small.canvas, small.ctx, small.image), onProgress)) }
   } catch (err) {
     console.error('ocr failed', err)
     return { ref }
   }
+}
+
+function prepare(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, image: ImageData) {
+  flattenBackground(image)
+  ctx.putImageData(image, 0, 0)
+  return canvas
 }
 
 function draw(bitmap: ImageBitmap, scale: number) {
@@ -77,7 +83,8 @@ function flattenBackground({ data, width, height }: ImageData) {
   }
 }
 
-async function readText(canvas: HTMLCanvasElement, onProgress: (percent: number) => void): Promise<string> {
+/** Reads `first`, and `retry` if no amount was found there, to fill in what is still missing. */
+async function readText(first: HTMLCanvasElement, retry: () => HTMLCanvasElement, onProgress: (percent: number) => void): Promise<SlipFields> {
   const { createWorker } = await import('tesseract.js')
   let timer: number | undefined
   let fail: (reason: unknown) => void = () => {}
@@ -85,13 +92,21 @@ async function readText(canvas: HTMLCanvasElement, onProgress: (percent: number)
     fail = reject
     timer = window.setTimeout(() => reject(new Error('timed out')), TIMEOUT)
   })
+  let retrying = false
   const starting = createWorker(['tha', 'eng'], 1, {
-    logger: (m) => m.status === 'recognizing text' && onProgress(Math.round(m.progress * 100)),
+    // The retry is quick: no percent, so the count doesn't start over.
+    logger: (m) => m.status === 'recognizing text' && !retrying && onProgress(Math.round(m.progress * 100)),
     errorHandler: (err) => fail(err),
   })
   try {
-    const result = starting.then((worker) => worker.recognize(canvas))
-    return (await Promise.race([result, failed])).data.text
+    const read = async (canvas: HTMLCanvasElement) => parseSlipText((await Promise.race([starting.then((w) => w.recognize(canvas)), failed])).data.text)
+    const fields = await read(first)
+    if (fields.amount) return fields
+    retrying = true
+    onProgress(0)
+    const more = await read(retry())
+    const missing = Object.fromEntries(Object.entries(more).filter(([key, value]) => value !== undefined && fields[key as keyof SlipFields] === undefined))
+    return { ...fields, ...missing }
   } finally {
     window.clearTimeout(timer)
     void starting.then((worker) => worker.terminate()).catch(() => {})

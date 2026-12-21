@@ -24,6 +24,22 @@ describe('parseSlipText', () => {
     ).toEqual({ amount: 1, date: new Date(2026, 11, 20, 22, 28), payee: 'น.ส. สมหญิง ใจดี' })
   })
 
+  it('reads a ttb bill paid with a credit card', () => {
+    expect(
+      read(`ย   [    [4\nจ่ายบิลสําเร็จ\n20 ธ.ค. 69, 09:24 น.\n534.20\nค่าธรรมเนียม 0.00\nย ๒ S. JAIDEE\n4111-11 XX-XXXX-1234\ntth\n เอไอเอส ธายเดือน/เอไอเอส ไฟเบอร์\n~~ AIS\n(2218)\nรายละเอียด\nเบอร์มือถือ/อินเทอร์เน็ต           081-234-5678\nธหัสอ้างอิง: 261220092454000000`),
+    ).toEqual({ amount: 534.2, date: new Date(2026, 11, 20, 9, 24), payee: 'เอไอเอส ธายเดือน/เอไอเอส ไฟเบอร์', payerCard: '1234' })
+  })
+
+  it('reads a ttb card bill paid from a bank account', () => {
+    expect(
+      read(`จ่ายบิลสําเร็จ\n205.A.69, 09:18 น.\n51.93\nค่าธรรมเนียม 0.00\nLb  น.ส. สมหญิง ใจดี\n%%%-%-%%123-4\ntth\nPeis   บัตรเครดิต ตัวอย่าง\n(0013)\n4184-48%%-%%%%-5678\nธหัสอ้างอิง: 261220091813000000`),
+    ).toMatchObject({ amount: 51.93, date: new Date(2026, 11, 20, 9, 18), payerCard: undefined, billCard: '5678' })
+    // The paid card can also be under "หมายเลขบัตร" in the details.
+    expect(
+      read(`จ่ายบิลสําเร็จ\n20 ธ.ค. 69, 09:27 น.\nค่าธรรมเนียม 0.00\nLb u.d. สมหญิง ใจดี\nXXX-X-XX123-4\ntth\nบัตรเครดิต nnd\nป b (0699)\nรายละเอียด\nหมายเลขบัตร           4111-11 XX-XXXX-1234\nธหัสอ้างอิง: 261220092722000000`),
+    ).toEqual({ amount: undefined, date: new Date(2026, 11, 20, 9, 27), payee: 'บัตรเครดิต nnd', payerCard: undefined, billCard: '1234' })
+  })
+
   it('accepts a misread ธ.ค. and tells similar months apart', () => {
     expect(read('20 5.A. 69 11:33').date).toEqual(new Date(2026, 11, 20, 11, 33))
     expect(read('20 5.0. 2569 - 22:28').date).toEqual(new Date(2026, 11, 20, 22, 28))

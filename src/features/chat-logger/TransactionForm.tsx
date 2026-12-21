@@ -4,7 +4,7 @@ import { Chip, ErrorNote, Field, FormButtons, moneyOnly } from '../../components
 import { CardSwatch, Sheet } from '../../components/ui/Sheet'
 import { categoryStyle, customRef, type CategoryRef } from '../../lib/categories'
 import { baht, dateInput, longDate, shortDate, timeOf, toNumber } from '../../lib/format'
-import { addTransaction, deleteTransaction, editPayment, editTransaction, useData } from '../../store/data'
+import { addTransaction, deleteTransaction, editPayment, editTransaction, payBillFromSlip, useCardViews, useData } from '../../store/data'
 import { closeSheet, openSheet, showToast } from '../../store/ui'
 import { EXPENSE_CATEGORIES, INCOME_CATEGORY, type CustomCategory, type Transaction } from '../../types/database'
 import type { Slip } from '../qr-slip-scanner/readSlip'
@@ -19,7 +19,7 @@ const choices = (custom: CustomCategory[]): CategoryRef[] => [
 
 /** Adds a transaction on `date`, filled in from `slip` if there is one, or edits `tx`. Used from the chat, the calendar and the cards tab. */
 export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: Slip; date: Date }) {
-  const cards = useData((s) => s.cards)
+  const cards = useCardViews()
   const custom = useData((s) => s.categories)
   const isPayment = tx?.type === 'CARD_BILL_PAYMENT'
   const isTransfer = tx?.type === 'TRANSFER'
@@ -35,16 +35,23 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
   const category = picked && { category: picked.category, category_id: custom.some((c) => c.id === picked.category_id) ? picked.category_id : null }
   const savedBefore = useData((s) => (slip?.ref ? s.transactions.find((t) => t.metadata.slip?.ref === slip.ref) : undefined))
   const unread = slip && [!slip.amount && 'จำนวนเงิน', !slip.date && 'วันที่', !slip.payee && 'ชื่อผู้รับ'].filter(Boolean)
+  // The slip names the card by its last four digits; none means it was paid from a bank account.
+  const byLastFour = (digits?: string) => (digits ? cards.find((c) => c.last_four_digits?.trim() === digits) : undefined)
+  const payerCard = byLastFour(slip?.payerCard)
+  const billCard = byLastFour(slip?.billCard)
+  // Paying one's own card bill moves debt, it isn't spending.
+  const [asPayment, setAsPayment] = useState(!!billCard)
+  const paying = asPayment && billCard
   // undefined: keep paying with a card that was deleted.
-  const [cardId, setCardId] = useState<string | null | undefined>(deletedCard ? undefined : (tx?.card_id ?? null))
+  const [cardId, setCardId] = useState<string | null | undefined>(deletedCard ? undefined : (tx?.card_id ?? payerCard?.id ?? null))
   const [tried, setTried] = useState(false)
 
   const value = toNumber(amount)
-  const valid = title.trim() !== '' && value > 0 && day !== ''
+  const valid = (title.trim() !== '' || !!(asPayment && billCard)) && value > 0 && day !== ''
 
   function save(e: FormEvent) {
     e.preventDefault()
-    if (!valid || !category) return setTried(true)
+    if (!valid || (!category && !paying)) return setTried(true)
     const [h, m] = (time || '12:00').split(':').map(Number)
     const when = new Date(date)
     if (slip) {
@@ -53,8 +60,15 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
     }
     // Keep the seconds of an unchanged time, so chat order stays the same.
     if (h !== date.getHours() || m !== date.getMinutes()) when.setHours(h, m, 0, 0)
-    const input = { title: title.trim(), amount: value, ...category, date: when, cardId }
     closeSheet()
+    if (slip && paying) {
+      void payBillFromSlip(billCard, value, when, slip.ref).then((saved) => {
+        if (saved) showToast(`บันทึกการชำระบัตร ${billCard.card_name} ${baht(value)} แล้ว`)
+      })
+      return
+    }
+    if (!category) return
+    const input = { title: title.trim(), amount: value, ...category, date: when, cardId }
     if (slip) {
       void addTransaction(input, { slip: { ref: slip.ref } }).then((saved) => {
         // An older slip lands further up the chat, out of view.
@@ -92,13 +106,40 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
         {unread && unread.length > 0 && (
           <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-[13px] leading-relaxed text-amber-800">อ่าน{unread.join(' ')}จากรูปไม่ได้ กรุณากรอกเอง</p>
         )}
-        <Field label="ชื่อรายการ" placeholder="เช่น ข้าวมันไก่" value={title} onValue={setTitle} />
+        {slip?.payerCard && !payerCard && (
+          <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-[13px] leading-relaxed text-amber-800">
+            สลิปนี้จ่ายด้วยบัตรลงท้าย {slip.payerCard} ที่ยังไม่มีในแอป เลือกบัตรเองด้านล่าง หรือใส่เลข 4 ตัวท้ายในหน้าบัตรเพื่อให้เลือกให้อัตโนมัติ
+          </p>
+        )}
+        {slip?.billCard && !billCard && (
+          <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-[13px] leading-relaxed text-amber-800">
+            สลิปนี้ชำระบัตรลงท้าย {slip.billCard} ที่ยังไม่มีในแอป ถ้าเป็นบัตรของคุณ ใส่เลข 4 ตัวท้ายในหน้าบัตรแล้วอ่านสลิปใหม่ จะบันทึกเป็นการชำระบัตรให้
+          </p>
+        )}
+        {!paying && <Field label="ชื่อรายการ" placeholder="เช่น ข้าวมันไก่" value={title} onValue={setTitle} />}
         <div className="grid grid-cols-2 gap-3">
           <Field label="จำนวนเงิน (บาท)" inputMode="decimal" placeholder="0" value={amount} onValue={(v) => setAmount(moneyOnly(v))} />
           {slip && <Field label="วันที่" type="date" value={day} onValue={setDay} />}
           <Field label="เวลา" type="time" value={time} onValue={setTime} />
         </div>
-        {isPayment ? (
+        {billCard && (
+          <div className="flex flex-col gap-2">
+            <span className="text-[13px] font-semibold text-slate-700">บันทึกเป็น</span>
+            <div className="flex flex-wrap gap-2">
+              <Chip active={asPayment} onClick={() => setAsPayment(true)}>
+                <CardSwatch color={billCard.card_color} /> ชำระบัตร {billCard.card_name}
+              </Chip>
+              <Chip active={!asPayment} onClick={() => setAsPayment(false)}>
+                รายจ่าย
+              </Chip>
+            </div>
+          </div>
+        )}
+        {paying ? (
+          <p className="rounded-xl bg-indigo-50 px-3 py-2.5 text-[13px] leading-relaxed text-indigo-800">
+            โอนจากบัญชีไปชำระบัตร {billCard.card_name} ยอดค้างของบัตรจะลดลง และไม่นับเป็นรายจ่ายซ้ำ
+          </p>
+        ) : isPayment ? (
           <p className="rounded-xl bg-indigo-50 px-3 py-2.5 text-[13px] leading-relaxed text-indigo-800">
             ชำระบัตร {tx.card_name_snapshot} ด้วยโอน/เงินสด แก้ยอดแล้วยอดค้างของบัตรจะคำนวณใหม่ให้
           </p>
@@ -166,8 +207,8 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
           </>
         )}
         {tried && !valid && <ErrorNote>กรุณากรอกชื่อรายการ{slip ? ' จำนวนเงิน และวันที่' : 'และจำนวนเงิน'}</ErrorNote>}
-        {tried && valid && !category && <ErrorNote>กรุณาเลือกหมวด</ErrorNote>}
-        <FormButtons saveLabel={tx ? 'บันทึกการแก้ไข' : 'เพิ่มรายการ'} onDelete={remove} />
+        {tried && valid && !category && !paying && <ErrorNote>กรุณาเลือกหมวด</ErrorNote>}
+        <FormButtons saveLabel={tx ? 'บันทึกการแก้ไข' : paying ? 'บันทึกการชำระ' : 'เพิ่มรายการ'} onDelete={remove} />
       </form>
     </Sheet>
   )

@@ -2,6 +2,10 @@ export interface SlipFields {
   amount?: number
   date?: Date
   payee?: string
+  /** Last four digits of the credit card the money came from. Undefined when it came from a bank account. */
+  payerCard?: string
+  /** Last four digits of a credit card whose bill this slip pays. */
+  billCard?: string
 }
 
 const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
@@ -46,8 +50,27 @@ function parseAmount(text: string): number | undefined {
   return amount > 0 ? amount : undefined
 }
 
+// "4050-16XX-XXXX-9899", read with stray spaces and the X as % or *.
+const CARD_NUMBER = /(?<!\d)\d{4}\s?-\s?\d{2}\s?[x%*\d]{2}\s?-\s?[x%*\d]{4}\s?-\s?(\d{4})(?!\d)/i
+const CREDIT_CARD = /บัตรเครดิต|หมายเลขบัตร|credit\s?card|card\s?no/i
+
+/** The card that paid, if the sender's number is a card's, and the card whose bill was paid, if any. */
+function parseCards(lines: string[]): Pick<SlipFields, 'payerCard' | 'billCard'> {
+  // A card's last four digits, or '' for a bank account number.
+  const numbers = lines.flatMap((l): string[] => {
+    const card = CARD_NUMBER.exec(l)
+    return card ? [card[1]] : MASKED_ACCOUNT.test(l) ? [''] : []
+  })
+  // The sender's number comes first; another card number is the one being paid.
+  const payerCard = numbers[0] || undefined
+  const billCard = numbers.find((n) => n && n !== payerCard)
+  return { payerCard, billCard: billCard && lines.some((l) => CREDIT_CARD.test(l)) ? billCard : undefined }
+}
+
 const RECEIVER_LABEL = /^(?:ไปยัง|ไปที่|ผู้รับเงิน|ผู้รับ|ถึง|to\b)\s*:?\s*/i
 const MASKED_ACCOUNT = /[x%*]{2,}[-=~]+[x%*\d=~-]*\d{3}/i
+/** The bank's name under the sender's number, as on ttb slips; "ttb" is read as "tth". */
+const BANK_ONLY = /^(?:tt[bh]|ttp|ktb|scb|kbank|bbl|gsb|bay|uob|cimb|kkp|lh ?bank)$/i
 
 /** Icons beside a name are read as a stray symbol or one or two letters. */
 const withoutIcon = (line: string) =>
@@ -62,11 +85,14 @@ function parsePayee(lines: string[]): string | undefined {
   // Without a label, the receiver comes right after the sender's account number.
   const account = lines.findIndex((l) => MASKED_ACCOUNT.test(l))
   const candidates =
-    labelled >= 0 ? [lines[labelled].replace(RECEIVER_LABEL, ''), lines[labelled + 1]] : account >= 0 ? [lines[account + 1]] : []
-  return candidates.map((l) => withoutIcon(l ?? '')).find((l) => /\p{L}{2}/u.test(l) && !MASKED_ACCOUNT.test(l))
+    labelled >= 0 ? [lines[labelled].replace(RECEIVER_LABEL, ''), lines[labelled + 1]] : account >= 0 ? lines.slice(account + 1, account + 3) : []
+  return candidates
+    .map((l) => withoutIcon(l ?? ''))
+    .filter((l) => !BANK_ONLY.test(l) && !/ละเอียด|details/i.test(l))
+    .find((l) => /\p{L}{2}/u.test(l) && !MASKED_ACCOUNT.test(l) && !CARD_NUMBER.test(l))
 }
 
-/** Picks the amount, date and receiver out of the text read from a slip. */
+/** Picks the amount, date, receiver and cards out of the text read from a slip. */
 export function parseSlipText(raw: string, now = new Date()): SlipFields {
   const lines = raw
     .replace(/[๐-๙]/g, (d) => String(d.charCodeAt(0) - 0x0e50))
@@ -75,7 +101,7 @@ export function parseSlipText(raw: string, now = new Date()): SlipFields {
     .map((l) => l.replace(/\s+/g, ' ').trim())
     .filter(Boolean)
   const text = lines.join(' ')
-  return { amount: parseAmount(text), date: parseDate(text, now), payee: parsePayee(lines) }
+  return { amount: parseAmount(text), date: parseDate(text, now), payee: parsePayee(lines), ...parseCards(lines) }
 }
 
 /** Tag-length-value fields, the format of Thai payment QR codes. */
