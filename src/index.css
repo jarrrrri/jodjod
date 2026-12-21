@@ -21,6 +21,16 @@
   button:not(:disabled) {
     cursor: pointer;
   }
+  /* iOS Safari gives date/time inputs a native minimum width that overflows narrow columns. */
+  input:is([type='date'], [type='time'], [type='datetime-local'], [type='month']) {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+  }
+  input::-webkit-date-and-time-value {
+    text-align: left;
+    min-height: 1.5em;
+  }
   :focus-visible {
     outline: 2px solid #6366f1;
     outline-offset: 2px;
