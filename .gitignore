@@ -40,3 +40,6 @@ statement-text*/
 
 # Claude Code worktrees (one per parallel session)
 .claude/worktrees/
+
+# Team board shared by all parallel sessions (local only)
+.claude/team-board.md
