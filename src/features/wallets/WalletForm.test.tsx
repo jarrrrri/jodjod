@@ -17,7 +17,7 @@ vi.stubGlobal('history', {
 const { WalletForm, WalletFormView } = await import('./WalletForm')
 const { initialWalletForm, pickWalletKind, saveWalletForm, NAME_ERROR } = await import('./WalletFormModel')
 const { useData, whenSaved } = await import('../../store/data')
-const { useUi, openSheet } = await import('../../store/ui')
+const { useUi, openSheet, closeSheet } = await import('../../store/ui')
 const accountService = await import('../../services/accountService')
 
 type Form = ReturnType<typeof initialWalletForm>
@@ -148,5 +148,163 @@ describe('saving the form', () => {
     openSheet({ kind: 'walletForm' })
     saveWalletForm({ ...initialWalletForm(), name: 'ก' })
     expect(useUi.getState().sheets).toEqual([{ kind: 'attach' }])
+  })
+})
+
+describe('saving the form: edge cases', () => {
+  const setup = (accounts: Account[]) => {
+    vi.mocked(accountService.addAccount).mockReset()
+    vi.mocked(accountService.addAccount).mockResolvedValue(undefined)
+    useData.setState({ accounts, transactions: [], cards: [], user: { id: 'u' } as never, status: 'ready' })
+    useUi.setState({ sheets: [], toast: null })
+    openSheet({ kind: 'walletForm' })
+  }
+  const orders = () => useData.getState().accounts.map((a) => [a.id, a.sort_order])
+  const main = wallet({ id: 'main', name: 'บัญชีหลัก', is_default: true, sort_order: 0 })
+
+  it('puts a new wallet after the largest sort_order of its group, whatever order the rows come in', async () => {
+    setup([wallet({ id: 'a', sort_order: 9 }), main, wallet({ id: 'b', kind: 'cash', sort_order: 2 }), wallet({ id: 'c', kind: 'ewallet', sort_order: 5 }), wallet({ id: 's', kind: 'save', sort_order: 40 })])
+    saveWalletForm({ ...pickWalletKind(initialWalletForm(), 'cash'), name: 'ใหม่' })
+    await whenSaved()
+    expect(useData.getState().accounts.at(-1)?.sort_order).toBe(10)
+    expect(orders().find(([id]) => id === 's')?.[1]).toBe(40)
+  })
+
+  it('numbers the first savings wallet 1 when there are none yet, and the spending group is not touched', async () => {
+    setup([main, wallet({ id: 'a', sort_order: 3 })])
+    saveWalletForm({ ...pickWalletKind(initialWalletForm(), 'save'), name: 'เก็บ' })
+    await whenSaved()
+    expect(useData.getState().accounts.at(-1)).toMatchObject({ kind: 'save', sort_order: 1 })
+    expect(useData.getState().accounts.find((a) => a.id === 'a')?.sort_order).toBe(3)
+  })
+
+  it('adds only the default wallet\'s group order +1 when it is the only wallet', async () => {
+    setup([main])
+    saveWalletForm({ ...initialWalletForm(), name: 'ธนาคาร' })
+    await whenSaved()
+    expect(useData.getState().accounts.at(-1)?.sort_order).toBe(1)
+  })
+
+  it('numbers two wallets added one after another in a row, in the order they were added', async () => {
+    setup([main, wallet({ id: 'a', sort_order: 2 })])
+    saveWalletForm({ ...initialWalletForm(), name: 'หนึ่ง' })
+    openSheet({ kind: 'walletForm' })
+    saveWalletForm({ ...initialWalletForm(), name: 'สอง' })
+    await whenSaved()
+    const added = useData.getState().accounts.slice(2)
+    expect(added.map((a) => [a.name, a.sort_order])).toEqual([['หนึ่ง', 3], ['สอง', 4]])
+  })
+
+  it('saves a 30-character Thai name that the database check accepts, and the toast shows it whole', async () => {
+    setup([main])
+    const name = 'ที่'.repeat(10)
+    saveWalletForm({ ...initialWalletForm(), name: ` ${name} `, institution: 'ข'.repeat(30) })
+    await whenSaved()
+    await Promise.resolve()
+    const row = useData.getState().accounts.at(-1)!
+    expect([...row.name]).toHaveLength(30)
+    expect(row.name).toBe(name)
+    expect([...row.institution!]).toHaveLength(30)
+    expect(useUi.getState().toast).toBe(`เพิ่ม “${name}” แล้ว`)
+  })
+
+  it('does not save a 31-character name or a bad balance, and leaves the page open', async () => {
+    setup([main])
+    expect(saveWalletForm({ ...initialWalletForm(), name: 'ก'.repeat(31) })).toBe(false)
+    expect(saveWalletForm({ ...initialWalletForm(), name: 'ก', base: '-5' })).toBe(false)
+    expect(saveWalletForm({ ...initialWalletForm(), name: 'ก', base: '1.2.3' })).toBe(false)
+    await whenSaved()
+    expect(useData.getState().accounts).toHaveLength(1)
+    expect(accountService.addAccount).not.toHaveBeenCalled()
+    expect(useUi.getState().sheets).toEqual([{ kind: 'walletForm' }])
+    expect(useUi.getState().toast).toBeNull()
+  })
+
+  it('shows the balance error under the form only after saving was tried', () => {
+    const bad = { ...initialWalletForm(), name: 'ก', base: '1.2.3' }
+    expect(render(bad)).not.toContain('ใส่ยอดเงินเป็นตัวเลข')
+    expect(render(bad, true)).toContain('ใส่ยอดเงินเป็นตัวเลข')
+    expect(render(bad, true)).not.toContain(NAME_ERROR)
+  })
+
+  it('saves a satang balance as 2 places and an empty one as 0', async () => {
+    setup([main])
+    saveWalletForm({ ...initialWalletForm(), name: 'หนึ่ง', base: '1,500.504' })
+    saveWalletForm({ ...initialWalletForm(), name: 'สอง', base: '   ' })
+    await whenSaved()
+    expect(useData.getState().accounts.slice(1).map((a) => a.base_amount)).toEqual([1500.5, 0])
+    expect(accountService.addAccount).toHaveBeenCalledWith(expect.objectContaining({ name: 'หนึ่ง', base_amount: 1500.5 }))
+  })
+
+  it('saves cash with no institution after the kind was changed back and forth', async () => {
+    setup([main])
+    let form = { ...initialWalletForm(), name: 'กระปุก', institution: 'กสิกรไทย' }
+    form = pickWalletKind(pickWalletKind(pickWalletKind(form, 'ewallet'), 'save'), 'cash')
+    saveWalletForm(form)
+    await whenSaved()
+    expect(useData.getState().accounts.at(-1)).toMatchObject({ kind: 'cash', type: 'เงินสด', institution: null, color: 2, show_in_chat: true })
+    expect(accountService.addAccount).toHaveBeenCalledWith(expect.objectContaining({ kind: 'cash', institution: null }))
+  })
+
+  it('keeps a colour and chat switch the user changed', async () => {
+    setup([main])
+    saveWalletForm({ ...initialWalletForm('save'), name: 'เก็บ', color: 5, showInChat: true })
+    await whenSaved()
+    expect(useData.getState().accounts.at(-1)).toMatchObject({ kind: 'save', color: 5, show_in_chat: true })
+  })
+
+  it('goes back to the sheet underneath, even with several open, and the X does the same', () => {
+    setup([main])
+    useUi.setState({ sheets: [] })
+    openSheet({ kind: 'attach' } as never)
+    openSheet({ kind: 'walletFlow', walletId: 'main', mode: 'in' })
+    openSheet({ kind: 'walletForm' })
+    saveWalletForm({ ...initialWalletForm(), name: 'ก' })
+    expect(useUi.getState().sheets).toEqual([{ kind: 'attach' }, { kind: 'walletFlow', walletId: 'main', mode: 'in' }])
+    openSheet({ kind: 'walletForm' })
+    closeSheet()
+    expect(useUi.getState().sheets).toHaveLength(2)
+  })
+
+  it('takes the new wallet back out, says so, and shows no success toast when saving fails', async () => {
+    setup([main, wallet({ id: 'a', sort_order: 2 })])
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(accountService.addAccount).mockRejectedValueOnce(new Error('offline'))
+    expect(saveWalletForm({ ...initialWalletForm(), name: 'ล้ม', base: '500' })).toBe(true)
+    expect(useData.getState().accounts).toHaveLength(3) // shown at once
+    await whenSaved()
+    await new Promise((r) => setTimeout(r))
+    expect(useData.getState().accounts.map((a) => a.id)).toEqual(['main', 'a'])
+    expect(useUi.getState().toast).toBe('บันทึกไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่')
+    expect(useUi.getState().toast).not.toContain('เพิ่ม')
+    expect(useUi.getState().sheets).toEqual([])
+    error.mockRestore()
+  })
+
+  it('keeps wallets added meanwhile when an earlier save fails, and the next add reuses the free order number', async () => {
+    setup([main])
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(accountService.addAccount).mockRejectedValueOnce(new Error('offline'))
+    saveWalletForm({ ...initialWalletForm(), name: 'ล้ม' })
+    saveWalletForm({ ...initialWalletForm(), name: 'รอด' })
+    await whenSaved()
+    await new Promise((r) => setTimeout(r))
+    expect(useData.getState().accounts.map((a) => a.name)).toEqual(['บัญชีหลัก', 'รอด'])
+    error.mockRestore()
+  })
+
+  // BUG (medium): saving closes the page with history.go(-1), which the browser finishes later (popstate).
+  // Until then the form is still on screen, and a second tap or Enter saves the same wallet again.
+  // Here history.go is made asynchronous like the browser's, and nothing in the form guards the second save.
+  it.fails('does not add the same wallet twice when saved twice before the page has closed', async () => {
+    setup([main])
+    const real = history.go
+    vi.stubGlobal('history', { ...history, go: (n: number) => void setTimeout(() => real(n)) })
+    const form = { ...initialWalletForm(), name: 'ซ้ำ' }
+    saveWalletForm(form)
+    saveWalletForm(form) // the page is still there
+    await whenSaved()
+    vi.stubGlobal('history', { pushState: () => {}, replaceState: () => {}, go: real })
+    expect(useData.getState().accounts.filter((a) => a.name === 'ซ้ำ')).toHaveLength(1)
   })
 })
