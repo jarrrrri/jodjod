@@ -38,7 +38,7 @@ export function AttachSheet() {
           </span>
           <span className="flex min-w-0 flex-col gap-px">
             <span className="text-[13px] font-bold">สลิปจากธนาคาร</span>
-            <span className="text-[11px] text-muted">เลือกจากแกลเลอรี · อ่านยอด วันที่ และเวลาให้</span>
+            <span className="text-[11px] text-muted">อ่านยอด วันที่ เวลาให้</span>
           </span>
         </label>
         <ReceiptComingSoon />
