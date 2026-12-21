@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { detectCategory, keywordsAreSure, parseMessage } from './multiParser'
+import { detectCategory, keywordsAreSure, mayHaveAmount, parseMessage } from './multiParser'
 import type { CustomCategory } from '../types/database'
 
 const brief = (text: string) => parseMessage(text).map((i) => [i.title, i.amount, i.category])
@@ -78,5 +78,19 @@ describe('keywordsAreSure', () => {
   it("trusts the user's own keywords", () => {
     const custom = [{ id: 'c1', label: 'ทำบุญ', kind: 'out', color: 0, keywords: ['ทำบุญ'] }] as CustomCategory[]
     expect(keywordsAreSure('ทำบุญ 100', parseMessage('ทำบุญ 100', custom))).toBe(true)
+  })
+})
+
+describe('mayHaveAmount', () => {
+  it('finds digits and number words', () => {
+    expect(mayHaveAmount('อาหารแมว 150')).toBe(true)
+    expect(mayHaveAmount('อาหารแมว ๑๕๐')).toBe(true)
+    expect(mayHaveAmount('ข้าวสี่สิบ')).toBe(true)
+    expect(mayHaveAmount('ค่าเช่าห้าพัน')).toBe(true)
+  })
+
+  it('finds nothing in text without an amount', () => {
+    expect(mayHaveAmount('อาหารแมว')).toBe(false)
+    expect(mayHaveAmount('สวัสดี')).toBe(false)
   })
 })
