@@ -1,0 +1,119 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Account, Transaction } from '../../types/database'
+
+vi.mock('../../lib/supabase', () => ({ supabase: null, isDemo: true }))
+vi.stubGlobal('window', globalThis)
+
+const { useData } = await import('../../store/data')
+const { useUi } = await import('../../store/ui')
+const { WalletDetail } = await import('./WalletDetail')
+const { PAGE_SIZE } = await import('./WalletDetailRows')
+
+// Made-up wallets and rows.
+const wallet = (over: Partial<Account>): Account => ({
+  id: 'w', user_id: 'u', kind: 'bank', type: 'บัญชีธนาคาร', name: 'กระเป๋า', institution: null, base_amount: 0, value_updated_at: null,
+  sort_order: 1, color: 0, show_in_chat: true, is_default: false, created_at: '2026-11-01T00:00:00', ...over,
+})
+const main = wallet({ id: 'main', name: 'บัญชีหลัก', institution: 'ธนาคารตัวอย่าง', is_default: true, sort_order: 0, base_amount: 1000 })
+const ew = wallet({ id: 'ew', kind: 'ewallet', name: 'วอลเล็ต' })
+
+let n = 0
+const tx = (over: Partial<Transaction>): Transaction => ({
+  id: `t${++n}`, user_id: 'u', tx_date: '2026-12-20T10:00:00', type: 'EXPENSE', category: 'อาหาร', category_id: null, item_title: 'ข้าว', amount: 100,
+  payment_method: 'CASH_TRANSFER', card_id: null, card_name_snapshot: null, account_id: null, to_account_id: null, is_edited: false,
+  metadata: {}, created_at: '2026-12-20T10:00:00', ...over,
+})
+
+/**
+ * Server rendering reads a store's initial state, not its current one, so the test writes to both.
+ * Each test file runs on its own copy of the stores, so this does not reach other files.
+ */
+function set<T extends object>(store: { setState: (p: Partial<T>) => void; getInitialState: () => T }, patch: Partial<T>) {
+  store.setState(patch)
+  Object.assign(store.getInitialState(), patch)
+}
+
+const render = (walletId: string, filter?: 'all' | 'in' | 'out' | 'xfer') => renderToStaticMarkup(<WalletDetail walletId={walletId} initialFilter={filter} />)
+const count = (html: string, re: RegExp) => html.match(re)?.length ?? 0
+
+beforeEach(() => {
+  set(useUi, { today: new Date('2026-12-20T15:00:00'), sheets: [] })
+  set(useData, {
+    accounts: [main, ew],
+    categories: [],
+    transactions: [
+      tx({ type: 'INCOME', category: 'รายรับ', item_title: 'เงินเดือน', amount: 3000 }),
+      tx({ item_title: 'ข้าว', amount: 61, tx_date: '2026-12-18T12:00:00' }),
+      tx({ type: 'TRANSFER', category: 'อื่นๆ', item_title: 'โอน', amount: 500, account_id: 'main', to_account_id: 'ew', metadata: { transfer: 'wallet' } }),
+    ],
+  })
+})
+
+describe('WalletDetail', () => {
+  it('shows the header, the balance, this month and the three buttons', () => {
+    const html = render('main')
+    expect(html).toContain('aria-label="กลับไปหน้ากระเป๋าเงิน"')
+    expect(html).toContain('<h1 class="truncate text-lg font-bold">บัญชีหลัก</h1>')
+    expect(html).toContain('บัญชีธนาคาร · ธนาคารตัวอย่าง · คงเหลือ')
+    expect(html).toContain('฿3,439') // 1,000 + 3,000 − 61 − 500
+    expect(html).toContain('เงินเข้าเดือนนี้')
+    expect(html).toContain('฿3,000')
+    expect(html).toContain('เงินออกเดือนนี้')
+    expect(html).toContain('฿61')
+    for (const label of ['เงินเข้า', 'จ่ายออก', 'โอน']) expect(html).toMatch(new RegExp(`</svg> ${label}</button>`))
+  })
+
+  it('groups rows by day with signed amounts, and ends with the opening balance', () => {
+    const html = render('main')
+    expect(html.indexOf('วันนี้ · 20 ธ.ค.')).toBeLessThan(html.indexOf('18 ธ.ค.'))
+    expect(html).toContain('+฿3,000')
+    expect(html).toContain('−฿61')
+    expect(html).toContain('โอนไป วอลเล็ต')
+    expect(html).toContain('−฿500')
+    expect(html).toMatch(/data-row="opening".*ยอดยกมา 1 พ\.ย\. 69.*฿1,000/s)
+    expect(html.lastIndexOf('data-row=')).toBe(html.indexOf('data-row="opening"'))
+  })
+
+  it('makes money in and out tappable, but not transfers', () => {
+    const html = render('main')
+    expect(html).toMatch(/<button data-row="in"/)
+    expect(html).toMatch(/<button data-row="out"/)
+    expect(html).toMatch(/<div data-row="xfer"/)
+  })
+
+  it('names the transfer from the other side too', () => {
+    const html = render('ew')
+    expect(html).toContain('รับโอนจาก บัญชีหลัก')
+    expect(html).toContain('+฿500')
+    expect(html).not.toContain('data-row="opening"')
+  })
+
+  it('shows only the rows of the filter, and no opening balance', () => {
+    const html = render('main', 'out')
+    expect(count(html, /data-row="/g)).toBe(1)
+    expect(html).toContain('−฿61')
+    expect(html).not.toContain('ยอดยกมา')
+    expect(html).toContain('aria-checked="true"')
+    expect(html).toMatch(/aria-checked="true"[^>]*>เงินออก</)
+  })
+
+  it('says so when there is nothing', () => {
+    const html = render('ew', 'in')
+    expect(html).toContain('ยังไม่มีรายการในหมวดนี้')
+    expect(html).toContain('กด “เงินเข้า” หรือ “จ่ายออก” ด้านบนเพื่อบันทึก')
+  })
+
+  it('shows the first page and a button for the rest', () => {
+    const many = Array.from({ length: PAGE_SIZE + 3 }, (_, i) => tx({ amount: 1, tx_date: new Date(2026, 11, 20, 12, 0, i).toISOString() }))
+    set(useData, { transactions: many })
+    const html = render('main')
+    expect(count(html, /data-row="out"/g)).toBe(PAGE_SIZE)
+    expect(html).toContain('ดูเพิ่ม (3 รายการ)')
+    expect(html).not.toContain('data-row="opening"')
+  })
+
+  it('copes with a wallet that is gone', () => {
+    expect(render('nope')).toContain('ไม่พบกระเป๋านี้')
+  })
+})
