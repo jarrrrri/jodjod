@@ -34,6 +34,7 @@ supabase/.temp
 /statement/
 *.pdf
 statement-text*/
+/example data/
 
 # Claude Code local settings
 .claude/settings.local.json
