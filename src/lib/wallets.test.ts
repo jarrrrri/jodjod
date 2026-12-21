@@ -196,7 +196,7 @@ describe('checkSpend', () => {
     expect(checkSpend(main, 1000, list)).toEqual({ status: 'ok' })
   })
   it('stops more than the balance', () => {
-    expect(checkSpend(main, 1000.5, list)).toEqual({ status: 'short', balance: 1000, message: 'ยอดใน บัญชีหลัก ไม่พอ มีแค่ ฿1,000' })
+    expect(checkSpend(main, 1000.5, list)).toEqual({ status: 'short', balance: 1000, message: 'ยอดใน บัญชีหลัก มีแค่ ฿1,000' })
   })
   it('allows it with a warning when the wallet is below zero already', () => {
     expect(checkSpend(main, 50, [spend(1200)])).toEqual({
@@ -401,7 +401,7 @@ describe('checkSpend edges', () => {
     expect(checkSpend(ewallet, 250.55, [income(250.55, { account_id: 'ew' })])).toEqual({ status: 'ok' })
   })
   it('is short by one satang on an empty wallet, and says what it holds', () => {
-    expect(checkSpend(ewallet, 0.01, [])).toEqual({ status: 'short', balance: 0, message: 'ยอดใน วอลเล็ต ไม่พอ มีแค่ ฿0' })
+    expect(checkSpend(ewallet, 0.01, [])).toEqual({ status: 'short', balance: 0, message: 'ยอดใน วอลเล็ต มีแค่ ฿0' })
   })
   it('compares against the rounded balance, not 0.1 + 0.2', () => {
     expect(checkSpend(ewallet, 0.3, [income(0.1, { account_id: 'ew' }), income(0.2, { account_id: 'ew' })])).toEqual({ status: 'ok' })

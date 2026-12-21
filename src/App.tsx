@@ -31,7 +31,7 @@ import { aiConsent } from './lib/consent'
 import { isDemo } from './lib/supabase'
 import { onAuthChange, signOut, type AuthUser } from './services/authService'
 import { refresh, startSession, useCardViews, useData } from './store/data'
-import { closeSheet, listenToBack, useUi, watchToday, type Sheet, type Tab } from './store/ui'
+import { closeSheet, listenToBack, selectTab, useUi, watchToday, type Sheet, type Tab } from './store/ui'
 
 export default function App() {
   // undefined while the saved login is being restored.
@@ -129,7 +129,7 @@ function Main({ user }: { user: AuthUser }) {
         {tab === 'cards' && (walletDetailId ? <WalletDetail walletId={walletDetailId} /> : <CardsTab />)}
         <nav aria-label="เมนูหลัก" className="grid shrink-0 grid-cols-3 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]">
           {TABS.map(({ id, label, icon: Icon }) => (
-            <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => useUi.setState({ tab: id })} className={`flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${tab === id ? 'text-indigo-600' : 'text-slate-500'}`}>
+            <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => selectTab(id)} className={`flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${tab === id ? 'text-indigo-600' : 'text-slate-500'}`}>
               <Icon size={22} />
               {label}
             </button>

@@ -43,6 +43,23 @@ create policy "own accounts delete" on public.accounts for delete to authenticat
   using ((select auth.uid()) = user_id and not is_default);
 alter table public.accounts enable row level security;
 
+-- ...nor turned into an ordinary wallet first and deleted then. Making it an investment is stopped
+-- by accounts_default_wallet_check above, which every updated row has to pass.
+create or replace function public.keep_default_wallet() returns trigger
+language plpgsql set search_path = ''
+as $$
+begin
+  if old.is_default and not new.is_default then
+    raise exception 'บัญชีหลักต้องเป็นบัญชีหลักเสมอ' using errcode = 'check_violation';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.keep_default_wallet() from public, anon, authenticated;
+drop trigger if exists accounts_keep_default on public.accounts;
+create trigger accounts_keep_default before update of is_default on public.accounts
+  for each row execute function public.keep_default_wallet();
+
 -- Savings of type "กองทุน" are investments now; the other savings become savings wallets.
 update public.accounts set kind = 'invest', type = 'กองทุนรวม' where kind = 'save' and type = 'กองทุน';
 

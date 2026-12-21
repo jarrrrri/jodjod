@@ -149,7 +149,7 @@ export type SpendCheck =
 export function checkSpend(wallet: Pick<Account, 'id' | 'kind' | 'is_default' | 'base_amount' | 'name'>, amount: number, transactions: WalletRow[]): SpendCheck {
   const balance = walletBalance(wallet, transactions)
   if (balance < 0) return { status: 'negative', balance, message: `ยอดใน ${wallet.name} ติดลบอยู่ ${baht(-balance)} ลองแก้ยอดยกมาให้ตรงกับยอดจริง` }
-  if (amount > balance) return { status: 'short', balance, message: `ยอดใน ${wallet.name} ไม่พอ มีแค่ ${baht(balance)}` }
+  if (amount > balance) return { status: 'short', balance, message: `ยอดใน ${wallet.name} มีแค่ ${baht(balance)}` }
   return { status: 'ok' }
 }
 

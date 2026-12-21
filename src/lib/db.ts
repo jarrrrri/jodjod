@@ -114,11 +114,17 @@ const demoDb: Db = {
     await demoDb.insert(table, rows.filter((r) => !known.has(r.id)))
   },
   async update(table, id, patch) {
+    // Like the accounts_keep_default trigger of 0009.
+    if (table === 'accounts' && (patch as Partial<Account>).is_default === false && readDemo().accounts.some((a) => a.id === id && a.is_default)) {
+      throw new Error('บัญชีหลักต้องเป็นบัญชีหลักเสมอ')
+    }
     changeDemo((s) => {
       s[table] = s[table].map((r) => (r.id === id ? { ...r, ...patch } : r))
     })
   },
   async remove(table, id) {
+    // Like the delete policy of 0009: the default wallet is left as it is, without an error.
+    if (table === 'accounts' && readDemo().accounts.some((a) => a.id === id && a.is_default)) return
     changeDemo((s) => {
       s[table] = s[table].filter((r) => r.id !== id)
       if (table === 'categories') {

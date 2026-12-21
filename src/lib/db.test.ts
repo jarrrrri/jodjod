@@ -120,7 +120,16 @@ describe('demo db: removing an account', () => {
     await db.remove('accounts', 'a1')
     expect((await db.list('transactions'))[0]).toMatchObject({ card_id: 'c1', category_id: 'k1' })
   })
-  // Only the store action refuses the default wallet. Demo db.remove has no guard, and the next read would
-  // make a new default with a new id. Not a bug while nothing else calls it; decide whether to guard here too.
-  it.todo('demo db.remove of the default wallet: guard it, or leave it to the store action')
+  it('leaves the default wallet and its rows as they are, like the delete policy', async () => {
+    save({ accounts: [old({ id: 'main', kind: 'bank', is_default: true } as Partial<Account>)], transactions: [oldTx({ account_id: 'main', to_account_id: 'main' })] })
+    await db.remove('accounts', 'main')
+    expect((await db.list('accounts')).map((a) => [a.id, a.is_default])).toEqual([['main', true]])
+    expect((await db.list('transactions'))[0]).toMatchObject({ account_id: 'main', to_account_id: 'main' })
+  })
+  it('will not make the default wallet an ordinary one, like the trigger', async () => {
+    save({ accounts: [old({ id: 'main', kind: 'bank', is_default: true } as Partial<Account>)], transactions: [] })
+    await expect(db.update('accounts', 'main', { is_default: false })).rejects.toThrow()
+    await db.update('accounts', 'main', { name: 'ใหม่' })
+    expect((await db.list('accounts'))[0]).toMatchObject({ name: 'ใหม่', is_default: true })
+  })
 })

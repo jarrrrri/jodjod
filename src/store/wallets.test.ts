@@ -59,6 +59,13 @@ describe('wallet actions', () => {
     expect(useData.getState().transactions.map((t) => t.account_id)).toEqual(['ew', null, null])
   })
 
+  it('does not move money into or out of an investment', async () => {
+    useData.setState({ accounts: [main, ew, wallet({ id: 'fund', kind: 'invest', type: 'หุ้น', name: 'พอร์ต' })] })
+    expect(await recordWalletTransfer('ew', 'fund', 100)).toBe(false)
+    expect(await recordWalletTransfer('fund', 'ew', 100)).toBe(false)
+    expect(useData.getState().transactions).toEqual([])
+  })
+
   it('never deletes the default wallet', async () => {
     expect(await deleteAccount('main')).toBe(false)
     expect(useData.getState().accounts).toContain(main)

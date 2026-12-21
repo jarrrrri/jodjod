@@ -118,6 +118,19 @@ export function closeWalletDetail() {
   if (walletDetailId) history.go(-(sheets.length + 1))
 }
 
+/**
+ * The bottom tab bar. Leaving the wallet's details closes them through history, so their entry
+ * goes too; tapping the accounts tab on the details goes back to the list.
+ */
+export function selectTab(tab: Tab) {
+  if (useUi.getState().walletDetailId) {
+    closeWalletDetail()
+    // Shown at once; the popstate that follows agrees.
+    useUi.setState({ walletDetailId: null })
+  }
+  useUi.setState({ tab })
+}
+
 /** Shows `sheet` in place of the top one, in the same history entry. */
 export function replaceSheet(sheet: Sheet) {
   useUi.setState((s) => ({ sheets: [...s.sheets.slice(0, -1), sheet] }))

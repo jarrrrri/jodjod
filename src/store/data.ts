@@ -9,7 +9,7 @@ import type { ParsedItem } from '../lib/multiParser'
 import { dueCharges, editedBilling, incomeToCome, startBilling } from '../lib/subscriptions'
 import { ACCOUNT_TYPES, baseFor, transferTitle } from '../lib/accounts'
 import type { CategoryRef } from '../lib/categories'
-import { WALLET_DEFAULTS, walletGroups, walletTransferTitle } from '../lib/wallets'
+import { isWallet, WALLET_DEFAULTS, walletGroups, walletTransferTitle } from '../lib/wallets'
 import { loanBaseFor, loanPaymentTitle, loanView, type LoanView } from '../lib/loans'
 import * as accountService from '../services/accountService'
 import type { AuthUser } from '../services/authService'
@@ -754,7 +754,7 @@ export function recordWalletTransfer(fromId: string, toId: string, amount: numbe
   const { accounts } = useData.getState()
   const from = find(accounts, fromId)
   const to = find(accounts, toId)
-  if (!from || !to || fromId === toId) return Promise.resolve(false)
+  if (!from || !to || fromId === toId || !isWallet(from) || !isWallet(to)) return Promise.resolve(false)
   return addTransactions([
     {
       id: newId(),
