@@ -32,7 +32,7 @@ export function checkChatSpend(wallet: Account, items: Pick<ParsedItem, 'amount'
   const spent = cashSpent(items)
   if (spent <= 0) return { status: 'ok' }
   const check = checkSpend(wallet, spent, transactions)
-  if (check.status === 'short') return { status: 'short', message: `ยอดใน ${wallet.name} มีแค่ ${baht(check.balance)} เลือกกระเป๋าอื่น หรือเติมเงินก่อน` }
+  if (check.status === 'short') return { status: 'short', message: `${check.message} เลือกกระเป๋าอื่น หรือเติมเงินก่อน` }
   return check.status === 'negative' ? { status: 'negative', message: check.message } : check
 }
 
