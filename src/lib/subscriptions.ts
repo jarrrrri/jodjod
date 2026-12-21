@@ -151,7 +151,7 @@ const RECURRING_WORDS = ['เงินเดือน', 'ค่าเช่า�
 export function recurringCandidate(items: Transaction[], subs: Subscription[]) {
   const names = subs.map((s) => s.service_name.trim().toLowerCase()).filter(Boolean)
   return items.find((t) => {
-    if (t.type === 'CARD_BILL_PAYMENT' || t.metadata.subscription_id) return false
+    if (t.type === 'CARD_BILL_PAYMENT' || t.type === 'TRANSFER' || t.metadata.subscription_id) return false
     const title = t.item_title.trim().toLowerCase()
     return RECURRING_WORDS.some((w) => title.includes(w)) && !names.some((n) => n.includes(title) || title.includes(n))
   })

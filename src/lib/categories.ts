@@ -15,6 +15,7 @@ export const CATEGORY_STYLE: Record<Category, CategoryStyle> = {
   อื่นๆ: { label: 'อื่นๆ', fg: '#475569', bg: '#F1F5F9', pie: '#94A3B8' },
   รายรับ: { label: 'รายรับ', fg: '#047857', bg: '#ECFDF5', pie: '#10B981' },
   ชำระบัตรเครดิต: { label: 'ชำระบัตรเครดิต', fg: '#4338CA', bg: '#EEF2FF', pie: '#6366F1' },
+  'ออม/ลงทุน': { label: 'ออม/ลงทุน', fg: '#0F766E', bg: '#CCFBF1', pie: '#14B8A6' },
 }
 
 /** Colors for the user's own categories; `color` is an index into this list. */

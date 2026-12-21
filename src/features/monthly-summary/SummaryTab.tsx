@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, CreditCard } from 'lucide-react'
+import { ChevronDown, ChevronRight, CreditCard, PiggyBank } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { monthSummary, type DayTotal } from '../../lib/calculators'
 import { categoryStyle } from '../../lib/categories'
@@ -81,6 +81,20 @@ export function SummaryTab() {
             </div>
             <span className="shrink-0 text-[15px] font-bold">{baht(s.cardPaid)}</span>
           </div>
+        )}
+        {s.transferCount > 0 && (
+          <button onClick={() => useUi.setState({ tab: 'cards', accountTab: 'save' })} className="flex items-center gap-2.5 rounded-xl bg-teal-50 px-3 py-2.5 text-left text-teal-800">
+            <PiggyBank size={16} className="shrink-0" />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <span className="text-[13px] font-semibold">ออม/ลงทุนสุทธิ {s.transferCount} ครั้ง</span>
+              <span className="text-[11px] text-teal-700">แยกจากรายจ่าย เพราะเป็นเงินเก็บ ไม่ได้ใช้ไป</span>
+            </div>
+            <span className="shrink-0 text-[15px] font-bold">
+              {s.transferred < 0 && '−'}
+              {baht(Math.abs(s.transferred))}
+            </span>
+            <ChevronRight size={16} className="shrink-0" />
+          </button>
         )}
       </section>
 

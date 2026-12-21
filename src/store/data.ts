@@ -6,6 +6,8 @@ import { switchDirection } from '../lib/direction'
 import { baht } from '../lib/format'
 import type { ParsedItem } from '../lib/multiParser'
 import { dueCharges, editedBilling, incomeToCome, startBilling } from '../lib/subscriptions'
+import { baseFor, transferTitle } from '../lib/accounts'
+import * as accountService from '../services/accountService'
 import type { AuthUser } from '../services/authService'
 import * as categoryService from '../services/categoryService'
 import * as cardService from '../services/cardService'
@@ -16,6 +18,8 @@ import * as transactionService from '../services/transactionService'
 import {
   INCOME_CATEGORY,
   PAYMENT_CATEGORY,
+  TRANSFER_CATEGORY,
+  type Account,
   type CreditCard,
   type CustomCategory,
   type Installment,
@@ -35,6 +39,7 @@ import {
 import { showToast, useUi } from './ui'
 
 interface Data {
+  accounts: Account[]
   categories: CustomCategory[]
   cards: CreditCard[]
   installments: Installment[]
@@ -47,20 +52,21 @@ interface DataState extends Data {
   status: 'idle' | 'loading' | 'ready' | 'error'
 }
 
-const EMPTY: Data = { categories: [], cards: [], installments: [], subscriptions: [], transactions: [], profile: null }
+const EMPTY: Data = { accounts: [], categories: [], cards: [], installments: [], subscriptions: [], transactions: [], profile: null }
 
 export const useData = create<DataState>(() => ({ ...EMPTY, user: null, status: 'idle' }))
 
 async function fetchAll(user: AuthUser): Promise<Data> {
-  const [profile, categories, cards, installments, subscriptions, transactions] = await Promise.all([
+  const [profile, accounts, categories, cards, installments, subscriptions, transactions] = await Promise.all([
     loadProfile(user.id, user.name),
+    accountService.listAccounts(),
     categoryService.listCategories(),
     cardService.listCards(),
     installmentService.listInstallments(),
     subscriptionService.listSubscriptions(),
     transactionService.listTransactions(),
   ])
-  return { profile, categories, cards, installments, subscriptions, transactions }
+  return { profile, accounts, categories, cards, installments, subscriptions, transactions }
 }
 
 /** Loads everything for an account, or clears it all on logout. */
@@ -68,7 +74,7 @@ export async function startSession(user: AuthUser | null) {
   if (user && user.id === useData.getState().user?.id && useData.getState().status !== 'error') return
   useData.setState({ ...EMPTY, user, status: user ? 'loading' : 'idle' })
   if (!user) {
-    useUi.setState({ tab: 'chat', cardId: null, payWith: null, sheets: [] })
+    useUi.setState({ tab: 'chat', accountTab: 'cards', cardId: null, payWith: null, sheets: [] })
     return
   }
   try {
@@ -216,7 +222,7 @@ export async function setDirection(items: Transaction[], income: boolean) {
   if (!saved) void refresh()
 }
 
-/** A bill payment stays a bill payment of the same card. */
+/** A bill payment stays a bill payment of the same card, and a transfer one of the same account. */
 export const editPayment = (id: string, input: { title: string; amount: number; date: Date }) =>
   updateTx(id, { item_title: input.title, amount: input.amount, tx_date: input.date.toISOString(), is_edited: true })
 
@@ -441,6 +447,82 @@ export function deleteSubscription(id: string) {
     () => subscriptionService.deleteSubscription(id),
   )
 }
+
+// Accounts ------------------------------------------------------------------
+
+export interface AccountInput {
+  kind: Account['kind']
+  type: string
+  name: string
+  institution: string
+  /** The balance now, or the value of an investment. */
+  value: number
+}
+
+const accountFields = (input: AccountInput, base_amount: number) => ({
+  kind: input.kind,
+  type: input.type,
+  name: input.name.trim(),
+  institution: input.institution.trim() || null,
+  base_amount,
+  value_updated_at: new Date().toISOString(),
+})
+
+export function addAccount(input: AccountInput) {
+  const sort_order = Math.max(0, ...useData.getState().accounts.map((a) => a.sort_order)) + 1
+  const row = { id: newId(), ...accountFields(input, input.value), sort_order }
+  return commit(
+    (d) => ({ accounts: [...d.accounts, { ...row, ...serverFields() }] }),
+    (d) => ({ accounts: without(d.accounts, row.id) }),
+    () => accountService.addAccount(row),
+  )
+}
+
+/** Typing in a new balance keeps the transfers already recorded; see `baseFor`. */
+export function updateAccount(id: string, input: AccountInput) {
+  const { accounts, transactions } = useData.getState()
+  const before = find(accounts, id)
+  if (!before) return Promise.resolve(false)
+  const patch = accountFields(input, baseFor(input.value, before, transactions))
+  return commit(
+    (d) => ({ accounts: patched(d.accounts, id, patch) }),
+    (d) => ({ accounts: patched(d.accounts, id, before) }),
+    () => accountService.updateAccount(id, patch),
+  )
+}
+
+/** Its transfers stay in the history and in the cash left, without the account. */
+export function deleteAccount(id: string) {
+  const { accounts, transactions } = useData.getState()
+  const before = find(accounts, id)
+  if (!before) return Promise.resolve(false)
+  const txIds = new Set(transactions.filter((t) => t.account_id === id).map((t) => t.id))
+  return commit(
+    (d) => ({ accounts: without(d.accounts, id), transactions: d.transactions.map((t) => (txIds.has(t.id) ? { ...t, account_id: null } : t)) }),
+    (d) => ({ accounts: [...d.accounts, before], transactions: d.transactions.map((t) => (txIds.has(t.id) ? { ...t, account_id: id } : t)) }),
+    () => accountService.deleteAccount(id),
+  )
+}
+
+/** Records cash moved into an account, or back out of it. Only a record: no money moves. */
+export const recordTransfer = (account: Account, transfer: 'deposit' | 'withdraw', amount: number) =>
+  addTransactions([
+    {
+      id: newId(),
+      tx_date: new Date().toISOString(),
+      type: 'TRANSFER',
+      category: TRANSFER_CATEGORY,
+      category_id: null,
+      item_title: transferTitle(account, transfer),
+      amount,
+      payment_method: 'CASH_TRANSFER',
+      card_id: null,
+      card_name_snapshot: null,
+      account_id: account.id,
+      is_edited: false,
+      metadata: { transfer },
+    },
+  ])
 
 // Profile -------------------------------------------------------------------
 

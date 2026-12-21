@@ -22,6 +22,8 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
   const cards = useData((s) => s.cards)
   const custom = useData((s) => s.categories)
   const isPayment = tx?.type === 'CARD_BILL_PAYMENT'
+  const isTransfer = tx?.type === 'TRANSFER'
+  const account = useData((s) => s.accounts.find((a) => a.id === tx?.account_id))
   const deletedCard = tx?.payment_method === 'CREDIT_CARD' && !tx.card_id
   const [title, setTitle] = useState(tx?.item_title ?? slip?.payee ?? '')
   const [amount, setAmount] = useState(String(tx?.amount ?? slip?.amount ?? ''))
@@ -59,7 +61,7 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
         if (saved) showToast(`บันทึก ${baht(value)} ลงวันที่ ${shortDate(when)} แล้ว`)
       })
     } else if (!tx) void addTransaction(input)
-    else if (isPayment) void editPayment(tx.id, input)
+    else if (isPayment || isTransfer) void editPayment(tx.id, input)
     else void editTransaction(tx.id, input)
   }
 
@@ -71,7 +73,9 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
         title: isPayment ? 'ยกเลิกการชำระนี้?' : `ลบรายการ “${tx.item_title}”?`,
         body: isPayment
           ? `ยอด ${baht(tx.amount)} จะกลับไปเป็นยอดที่ต้องชำระ และเงินสดคงเหลือจะเพิ่มคืน`
-          : `ยอด ${baht(tx.amount)} จะถูกลบออกจากสรุปรายเดือนและยอดบัตร ลบแล้วกู้คืนไม่ได้`,
+          : isTransfer
+            ? `ยอดในบัญชีและเงินสดคงเหลือจะกลับไปเหมือนก่อน${tx.metadata.transfer === 'withdraw' ? 'ถอน' : 'ฝาก'} ลบแล้วกู้คืนไม่ได้`
+            : `ยอด ${baht(tx.amount)} จะถูกลบออกจากสรุปรายเดือนและยอดบัตร ลบแล้วกู้คืนไม่ได้`,
         yes: 'ลบเลย',
         closes: 1,
         onYes: () => void deleteTransaction(tx.id),
@@ -97,6 +101,10 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
         {isPayment ? (
           <p className="rounded-xl bg-indigo-50 px-3 py-2.5 text-[13px] leading-relaxed text-indigo-800">
             ชำระบัตร {tx.card_name_snapshot} ด้วยโอน/เงินสด แก้ยอดแล้วยอดค้างของบัตรจะคำนวณใหม่ให้
+          </p>
+        ) : isTransfer ? (
+          <p className="rounded-xl bg-teal-50 px-3 py-2.5 text-[13px] leading-relaxed text-teal-800">
+            {tx.metadata.transfer === 'withdraw' ? 'ถอนจาก' : 'ฝากเข้า'} {account?.name ?? 'บัญชีที่ลบแล้ว'} · ไม่นับเป็นรายจ่าย/รายรับ แก้ยอดแล้วยอดในบัญชีและเงินสดคงเหลือจะคำนวณใหม่ให้
           </p>
         ) : (
           <>

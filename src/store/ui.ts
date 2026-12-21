@@ -4,6 +4,8 @@ import type { CategoryRef } from '../lib/categories'
 import type { Transaction } from '../types/database'
 
 export type Tab = 'chat' | 'summary' | 'cards'
+/** Which list the accounts tab shows. */
+export type AccountTab = 'cards' | 'save' | 'invest'
 
 /** What a new recurring item starts with. */
 export interface SubscriptionDraft {
@@ -29,6 +31,9 @@ export type Sheet =
   | { kind: 'subscriptions' }
   /** `cardId` is the payment method picked at first; null is cash. */
   | { kind: 'subscriptionForm'; cardId: string | null; id?: string; type?: 'in' | 'out'; draft?: SubscriptionDraft }
+  /** `kind` is the list it was opened from, for a new account. */
+  | { kind: 'accountForm'; id?: string; type?: 'save' | 'invest' }
+  | { kind: 'transfer'; accountId: string; direction: 'deposit' | 'withdraw' }
   | { kind: 'consent' }
   | { kind: 'privacy' }
   | { kind: 'categories' }
@@ -38,6 +43,7 @@ export type Sheet =
 
 interface UiState {
   tab: Tab
+  accountTab: AccountTab
   /** Card shown in the cards tab. */
   cardId: string | null
   /** Payment method for the next chat message: null is cash. Never saved, so it starts as cash. */
@@ -49,6 +55,7 @@ interface UiState {
 
 export const useUi = create<UiState>(() => ({
   tab: 'chat',
+  accountTab: 'cards',
   cardId: null,
   payWith: null,
   sheets: [],
