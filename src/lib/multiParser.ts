@@ -42,20 +42,31 @@ export function detectCategory(title: string): Category {
   return INCOME_WORDS.some((w) => text.includes(w)) ? INCOME_CATEGORY : detectExpenseCategory(title)
 }
 
-/** The longest matching keyword wins, so "น้ำมันรถ" beats "น้ำ" and "ค่าน้ำ" beats "น้ำ". */
-export function detectExpenseCategory(title: string): ExpenseCategory {
+interface Hit {
+  category: ExpenseCategory
+  start: number
+  end: number
+}
+
+/** Keywords found in `title`, without those inside a longer one: "น้ำมันรถ" hides "น้ำ" and "รถ". */
+function keywordHits(title: string): Hit[] {
   const text = title.toLowerCase()
-  let best: ExpenseCategory = 'อื่นๆ'
-  let length = 0
+  const all: Hit[] = []
   for (const [category, words] of Object.entries(KEYWORDS)) {
     for (const word of words) {
-      if (word.length > length && text.includes(word)) {
-        best = category as ExpenseCategory
-        length = word.length
+      for (let at = text.indexOf(word); at >= 0; at = text.indexOf(word, at + 1)) {
+        all.push({ category: category as ExpenseCategory, start: at, end: at + word.length })
       }
     }
   }
-  return best
+  return all.filter((h) => !all.some((o) => o !== h && o.end - o.start > h.end - h.start && o.start <= h.start && h.end <= o.end))
+}
+
+/** The longest matching keyword wins, so "น้ำมันรถ" beats "น้ำ" and "ค่าน้ำ" beats "น้ำ". */
+export function detectExpenseCategory(title: string): ExpenseCategory {
+  let best: Hit | null = null
+  for (const hit of keywordHits(title)) if (!best || hit.end - hit.start > best.end - best.start) best = hit
+  return best?.category ?? 'อื่นๆ'
 }
 
 // A number followed by one of these is a quantity ("2 จาน"), not an amount.
@@ -134,5 +145,22 @@ export function withOwnRules(items: ParsedItem[], text: string, custom: CustomCa
     if (!hasPlus(text, item.amount)) return { ...item, ...matchCustom(item.title, custom) }
     const own = matchCustom(item.title, custom, 'in')
     return { ...item, ...(own ?? (item.category === INCOME_CATEGORY ? {} : { category: INCOME_CATEGORY, category_id: null })) }
+  })
+}
+
+// Amounts in words, which only the AI reads: "ข้าวสี่สิบ", but not "2 พัน". "แสน" and "ล้าน" always.
+const AMOUNT_WORDS = /(?<![\d\s])\s*(?:สิบ|ร้อย|พัน|หมื่น)|แสน|ล้าน/
+
+/**
+ * Whether the keywords settle every item, so the message needn't go to the AI.
+ * Not when nothing was found, an amount is in words, an item fell to "อื่นๆ",
+ * or its name has keywords of different categories ("ข้าวกับค่ารถ").
+ */
+export function keywordsAreSure(text: string, items: ParsedItem[]): boolean {
+  if (!items.length || AMOUNT_WORDS.test(arabicDigits(text))) return false
+  return items.every((item) => {
+    if (item.category_id || item.category === INCOME_CATEGORY || item.title === 'รายการ') return true
+    if (item.category === 'อื่นๆ') return false
+    return new Set(keywordHits(item.title).map((h) => h.category)).size === 1
   })
 }
