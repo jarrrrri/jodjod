@@ -1,8 +1,9 @@
-import { ArrowLeftRight, ArrowUp, Bell, Check, ChevronRight, CircleCheck, CreditCard, ImagePlus, LoaderCircle, Mic, Minus, Pencil, Plus, Repeat, Sparkles, X } from 'lucide-react'
+import { ArrowLeftRight, ArrowUp, Bell, Check, ChevronRight, CircleCheck, CreditCard, ImagePlus, LoaderCircle, Mic, Minus, Pencil, PiggyBank, Plus, Repeat, Sparkles, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CardSwatch } from '../../components/ui/Sheet'
 import { CategoryBadge } from '../../components/ui/CategoryBadge'
-import { cashSummary, round2, type CardView } from '../../lib/calculators'
+import { accountBalance } from '../../lib/accounts'
+import { cashSummary, round2, transferSign, type CardView } from '../../lib/calculators'
 import { baht, dateInput, shortDate, signed, timeOf } from '../../lib/format'
 import { keywordsAreSure, mayHaveAmount, parseMessage } from '../../lib/multiParser'
 import { aiConsent } from '../../lib/consent'
@@ -35,7 +36,7 @@ function groupMessages(transactions: Transaction[]): Group[] {
       items.sort((a, b) => (a.metadata.item_index ?? 0) - (b.metadata.item_index ?? 0))
       const first = items[0]
       const at = new Date(Math.min(...items.map((t) => new Date(t.tx_date).getTime())))
-      const text = first.type === 'CARD_BILL_PAYMENT' || first.metadata.subscription_id ? null : (first.metadata.message_text ?? `${first.item_title} ${first.amount}`)
+      const text = first.type === 'CARD_BILL_PAYMENT' || first.type === 'TRANSFER' || first.metadata.subscription_id ? null : (first.metadata.message_text ?? `${first.item_title} ${first.amount}`)
       return { id, at, text, items }
     })
     .sort((a, b) => a.at.getTime() - b.at.getTime())
@@ -50,6 +51,7 @@ interface Waiting {
 /** Why the items are in these categories, shown next to "บันทึกรายการแล้ว". */
 function sourceLabel(t: Transaction) {
   if (t.type === 'CARD_BILL_PAYMENT') return 'จากการชำระบิล'
+  if (t.type === 'TRANSFER') return 'ไม่นับเป็นรายจ่าย/รายรับ'
   const { subscription_id, message_id, slip, ai, voice } = t.metadata
   if (subscription_id) return 'บันทึกอัตโนมัติจากรายการประจำ'
   if (message_id) return voice ? 'จากเสียงพูด · AI จัดหมวด' : ai ? 'AI จัดหมวดให้' : 'จัดหมวดจากคำที่ระบบรู้จัก'
@@ -184,11 +186,15 @@ function Summary({ cards }: { cards: CardView[] }) {
   )
 }
 
-const signedAmount = (t: Transaction) => (t.type === 'INCOME' ? t.amount : -t.amount)
+/** As it changes cash: money put into savings is money out, money taken back is money in. */
+const signedAmount = (t: Transaction) => (t.type === 'INCOME' ? t.amount : t.type === 'TRANSFER' ? -transferSign(t) * t.amount : -t.amount)
 
 function MessageGroup({ group, cards, isLast }: { group: Group; cards: CardView[]; isLast: boolean }) {
   const { items, text, at } = group
   const payment = items[0]?.type === 'CARD_BILL_PAYMENT' ? items[0] : null
+  const transfer = items[0]?.type === 'TRANSFER' ? items[0] : null
+  const account = useData((s) => s.accounts.find((a) => a.id === transfer?.account_id))
+  const transactions = useData((s) => s.transactions)
   const methods = [...new Map(items.map((t) => [t.payment_method === 'CREDIT_CARD' ? (t.card_id ?? t.card_name_snapshot) : 'cash', t])).values()]
   const charged = methods.filter((t) => t.payment_method === 'CREDIT_CARD')
   const allIncome = items.every((t) => t.type === 'INCOME')
@@ -214,13 +220,13 @@ function MessageGroup({ group, cards, isLast }: { group: Group; cards: CardView[
           <>
             <div className="flex items-center gap-1.5">
               <CircleCheck size={16} className="shrink-0 text-emerald-700" />
-              <span className="shrink-0 text-xs font-semibold text-emerald-700">{allIncome ? 'บันทึกเป็นรายรับแล้ว' : 'บันทึกรายการแล้ว'}</span>
+              <span className="shrink-0 text-xs font-semibold text-emerald-700">{transfer ? 'บันทึกการโอนแล้ว' : allIncome ? 'บันทึกเป็นรายรับแล้ว' : 'บันทึกรายการแล้ว'}</span>
               <span className="min-w-0 flex-1 truncate text-[11px] text-muted">
                 · {edited ? 'แก้ไขแล้ว' : sourceLabel(items[0])}
               </span>
               <span className="shrink-0 text-[11px] text-muted">{timeOf(at)}</span>
             </div>
-            {isLast && !payment && (
+            {isLast && !payment && !transfer && (
               <div className="flex items-center gap-1.5 rounded-[10px] bg-slate-50 px-2.5 py-1.5 text-[11px] leading-normal text-slate-600">
                 {recurring ? <Pencil size={13} className="shrink-0" /> : <ArrowLeftRight size={13} className="shrink-0" />}
                 <span>
@@ -243,7 +249,7 @@ function MessageGroup({ group, cards, isLast }: { group: Group; cards: CardView[
                   <span className="max-w-full text-[15px] font-semibold break-words">{t.item_title}</span>
                   <CategoryBadge of={t} />
                 </span>
-                <span className={`shrink-0 font-bold ${t.type === 'INCOME' ? 'text-emerald-700' : ''}`}>{signed(signedAmount(t))}</span>
+                <span className={`shrink-0 font-bold ${t.type === 'INCOME' ? 'text-emerald-700' : t.type === 'TRANSFER' ? 'text-teal-700' : ''}`}>{signed(signedAmount(t))}</span>
                 <ChevronRight size={16} className="shrink-0 text-slate-400" />
               </button>
             ))}
@@ -253,31 +259,39 @@ function MessageGroup({ group, cards, isLast }: { group: Group; cards: CardView[
                 <span>{signed(round2(items.reduce((sum, t) => sum + signedAmount(t), 0)))}</span>
               </div>
             )}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-              {!payment && !recurring && (
-                <div role="group" aria-label="ประเภทรายการ" className="flex shrink-0 rounded-full bg-slate-100 p-[3px]">
-                  <DirectionButton active={items.every((t) => t.type === 'EXPENSE')} color="text-rose-700" onClick={() => void setDirection(items, false)}>
-                    − จ่าย
-                  </DirectionButton>
-                  <DirectionButton active={allIncome} color="text-emerald-700" onClick={() => void setDirection(items, true)}>
-                    + รับ
-                  </DirectionButton>
-                </div>
-              )}
-              {methods.map((t) =>
-                t.payment_method === 'CREDIT_CARD' ? (
-                  <span key={t.id} className="flex items-center gap-1.5 rounded-full bg-indigo-50 py-1 pr-2.5 pl-1.5 text-xs font-semibold text-indigo-700">
-                    <CardSwatch color={cardOf(t)?.card_color ?? '#94A3B8'} className="h-3 w-[18px] rounded-[3px]" />
-                    {cardOf(t)?.card_name ?? `${t.card_name_snapshot} (ลบแล้ว)`}
-                  </span>
-                ) : (
-                  <span key={t.id} className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                    <span className="size-2 rounded-full bg-emerald-500" />
-                    {allIncome ? 'เข้าบัญชี/เงินสด' : 'โอน/เงินสด'}
-                  </span>
-                ),
-              )}
-            </div>
+            {transfer ? (
+              <Note className="bg-teal-50 text-teal-800" icon={<PiggyBank size={14} className="shrink-0" />}>
+                {account
+                  ? `${transfer.metadata.transfer === 'withdraw' ? 'บวกกลับเข้าเงินสด' : 'หักจากเงินสดคงเหลือ'} · ${account.name} ตอนนี้ ${baht(accountBalance(account, transactions))}`
+                  : 'บัญชีนี้ถูกลบแล้ว ยอดนี้ยังนับในเงินสดคงเหลือ'}
+              </Note>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+                {!payment && !recurring && (
+                  <div role="group" aria-label="ประเภทรายการ" className="flex shrink-0 rounded-full bg-slate-100 p-[3px]">
+                    <DirectionButton active={items.every((t) => t.type === 'EXPENSE')} color="text-rose-700" onClick={() => void setDirection(items, false)}>
+                      − จ่าย
+                    </DirectionButton>
+                    <DirectionButton active={allIncome} color="text-emerald-700" onClick={() => void setDirection(items, true)}>
+                      + รับ
+                    </DirectionButton>
+                  </div>
+                )}
+                {methods.map((t) =>
+                  t.payment_method === 'CREDIT_CARD' ? (
+                    <span key={t.id} className="flex items-center gap-1.5 rounded-full bg-indigo-50 py-1 pr-2.5 pl-1.5 text-xs font-semibold text-indigo-700">
+                      <CardSwatch color={cardOf(t)?.card_color ?? '#94A3B8'} className="h-3 w-[18px] rounded-[3px]" />
+                      {cardOf(t)?.card_name ?? `${t.card_name_snapshot} (ลบแล้ว)`}
+                    </span>
+                  ) : (
+                    <span key={t.id} className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                      <span className="size-2 rounded-full bg-emerald-500" />
+                      {allIncome ? 'เข้าบัญชี/เงินสด' : 'โอน/เงินสด'}
+                    </span>
+                  ),
+                )}
+              </div>
+            )}
             {isLast && <SuggestRecurring group={group} />}
             {payCard && (
               <Note className="bg-indigo-50 text-indigo-800" icon={<Minus size={14} className="shrink-0" />}>

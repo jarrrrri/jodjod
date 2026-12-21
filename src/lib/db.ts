@@ -53,7 +53,7 @@ const DEMO_KEY = 'jodjai:demo'
 type Store = { [T in TableName]: Row<T>[] }
 
 function readDemo(): Store {
-  const empty: Store = { profiles: [], categories: [], credit_cards: [], installments: [], subscriptions: [], transactions: [] }
+  const empty: Store = { profiles: [], accounts: [], categories: [], credit_cards: [], installments: [], subscriptions: [], transactions: [] }
   const store = { ...empty, ...(JSON.parse(localStorage.getItem(DEMO_KEY) ?? '{}') as Partial<Store>) }
   // Saved before billed_through existed: start with this month, like migration 0002.
   const now = new Date()
@@ -62,7 +62,7 @@ function readDemo(): Store {
   store.transactions = store.transactions.map((t) => ({ ...t, category_id: t.category_id ?? null }))
   return store
 }
-function changeDemo(change: (store: Record<TableName, { id: string; card_id?: string | null; category_id?: string | null }[]>) => void) {
+function changeDemo(change: (store: Record<TableName, { id: string; card_id?: string | null; category_id?: string | null; account_id?: string | null }[]>) => void) {
   const store = readDemo()
   change(store)
   localStorage.setItem(DEMO_KEY, JSON.stringify(store))
@@ -88,7 +88,11 @@ const demoDb: Db = {
   async remove(table, id) {
     changeDemo((s) => {
       s[table] = s[table].filter((r) => r.id !== id)
-      if (table === 'categories') s.transactions = s.transactions.map((r) => (r.category_id === id ? { ...r, category_id: null } : r))
+      if (table === 'categories') {
+        s.transactions = s.transactions.map((r) => (r.category_id === id ? { ...r, category_id: null } : r))
+        s.subscriptions = s.subscriptions.map((r) => (r.category_id === id ? { ...r, category_id: null } : r))
+      }
+      if (table === 'accounts') s.transactions = s.transactions.map((r) => (r.account_id === id ? { ...r, account_id: null } : r))
       if (table !== 'credit_cards') return
       s.installments = s.installments.filter((r) => r.card_id !== id)
       s.subscriptions = s.subscriptions.filter((r) => r.card_id !== id)

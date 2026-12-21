@@ -1,4 +1,4 @@
-import { CalendarDays, CreditCard, MessageSquare } from 'lucide-react'
+import { CalendarDays, MessageSquare, Wallet } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { ConfirmDialog } from './components/ui/ConfirmDialog'
 import { ConsentSheet } from './features/ai/ConsentSheet'
@@ -6,6 +6,8 @@ import { PrivacyPage } from './features/ai/PrivacyPage'
 import { AccountSheet } from './features/auth/Account'
 import { AuthScreens, Logo, NewPassword } from './features/auth/AuthScreens'
 import { CardForm } from './features/cards-and-debt/CardForm'
+import { AccountForm } from './features/accounts/AccountForm'
+import { TransferSheet } from './features/accounts/TransferSheet'
 import { CardsTab } from './features/cards-and-debt/CardsTab'
 import { InstallmentForm, InstallmentSheet } from './features/cards-and-debt/InstallmentSheets'
 import { PaySheet } from './features/cards-and-debt/PaySheet'
@@ -67,10 +69,10 @@ function Toast() {
   )
 }
 
-const TABS: { id: Tab; label: string; icon: typeof CreditCard }[] = [
+const TABS: { id: Tab; label: string; icon: typeof Wallet }[] = [
   { id: 'chat', label: 'แชทจดบันทึก', icon: MessageSquare },
   { id: 'summary', label: 'สรุปรายเดือน', icon: CalendarDays },
-  { id: 'cards', label: 'บัตรและหนี้', icon: CreditCard },
+  { id: 'cards', label: 'บัญชีของฉัน', icon: Wallet },
 ]
 
 function Main({ user }: { user: AuthUser }) {
@@ -144,6 +146,7 @@ function Main({ user }: { user: AuthUser }) {
 
 function SheetView({ sheet }: { sheet: Sheet }) {
   const categories = useData((s) => s.categories)
+  const accounts = useData((s) => s.accounts)
   const cards = useCardViews()
   const card = 'cardId' in sheet ? cards.find((c) => c.id === sheet.cardId) : undefined
   const installments = cards.flatMap((c) => c.installments.map((item) => ({ card: c, item })))
@@ -172,6 +175,12 @@ function SheetView({ sheet }: { sheet: Sheet }) {
       return <SubscriptionsPage />
     case 'subscriptionForm':
       return <SubscriptionForm cardId={sheet.cardId} id={sheet.id} type={sheet.type} draft={sheet.draft} />
+    case 'accountForm':
+      return <AccountForm id={sheet.id} type={sheet.type} />
+    case 'transfer': {
+      const account = accounts.find((a) => a.id === sheet.accountId)
+      return account && <TransferSheet account={account} direction={sheet.direction} />
+    }
     case 'consent':
       return <ConsentSheet />
     case 'privacy':

@@ -5,15 +5,75 @@ import { CardSwatch } from '../../components/ui/Sheet'
 import { payoffOrder, round2, type CardView } from '../../lib/calculators'
 import { cycleLabel, monthlyCost, nextBilling, perCycle } from '../../lib/subscriptions'
 import { baht, dayMonth, shortDate, timeOf } from '../../lib/format'
+import { accountBalance } from '../../lib/accounts'
 import { changeStrategy, deleteCard, PAY_LABEL, useCardViews, useData } from '../../store/data'
-import { openSheet, useUi } from '../../store/ui'
+import { openSheet, useUi, type AccountTab } from '../../store/ui'
+import { AccountList } from '../accounts/AccountList'
 import { AccountButton } from '../auth/Account'
 import { CardCarousel } from './CardCarousel'
 
 const total = (cards: CardView[], pick: (c: CardView) => number) => round2(cards.reduce((sum, c) => sum + pick(c), 0))
 
+/** "บัญชีของฉัน": credit cards, savings and investments, one list at a time. */
 export function CardsTab() {
   const cards = useCardViews()
+  const show = useUi((s) => s.accountTab)
+  const accounts = useData((s) => s.accounts)
+  const transactions = useData((s) => s.transactions)
+  const saved = accounts.filter((a) => a.kind === 'save')
+  const invested = accounts.filter((a) => a.kind === 'invest')
+  const sum = (list: typeof accounts) => round2(list.reduce((n, a) => n + accountBalance(a, transactions), 0))
+  const owed = total(cards, (c) => c.owed)
+  const net = round2(sum(saved) + sum(invested) - owed)
+  const lists: { id: AccountTab; label: string; amount: number; sub: string; dot: string }[] = [
+    { id: 'cards', label: 'บัตรเครดิต', amount: owed, sub: `หนี้ ${cards.length} ใบ`, dot: 'bg-indigo-600' },
+    { id: 'save', label: 'เงินออม', amount: sum(saved), sub: `${saved.length} บัญชี`, dot: 'bg-teal-500' },
+    { id: 'invest', label: 'ลงทุน', amount: sum(invested), sub: `${invested.length} พอร์ต`, dot: 'bg-amber-500' },
+  ]
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-6">
+      <header className="flex flex-col gap-3 px-5 pt-[18px]">
+        <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <h1 className="text-[22px] leading-tight font-bold">บัญชีของฉัน</h1>
+            <span title="เงินออม + ลงทุน − หนี้บัตร" className="text-xs whitespace-nowrap text-muted">
+              ทรัพย์สินสุทธิ <b className={`font-bold ${net < 0 ? 'text-rose-700' : 'text-slate-900'}`}>{net < 0 ? `−${baht(-net)}` : baht(net)}</b>
+            </span>
+          </div>
+          <button
+            onClick={() => openSheet(show === 'cards' ? { kind: 'cardForm' } : { kind: 'accountForm', type: show })}
+            className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-indigo-600 px-3.5 text-[13px] font-semibold text-white"
+          >
+            <Plus size={15} /> {show === 'cards' ? 'เพิ่มบัตร' : show === 'save' ? 'เพิ่มบัญชี' : 'เพิ่มพอร์ต'}
+          </button>
+          <AccountButton />
+        </div>
+        <div role="tablist" aria-label="ประเภทบัญชี" className="grid grid-cols-3 gap-2">
+          {lists.map((l) => (
+            <button
+              key={l.id}
+              role="tab"
+              aria-selected={show === l.id}
+              onClick={() => useUi.setState({ accountTab: l.id })}
+              className={`flex min-w-0 flex-col items-start gap-0.5 rounded-[14px] border px-2.5 py-2 text-left ${show === l.id ? 'border-indigo-500 bg-white shadow-sm' : 'border-slate-200 bg-slate-50'}`}
+            >
+              <span className={`flex items-center gap-1.5 text-xs font-semibold ${show === l.id ? 'text-indigo-800' : 'text-slate-600'}`}>
+                <span className={`size-2 shrink-0 rounded-full ${l.dot}`} />
+                {l.label}
+              </span>
+              <span className="max-w-full truncate text-[15px] font-bold">{baht(l.amount)}</span>
+              <span className="text-[11px] text-muted">{l.sub}</span>
+            </button>
+          ))}
+        </div>
+      </header>
+      {show === 'cards' ? <CardsList cards={cards} /> : <AccountList kind={show} />}
+    </div>
+  )
+}
+
+function CardsList({ cards }: { cards: CardView[] }) {
   const selectedId = useUi((s) => s.cardId)
   const selected = cards.find((c) => c.id === selectedId) ?? cards[0]
   const subscriptions = useData((s) => s.subscriptions).filter((s) => s.is_active)
@@ -21,24 +81,11 @@ export function CardsTab() {
   const monthlyIn = monthlyCost(subscriptions.filter((s) => s.kind === 'in'))
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-6">
-      <header className="flex flex-col gap-3 px-5 pt-[18px]">
-        <div className="flex items-center gap-2">
-          <h1 className="flex-1 text-[22px] leading-tight font-bold">บัตรและหนี้</h1>
-          <button onClick={() => openSheet({ kind: 'cardForm' })} className="flex h-10 items-center gap-1.5 rounded-full bg-indigo-600 px-3.5 text-[13px] font-semibold text-white">
-            <Plus size={15} /> เพิ่มบัตร
-          </button>
-          <AccountButton />
-        </div>
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="flex min-w-0 flex-col gap-0.5 rounded-[14px] border border-slate-200 bg-white px-3 py-2.5">
-            <span className="text-xs text-muted">ต้องจ่ายบัตรเดือนนี้</span>
-            <span className="text-lg font-bold break-words text-indigo-700">{baht(total(cards, (c) => c.remaining))}</span>
-          </div>
-          <div className="flex min-w-0 flex-col gap-0.5 rounded-[14px] border border-slate-200 bg-white px-3 py-2.5">
-            <span className="text-xs text-muted">หนี้บัตรคงค้างรวม</span>
-            <span className="text-lg font-bold break-words">{baht(total(cards, (c) => c.owed))}</span>
-          </div>
+    <>
+      <div className="flex flex-col gap-3 px-5 pt-3">
+        <div className="flex items-baseline justify-between gap-2 rounded-[14px] border border-slate-200 bg-white px-3.5 py-2.5">
+          <span className="text-xs text-muted">ต้องจ่ายบัตรเดือนนี้</span>
+          <span className="text-lg font-bold break-words text-indigo-700">{baht(total(cards, (c) => c.remaining))}</span>
         </div>
         <button onClick={() => openSheet({ kind: 'subscriptions' })} className="flex items-center gap-3 rounded-[14px] border border-violet-200 bg-violet-50 p-3 text-left text-violet-900">
           <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-violet-100 text-violet-800">
@@ -54,7 +101,7 @@ export function CardsTab() {
             ดูทั้งหมด <ChevronRight size={18} />
           </span>
         </button>
-      </header>
+      </div>
 
       <div className="flex items-center justify-between px-5 pt-3.5">
         <span className="text-[13px] font-semibold text-slate-700">บัตรทั้งหมด {cards.length} ใบ</span>
@@ -74,7 +121,7 @@ export function CardsTab() {
       ) : (
         <p className="mx-4 rounded-[20px] border border-slate-200 bg-white p-5 text-center text-[13px] leading-relaxed text-muted">เพิ่มบัตรใบแรกเพื่อติดตามยอดบิล รายการผ่อน และรายจ่ายประจำ ใช้แค่เลข 4 หลักท้าย</p>
       )}
-    </div>
+    </>
   )
 }
 

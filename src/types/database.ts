@@ -1,12 +1,14 @@
 export type PayoffStrategy = 'AVALANCHE' | 'SNOWBALL'
-export type TxType = 'INCOME' | 'EXPENSE' | 'CARD_BILL_PAYMENT'
+/** TRANSFER: cash moved into a savings or investment account, or back. Neither income nor an expense. */
+export type TxType = 'INCOME' | 'EXPENSE' | 'CARD_BILL_PAYMENT' | 'TRANSFER'
 export type PaymentMethod = 'CASH_TRANSFER' | 'CREDIT_CARD'
 
 export const PAYMENT_CATEGORY = 'ชำระบัตรเครดิต'
+export const TRANSFER_CATEGORY = 'ออม/ลงทุน'
 export const EXPENSE_CATEGORIES = ['อาหาร', 'เดินทาง', 'ช้อปปิ้ง', 'บิล', 'อื่นๆ'] as const
 export const INCOME_CATEGORY = 'รายรับ'
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number]
-export type Category = ExpenseCategory | typeof INCOME_CATEGORY | typeof PAYMENT_CATEGORY
+export type Category = ExpenseCategory | typeof INCOME_CATEGORY | typeof PAYMENT_CATEGORY | typeof TRANSFER_CATEGORY
 
 export interface Profile {
   id: string
@@ -120,6 +122,8 @@ export interface TxMetadata {
   slip?: { ref?: string }
   /** Set on items recorded automatically on a recurring item's day. */
   subscription_id?: string
+  /** Set on a TRANSFER: money into the account, or back out of it. */
+  transfer?: 'deposit' | 'withdraw'
 }
 
 export interface Transaction {
@@ -135,13 +139,33 @@ export interface Transaction {
   payment_method: PaymentMethod
   card_id: string | null
   card_name_snapshot: string | null
+  /** The savings or investment account of a TRANSFER. Missing on rows saved before it existed. */
+  account_id?: string | null
   is_edited: boolean
   metadata: TxMetadata
   created_at: string
 }
 
+/** Money kept aside (`save`: deposits, funds) or invested (`invest`: stocks, funds, crypto). */
+export interface Account {
+  id: string
+  user_id: string
+  kind: 'save' | 'invest'
+  /** e.g. ออมทรัพย์, หุ้น; see `accountTypes`. */
+  type: string
+  name: string
+  institution: string | null
+  /** Balance before any transfer recorded in the app; see `accountBalance`. */
+  base_amount: number
+  /** When the user last typed in the value. */
+  value_updated_at: string | null
+  sort_order: number
+  created_at: string
+}
+
 export interface Tables {
   profiles: Profile
+  accounts: Account
   categories: CustomCategory
   credit_cards: CreditCard
   installments: Installment
@@ -152,6 +176,7 @@ export type TableName = keyof Tables
 
 type ServerSet = 'user_id' | 'created_at'
 export type NewCategory = Omit<CustomCategory, ServerSet>
+export type NewAccount = Omit<Account, ServerSet>
 export type NewCard = Omit<CreditCard, ServerSet>
 export type NewInstallment = Omit<Installment, ServerSet>
 export type NewSubscription = Omit<Subscription, ServerSet>

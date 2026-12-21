@@ -11,7 +11,10 @@ export function DaySheet({ date }: { date: Date }) {
   const transactions = useData((s) => s.transactions)
   const today = useUi((s) => s.today)
   const day = monthSummary(transactions, date.getFullYear(), date.getMonth(), today).days[date.getDate() - 1]
-  const method = (t: Transaction) => (t.type === 'INCOME' ? 'เข้าบัญชี' : t.payment_method === 'CREDIT_CARD' ? t.card_name_snapshot : 'โอน/เงินสด')
+  const method = (t: Transaction) =>
+    t.type === 'INCOME' ? 'เข้าบัญชี' : t.type === 'TRANSFER' ? 'ไม่นับเป็นรายจ่าย/รายรับ' : t.payment_method === 'CREDIT_CARD' ? t.card_name_snapshot : 'โอน/เงินสด'
+  // Money back from savings reads as money in, money put away as money out.
+  const sign = (t: Transaction) => (t.type === 'INCOME' || (t.type === 'TRANSFER' && t.metadata.transfer === 'withdraw') ? '+' : t.type === 'TRANSFER' ? '−' : '')
   return (
     <Sheet
       title={longDate(date)}
@@ -46,8 +49,8 @@ export function DaySheet({ date }: { date: Date }) {
                 </span>
               </div>
             </div>
-            <span className={`shrink-0 text-[15px] font-bold ${t.type === 'INCOME' ? 'text-emerald-700' : ''}`}>
-              {t.type === 'INCOME' && '+'}
+            <span className={`shrink-0 text-[15px] font-bold ${t.type === 'INCOME' ? 'text-emerald-700' : t.type === 'TRANSFER' ? 'text-teal-700' : ''}`}>
+              {sign(t)}
               {baht(t.amount)}
             </span>
             <ChevronRight size={16} className="shrink-0 text-slate-400" />

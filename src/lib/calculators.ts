@@ -198,6 +198,13 @@ export function payoffOrder(cards: CardView[], strategy: PayoffStrategy) {
 
 // Cash and monthly summary ------------------------------------------------
 
+/** How a transfer changes the account it belongs to: deposits add, withdrawals take away. */
+export const transferSign = (t: Pick<Transaction, 'metadata'>) => (t.metadata.transfer === 'withdraw' ? -1 : 1)
+
+/** Money moved into savings or investments, less what came back out. Positive leaves less cash. */
+export const netTransfers = (transactions: Transaction[]) =>
+  round2(transactions.reduce((sum, t) => (t.type === 'TRANSFER' ? sum + transferSign(t) * t.amount : sum), 0))
+
 const isCashOut = (t: Transaction) => t.type === 'CARD_BILL_PAYMENT' || (t.type === 'EXPENSE' && t.payment_method === 'CASH_TRANSFER')
 
 /** Income recorded this month. */
@@ -208,7 +215,8 @@ export const monthIncome = (transactions: Transaction[], today: Date) =>
 export function cashSummary(transactions: Transaction[], cards: CardView[], today: Date, toCome = 0) {
   const month = transactions.filter((t) => isSameMonth(new Date(t.tx_date), today))
   const income = round2(monthIncome(transactions, today) + toCome)
-  const cashLeft = round2(income - sumBy(month.filter(isCashOut), (t) => t.amount))
+  // Savings are still the user's money, but no longer cash to spend.
+  const cashLeft = round2(income - sumBy(month.filter(isCashOut), (t) => t.amount) - netTransfers(month))
   return { income, cashLeft, afterCards: round2(cashLeft - sumBy(cards, (c) => c.remaining)) }
 }
 
@@ -228,6 +236,7 @@ export function monthSummary(transactions: Transaction[], year: number, month: n
   const list = transactions.filter((t) => isSameMonth(new Date(t.tx_date), new Date(year, month, 1)))
   const expenses = list.filter((t) => t.type === 'EXPENSE')
   const payments = list.filter((t) => t.type === 'CARD_BILL_PAYMENT')
+  const transfers = list.filter((t) => t.type === 'TRANSFER')
   const income = round2(sumBy(list.filter((t) => t.type === 'INCOME'), (t) => t.amount) + toCome)
   const expense = sumBy(expenses, (t) => t.amount)
   const total = daysInMonth(year, month)
@@ -266,6 +275,9 @@ export function monthSummary(transactions: Transaction[], year: number, month: n
     count: list.length,
     cardPaid: sumBy(payments, (t) => t.amount),
     cardPaidCount: payments.length,
+    /** Net amount moved into savings and investments. */
+    transferred: netTransfers(transfers),
+    transferCount: transfers.length,
     days,
     categories: [...byCategory.values()]
       .map((entry) => ({ ...entry, percent: (entry.amount / expense) * 100 }))
