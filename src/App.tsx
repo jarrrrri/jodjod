@@ -95,7 +95,7 @@ function Main({ user }: { user: AuthUser }) {
     }
   }, [])
 
-  // A new day may bring subscription charges. Does nothing while the first load is running.
+  // A new day may bring recurring items to record. Does nothing while the first load is running.
   useEffect(() => void refresh(), [today])
 
   if (status === 'error') {
@@ -171,7 +171,7 @@ function SheetView({ sheet }: { sheet: Sheet }) {
     case 'subscriptions':
       return <SubscriptionsPage />
     case 'subscriptionForm':
-      return <SubscriptionForm cardId={sheet.cardId} id={sheet.id} />
+      return <SubscriptionForm cardId={sheet.cardId} id={sheet.id} type={sheet.type} draft={sheet.draft} />
     case 'consent':
       return <ConsentSheet />
     case 'privacy':

@@ -1,14 +1,15 @@
-import { ArrowLeftRight, ArrowUp, Bell, Check, ChevronRight, CircleCheck, CreditCard, ImagePlus, LoaderCircle, Mic, Minus, Plus, Sparkles, X } from 'lucide-react'
+import { ArrowLeftRight, ArrowUp, Bell, Check, ChevronRight, CircleCheck, CreditCard, ImagePlus, LoaderCircle, Mic, Minus, Pencil, Plus, Repeat, Sparkles, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CardSwatch } from '../../components/ui/Sheet'
 import { CategoryBadge } from '../../components/ui/CategoryBadge'
 import { cashSummary, round2, type CardView } from '../../lib/calculators'
-import { baht, shortDate, signed, timeOf } from '../../lib/format'
+import { baht, dateInput, shortDate, signed, timeOf } from '../../lib/format'
 import { keywordsAreSure, mayHaveAmount, parseMessage } from '../../lib/multiParser'
 import { aiConsent } from '../../lib/consent'
+import { recurringCandidate } from '../../lib/subscriptions'
 import { isDemo } from '../../lib/supabase'
 import { askAi } from '../../services/aiService'
-import { logMessage, setDirection, useCardViews, useData, whenSaved } from '../../store/data'
+import { logMessage, setDirection, useCardViews, useData, useIncomeToCome, whenSaved } from '../../store/data'
 import { openSheet, showToast, useUi } from '../../store/ui'
 import type { Transaction } from '../../types/database'
 import { useRecorder } from '../ai/useRecorder'
@@ -50,12 +51,23 @@ interface Waiting {
 function sourceLabel(t: Transaction) {
   if (t.type === 'CARD_BILL_PAYMENT') return 'จากการชำระบิล'
   const { subscription_id, message_id, slip, ai, voice } = t.metadata
-  if (subscription_id) return 'subscription ตัดอัตโนมัติ'
+  if (subscription_id) return 'บันทึกอัตโนมัติจากรายการประจำ'
   if (message_id) return voice ? 'จากเสียงพูด · AI จัดหมวด' : ai ? 'AI จัดหมวดให้' : 'จัดหมวดจากคำที่ระบบรู้จัก'
   return slip ? 'จากสลิป' : 'เพิ่มเอง'
 }
 
 const PAGE = 40
+
+/** Messages the user said "no" to offering as a recurring item. Kept on this device only. */
+const DECLINED_KEY = 'jodjai:recurring-declined'
+function loadDeclined(): string[] {
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem(DECLINED_KEY) ?? '[]')
+    return Array.isArray(list) ? list.filter((x) => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
 
 export function ChatTab() {
   const transactions = useData((s) => s.transactions)
@@ -136,7 +148,8 @@ export function ChatTab() {
 function Summary({ cards }: { cards: CardView[] }) {
   const transactions = useData((s) => s.transactions)
   const today = useUi((s) => s.today)
-  const { income, cashLeft, afterCards } = useMemo(() => cashSummary(transactions, cards, today), [transactions, cards, today])
+  const toCome = useIncomeToCome()
+  const { income, cashLeft, afterCards } = useMemo(() => cashSummary(transactions, cards, today, toCome), [transactions, cards, today, toCome])
   const due = cards.filter((c) => c.remaining > 0 && c.dueIn <= 7).sort((a, b) => a.dueIn - b.dueIn)
   const color = afterCards < 0 ? 'text-rose-700' : afterCards < income * 0.15 ? 'text-amber-700' : 'text-emerald-700'
   return (
@@ -180,6 +193,7 @@ function MessageGroup({ group, cards, isLast }: { group: Group; cards: CardView[
   const charged = methods.filter((t) => t.payment_method === 'CREDIT_CARD')
   const allIncome = items.every((t) => t.type === 'INCOME')
   const edited = items.some((t) => t.is_edited)
+  const recurring = items.some((t) => t.metadata.subscription_id)
   const cardOf = (t: Transaction) => cards.find((c) => c.id === t.card_id)
   const payCard = payment && cardOf(payment)
   return (
@@ -208,8 +222,14 @@ function MessageGroup({ group, cards, isLast }: { group: Group; cards: CardView[
             </div>
             {isLast && !payment && (
               <div className="flex items-center gap-1.5 rounded-[10px] bg-slate-50 px-2.5 py-1.5 text-[11px] leading-normal text-slate-600">
-                <ArrowLeftRight size={13} className="shrink-0" />
-                <span>ประเภทผิด? สลับ “− จ่าย / + รับ” ด้านล่าง · แตะรายการเพื่อแก้ไข</span>
+                {recurring ? <Pencil size={13} className="shrink-0" /> : <ArrowLeftRight size={13} className="shrink-0" />}
+                <span>
+                  {!recurring
+                    ? 'ประเภทผิด? สลับ “− จ่าย / + รับ” ด้านล่าง · แตะรายการเพื่อแก้ไข'
+                    : allIncome
+                      ? 'ยอดไม่ตรง เช่น มี OT หรือหักภาษี? แตะรายการเพื่อแก้ยอดเดือนนี้'
+                      : 'ยอดไม่ตรง? แตะรายการเพื่อแก้ยอดเดือนนี้'}
+                </span>
               </div>
             )}
             {items.map((t) => (
@@ -234,7 +254,7 @@ function MessageGroup({ group, cards, isLast }: { group: Group; cards: CardView[
               </div>
             )}
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-              {!payment && (
+              {!payment && !recurring && (
                 <div role="group" aria-label="ประเภทรายการ" className="flex shrink-0 rounded-full bg-slate-100 p-[3px]">
                   <DirectionButton active={items.every((t) => t.type === 'EXPENSE')} color="text-rose-700" onClick={() => void setDirection(items, false)}>
                     − จ่าย
@@ -258,6 +278,7 @@ function MessageGroup({ group, cards, isLast }: { group: Group; cards: CardView[
                 ),
               )}
             </div>
+            {isLast && <SuggestRecurring group={group} />}
             {payCard && (
               <Note className="bg-indigo-50 text-indigo-800" icon={<Minus size={14} className="shrink-0" />}>
                 หักออกจากยอดบัตร {payCard.card_name} แล้ว · {payCard.remaining > 0 ? `ยังต้องชำระอีก ${baht(payCard.remaining)}` : 'ชำระครบแล้ว'}
@@ -275,6 +296,61 @@ function MessageGroup({ group, cards, isLast }: { group: Group; cards: CardView[
             })}
           </>
         )}
+      </div>
+    </div>
+  )
+}
+
+/** Offers to set up an item of the latest message as a recurring item, until the user says no. */
+function SuggestRecurring({ group }: { group: Group }) {
+  const subscriptions = useData((s) => s.subscriptions)
+  const [declined, setDeclined] = useState(loadDeclined)
+  const item = declined.includes(group.id) ? undefined : recurringCandidate(group.items, subscriptions)
+  if (!item) return null
+  const income = item.type === 'INCOME'
+  const date = new Date(item.tx_date)
+
+  function decline() {
+    const list = [...declined, group.id].slice(-50)
+    setDeclined(list)
+    try {
+      localStorage.setItem(DECLINED_KEY, JSON.stringify(list))
+    } catch {
+      // Private mode: it is only hidden until the page is reloaded.
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2.5">
+      <span className="flex gap-2 text-xs leading-normal text-violet-950">
+        <Repeat size={14} className="mt-0.5 shrink-0 text-violet-700" />
+        <span>
+          ตั้ง “{item.item_title} {baht(item.amount)}” เป็นรายการประจำทุกวันที่ {date.getDate()} ไหม? ระบบจะบันทึก{income ? 'รายรับ' : ''}ให้เองตั้งแต่เดือนหน้า
+        </span>
+      </span>
+      <div className="flex gap-2">
+        <button
+          onClick={() =>
+            openSheet({
+              kind: 'subscriptionForm',
+              cardId: item.payment_method === 'CREDIT_CARD' ? item.card_id : null,
+              draft: {
+                kind: income ? 'in' : 'out',
+                name: item.item_title,
+                amount: item.amount,
+                day: date.getDate(),
+                category: { category: item.category, category_id: item.category_id },
+                skipMonth: dateInput(new Date(date.getFullYear(), date.getMonth(), 1)),
+              },
+            })
+          }
+          className="h-10 flex-1 rounded-[10px] bg-violet-700 text-[13px] font-bold text-white"
+        >
+          ตั้งเป็นรายการประจำ
+        </button>
+        <button onClick={decline} className="h-10 shrink-0 rounded-[10px] border border-violet-200 bg-white px-3.5 text-[13px] font-semibold text-violet-800">
+          ไม่ต้อง
+        </button>
       </div>
     </div>
   )

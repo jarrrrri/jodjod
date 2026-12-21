@@ -64,10 +64,12 @@ export interface Installment {
   created_at: string
 }
 
+/** A recurring item: money out (a subscription, rent) or money in (a salary). */
 export interface Subscription {
   id: string
   user_id: string
-  /** null: paid by transfer or cash. */
+  kind: 'in' | 'out'
+  /** null: paid by transfer or cash. Always null for money in. */
   card_id: string | null
   service_name: string
   /** Amount per cycle, which is a month unless `cycle_months` says otherwise. */
@@ -81,6 +83,13 @@ export interface Subscription {
   is_active: boolean
   /** A date in the last month already handled; see `dueCharges`. */
   billed_through: string
+  /** null: 'บิล' for money out, 'รายรับ' for money in. */
+  category: Category | null
+  category_id: string | null
+  /** A billing day on a weekend moves to the Friday before, within the same month. */
+  weekend_shift: boolean
+  /** First day of a month not to record. */
+  skip_month: string | null
   created_at: string
 }
 
@@ -109,7 +118,7 @@ export interface TxMetadata {
   voice?: boolean
   /** Set on items read from a slip. `ref` is "bank:reference" from its QR code. */
   slip?: { ref?: string }
-  /** Set on expenses recorded automatically on a subscription's billing day. */
+  /** Set on items recorded automatically on a recurring item's day. */
   subscription_id?: string
 }
 

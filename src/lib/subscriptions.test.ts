@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { Subscription, Transaction } from '../types/database'
 import { dateInput } from './format'
-import { dueCharges, earliestMonth, editedBilling, monthIndex, monthlyCost, nextBilling, startBilling, yearlyCost } from './subscriptions'
+import { billingDate, dueCharges, earliestMonth, editedBilling, incomeToCome, monthIndex, monthlyCost, nextBilling, recurringCandidate, startBilling, yearlyCost } from './subscriptions'
 
 const now = new Date(2026, 11, 20, 9)
 const cards = [{ id: 'ktc', card_name: 'KTC Platinum' }]
 const sub = (over: Partial<Subscription> = {}): Subscription => ({
-  id: '3f0c1a52-7b1e-4c55-9a44-0123456789ab', user_id: 'u', card_id: 'ktc', service_name: 'Netflix Premium', monthly_amount: 419,
-  billing_day: 5, cycle_months: 1, anchor_month: null, auto_record: true, is_active: true, billed_through: '2026-11-30', created_at: '', ...over,
+  id: '3f0c1a52-7b1e-4c55-9a44-0123456789ab', user_id: 'u', kind: 'out', card_id: 'ktc', service_name: 'Netflix Premium', monthly_amount: 419,
+  billing_day: 5, cycle_months: 1, anchor_month: null, auto_record: true, is_active: true, billed_through: '2026-11-30', category: null, category_id: null, weekend_shift: false, skip_month: null, created_at: '', ...over,
 })
 const run = (s: Subscription, list: Transaction[] = [], at = now) => dueCharges([s], list, cards, at)
 const saved = (over: Partial<Transaction>) => ({ ...run(sub()).charges[0], user_id: 'u', created_at: '', ...over }) as Transaction
@@ -106,4 +106,53 @@ it('with auto_record off, marks the date as handled without an expense', () => {
   const off = run(sub({ auto_record: false }))
   expect(off).toEqual({ charges: [], billed: [{ id: sub().id, billed_through: '2026-12-05' }] })
   expect(run(sub(off.billed[0])).charges).toEqual([])
+})
+
+describe('recurring income', () => {
+  const salary = (over: Partial<Subscription> = {}) =>
+    sub({ kind: 'in', card_id: null, service_name: 'เงินเดือน', monthly_amount: 36000, billing_day: 25, weekend_shift: true, ...over })
+
+  it('records income on its day, in its category, never on a card', () => {
+    const { charges } = run(salary({ billing_day: 18, card_id: 'ktc', category_id: 'c1', category: 'รายรับ' }))
+    expect(charges[0]).toMatchObject({ type: 'INCOME', payment_method: 'CASH_TRANSFER', card_id: null, category: 'รายรับ', category_id: 'c1', item_title: 'เงินเดือน' })
+    expect(run(sub({ category: 'อาหาร' })).charges[0].category).toBe('อาหาร')
+  })
+  it('moves a weekend day to the Friday before, within the month', () => {
+    // 27 Dec 2026 is a Sunday, 26 a Saturday; 1 Aug 2027 is a Sunday.
+    expect(dateInput(billingDate({ billing_day: 27, weekend_shift: true }, 2026, 11))).toBe('2026-12-25')
+    expect(dateInput(billingDate({ billing_day: 26, weekend_shift: true }, 2026, 11))).toBe('2026-12-25')
+    expect(dateInput(billingDate({ billing_day: 27, weekend_shift: false }, 2026, 11))).toBe('2026-12-27')
+    expect(dateInput(billingDate({ billing_day: 1, weekend_shift: true }, 2027, 7))).toBe('2027-08-01')
+    // Recorded on the Friday, so a salary due on Sunday the 20th is already in on the 18th.
+    expect(dateInput(new Date(run(salary({ billing_day: 20 })).charges[0].tx_date))).toBe('2026-12-18')
+    expect(dateInput(nextBilling(salary({ billing_day: 27 }), now))).toBe('2026-12-25')
+  })
+  it('skips the month it was told to', () => {
+    expect(run(sub({ skip_month: '2026-12-01' }))).toMatchObject({ charges: [], billed: [] })
+    expect(dateInput(nextBilling(sub({ billing_day: 25, skip_month: '2026-12-01' }), now))).toBe('2027-01-25')
+    const yearly = sub({ billing_day: 25, cycle_months: 12, anchor_month: '2026-12-01', skip_month: '2026-12-01' })
+    expect(dateInput(nextBilling(yearly, now))).toBe('2027-12-25')
+  })
+  it('does not record it twice when the user typed it already', () => {
+    const typed = { ...run(salary({ billing_day: 18 })).charges[0], id: 'x', item_title: 'เงินเดือนธันวา', user_id: 'u', created_at: '' } as Transaction
+    expect(run(salary({ billing_day: 18 }), [typed]).charges).toEqual([])
+  })
+  it('counts income still to come this month, or the profile income without any', () => {
+    expect(incomeToCome([salary()], 0, 0, now)).toBe(36000)
+    expect(incomeToCome([salary({ billed_through: '2026-12-25' })], 0, 36000, now)).toBe(0)
+    expect(incomeToCome([salary({ auto_record: false })], 50000, 0, now)).toBe(0)
+    expect(incomeToCome([salary({ skip_month: '2026-12-01' })], 0, 0, now)).toBe(0)
+    expect(incomeToCome([sub()], 30000, 10000, now)).toBe(20000)
+    expect(incomeToCome([], 0, 10000, now)).toBe(0)
+  })
+})
+
+describe('recurringCandidate', () => {
+  const typed = (item_title: string, over: Partial<Transaction> = {}) => ({ ...saved({}), item_title, metadata: {}, ...over }) as Transaction
+  it('offers items that come back monthly and are not set up yet', () => {
+    expect(recurringCandidate([typed('ข้าว'), typed('ค่าโทรศัพท์')], [])?.item_title).toBe('ค่าโทรศัพท์')
+    expect(recurringCandidate([typed('Netflix')], [sub({ service_name: 'Netflix Premium' })])).toBeUndefined()
+    expect(recurringCandidate([typed('Netflix', { metadata: { subscription_id: 'x' } })], [])).toBeUndefined()
+    expect(recurringCandidate([typed('ข้าว 40')], [])).toBeUndefined()
+  })
 })
