@@ -37,3 +37,6 @@ statement-text*/
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Claude Code worktrees (one per parallel session)
+.claude/worktrees/
