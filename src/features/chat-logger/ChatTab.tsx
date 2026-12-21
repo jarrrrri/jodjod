@@ -1,20 +1,22 @@
-import { ArrowLeftRight, ArrowUp, Bell, Check, ChevronRight, CircleCheck, CreditCard, FileText, LoaderCircle, Mic, Minus, Pencil, PiggyBank, Plus, Repeat, Sparkles, X } from 'lucide-react'
+import { ArrowLeftRight, ArrowUp, Bell, Check, ChevronRight, CircleAlert, CircleCheck, CreditCard, FileText, LoaderCircle, Mic, Minus, Pencil, PiggyBank, Plus, Repeat, Sparkles, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CardSwatch } from '../../components/ui/Sheet'
 import { CategoryBadge } from '../../components/ui/CategoryBadge'
 import { accountBalance } from '../../lib/accounts'
-import { cashSummary, round2, transferSign, type CardView } from '../../lib/calculators'
+import { round2, type CardView } from '../../lib/calculators'
 import { baht, dateInput, shortDate, signed, timeOf } from '../../lib/format'
-import { keywordsAreSure, mayHaveAmount, parseMessage } from '../../lib/multiParser'
+import { walletBalance, walletColor, walletsTotal } from '../../lib/wallets'
+import { keywordsAreSure, mayHaveAmount, parseMessage, type ParsedItem } from '../../lib/multiParser'
 import { aiConsent } from '../../lib/consent'
 import { recurringCandidate } from '../../lib/subscriptions'
 import { isDemo } from '../../lib/supabase'
 import { askAi } from '../../services/aiService'
-import { logMessage, setDirection, useCardViews, useData, useIncomeToCome, whenSaved } from '../../store/data'
+import { setDirection, useCardViews, useData, whenSaved } from '../../store/data'
 import { openSheet, showToast, useUi } from '../../store/ui'
-import type { Transaction } from '../../types/database'
+import type { Account, Transaction, TxMetadata } from '../../types/database'
 import { useRecorder } from '../ai/useRecorder'
 import { AccountButton } from '../auth/Account'
+import { amountLabel, chatWallet, chatWallets, loadPickedWallet, saveChatMessage, savePickedWallet, signedAmount, walletBalanceAt, walletsOfItems, type ChatTarget } from './payFrom'
 
 interface Group {
   id: string
@@ -80,6 +82,11 @@ export function ChatTab() {
   const [waiting, setWaiting] = useState<Waiting[]>([])
   const [limit, setLimit] = useState(PAGE)
   const feed = useRef<HTMLDivElement>(null)
+
+  // Start with the wallet last picked on this device.
+  useEffect(() => {
+    if (useUi.getState().chatWalletId === null) useUi.setState({ chatWalletId: loadPickedWallet() })
+  }, [])
 
   const groups = useMemo(
     () => [...groupMessages(transactions), ...unread].sort((a, b) => a.at.getTime() - b.at.getTime()),
@@ -150,11 +157,12 @@ export function ChatTab() {
 
 function Summary({ cards }: { cards: CardView[] }) {
   const transactions = useData((s) => s.transactions)
-  const today = useUi((s) => s.today)
-  const toCome = useIncomeToCome()
-  const { income, cashLeft, afterCards } = useMemo(() => cashSummary(transactions, cards, today, toCome), [transactions, cards, today, toCome])
+  const accounts = useData((s) => s.accounts)
+  const chatWalletId = useUi((s) => s.chatWalletId)
+  const wallet = chatWallet(accounts, chatWalletId)
+  const balance = useMemo(() => (wallet ? walletBalance(wallet, transactions) : 0), [wallet, transactions])
+  const total = useMemo(() => walletsTotal(accounts, transactions), [accounts, transactions])
   const due = cards.filter((c) => c.remaining > 0 && c.dueIn <= 7).sort((a, b) => a.dueIn - b.dueIn)
-  const color = afterCards < 0 ? 'text-rose-700' : afterCards < income * 0.15 ? 'text-amber-700' : 'text-emerald-700'
   return (
     <header className="flex shrink-0 flex-col gap-2.5 border-b border-slate-200 bg-white px-5 py-3.5">
       <div className="flex min-h-10 items-center gap-2">
@@ -174,21 +182,18 @@ function Summary({ cards }: { cards: CardView[] }) {
         <AccountButton />
       </div>
       <div className="flex items-end justify-between gap-3">
-        <div className="flex flex-col gap-0.5">
-          <span className="text-xs text-muted">เงินสดคงเหลือเดือนนี้</span>
-          <span className="text-[28px] leading-tight font-bold tracking-tight">{baht(cashLeft)}</span>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="truncate text-xs text-muted">คงเหลือใน {wallet?.name ?? 'บัญชีหลัก'}</span>
+          <span className={`text-[28px] leading-tight font-bold tracking-tight ${balance < 0 ? 'text-rose-700' : ''}`}>{baht(balance)}</span>
         </div>
-        <div className="flex flex-col items-end gap-0.5">
-          <span className="text-xs text-muted">หลังหักบิลบัตรเดือนนี้</span>
-          <span className={`font-bold ${color}`}>{baht(afterCards)}</span>
+        <div className="flex shrink-0 flex-col items-end gap-0.5">
+          <span className="text-xs text-muted">ทุกกระเป๋ารวม</span>
+          <span className={`font-bold ${total < 0 ? 'text-rose-700' : 'text-slate-800'}`}>{baht(total)}</span>
         </div>
       </div>
     </header>
   )
 }
-
-/** As it changes cash: money put into savings is money out, money taken back is money in. */
-const signedAmount = (t: Transaction) => (t.type === 'INCOME' ? t.amount : t.type === 'TRANSFER' ? -transferSign(t) * t.amount : -t.amount)
 
 function MessageGroup({ group, cards, isLast }: { group: Group; cards: CardView[]; isLast: boolean }) {
   if (group.items[0]?.metadata.statement) return <ImportGroup group={group} cards={cards} />
@@ -227,12 +232,12 @@ function ImportGroup({ group, cards }: { group: Group; cards: CardView[] }) {
         </span>
       </div>
       {shown.map((t) => (
-        <button key={t.id} aria-label={`แก้ไขหรือลบ ${t.item_title} ${signed(signedAmount(t))}`} onClick={() => openSheet({ kind: 'tx', tx: t, date: new Date(t.tx_date) })} className="flex w-full items-center gap-2.5 py-0.5 text-left">
+        <button key={t.id} aria-label={`แก้ไขหรือลบ ${t.item_title} ${amountLabel(t)}`} onClick={() => openSheet({ kind: 'tx', tx: t, date: new Date(t.tx_date) })} className="flex w-full items-center gap-2.5 py-0.5 text-left">
           <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
             <span className="max-w-full truncate text-sm font-semibold">{t.item_title}</span>
             <span className="text-[11px] text-muted">{shortDate(new Date(t.tx_date))}</span>
           </span>
-          <span className={`shrink-0 text-sm font-bold ${t.type === 'CARD_BILL_PAYMENT' ? 'text-indigo-700' : ''}`}>{signed(signedAmount(t))}</span>
+          <span className={`shrink-0 text-sm font-bold ${t.type === 'CARD_BILL_PAYMENT' ? 'text-indigo-700' : ''}`}>{amountLabel(t)}</span>
           <ChevronRight size={16} className="shrink-0 text-slate-400" />
         </button>
       ))}
@@ -251,8 +256,13 @@ function PlainGroup({ group, cards, isLast }: { group: Group; cards: CardView[];
   const transfer = items[0]?.type === 'TRANSFER' ? items[0] : null
   // A loan payment stays an expense of its loan.
   const loanPaid = items.some((t) => t.metadata.loan_id)
-  const account = useData((s) => s.accounts.find((a) => a.id === transfer?.account_id))
+  const accounts = useData((s) => s.accounts)
+  const account = accounts.find((a) => a.id === transfer?.account_id)
+  const toWallet = accounts.find((a) => a.id === transfer?.to_account_id)
   const transactions = useData((s) => s.transactions)
+  // The wallets the message was paid from or into; bill payments and transfers say so in their own note.
+  const paidFrom = payment || transfer ? [] : walletsOfItems(items, accounts)
+  const until = new Date(Math.max(...items.map((t) => new Date(t.tx_date).getTime())))
   const methods = [...new Map(items.map((t) => [t.payment_method === 'CREDIT_CARD' ? (t.card_id ?? t.card_name_snapshot) : 'cash', t])).values()]
   const charged = methods.filter((t) => t.payment_method === 'CREDIT_CARD')
   const allIncome = items.every((t) => t.type === 'INCOME')
@@ -299,7 +309,7 @@ function PlainGroup({ group, cards, isLast }: { group: Group; cards: CardView[];
             {items.map((t) => (
               <button
                 key={t.id}
-                aria-label={`แก้ไขหรือลบ ${t.item_title} ${signed(signedAmount(t))}`}
+                aria-label={`แก้ไขหรือลบ ${t.item_title} ${amountLabel(t)}`}
                 onClick={() => openSheet({ kind: 'tx', tx: t, date: new Date(t.tx_date) })}
                 className="flex w-full items-center gap-2.5 py-0.5 text-left"
               >
@@ -307,7 +317,7 @@ function PlainGroup({ group, cards, isLast }: { group: Group; cards: CardView[];
                   <span className="max-w-full text-[15px] font-semibold break-words">{t.item_title}</span>
                   <CategoryBadge of={t} />
                 </span>
-                <span className={`shrink-0 font-bold ${t.type === 'INCOME' ? 'text-emerald-700' : t.type === 'TRANSFER' ? 'text-teal-700' : ''}`}>{signed(signedAmount(t))}</span>
+                <span className={`shrink-0 font-bold ${t.type === 'INCOME' ? 'text-emerald-700' : t.type === 'TRANSFER' ? 'text-teal-700' : ''}`}>{amountLabel(t)}</span>
                 <ChevronRight size={16} className="shrink-0 text-slate-400" />
               </button>
             ))}
@@ -319,9 +329,11 @@ function PlainGroup({ group, cards, isLast }: { group: Group; cards: CardView[];
             )}
             {transfer ? (
               <Note className="bg-teal-50 text-teal-800" icon={<PiggyBank size={14} className="shrink-0" />}>
-                {account
-                  ? `${transfer.metadata.transfer === 'withdraw' ? 'บวกกลับเข้าเงินสด' : 'หักจากเงินสดคงเหลือ'} · ${account.name} ตอนนี้ ${baht(accountBalance(account, transactions))}`
-                  : 'บัญชีนี้ถูกลบแล้ว ยอดนี้ยังนับในเงินสดคงเหลือ'}
+                {transfer.metadata.transfer === 'wallet'
+                  ? walletTransferNote(account, toWallet, transactions)
+                  : account
+                    ? `${transfer.metadata.transfer === 'withdraw' ? 'บวกกลับเข้าเงินสด' : 'หักจากเงินสดคงเหลือ'} · ${account.name} ตอนนี้ ${baht(accountBalance(account, transactions))}`
+                    : 'บัญชีนี้ถูกลบแล้ว ยอดนี้ยังนับในเงินสดคงเหลือ'}
               </Note>
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
@@ -342,14 +354,26 @@ function PlainGroup({ group, cards, isLast }: { group: Group; cards: CardView[];
                       {cardOf(t)?.card_name ?? `${t.card_name_snapshot} (ลบแล้ว)`}
                     </span>
                   ) : (
-                    <span key={t.id} className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                      <span className="size-2 rounded-full bg-emerald-500" />
-                      {allIncome ? 'เข้าบัญชี/เงินสด' : 'โอน/เงินสด'}
-                    </span>
+                    // The wallet line below names where the money went.
+                    !paidFrom.length && (
+                      <span key={t.id} className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                        <span className="size-2 rounded-full bg-emerald-500" />
+                        {allIncome ? 'เข้าบัญชี/เงินสด' : 'โอน/เงินสด'}
+                      </span>
+                    )
                   ),
                 )}
               </div>
             )}
+            {paidFrom.map((w) => (
+              <div key={w.id} className="flex items-center gap-2 text-xs">
+                <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: walletColor(w).fg }} />
+                <span className="min-w-0 flex-1 truncate font-semibold text-slate-700">
+                  {allIncome ? 'เข้า' : 'จ่ายจาก'} {w.name}
+                </span>
+                <span className="shrink-0 text-muted">เหลือ {baht(walletBalanceAt(w, transactions, until))}</span>
+              </div>
+            ))}
             {isLast && <SuggestRecurring group={group} />}
             {payCard && (
               <Note className="bg-indigo-50 text-indigo-800" icon={<Minus size={14} className="shrink-0" />}>
@@ -371,6 +395,12 @@ function PlainGroup({ group, cards, isLast }: { group: Group; cards: CardView[];
       </div>
     </div>
   )
+}
+
+/** A move between wallets: what each of them holds now. */
+function walletTransferNote(from: Account | undefined, to: Account | undefined, transactions: Transaction[]) {
+  const now = (w: Account | undefined) => (w ? `${w.name} ตอนนี้ ${baht(walletBalance(w, transactions))}` : 'กระเป๋าที่ลบแล้ว')
+  return `ย้ายเงินระหว่างกระเป๋า · ${now(from)} · ${now(to)}`
 }
 
 /** Offers to set up an item of the latest message as a recurring item, until the user says no. */
@@ -468,6 +498,32 @@ function Composer({ cards, onUnread, onWait }: ComposerProps) {
   const [cancelling, setCancelling] = useState(false)
   const pressedAt = useRef<number | null>(null)
   const card = cards.find((c) => c.id === payWith)
+  const accounts = useData((s) => s.accounts)
+  const transactions = useData((s) => s.transactions)
+  const chatWalletId = useUi((s) => s.chatWalletId)
+  const wallet = chatWallet(accounts, chatWalletId)
+  const wallets = chatWallets(accounts, wallet)
+  /** Why the last message was not saved (`short`), or a warning about the wallet it was saved into. */
+  const [notice, setNotice] = useState<{ status: 'short' | 'negative'; message: string } | null>(null)
+  const payingFrom = card ? `บัตร ${card.card_name}` : (wallet?.name ?? 'โอน/เงินสด')
+
+  function pickWallet(w: Account) {
+    const id = w.is_default ? null : w.id
+    useUi.setState({ payWith: null, chatWalletId: id })
+    savePickedWallet(id)
+    setNotice(null)
+  }
+
+  function pickCard(id: string | null) {
+    useUi.setState({ payWith: id })
+    setNotice(null)
+  }
+
+  async function save(said: string, items: ParsedItem[], to: ChatTarget, at: Date, source: Pick<TxMetadata, 'ai' | 'voice'>) {
+    const { saved, check } = await saveChatMessage(said, items, to, at, source)
+    setNotice(check.status === 'ok' ? null : check)
+    return saved
+  }
 
   useEffect(() => {
     if (!micHint) return
@@ -503,7 +559,7 @@ function Composer({ cards, onUnread, onWait }: ComposerProps) {
     if (!message) return
     setText('')
     const at = new Date()
-    const cardId = card?.id ?? null
+    const to: ChatTarget = { cardId: card?.id ?? null, walletId: chatWalletId }
     const { categories } = useData.getState()
     let items = parseMessage(message, categories)
     let ai = false
@@ -517,21 +573,21 @@ function Composer({ cards, onUnread, onWait }: ComposerProps) {
       } else if (!answer && items.length) showToast('AI ไม่ว่าง จัดหมวดจากคำที่ระบบรู้จักให้แทน')
     }
     if (!items.length) return onUnread(message)
-    const saved = await logMessage(message, items, cardId, at, ai ? { ai } : {})
+    const saved = await save(message, items, to, at, ai ? { ai } : {})
     // Give the text back so nothing typed is lost.
     if (!saved) setText((current) => current || message)
   }
 
   async function sendVoice(audio: Promise<string>) {
     const at = new Date()
-    const cardId = card?.id ?? null
+    const to: ChatTarget = { cardId: card?.id ?? null, walletId: chatWalletId }
     const { answer, sameUser } = await ask(null, async () => ({ audio: await audio }))
     if (!sameUser) return
     if (!answer) return showToast('แปลงเสียงไม่สำเร็จ ลองพูดใหม่หรือพิมพ์แทน')
     if (!answer.transcript && !answer.items.length) return showToast('ไม่ได้ยินเสียงพูด ลองกดค้างแล้วพูดใหม่')
     if (!answer.items.length) return onUnread(answer.transcript)
     const said = answer.transcript || answer.items.map((i) => `${i.title} ${i.amount}`).join(', ')
-    const saved = await logMessage(said, answer.items, cardId, at, { ai: true, voice: true })
+    const saved = await save(said, answer.items, to, at, { ai: true, voice: true })
     if (!saved) setText((current) => current || said)
   }
 
@@ -549,30 +605,39 @@ function Composer({ cards, onUnread, onWait }: ComposerProps) {
             <span className={`flex items-center gap-1.5 text-xs font-bold ${cancelling ? 'text-rose-700' : 'text-rose-600'}`}>
               <Mic size={14} /> {cancelling ? 'ปล่อยนิ้วเพื่อยกเลิก' : 'กำลังฟัง…'}
             </span>
-            <span className="truncate text-[11px] text-muted">บันทึกเข้า: {card?.card_name ?? 'โอน/เงินสด'}</span>
+            <span className="truncate text-[11px] text-muted">บันทึกเข้า: {card?.card_name ?? payingFrom}</span>
           </div>
           <span className="text-lg leading-snug font-semibold text-slate-400">พูดได้เลย เช่น “ข้าว 40 กาแฟ 65”</span>
           <span className="text-[11px] text-muted">{cancelling ? 'เสียงนี้จะไม่ถูกส่งหรือบันทึก' : 'ปล่อยนิ้วเพื่อบันทึก · ระบบแยกยอดและหมวดให้อัตโนมัติ'}</span>
         </div>
       ) : (
         <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-3">
-          <span className="shrink-0 text-[11px] font-semibold text-muted">จ่ายด้วย</span>
-          <PayChip active={!card} cash onClick={() => useUi.setState({ payWith: null })}>
-            <span className="size-[9px] rounded-full bg-emerald-500" />
-            โอน/เงินสด
-          </PayChip>
+          <span className="shrink-0 text-[11px] font-semibold text-muted">จ่ายจาก</span>
+          {wallets.length ? (
+            wallets.map((w) => (
+              <PayChip key={w.id} active={!card && w.id === wallet?.id} wallet onClick={() => pickWallet(w)}>
+                <span className="size-[9px] shrink-0 rounded-full" style={{ backgroundColor: walletColor(w).fg }} />
+                {w.name}
+                <span className="text-xs font-medium text-muted">{baht(walletBalance(w, transactions))}</span>
+              </PayChip>
+            ))
+          ) : (
+            // Wallets not loaded (or none set up yet): cash, as before.
+            <PayChip active={!card} wallet onClick={() => pickCard(null)}>
+              <span className="size-[9px] rounded-full bg-emerald-500" />
+              โอน/เงินสด
+            </PayChip>
+          )}
           {cards
             .filter((c) => c.is_pinned || c.id === card?.id)
             .map((c) => (
-              <PayChip key={c.id} active={c.id === card?.id} onClick={() => useUi.setState({ payWith: c.id })}>
+              <PayChip key={c.id} active={c.id === card?.id} onClick={() => pickCard(c.id)}>
                 <CardSwatch color={c.card_color} className="h-3 w-[18px] rounded-[3px]" />
                 {c.card_name}
               </PayChip>
             ))}
-          <button onClick={() => openSheet({ kind: 'pins' })} className="flex h-10 shrink-0 items-center gap-1.5 rounded-full border-[1.5px] border-dashed border-slate-400 px-3 text-[13px] font-semibold whitespace-nowrap text-slate-700">
-            <Plus size={15} />
-            บัตรอื่น
-          </button>
+          <AddChip onClick={() => openSheet({ kind: 'pins' })}>บัตรอื่น</AddChip>
+          <AddChip onClick={() => openSheet({ kind: 'walletForm' })}>กระเป๋าใหม่</AddChip>
         </div>
       )}
       <div className="flex flex-col gap-1.5 px-3">
@@ -591,11 +656,20 @@ function Composer({ cards, onUnread, onWait }: ComposerProps) {
             </button>
           </div>
         )}
+        {notice && !recording && (
+          <div role={notice.status === 'short' ? 'alert' : 'status'} className={`flex items-start gap-2 rounded-xl py-2 pr-1 pl-3 text-xs leading-snug font-semibold ${notice.status === 'short' ? 'bg-rose-50 text-rose-800' : 'bg-amber-50 text-amber-800'}`}>
+            <CircleAlert size={15} className="mt-px shrink-0" />
+            <span className="min-w-0 flex-1">{notice.message}</span>
+            <button aria-label="ปิดข้อความ" onClick={() => setNotice(null)} className="-my-1.5 grid size-8 shrink-0 place-items-center rounded-lg">
+              <X size={15} />
+            </button>
+          </div>
+        )}
         {card && !recording && (
           <div className="flex items-center gap-2 rounded-xl bg-indigo-50 py-1 pr-1 pl-3 text-xs font-semibold text-indigo-800">
             <CreditCard size={15} className="shrink-0" />
             <span className="min-w-0 flex-1">กำลังบันทึกยอดเข้า: บัตร {card.card_name}</span>
-            <button aria-label="กลับไปใช้ โอน/เงินสด" onClick={() => useUi.setState({ payWith: null })} className="grid size-8 shrink-0 place-items-center rounded-lg">
+            <button aria-label={`กลับไปใช้ ${wallet?.name ?? 'โอน/เงินสด'}`} onClick={() => pickCard(null)} className="grid size-8 shrink-0 place-items-center rounded-lg">
               <X size={15} />
             </button>
           </div>
@@ -709,12 +783,21 @@ function AttachButton() {
   )
 }
 
-function PayChip({ active, cash, onClick, children }: { active: boolean; cash?: boolean; onClick: () => void; children: React.ReactNode }) {
-  const on = cash ? 'border-emerald-500 bg-emerald-50 text-emerald-800' : 'border-indigo-500 bg-indigo-50 text-indigo-800'
+function PayChip({ active, wallet, onClick, children }: { active: boolean; wallet?: boolean; onClick: () => void; children: React.ReactNode }) {
+  const on = wallet ? 'border-violet-600 bg-violet-50 text-violet-900' : 'border-indigo-500 bg-indigo-50 text-indigo-800'
   return (
     <button aria-pressed={active} onClick={onClick} className={`flex h-10 shrink-0 items-center gap-2 rounded-full border-[1.5px] px-3 text-[13px] font-semibold whitespace-nowrap ${active ? on : 'border-slate-200 text-slate-700'}`}>
       {children}
       {active && <Check size={14} strokeWidth={3} />}
+    </button>
+  )
+}
+
+function AddChip({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button onClick={onClick} className="flex h-10 shrink-0 items-center gap-1.5 rounded-full border-[1.5px] border-dashed border-slate-400 px-3 text-[13px] font-semibold whitespace-nowrap text-slate-700">
+      <Plus size={15} />
+      {children}
     </button>
   )
 }
