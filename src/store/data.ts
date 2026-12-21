@@ -1,11 +1,11 @@
 import { useMemo } from 'react'
 import { create } from 'zustand'
 import { CONSENT_VERSION } from '../lib/consent'
-import { allocatePayment, cardView, type CardView, type InstallmentView } from '../lib/calculators'
+import { allocatePayment, cardView, monthIncome, type CardView, type InstallmentView } from '../lib/calculators'
 import { switchDirection } from '../lib/direction'
 import { baht } from '../lib/format'
 import type { ParsedItem } from '../lib/multiParser'
-import { dueCharges, editedBilling, startBilling } from '../lib/subscriptions'
+import { dueCharges, editedBilling, incomeToCome, startBilling } from '../lib/subscriptions'
 import type { AuthUser } from '../services/authService'
 import * as categoryService from '../services/categoryService'
 import * as cardService from '../services/cardService'
@@ -373,7 +373,7 @@ export function deleteInstallment(id: string) {
 // Subscriptions -------------------------------------------------------------
 
 /**
- * Records every subscription whose billing day has arrived as an expense. Runs on
+ * Records every recurring item whose day has arrived, as an expense or as income. Runs on
  * fresh data only, so a charge the user deleted on another device does not come back.
  */
 async function billSubscriptions() {
@@ -401,8 +401,8 @@ async function billSubscriptions() {
   if (!saved || !charges.length) return
   showToast(
     charges.length === 1
-      ? `บันทึก ${charges[0].item_title} ${baht(charges[0].amount)} เป็นรายจ่ายแล้ว`
-      : `บันทึก subscription ที่ถึงวันตัดแล้ว ${charges.length} รายการ`,
+      ? `บันทึก ${charges[0].item_title} ${baht(charges[0].amount)} เป็น${charges[0].type === 'INCOME' ? 'รายรับ' : 'รายจ่าย'}แล้ว`
+      : `บันทึกรายการประจำที่ถึงรอบแล้ว ${charges.length} รายการ`,
   )
 }
 
@@ -489,20 +489,33 @@ export function updateCategory(id: string, patch: Partial<CustomCategory>) {
   )
 }
 
-/** Its transactions go back to 'อื่นๆ' or 'รายรับ', which they already hold in `category`. */
+/** Its transactions and recurring items go back to 'อื่นๆ' or 'รายรับ', which they already hold in `category`. */
 export function deleteCategory(id: string) {
-  const { categories, transactions } = useData.getState()
+  const { categories, transactions, subscriptions } = useData.getState()
   const before = find(categories, id)
   if (!before) return Promise.resolve(false)
   const txIds = new Set(transactions.filter((t) => t.category_id === id).map((t) => t.id))
+  const subIds = new Set(subscriptions.filter((s) => s.category_id === id).map((s) => s.id))
+  const set = <T extends { id: string; category_id: string | null }>(list: T[], ids: Set<string>, to: string | null) =>
+    list.map((x) => (ids.has(x.id) ? { ...x, category_id: to } : x))
   return commit(
-    (d) => ({ categories: without(d.categories, id), transactions: d.transactions.map((t) => (txIds.has(t.id) ? { ...t, category_id: null } : t)) }),
-    (d) => ({ categories: [...d.categories, before], transactions: d.transactions.map((t) => (txIds.has(t.id) ? { ...t, category_id: id } : t)) }),
+    (d) => ({ categories: without(d.categories, id), transactions: set(d.transactions, txIds, null), subscriptions: set(d.subscriptions, subIds, null) }),
+    (d) => ({ categories: [...d.categories, before], transactions: set(d.transactions, txIds, id), subscriptions: set(d.subscriptions, subIds, id) }),
     () => categoryService.deleteCategory(id),
   )
 }
 
 // Derived -------------------------------------------------------------------
+
+/** Recurring income (or the profile's monthly income) still to come this month. */
+export function useIncomeToCome() {
+  const { subscriptions, transactions, profile } = useData()
+  const today = useUi((s) => s.today)
+  return useMemo(
+    () => incomeToCome(subscriptions, profile?.monthly_income ?? 0, monthIncome(transactions, today), today),
+    [subscriptions, transactions, profile, today],
+  )
+}
 
 /** Every card with its balance, bill and installments worked out from the latest data. */
 export function useCardViews(): CardView[] {

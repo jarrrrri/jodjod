@@ -200,9 +200,14 @@ export function payoffOrder(cards: CardView[], strategy: PayoffStrategy) {
 
 const isCashOut = (t: Transaction) => t.type === 'CARD_BILL_PAYMENT' || (t.type === 'EXPENSE' && t.payment_method === 'CASH_TRANSFER')
 
-export function cashSummary(transactions: Transaction[], cards: CardView[], today: Date) {
+/** Income recorded this month. */
+export const monthIncome = (transactions: Transaction[], today: Date) =>
+  sumBy(transactions.filter((t) => t.type === 'INCOME' && isSameMonth(new Date(t.tx_date), today)), (t) => t.amount)
+
+/** `toCome` is income expected later this month, such as a salary not paid yet. */
+export function cashSummary(transactions: Transaction[], cards: CardView[], today: Date, toCome = 0) {
   const month = transactions.filter((t) => isSameMonth(new Date(t.tx_date), today))
-  const income = sumBy(month.filter((t) => t.type === 'INCOME'), (t) => t.amount)
+  const income = round2(monthIncome(transactions, today) + toCome)
   const cashLeft = round2(income - sumBy(month.filter(isCashOut), (t) => t.amount))
   return { income, cashLeft, afterCards: round2(cashLeft - sumBy(cards, (c) => c.remaining)) }
 }
@@ -218,11 +223,12 @@ export interface DayTotal {
   isFuture: boolean
 }
 
-export function monthSummary(transactions: Transaction[], year: number, month: number, today: Date) {
+/** `toCome` is income expected later in the month, counted in `income` and `net`. */
+export function monthSummary(transactions: Transaction[], year: number, month: number, today: Date, toCome = 0) {
   const list = transactions.filter((t) => isSameMonth(new Date(t.tx_date), new Date(year, month, 1)))
   const expenses = list.filter((t) => t.type === 'EXPENSE')
   const payments = list.filter((t) => t.type === 'CARD_BILL_PAYMENT')
-  const income = sumBy(list.filter((t) => t.type === 'INCOME'), (t) => t.amount)
+  const income = round2(sumBy(list.filter((t) => t.type === 'INCOME'), (t) => t.amount) + toCome)
   const expense = sumBy(expenses, (t) => t.amount)
   const total = daysInMonth(year, month)
   const todayStart = startOfDay(today)
@@ -253,6 +259,7 @@ export function monthSummary(transactions: Transaction[], year: number, month: n
   const elapsed = isSameMonth(today, new Date(year, month, 1)) ? today.getDate() : total
   return {
     income,
+    toCome,
     expense,
     net: round2(income - expense),
     dailyAverage: expense / elapsed,

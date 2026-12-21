@@ -17,6 +17,8 @@ export function CardsTab() {
   const selectedId = useUi((s) => s.cardId)
   const selected = cards.find((c) => c.id === selectedId) ?? cards[0]
   const subscriptions = useData((s) => s.subscriptions).filter((s) => s.is_active)
+  const monthlyOut = monthlyCost(subscriptions.filter((s) => s.kind === 'out'))
+  const monthlyIn = monthlyCost(subscriptions.filter((s) => s.kind === 'in'))
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-6">
@@ -43,8 +45,10 @@ export function CardsTab() {
             <Repeat size={18} />
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-sm font-bold">Subscription {subscriptions.length} รายการ</span>
-            <span className="text-xs text-violet-700">เฉลี่ย {baht(monthlyCost(subscriptions))} / เดือน</span>
+            <span className="text-sm font-bold">รายการประจำ {subscriptions.length} รายการ</span>
+            <span className="text-xs text-violet-700">
+              จ่าย {baht(monthlyOut)} · รับ {baht(monthlyIn)} / เดือน
+            </span>
           </span>
           <span className="flex shrink-0 items-center gap-0.5 text-[13px] font-semibold text-violet-800">
             ดูทั้งหมด <ChevronRight size={18} />
@@ -68,7 +72,7 @@ export function CardsTab() {
           <PayoffPlan cards={cards} />
         </>
       ) : (
-        <p className="mx-4 rounded-[20px] border border-slate-200 bg-white p-5 text-center text-[13px] leading-relaxed text-muted">เพิ่มบัตรใบแรกเพื่อติดตามยอดบิล รายการผ่อน และ subscription ใช้แค่เลข 4 หลักท้าย</p>
+        <p className="mx-4 rounded-[20px] border border-slate-200 bg-white p-5 text-center text-[13px] leading-relaxed text-muted">เพิ่มบัตรใบแรกเพื่อติดตามยอดบิล รายการผ่อน และรายจ่ายประจำ ใช้แค่เลข 4 หลักท้าย</p>
       )}
     </div>
   )
@@ -168,7 +172,7 @@ function CardDetail({ card, canDelete }: { card: CardView; canDelete: boolean })
       </div>
 
       <div className="flex flex-col gap-2.5">
-        <SectionTitle title="Subscription ที่ผูกกับบัตรนี้" right={`เฉลี่ย ${baht(monthlyCost(card.subscriptions))} / เดือน`} />
+        <SectionTitle title="รายจ่ายประจำที่ผูกกับบัตรนี้" right={`เฉลี่ย ${baht(monthlyCost(card.subscriptions))} / เดือน`} />
         {card.subscriptions.map((s) => (
           <button key={s.id} aria-label={`แก้ไข ${s.service_name}`} onClick={() => openSheet({ kind: 'subscriptionForm', cardId: card.id, id: s.id })} className="flex items-center gap-3 rounded-[14px] border border-slate-100 bg-slate-50 px-3 py-2.5 text-left">
             <span aria-hidden="true" className="grid size-[38px] shrink-0 place-items-center rounded-[10px] bg-violet-100 font-bold text-violet-800 uppercase">
@@ -188,8 +192,8 @@ function CardDetail({ card, canDelete }: { card: CardView; canDelete: boolean })
             <ChevronRight size={16} className="shrink-0 text-slate-400" />
           </button>
         ))}
-        {card.subscriptions.length === 0 && <Empty>ยังไม่มี subscription ที่ผูกกับบัตรนี้</Empty>}
-        <AddButton label="เพิ่ม Subscription" onClick={() => openSheet({ kind: 'subscriptionForm', cardId: card.id })} />
+        {card.subscriptions.length === 0 && <Empty>ยังไม่มีรายจ่ายประจำที่ผูกกับบัตรนี้</Empty>}
+        <AddButton label="เพิ่มรายจ่ายประจำ" onClick={() => openSheet({ kind: 'subscriptionForm', cardId: card.id })} />
       </div>
 
       <div className="grid grid-cols-2 gap-2.5">
@@ -268,7 +272,7 @@ function CardDetail({ card, canDelete }: { card: CardView; canDelete: boolean })
               openSheet({
                 kind: 'confirm',
                 title: `ลบบัตร ${card.card_name}?`,
-                body: 'รายการผ่อนและ subscription ของบัตรนี้จะถูกลบด้วย ส่วนรายการที่เคยบันทึกไว้ยังอยู่ในประวัติ',
+                body: 'รายการผ่อนและรายจ่ายประจำของบัตรนี้จะถูกลบด้วย ส่วนรายการที่เคยบันทึกไว้ยังอยู่ในประวัติ',
                 yes: 'ลบเลย',
                 onYes: () => void deleteCard(card.id),
               })
@@ -289,7 +293,7 @@ function BillSource({ card }: { card: CardView }) {
   const rows = [
     ['ยอดรูดใช้จ่าย (รวมยอดค้างเดิม)', normal],
     ['+ ยอดผ่อนชำระเดือนนี้', installments],
-    ['+ Subscription ที่ตัดแล้วเดือนนี้', subscriptions],
+    ['+ รายจ่ายประจำที่ตัดแล้วเดือนนี้', subscriptions],
   ] as const
   return (
     <div role="region" aria-label="ที่มาของยอดที่ยังต้องชำระ" className="flex flex-col gap-2 rounded-[14px] border border-slate-200 bg-slate-50 px-3.5 py-3 text-[13px] text-slate-700">
@@ -310,7 +314,7 @@ function BillSource({ card }: { card: CardView }) {
         <span>ยอดที่ยังต้องชำระ (ประมาณ)</span>
         <span>{baht(card.remaining)}</span>
       </div>
-      <span className="text-[11px] leading-normal text-muted">ขั้นต่ำ = 8% ของยอดรูดและ Subscription (อย่างน้อย ฿500) + ยอดผ่อนเดือนนี้{card.paidThisMonth > 0 && ' − ที่ชำระแล้ว'}</span>
+      <span className="text-[11px] leading-normal text-muted">ขั้นต่ำ = 8% ของยอดรูดและรายจ่ายประจำ (อย่างน้อย ฿500) + ยอดผ่อนเดือนนี้{card.paidThisMonth > 0 && ' − ที่ชำระแล้ว'}</span>
       <div className="flex items-start gap-1.5 rounded-[10px] bg-amber-50 px-2.5 py-2 text-[11px] leading-normal text-amber-800">
         <CircleAlert size={14} className="mt-px shrink-0" />
         <span>เป็นการประมาณการจากข้อมูลที่บันทึกในแอปเท่านั้น ยอดจริงให้ยึดตามใบแจ้งยอดของธนาคาร ซึ่งอาจมีดอกเบี้ย ค่าธรรมเนียม หรือรายการที่ไม่ได้บันทึกไว้</span>

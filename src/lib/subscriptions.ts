@@ -1,4 +1,4 @@
-import type { NewTransaction, Subscription, Transaction } from '../types/database'
+import { INCOME_CATEGORY, type NewTransaction, type Subscription, type Transaction } from '../types/database'
 import { dayInMonth, isSameMonth } from './calculators'
 import { dateInput } from './format'
 
@@ -23,10 +23,23 @@ export const monthIndex = (d: Date) => d.getFullYear() * 12 + d.getMonth()
 export const monthFromIndex = (index: number) => new Date(Math.floor(index / 12), index % 12, 1)
 const anchorIndex = (anchor: string) => Number(anchor.slice(0, 4)) * 12 + Number(anchor.slice(5, 7)) - 1
 
-function isBillingMonth(sub: Subscription, index: number) {
+function isBillingMonth(sub: Pick<Subscription, 'cycle_months' | 'anchor_month' | 'skip_month'>, index: number) {
+  if (sub.skip_month && anchorIndex(sub.skip_month) === index) return false
   if (sub.cycle_months <= 1 || !sub.anchor_month) return true
   const passed = index - anchorIndex(sub.anchor_month)
   return passed >= 0 && passed % sub.cycle_months === 0
+}
+
+/**
+ * The date it falls on in the month `month` of `year` (which may run past 11). With
+ * `weekend_shift`, a Saturday or Sunday moves to the Friday before, unless that is in the
+ * month before.
+ */
+export function billingDate(sub: Pick<Subscription, 'billing_day' | 'weekend_shift'>, year: number, month: number) {
+  const date = dayInMonth(year, month, sub.billing_day)
+  if (!sub.weekend_shift) return date
+  const back = date.getDay() === 6 ? 1 : date.getDay() === 0 ? 2 : 0
+  return back < date.getDate() ? new Date(date.getFullYear(), date.getMonth(), date.getDate() - back) : date
 }
 
 const isHandled = (sub: Subscription, today: Date) => sub.billed_through.slice(0, 7) >= monthKey(today)
@@ -40,11 +53,25 @@ export function earliestMonth(billingDay: number, today: Date, sub?: Subscriptio
 /** The first billing date not handled yet. */
 export function nextBilling(sub: Subscription, today: Date) {
   let index = monthIndex(today) + (isHandled(sub, today) ? 1 : 0)
-  if (sub.cycle_months > 1 && sub.anchor_month) {
-    const behind = index - anchorIndex(sub.anchor_month)
-    index = behind <= 0 ? index - behind : index + ((sub.cycle_months - (behind % sub.cycle_months)) % sub.cycle_months)
-  }
-  return dayInMonth(Math.floor(index / 12), index % 12, sub.billing_day)
+  if (sub.cycle_months > 1 && sub.anchor_month) index = Math.max(index, anchorIndex(sub.anchor_month))
+  // At most one skipped month, so two cycles always reach a billing month.
+  for (let k = 0; k < sub.cycle_months * 2 && !isBillingMonth(sub, index); k++) index++
+  return billingDate(sub, Math.floor(index / 12), index % 12)
+}
+
+/** What a recurring item is recorded as when no category was picked. */
+export const defaultCategory = (kind: Subscription['kind']) => (kind === 'in' ? INCOME_CATEGORY : 'บิล')
+
+/**
+ * Money from recurring income still to come this month: items recorded automatically whose
+ * day has not been reached. Without any recurring income, `monthlyIncome` from the profile
+ * stands in, less what has been recorded already.
+ */
+export function incomeToCome(subs: Subscription[], monthlyIncome: number, recorded: number, today: Date) {
+  const incomes = subs.filter((s) => s.kind === 'in' && s.is_active)
+  if (!incomes.length) return Math.max(0, monthlyIncome - recorded)
+  const index = monthIndex(today)
+  return incomes.filter((s) => s.auto_record && isBillingMonth(s, index) && !isHandled(s, today)).reduce((sum, s) => sum + s.monthly_amount, 0)
 }
 
 export const cycleLabel = (months: number) => (months === 1 ? 'รายเดือน' : months === 12 ? 'รายปี' : `ทุก ${months} เดือน`)
@@ -54,7 +81,7 @@ export const perCycle = (months: number) => (months === 1 ? '/ เดือน' 
 export const monthlyCost = (subs: Subscription[]) => Math.round(subs.reduce((sum, s) => sum + s.monthly_amount / s.cycle_months, 0))
 export const yearlyCost = (subs: Subscription[]) => Math.round(subs.reduce((sum, s) => sum + (s.monthly_amount * 12) / s.cycle_months, 0))
 
-/** Whether an expense the user recorded looks like this subscription. */
+/** Whether an item the user recorded looks like this recurring item. */
 function isChargeFor(sub: Subscription, t: Transaction) {
   const title = t.item_title.toLowerCase()
   const name = sub.service_name.trim().toLowerCase()
@@ -65,7 +92,7 @@ function isChargeFor(sub: Subscription, t: Transaction) {
 const chargeId = (sub: Subscription, date: Date) => sub.id.slice(0, -6) + monthKey(date).replace('-', '')
 
 /**
- * Expenses for every billing date reached since the last check, at most one per month.
+ * Expenses (or income) for every billing date reached since the last check, at most one per month.
  * With auto_record off the dates are only marked as handled, so switching it on later
  * does not bring back old charges.
  */
@@ -74,34 +101,36 @@ export function dueCharges(subs: Subscription[], transactions: Transaction[], ca
   const billed: { id: string; billed_through: string }[] = []
   const known = new Set(transactions.map((t) => t.id))
   for (const sub of subs) {
-    const card = cards.find((c) => c.id === sub.card_id) ?? null
-    const payment_method = sub.card_id ? 'CREDIT_CARD' : 'CASH_TRANSFER'
+    const income = sub.kind === 'in'
+    const card = income ? null : (cards.find((c) => c.id === sub.card_id) ?? null)
+    const type = income ? 'INCOME' : 'EXPENSE'
+    const payment_method = card ? 'CREDIT_CARD' : 'CASH_TRANSFER'
     // No billed_through: the database has not been migrated yet.
-    if ((sub.card_id && !card) || !sub.is_active || !sub.billed_through) continue
+    if ((!income && sub.card_id && !card) || !sub.is_active || !sub.billed_through) continue
     const [year, month] = sub.billed_through.split('-').map(Number)
     let last: Date | null = null
     for (let m = month; ; m++) {
-      const date = dayInMonth(year, m, sub.billing_day)
+      const date = billingDate(sub, year, m)
       if (date > now) break
       if (!isBillingMonth(sub, monthIndex(date))) continue
       last = date
       if (!sub.auto_record) continue
       const id = chargeId(sub, date)
       const recorded = transactions.some(
-        (t) => t.type === 'EXPENSE' && t.payment_method === payment_method && t.card_id === sub.card_id && isSameMonth(new Date(t.tx_date), date) && isChargeFor(sub, t),
+        (t) => t.type === type && t.payment_method === payment_method && t.card_id === (card?.id ?? null) && isSameMonth(new Date(t.tx_date), date) && isChargeFor(sub, t),
       )
       if (recorded || known.has(id)) continue
       const noon = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12)
       charges.push({
         id,
         tx_date: (noon < now ? noon : now).toISOString(),
-        type: 'EXPENSE',
-        category: 'บิล',
-        category_id: null,
+        type,
+        category: sub.category ?? defaultCategory(sub.kind),
+        category_id: sub.category_id,
         item_title: sub.service_name,
         amount: sub.monthly_amount,
         payment_method,
-        card_id: sub.card_id,
+        card_id: card?.id ?? null,
         card_name_snapshot: card?.card_name ?? null,
         is_edited: false,
         metadata: { subscription_id: sub.id },
@@ -110,4 +139,20 @@ export function dueCharges(subs: Subscription[], transactions: Transaction[], ca
     if (last) billed.push({ id: sub.id, billed_through: dateInput(last) })
   }
   return { charges, billed }
+}
+
+/** Words in an item's name that hint it comes back every month. */
+const RECURRING_WORDS = ['เงินเดือน', 'ค่าเช่าที่ได้', 'ปันผล', 'ค่าโทร', 'ค่าเน็ต', 'อินเทอร์เน็ต', 'ค่าเช่า', 'ค่าส่วนกลาง', 'ฟิตเนส', 'ประกัน', 'netflix', 'spotify', 'youtube', 'icloud']
+
+/**
+ * An item of a chat message worth offering as a recurring item: its name hints that it
+ * comes back, and no recurring item has a similar name yet.
+ */
+export function recurringCandidate(items: Transaction[], subs: Subscription[]) {
+  const names = subs.map((s) => s.service_name.trim().toLowerCase()).filter(Boolean)
+  return items.find((t) => {
+    if (t.type === 'CARD_BILL_PAYMENT' || t.metadata.subscription_id) return false
+    const title = t.item_title.trim().toLowerCase()
+    return RECURRING_WORDS.some((w) => title.includes(w)) && !names.some((n) => n.includes(title) || title.includes(n))
+  })
 }

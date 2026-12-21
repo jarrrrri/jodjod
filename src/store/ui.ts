@@ -1,8 +1,20 @@
 import { create } from 'zustand'
 import type { Slip } from '../features/qr-slip-scanner/readSlip'
+import type { CategoryRef } from '../lib/categories'
 import type { Transaction } from '../types/database'
 
 export type Tab = 'chat' | 'summary' | 'cards'
+
+/** What a new recurring item starts with. */
+export interface SubscriptionDraft {
+  kind: 'in' | 'out'
+  name: string
+  amount: number
+  day: number
+  category: CategoryRef
+  /** First day of a month not to record, as it is already recorded. */
+  skipMonth?: string
+}
 
 export type Sheet =
   | { kind: 'account' }
@@ -16,7 +28,7 @@ export type Sheet =
   | { kind: 'installmentForm'; cardId: string; id?: string }
   | { kind: 'subscriptions' }
   /** `cardId` is the payment method picked at first; null is cash. */
-  | { kind: 'subscriptionForm'; cardId: string | null; id?: string }
+  | { kind: 'subscriptionForm'; cardId: string | null; id?: string; type?: 'in' | 'out'; draft?: SubscriptionDraft }
   | { kind: 'consent' }
   | { kind: 'privacy' }
   | { kind: 'categories' }

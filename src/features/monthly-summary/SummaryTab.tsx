@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { monthSummary, type DayTotal } from '../../lib/calculators'
 import { categoryStyle } from '../../lib/categories'
 import { baht, compact, longDate, monthYear, shortMonthYear } from '../../lib/format'
-import { useData } from '../../store/data'
+import { useData, useIncomeToCome } from '../../store/data'
 import { openSheet, useUi } from '../../store/ui'
 import { AccountButton } from '../auth/Account'
 
@@ -18,7 +18,9 @@ export function SummaryTab() {
   const month = new Date(today.getFullYear(), today.getMonth() - back, 1)
   const year = month.getFullYear()
   const index = month.getMonth()
-  const s = useMemo(() => monthSummary(transactions, year, index, today), [transactions, year, index, today])
+  const toCome = useIncomeToCome()
+  const expected = back === 0 ? toCome : 0
+  const s = useMemo(() => monthSummary(transactions, year, index, today, expected), [transactions, year, index, today, expected])
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 pt-[18px] pb-6">
@@ -58,6 +60,7 @@ export function SummaryTab() {
           <div className="flex min-w-0 flex-col gap-0.5 rounded-[14px] bg-emerald-50 p-3">
             <span className="text-xs font-semibold text-emerald-700">รายรับรวม</span>
             <span className="text-xl font-bold break-words text-emerald-800">{baht(s.income)}</span>
+            {s.toCome > 0 && <span className="text-[11px] text-emerald-700">รวมที่จะเข้าอีก {baht(s.toCome)}</span>}
           </div>
           <div className="flex min-w-0 flex-col gap-0.5 rounded-[14px] bg-rose-50 p-3">
             <span className="text-xs font-semibold text-rose-700">รายจ่ายรวม</span>
