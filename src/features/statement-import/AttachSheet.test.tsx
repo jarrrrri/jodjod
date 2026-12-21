@@ -9,9 +9,14 @@ const tileMatch = html.match(/<div([^>]*aria-disabled="true"[^>]*)>(.*?)<\/div>/
 const tileAttrs = tileMatch?.[1] ?? ''
 const tile = tileMatch?.[2] ?? ''
 
-/** The 2-column grid, cut at its own closing tag (it holds no nested div). */
-const gridMatch = html.match(/<div[^>]*class="[^"]*grid-cols-2[^"]*"[^>]*>(.*)<\/div>/s)
-const grid = gridMatch?.[1] ?? ''
+/**
+ * The 2-column grid, from its open tag to the end of the receipt tile.
+ * A greedy match to `</div>` would run to the sheet's last closing tag, so cut at the tile instead;
+ * the side-by-side test checks that the grid closes right after the tile.
+ */
+const gridStart = html.search(/<div[^>]*class="[^"]*grid-cols-2/)
+const tileEnd = tileMatch ? tileMatch.index! + tileMatch[0].length : -1
+const grid = gridStart >= 0 && tileEnd > gridStart ? html.slice(gridStart, tileEnd) : ''
 
 describe('AttachSheet receipt tile', () => {
   it('renders exactly one disabled tile', () => {
@@ -50,11 +55,25 @@ describe('AttachSheet receipt tile', () => {
   it('has an accessible label that tells the tile is unavailable', () => {
     expect(tileAttrs).toContain('aria-label="ใบเสร็จ ยังใช้งานไม่ได้ เร็วๆ นี้"')
   })
+
+  it('hides the visible text from screen readers so the label is not read twice', () => {
+    // Walk the tile's tags and note, for each text node, whether an aria-hidden ancestor is open.
+    const hiddenStack: boolean[] = []
+    const texts: { text: string; hidden: boolean }[] = []
+    for (const [, close, attrs, text] of tile.matchAll(/<(\/?)[a-z]+([^>]*)>|([^<]+)/g)) {
+      if (text) texts.push({ text, hidden: hiddenStack.includes(true) })
+      else if (close) hiddenStack.pop()
+      else if (!attrs.endsWith('/')) hiddenStack.push(attrs.includes('aria-hidden="true"'))
+    }
+    expect(texts.map((t) => t.text)).toEqual(['เร็วๆ นี้', 'ใบเสร็จ', 'ยังใช้งานไม่ได้'])
+    expect(texts.every((t) => t.hidden)).toBe(true)
+  })
 })
 
 describe('AttachSheet layout and unchanged parts', () => {
   it('puts slip and receipt side by side in a 2-column grid, slip first', () => {
-    expect(gridMatch).not.toBeNull()
+    expect(grid).not.toBe('')
+    expect(html.slice(tileEnd).startsWith('</div>')).toBe(true)
     const slipAt = grid.indexOf('สลิปจากธนาคาร')
     const receiptAt = grid.indexOf('aria-disabled="true"')
     expect(slipAt).toBeGreaterThanOrEqual(0)

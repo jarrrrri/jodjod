@@ -47,7 +47,8 @@ export function AttachSheet() {
   )
 }
 
-/** Placeholder tile for receipt reading (JJ-04): visible so people know it is planned, but holds no file input. */
+/** Placeholder tile for receipt reading (JJ-04): visible so people know it is planned, but holds no file input.
+ * The group's aria-label is what screen readers announce; the visible text is aria-hidden so it is not read twice. */
 function ReceiptComingSoon() {
   return (
     <div
@@ -56,11 +57,11 @@ function ReceiptComingSoon() {
       aria-label="ใบเสร็จ ยังใช้งานไม่ได้ เร็วๆ นี้"
       className="relative flex min-w-0 cursor-not-allowed items-center gap-2.5 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-3 text-slate-400 select-none"
     >
-      <span className="absolute -top-2 right-2 rounded-full bg-slate-200 px-1.5 py-px text-[10px] font-bold text-slate-500">เร็วๆ นี้</span>
-      <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-slate-100">
+      <span aria-hidden="true" className="absolute -top-2 right-2 rounded-full bg-slate-200 px-1.5 py-px text-[10px] font-bold text-slate-500">เร็วๆ นี้</span>
+      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-slate-100">
         <ScrollText size={19} />
       </span>
-      <span className="flex min-w-0 flex-col gap-px">
+      <span aria-hidden="true" className="flex min-w-0 flex-col gap-px">
         <span className="text-[13px] font-bold">ใบเสร็จ</span>
         <span className="text-[11px]">ยังใช้งานไม่ได้</span>
       </span>
