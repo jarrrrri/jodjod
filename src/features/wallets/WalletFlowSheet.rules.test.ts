@@ -52,7 +52,7 @@ describe('checkFlow', () => {
   })
 
   it('does not pay or move more than the wallet holds, before asking for the title or the destination', () => {
-    const short = 'ยอดใน วอลเล็ต ไม่พอ มีแค่ ฿300'
+    const short = 'ยอดใน วอลเล็ต มีแค่ ฿300'
     expect(checkFlow(ew, draft({ mode: 'out', amount: 301 }), [])).toEqual({ ok: false, error: short })
     expect(checkFlow(ew, draft({ mode: 'xfer', amount: 301 }), [])).toEqual({ ok: false, error: short })
     // All of it is fine.
@@ -175,7 +175,7 @@ describe('paying up to the balance', () => {
   })
 
   it('refuses 0.01 over the balance, for both modes, and says how much there is', () => {
-    const short = 'ยอดใน วอลเล็ต ไม่พอ มีแค่ ฿300'
+    const short = 'ยอดใน วอลเล็ต มีแค่ ฿300'
     expect(checkFlow(ew, draft({ mode: 'out', amount: 300.01, title: 'ข้าว' }), [])).toEqual({ ok: false, error: short })
     expect(checkFlow(ew, draft({ mode: 'xfer', amount: 300.01, toId: 'save' }), [])).toEqual({ ok: false, error: short })
   })
@@ -193,7 +193,7 @@ describe('paying up to the balance', () => {
 
   it('a wallet at exactly 0 refuses any payment, but takes money in', () => {
     const empty = wallet({ id: 'e', name: 'ว่าง', base_amount: 0 })
-    expect(checkFlow(empty, draft({ mode: 'out', amount: 0.01, title: 'x' }), [])).toEqual({ ok: false, error: 'ยอดใน ว่าง ไม่พอ มีแค่ ฿0' })
+    expect(checkFlow(empty, draft({ mode: 'out', amount: 0.01, title: 'x' }), [])).toEqual({ ok: false, error: 'ยอดใน ว่าง มีแค่ ฿0' })
     expect(checkFlow(empty, draft({ mode: 'in', amount: 0.01 }), [])).toEqual({ ok: true, warning: null })
   })
 })
