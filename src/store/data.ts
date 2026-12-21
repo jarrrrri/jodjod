@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { create } from 'zustand'
 import { CONSENT_VERSION } from '../lib/consent'
+import type { ImportRow } from '../lib/statement/match'
 import { allocatePayment, cardView, monthIncome, round2, type CardView, type InstallmentView } from '../lib/calculators'
 import { switchDirection } from '../lib/direction'
 import { baht } from '../lib/format'
@@ -293,6 +294,73 @@ export const closeInstallment = (card: CardView, inst: InstallmentView) =>
     installment_amount: inst.remaining,
     installments: [{ id: inst.id, periods: inst.left }],
   })
+
+// Statements ----------------------------------------------------------------
+
+export interface StatementImport {
+  fingerprint: string
+  statementDate: string
+  rows: ImportRow[]
+  /** The app's card for each card of the statement. */
+  cardIds: (string | null)[]
+  /** New normal spending per card, when its balance should follow the statement. */
+  normals: Map<string, number>
+}
+
+/** Saves the ticked rows on the statement's dates, as one chat message. */
+export function importStatement(input: StatementImport) {
+  const { cards } = useData.getState()
+  const message_id = newId()
+  const meta = (line: string) => ({ fp: input.fingerprint, line, at: new Date().toISOString(), period: input.statementDate })
+  const items: NewTransaction[] = []
+  input.rows.forEach((r, item_index) => {
+    const card = find(cards, input.cardIds[r.card] ?? '')
+    if (!card || !r.on || r.locked) return
+    const base = {
+      id: newId(),
+      tx_date: new Date(`${r.date}T12:00:00`).toISOString(),
+      item_title: r.title,
+      amount: r.amount,
+      card_id: card.id,
+      card_name_snapshot: card.card_name,
+      is_edited: false,
+    }
+    if (r.payment) {
+      items.push({
+        ...base,
+        type: 'CARD_BILL_PAYMENT',
+        category: PAYMENT_CATEGORY,
+        category_id: null,
+        payment_method: 'CASH_TRANSFER',
+        metadata: { message_id, item_index, payment: { pay_type: 'custom', installment_amount: 0, installments: [] }, statement: meta(r.id) },
+      })
+    } else {
+      items.push({ ...base, type: 'EXPENSE', category: r.category.category, category_id: r.category.category_id ?? null, payment_method: 'CREDIT_CARD', metadata: { message_id, item_index, statement: meta(r.id) } })
+    }
+  })
+  // What the saved rows add to each card, so its balance can be set to follow the statement.
+  const added = new Map<string, number>()
+  for (const t of items) added.set(t.card_id!, round2((added.get(t.card_id!) ?? 0) + (t.type === 'EXPENSE' ? t.amount : -t.amount)))
+  const patches = new Map<string, Partial<CreditCard>>()
+  for (const [id, normal] of input.normals) {
+    const card = find(cards, id)
+    if (!card) continue
+    const view = cardView(card, useData.getState().installments, [], useData.getState().transactions, useUi.getState().today)
+    const after = round2(view.normalSigned + (added.get(id) ?? 0))
+    if (after !== normal) patches.set(id, { initial_balance: round2(card.initial_balance + normal - after) })
+  }
+  const rows = items.map((i) => ({ ...i, ...serverFields() }))
+  const ids = new Set(items.map((i) => i.id))
+  const before = cards.filter((c) => patches.has(c.id))
+  return commit(
+    (d) => ({ transactions: [...d.transactions, ...rows], cards: d.cards.map((c) => (patches.has(c.id) ? { ...c, ...patches.get(c.id) } : c)) }),
+    (d) => ({ transactions: d.transactions.filter((t) => !ids.has(t.id)), cards: before.reduce((list, c) => patched(list, c.id, c), d.cards) }),
+    async () => {
+      if (items.length) await transactionService.addTransactions(items)
+      await Promise.all([...patches].map(([id, p]) => cardService.updateCard(id, p)))
+    },
+  ).then((ok) => (ok ? items.length : null))
+}
 
 // Cards ---------------------------------------------------------------------
 

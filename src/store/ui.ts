@@ -44,6 +44,9 @@ export type Sheet =
   | { kind: 'categories' }
   /** `onCreated` gets the id of the new category. */
   | { kind: 'categoryForm'; id?: string; type: 'in' | 'out'; onCreated?: (id: string) => void }
+  /** The "+" in the chat: a slip or a card statement. */
+  | { kind: 'attach' }
+  | { kind: 'statement' }
   | { kind: 'confirm'; title: string; body: string; yes: string; danger?: boolean; closes?: number; onYes: () => void }
 
 interface UiState {
@@ -57,6 +60,8 @@ interface UiState {
   sheets: Sheet[]
   toast: string | null
   today: Date
+  /** 0–100 while a slip is being read. */
+  slipProgress: number | null
 }
 
 export const useUi = create<UiState>(() => ({
@@ -68,6 +73,7 @@ export const useUi = create<UiState>(() => ({
   sheets: [],
   toast: null,
   today: new Date(),
+  slipProgress: null,
 }))
 
 // Each open sheet is one browser history entry, so the phone's back gesture closes it.
