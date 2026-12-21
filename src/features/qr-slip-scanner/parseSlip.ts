@@ -50,7 +50,7 @@ function parseAmount(text: string): number | undefined {
   return amount > 0 ? amount : undefined
 }
 
-// "4050-16XX-XXXX-9899", read with stray spaces and the X as % or *.
+// "1234-56XX-XXXX-7890", read with stray spaces and the X as % or *.
 const CARD_NUMBER = /(?<!\d)\d{4}\s?-\s?\d{2}\s?[x%*\d]{2}\s?-\s?[x%*\d]{4}\s?-\s?(\d{4})(?!\d)/i
 const CREDIT_CARD = /บัตรเครดิต|หมายเลขบัตร|credit\s?card|card\s?no/i
 
