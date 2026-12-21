@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Pin, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Link2, Pin, Plus } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { CardView } from '../../lib/calculators'
 import { baht } from '../../lib/format'
@@ -9,7 +9,7 @@ const STEP = 184 + 12 // card width plus the gap
 const select = (card?: CardView) => card && useUi.setState({ cardId: card.id })
 
 /** Swiping selects the card that stops at the left edge. */
-export function CardCarousel({ cards, index }: { cards: CardView[]; index: number }) {
+export function CardCarousel({ cards, index, shared }: { cards: CardView[]; index: number; shared: (card: CardView) => boolean }) {
   const track = useRef<HTMLDivElement>(null)
   const settle = useRef<number | undefined>(undefined)
   const shown = useRef(false)
@@ -45,7 +45,10 @@ export function CardCarousel({ cards, index }: { cards: CardView[]; index: numbe
             className={`flex h-[114px] w-[184px] shrink-0 snap-start flex-col justify-between rounded-[14px] px-3 py-[11px] text-left text-white ${i === index ? 'ring-3 ring-indigo-300 ring-offset-3 ring-offset-page' : 'opacity-[0.72]'}`}
           >
             <span className="flex h-[22px] w-full items-center justify-between">
-              <span className="text-[13px] font-bold">{c.bank_name === 'อื่นๆ' ? 'บัตรเครดิต' : c.bank_name}</span>
+              <span className="flex items-center gap-1 text-[13px] font-bold">
+                {c.bank_name === 'อื่นๆ' ? 'บัตรเครดิต' : c.bank_name}
+                {shared(c) && <Link2 size={12} aria-label="ใช้วงเงินร่วม" className="opacity-85" />}
+              </span>
               {c.is_pinned && (
                 <span className="grid size-[22px] place-items-center rounded-full bg-white/20">
                   <Pin size={11} aria-label="ปักหมุดเป็นปุ่มด่วน" />

@@ -1,12 +1,13 @@
-import { ArrowDownUp, Check, ChevronRight, CircleAlert, CreditCard, Flame, Info, Pencil, Pin, Plus, Repeat, Snowflake, Trash2 } from 'lucide-react'
+import { ArrowDownUp, Check, ChevronDown, ChevronRight, CircleAlert, CreditCard, Flame, Info, Link2, Pencil, Pin, Plus, Repeat, Snowflake, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { ProgressBar } from '../../components/ui/controls'
 import { CardSwatch } from '../../components/ui/Sheet'
-import { payoffOrder, round2, type CardView } from '../../lib/calculators'
+import { limitPools, payoffOrder, poolKey, round2, type CardView, type LimitPool } from '../../lib/calculators'
 import { cycleLabel, monthlyCost, nextBilling, perCycle } from '../../lib/subscriptions'
-import { baht, dayMonth, shortDate, timeOf } from '../../lib/format'
+import { baht, dayMonth, monthShort, shortDate, timeOf } from '../../lib/format'
 import { accountBalance } from '../../lib/accounts'
-import { changeStrategy, deleteCard, PAY_LABEL, useCardViews, useData } from '../../store/data'
+import { loanStyle, type LoanView } from '../../lib/loans'
+import { changeStrategy, deleteCard, deleteTransaction, PAY_LABEL, payLoan, useCardViews, useData, useLoanViews } from '../../store/data'
 import { openSheet, useUi, type AccountTab } from '../../store/ui'
 import { AccountList } from '../accounts/AccountList'
 import { AccountButton } from '../auth/Account'
@@ -17,16 +18,17 @@ const total = (cards: CardView[], pick: (c: CardView) => number) => round2(cards
 /** "บัญชีของฉัน": credit cards, savings and investments, one list at a time. */
 export function CardsTab() {
   const cards = useCardViews()
+  const loans = useLoanViews()
   const show = useUi((s) => s.accountTab)
   const accounts = useData((s) => s.accounts)
   const transactions = useData((s) => s.transactions)
   const saved = accounts.filter((a) => a.kind === 'save')
   const invested = accounts.filter((a) => a.kind === 'invest')
   const sum = (list: typeof accounts) => round2(list.reduce((n, a) => n + accountBalance(a, transactions), 0))
-  const owed = total(cards, (c) => c.owed)
+  const owed = round2(total(cards, (c) => c.owed) + loans.reduce((n, l) => n + l.balance, 0))
   const net = round2(sum(saved) + sum(invested) - owed)
   const lists: { id: AccountTab; label: string; amount: number; sub: string; dot: string }[] = [
-    { id: 'cards', label: 'บัตรเครดิต', amount: owed, sub: `หนี้ ${cards.length} ใบ`, dot: 'bg-indigo-600' },
+    { id: 'cards', label: 'บัตร & สินเชื่อ', amount: owed, sub: loans.length ? `${cards.length} บัตร · ${loans.length} สินเชื่อ` : `หนี้ ${cards.length} ใบ`, dot: 'bg-indigo-600' },
     { id: 'save', label: 'เงินออม', amount: sum(saved), sub: `${saved.length} บัญชี`, dot: 'bg-teal-500' },
     { id: 'invest', label: 'ลงทุน', amount: sum(invested), sub: `${invested.length} พอร์ต`, dot: 'bg-amber-500' },
   ]
@@ -37,15 +39,15 @@ export function CardsTab() {
         <div className="flex items-center gap-2">
           <div className="flex min-w-0 flex-1 flex-col">
             <h1 className="text-[22px] leading-tight font-bold">บัญชีของฉัน</h1>
-            <span title="เงินออม + ลงทุน − หนี้บัตร" className="text-xs whitespace-nowrap text-muted">
+            <span title="เงินออม + ลงทุน − หนี้บัตรและสินเชื่อ" className="text-xs whitespace-nowrap text-muted">
               ทรัพย์สินสุทธิ <b className={`font-bold ${net < 0 ? 'text-rose-700' : 'text-slate-900'}`}>{net < 0 ? `−${baht(-net)}` : baht(net)}</b>
             </span>
           </div>
           <button
-            onClick={() => openSheet(show === 'cards' ? { kind: 'cardForm' } : { kind: 'accountForm', type: show })}
+            onClick={() => openSheet(show === 'cards' ? { kind: 'addDebt' } : { kind: 'accountForm', type: show })}
             className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-indigo-600 px-3.5 text-[13px] font-semibold text-white"
           >
-            <Plus size={15} /> {show === 'cards' ? 'เพิ่มบัตร' : show === 'save' ? 'เพิ่มบัญชี' : 'เพิ่มพอร์ต'}
+            <Plus size={15} /> {show === 'cards' ? 'เพิ่ม' : show === 'save' ? 'เพิ่มบัญชี' : 'เพิ่มพอร์ต'}
           </button>
           <AccountButton />
         </div>
@@ -68,14 +70,17 @@ export function CardsTab() {
           ))}
         </div>
       </header>
-      {show === 'cards' ? <CardsList cards={cards} /> : <AccountList kind={show} />}
+      {show === 'cards' ? <CardsList cards={cards} loans={loans} /> : <AccountList kind={show} />}
     </div>
   )
 }
 
-function CardsList({ cards }: { cards: CardView[] }) {
+function CardsList({ cards, loans }: { cards: CardView[]; loans: LoanView[] }) {
   const selectedId = useUi((s) => s.cardId)
   const selected = cards.find((c) => c.id === selectedId) ?? cards[0]
+  const pools = limitPools(cards)
+  const cardDue = total(cards, (c) => c.remaining)
+  const loanDue = round2(loans.reduce((n, l) => n + l.due, 0))
   const subscriptions = useData((s) => s.subscriptions).filter((s) => s.is_active)
   const monthlyOut = monthlyCost(subscriptions.filter((s) => s.kind === 'out'))
   const monthlyIn = monthlyCost(subscriptions.filter((s) => s.kind === 'in'))
@@ -83,9 +88,16 @@ function CardsList({ cards }: { cards: CardView[] }) {
   return (
     <>
       <div className="flex flex-col gap-3 px-5 pt-3">
-        <div className="flex items-baseline justify-between gap-2 rounded-[14px] border border-slate-200 bg-white px-3.5 py-2.5">
-          <span className="text-xs text-muted">ต้องจ่ายบัตรเดือนนี้</span>
-          <span className="text-lg font-bold break-words text-indigo-700">{baht(total(cards, (c) => c.remaining))}</span>
+        <div className="flex items-center justify-between gap-2 rounded-[14px] border border-slate-200 bg-white px-3.5 py-2.5">
+          <span className="flex min-w-0 flex-col">
+            <span className="text-xs text-muted">{loans.length ? 'ต้องจ่ายบัตรและสินเชื่อเดือนนี้' : 'ต้องจ่ายบัตรเดือนนี้'}</span>
+            {loans.length > 0 && (
+              <span className="text-[11px] text-muted">
+                บัตร {baht(cardDue)} · สินเชื่อ {baht(loanDue)}
+              </span>
+            )}
+          </span>
+          <span className="text-lg font-bold break-words text-indigo-700">{baht(round2(cardDue + loanDue))}</span>
         </div>
         <button onClick={() => openSheet({ kind: 'subscriptions' })} className="flex items-center gap-3 rounded-[14px] border border-violet-200 bg-violet-50 p-3 text-left text-violet-900">
           <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-violet-100 text-violet-800">
@@ -104,23 +116,22 @@ function CardsList({ cards }: { cards: CardView[] }) {
       </div>
 
       <div className="flex items-center justify-between px-5 pt-3.5">
-        <span className="text-[13px] font-semibold text-slate-700">บัตรทั้งหมด {cards.length} ใบ</span>
+        <span className="text-[13px] font-semibold text-slate-700">บัตรเครดิต {cards.length} ใบ</span>
         {cards.length > 1 && (
           <button onClick={() => openSheet({ kind: 'sortCards' })} className="-my-1 -mr-2 flex h-10 items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700">
             <ArrowDownUp size={15} /> จัดลำดับ
           </button>
         )}
       </div>
-      <CardCarousel cards={cards} index={selected ? cards.indexOf(selected) : 0} />
+      <CardCarousel cards={cards} index={selected ? cards.indexOf(selected) : 0} shared={(c) => (pools.get(poolKey(c))?.cards.length ?? 0) > 1} />
 
       {selected ? (
-        <>
-          <CardDetail card={selected} canDelete={cards.length > 1} />
-          <PayoffPlan cards={cards} />
-        </>
+        <CardDetail card={selected} pool={pools.get(poolKey(selected))} canDelete={cards.length > 1} />
       ) : (
         <p className="mx-4 rounded-[20px] border border-slate-200 bg-white p-5 text-center text-[13px] leading-relaxed text-muted">เพิ่มบัตรใบแรกเพื่อติดตามยอดบิล รายการผ่อน และรายจ่ายประจำ ใช้แค่เลข 4 หลักท้าย</p>
       )}
+      <LoanList loans={loans} />
+      {cards.length > 0 && <PayoffPlan cards={cards} />}
     </>
   )
 }
@@ -142,6 +153,25 @@ function SectionTitle({ title, right }: { title: string; right: string }) {
   )
 }
 
+/** A section that opens and closes; it starts closed to keep the page short. */
+function Fold({ title, summary, children }: { title: string; summary: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="flex flex-col gap-2.5">
+      <button aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-11 w-full items-center gap-2.5 text-left">
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-sm font-bold">{title}</span>
+          <span className="truncate text-xs text-muted">{summary}</span>
+        </span>
+        <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-600 ${open ? 'rotate-180' : ''}`}>
+          <ChevronDown size={16} strokeWidth={2.4} />
+        </span>
+      </button>
+      {open && children}
+    </div>
+  )
+}
+
 const Empty = ({ children }: { children: ReactNode }) => <span className="rounded-xl bg-slate-50 px-3 py-2.5 text-[13px] text-muted">{children}</span>
 
 function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
@@ -152,7 +182,7 @@ function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
   )
 }
 
-function CardDetail({ card, canDelete }: { card: CardView; canDelete: boolean }) {
+function CardDetail({ card, pool, canDelete }: { card: CardView; pool?: LimitPool; canDelete: boolean }) {
   const today = useUi((s) => s.today)
   const [showSource, setShowSource] = useState(false)
   const unpaid = card.remaining > 0
@@ -165,7 +195,13 @@ function CardDetail({ card, canDelete }: { card: CardView; canDelete: boolean })
           `${card.paidThisMonth > 0 ? 'ชำระบางส่วน · ' : ''}${card.dueIn === 0 ? 'ครบกำหนดวันนี้' : `ครบกำหนดอีก ${card.dueIn} วัน`}`,
           urgent ? 'bg-rose-50 text-rose-700' : card.dueIn <= 7 ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600',
         ]
-  const used = card.credit_limit > 0 ? (card.owed / card.credit_limit) * 100 : 0
+  // Cards that share a limit use it up together.
+  const shared = !!pool && pool.cards.length > 1
+  const limit = shared ? pool.limit : card.credit_limit
+  const owedAll = shared ? pool.owed : card.owed
+  const used = limit > 0 ? (owedAll / limit) * 100 : 0
+  const free = round2(limit - owedAll)
+  const subsMonthly = monthlyCost(card.subscriptions)
   const paidPercent = card.statement > 0 ? (card.paidThisMonth / card.statement) * 100 : 0
 
   return (
@@ -184,19 +220,27 @@ function CardDetail({ card, canDelete }: { card: CardView; canDelete: boolean })
       </div>
 
       <div className="flex flex-col gap-2">
-        <SectionTitle title="ยอดรูดใช้จ่ายปกติ" right={`วงเงิน ${baht(card.credit_limit)}`} />
+        <SectionTitle title="ยอดรูดใช้จ่ายปกติ" right={`${shared ? 'วงเงินร่วม' : 'วงเงิน'} ${baht(limit)}`} />
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="text-[26px] leading-tight font-bold tracking-tight">{baht(card.normal)}</span>
           {card.chatAdded > 0 && <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">รูดเดือนนี้ {baht(card.chatAdded)}</span>}
         </div>
         <ProgressBar percent={used} className={used > 100 ? 'bg-rose-100 text-rose-600' : 'bg-indigo-50 text-indigo-500'} />
         <span className="text-xs text-muted">
-          ใช้วงเงินไป {used.toFixed(0)}% (รวมยอดผ่อนคงเหลือ) · {used > 100 ? `เกินวงเงิน ${baht(round2(card.owed - card.credit_limit))}` : `ว่าง ${baht(round2(card.credit_limit - card.owed))}`}
+          {shared ? `ทั้งกลุ่มใช้ไป ${used.toFixed(0)}% · ใบนี้ ${baht(card.owed)}` : `ใช้วงเงินไป ${used.toFixed(0)}% (รวมยอดผ่อนคงเหลือ)`} ·{' '}
+          {free < 0 ? `เกินวงเงิน ${baht(-free)}` : `ว่าง${shared ? 'รวม' : ''} ${baht(free)}`}
         </span>
+        {shared && (
+          <span className="flex items-center gap-1.5 self-start rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">
+            <Link2 size={13} className="shrink-0" /> ใช้วงเงินร่วมกับ {pool.cards.filter((c) => c.id !== card.id).map((c) => c.card_name).join(', ')}
+          </span>
+        )}
       </div>
 
-      <div className="flex flex-col gap-2.5">
-        <SectionTitle title="รายการผ่อนชำระ" right={`${baht(card.installmentMonthly)} / เดือน`} />
+      <Fold
+        title="รายการผ่อนชำระ"
+        summary={card.installments.length ? `${card.installments.length} รายการ · ${baht(card.installmentMonthly)} / เดือน` : 'ไม่มีรายการผ่อน · แตะเพื่อเพิ่ม'}
+      >
         {card.installments.map((i) => (
           <button key={i.id} onClick={() => openSheet({ kind: 'installment', id: i.id })} className="flex flex-col gap-2 rounded-[14px] border border-slate-100 bg-slate-50 p-3 text-left">
             <span className="flex items-center gap-2">
@@ -216,10 +260,12 @@ function CardDetail({ card, canDelete }: { card: CardView; canDelete: boolean })
         ))}
         {card.installments.length === 0 && <Empty>ไม่มีรายการผ่อนชำระในบัตรนี้</Empty>}
         <AddButton label="เพิ่มรายการผ่อน" onClick={() => openSheet({ kind: 'installmentForm', cardId: card.id })} />
-      </div>
+      </Fold>
 
-      <div className="flex flex-col gap-2.5">
-        <SectionTitle title="รายจ่ายประจำที่ผูกกับบัตรนี้" right={`เฉลี่ย ${baht(monthlyCost(card.subscriptions))} / เดือน`} />
+      <Fold
+        title="รายจ่ายประจำที่ผูกกับบัตรนี้"
+        summary={card.subscriptions.length ? `${card.subscriptions.length} รายการ · เฉลี่ย ${baht(subsMonthly)} / เดือน` : 'ยังไม่มี · แตะเพื่อเพิ่ม'}
+      >
         {card.subscriptions.map((s) => (
           <button key={s.id} aria-label={`แก้ไข ${s.service_name}`} onClick={() => openSheet({ kind: 'subscriptionForm', cardId: card.id, id: s.id })} className="flex items-center gap-3 rounded-[14px] border border-slate-100 bg-slate-50 px-3 py-2.5 text-left">
             <span aria-hidden="true" className="grid size-[38px] shrink-0 place-items-center rounded-[10px] bg-violet-100 font-bold text-violet-800 uppercase">
@@ -241,7 +287,7 @@ function CardDetail({ card, canDelete }: { card: CardView; canDelete: boolean })
         ))}
         {card.subscriptions.length === 0 && <Empty>ยังไม่มีรายจ่ายประจำที่ผูกกับบัตรนี้</Empty>}
         <AddButton label="เพิ่มรายจ่ายประจำ" onClick={() => openSheet({ kind: 'subscriptionForm', cardId: card.id })} />
-      </div>
+      </Fold>
 
       <div className="grid grid-cols-2 gap-2.5">
         <div className="flex flex-col gap-0.5 rounded-[14px] border border-slate-200 px-3 py-2.5">
@@ -378,8 +424,8 @@ function PayoffPlan({ cards }: { cards: CardView[] }) {
     { id: 'SNOWBALL' as const, label: 'ยอดน้อยก่อน', name: 'Snowball', icon: <Snowflake size={16} /> },
   ]
   return (
-    <section className="mx-4 mt-4 flex shrink-0 flex-col gap-3 rounded-[20px] border border-slate-200 bg-white p-[18px]">
-      <h2 className="text-[17px] font-bold">ลำดับการปิดหนี้ที่แนะนำ</h2>
+    <section aria-label="ลำดับการปิดหนี้ที่แนะนำ" className="mx-4 mt-3 flex shrink-0 flex-col rounded-[20px] border border-slate-200 bg-white px-4 py-2">
+      <Fold title="ลำดับการปิดหนี้ที่แนะนำ" summary={`${strategy === 'AVALANCHE' ? 'ดอกเบี้ยแพงก่อน' : 'ยอดน้อยก่อน'}${order.length ? ` · จ่ายใบ ${order[0].card_name} ก่อน` : ''}`}>
       <div role="group" aria-label="วิธีจัดลำดับการปิดหนี้" className="grid grid-cols-2 gap-1 rounded-[14px] bg-slate-100 p-1">
         {options.map((o) => (
           <button key={o.id} aria-pressed={strategy === o.id} onClick={() => changeStrategy(o.id)} className={`flex h-[50px] items-center justify-center gap-1.5 rounded-[10px] ${strategy === o.id ? 'bg-white shadow-sm' : 'text-slate-600'}`}>
@@ -412,6 +458,88 @@ function PayoffPlan({ cards }: { cards: CardView[] }) {
           </div>
         ))}
       </div>
+      </Fold>
     </section>
+  )
+}
+
+/** Loans: home, car, personal. Each month's payment is ticked off here and recorded as an expense. */
+function LoanList({ loans }: { loans: LoanView[] }) {
+  const monthly = round2(loans.filter((l) => !l.closed).reduce((n, l) => n + l.monthly_amount, 0))
+  return (
+    <section aria-label="สินเชื่อ" className="mx-4 mt-3 flex shrink-0 flex-col rounded-[20px] border border-slate-200 bg-white px-4 py-2">
+      <Fold title={`สินเชื่อ ${loans.length} รายการ`} summary={loans.length ? `ค่างวดรวม ${baht(monthly)} / เดือน` : 'ผ่อนบ้าน ผ่อนรถ · แตะเพื่อเพิ่ม'}>
+        <div className="flex flex-col pb-2">
+          {loans.map((l, i) => (
+            <LoanRow key={l.id} loan={l} first={i === 0} />
+          ))}
+          <button
+            onClick={() => openSheet({ kind: 'loanForm' })}
+            className={`flex min-h-12 items-center gap-2.5 text-left text-sm font-semibold text-orange-800 ${loans.length ? 'border-t border-slate-100 pt-2' : ''}`}
+          >
+            <span className="grid size-9 shrink-0 place-items-center rounded-[10px] border-[1.5px] border-dashed border-orange-300">
+              <Plus size={16} />
+            </span>
+            เพิ่มสินเชื่อ บ้าน / รถ / ส่วนบุคคล
+          </button>
+        </div>
+      </Fold>
+    </section>
+  )
+}
+
+function LoanRow({ loan: l, first }: { loan: LoanView; first: boolean }) {
+  const style = loanStyle(l.type)
+  const overdue = l.due > 0 && l.dueIn < 0
+  const dueText = l.dueIn === 0 ? 'ตัดวันนี้' : overdue ? `ถึงกำหนดแล้ว (วันที่ ${l.dueDate.getDate()})` : `อีก ${l.dueIn} วัน`
+  return (
+    <div className={`flex flex-col gap-2 py-3 ${first ? '' : 'border-t border-slate-100'}`}>
+      <button aria-label={`แก้ไข ${l.name}`} onClick={() => openSheet({ kind: 'loanForm', id: l.id })} className="flex items-center gap-3 text-left">
+        <span aria-hidden="true" style={{ background: style.bg, color: style.fg }} className="grid size-[38px] shrink-0 place-items-center rounded-[10px] text-[13px] font-bold">
+          {style.short.slice(0, 2)}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-sm font-semibold">{l.name}</span>
+          <span className="truncate text-xs text-muted">
+            {l.lender ? `${l.lender} · ` : ''}ตัดทุกวันที่ {l.due_day}
+            {l.interest_rate ? ` · ${l.interest_rate}%` : ''}
+          </span>
+        </span>
+        <span className="flex shrink-0 flex-col items-end">
+          <span className="text-sm font-bold">{baht(l.balance)}</span>
+          <span className="text-[11px] text-muted">{l.type === 'car' ? 'ยอดคงเหลือ' : 'เงินต้นคงเหลือ'}</span>
+        </span>
+      </button>
+      {l.total_months && (
+        <div className="flex flex-col gap-1">
+          <ProgressBar percent={(l.paid / l.total_months) * 100} className="h-1.5 bg-slate-100 text-orange-500" />
+          <span className="text-xs text-muted">
+            งวด {l.paid}/{l.total_months}
+            {l.endMonth ? ` · ผ่อนครบประมาณ ${monthShort(l.endMonth)}` : ''}
+          </span>
+        </div>
+      )}
+      {l.closed ? (
+        <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+          <Check size={14} strokeWidth={2.6} /> ผ่อนครบแล้ว
+        </span>
+      ) : l.paidTx ? (
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+            <Check size={14} strokeWidth={2.6} /> งวดนี้จ่ายแล้ว {baht(l.paidTx.amount)}
+          </span>
+          <button onClick={() => l.paidTx && void deleteTransaction(l.paidTx.id)} className="-my-2 h-10 px-2 text-xs font-semibold text-slate-600 underline">
+            ยกเลิก
+          </button>
+        </div>
+      ) : (
+        <div className="flex items-center justify-between gap-2">
+          <button onClick={() => void payLoan(l)} className="flex h-10 items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50 px-3.5 text-[13px] font-semibold text-orange-800">
+            <Check size={15} /> จ่ายงวดนี้แล้ว {baht(l.monthly_amount)}
+          </button>
+          <span className={`text-xs ${overdue ? 'font-semibold text-amber-700' : 'text-muted'}`}>{dueText}</span>
+        </div>
+      )}
+    </div>
   )
 }

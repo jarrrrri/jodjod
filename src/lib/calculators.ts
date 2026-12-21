@@ -196,6 +196,28 @@ export function payoffOrder(cards: CardView[], strategy: PayoffStrategy) {
     )
 }
 
+/** Cards that share one credit limit, with what they owe together. */
+export interface LimitPool {
+  limit: number
+  owed: number
+  cards: CardView[]
+}
+
+export const poolKey = (card: Pick<CreditCard, 'id' | 'limit_group'>) => card.limit_group ?? card.id
+
+/**
+ * Groups the cards by the credit limit they use. A card of its own is a pool of one. The app keeps
+ * the limit the same on every card of a group; if it differs, the highest counts.
+ */
+export function limitPools(cards: CardView[]) {
+  const pools = new Map<string, LimitPool>()
+  for (const c of cards) {
+    const pool = pools.get(poolKey(c)) ?? { limit: 0, owed: 0, cards: [] }
+    pools.set(poolKey(c), { limit: Math.max(pool.limit, c.credit_limit), owed: round2(pool.owed + c.owed), cards: [...pool.cards, c] })
+  }
+  return pools
+}
+
 // Cash and monthly summary ------------------------------------------------
 
 /** How a transfer changes the account it belongs to: deposits add, withdrawals take away. */

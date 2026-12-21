@@ -34,6 +34,9 @@ export type Sheet =
   /** `kind` is the list it was opened from, for a new account. */
   | { kind: 'accountForm'; id?: string; type?: 'save' | 'invest' }
   | { kind: 'transfer'; accountId: string; direction: 'deposit' | 'withdraw' }
+  /** A credit card or a loan? */
+  | { kind: 'addDebt' }
+  | { kind: 'loanForm'; id?: string }
   | { kind: 'consent' }
   | { kind: 'privacy' }
   | { kind: 'categories' }
@@ -68,6 +71,11 @@ export function openSheet(sheet: Sheet) {
   const sheets = [...useUi.getState().sheets, sheet]
   history.pushState({ depth: sheets.length }, '')
   useUi.setState({ sheets })
+}
+
+/** Shows `sheet` in place of the top one, in the same history entry. */
+export function replaceSheet(sheet: Sheet) {
+  useUi.setState((s) => ({ sheets: [...s.sheets.slice(0, -1), sheet] }))
 }
 
 export function closeSheet(count = 1) {

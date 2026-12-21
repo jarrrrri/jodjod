@@ -36,7 +36,7 @@ function groupMessages(transactions: Transaction[]): Group[] {
       items.sort((a, b) => (a.metadata.item_index ?? 0) - (b.metadata.item_index ?? 0))
       const first = items[0]
       const at = new Date(Math.min(...items.map((t) => new Date(t.tx_date).getTime())))
-      const text = first.type === 'CARD_BILL_PAYMENT' || first.type === 'TRANSFER' || first.metadata.subscription_id ? null : (first.metadata.message_text ?? `${first.item_title} ${first.amount}`)
+      const text = first.type === 'CARD_BILL_PAYMENT' || first.type === 'TRANSFER' || first.metadata.subscription_id || first.metadata.loan_id ? null : (first.metadata.message_text ?? `${first.item_title} ${first.amount}`)
       return { id, at, text, items }
     })
     .sort((a, b) => a.at.getTime() - b.at.getTime())
@@ -52,6 +52,7 @@ interface Waiting {
 function sourceLabel(t: Transaction) {
   if (t.type === 'CARD_BILL_PAYMENT') return 'จากการชำระบิล'
   if (t.type === 'TRANSFER') return 'ไม่นับเป็นรายจ่าย/รายรับ'
+  if (t.metadata.loan_id) return 'บันทึกค่างวดสินเชื่อ'
   const { subscription_id, message_id, slip, ai, voice } = t.metadata
   if (subscription_id) return 'บันทึกอัตโนมัติจากรายการประจำ'
   if (message_id) return voice ? 'จากเสียงพูด · AI จัดหมวด' : ai ? 'AI จัดหมวดให้' : 'จัดหมวดจากคำที่ระบบรู้จัก'
@@ -193,6 +194,8 @@ function MessageGroup({ group, cards, isLast }: { group: Group; cards: CardView[
   const { items, text, at } = group
   const payment = items[0]?.type === 'CARD_BILL_PAYMENT' ? items[0] : null
   const transfer = items[0]?.type === 'TRANSFER' ? items[0] : null
+  // A loan payment stays an expense of its loan.
+  const loanPaid = items.some((t) => t.metadata.loan_id)
   const account = useData((s) => s.accounts.find((a) => a.id === transfer?.account_id))
   const transactions = useData((s) => s.transactions)
   const methods = [...new Map(items.map((t) => [t.payment_method === 'CREDIT_CARD' ? (t.card_id ?? t.card_name_snapshot) : 'cash', t])).values()]
@@ -226,7 +229,7 @@ function MessageGroup({ group, cards, isLast }: { group: Group; cards: CardView[
               </span>
               <span className="shrink-0 text-[11px] text-muted">{timeOf(at)}</span>
             </div>
-            {isLast && !payment && !transfer && (
+            {isLast && !payment && !transfer && !loanPaid && (
               <div className="flex items-center gap-1.5 rounded-[10px] bg-slate-50 px-2.5 py-1.5 text-[11px] leading-normal text-slate-600">
                 {recurring ? <Pencil size={13} className="shrink-0" /> : <ArrowLeftRight size={13} className="shrink-0" />}
                 <span>
@@ -267,7 +270,7 @@ function MessageGroup({ group, cards, isLast }: { group: Group; cards: CardView[
               </Note>
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-                {!payment && !recurring && (
+                {!payment && !recurring && !loanPaid && (
                   <div role="group" aria-label="ประเภทรายการ" className="flex shrink-0 rounded-full bg-slate-100 p-[3px]">
                     <DirectionButton active={items.every((t) => t.type === 'EXPENSE')} color="text-rose-700" onClick={() => void setDirection(items, false)}>
                       − จ่าย

@@ -7,22 +7,27 @@ import { baht } from '../lib/format'
 import type { ParsedItem } from '../lib/multiParser'
 import { dueCharges, editedBilling, incomeToCome, startBilling } from '../lib/subscriptions'
 import { baseFor, transferTitle } from '../lib/accounts'
+import { loanBaseFor, loanPaymentTitle, loanView, type LoanView } from '../lib/loans'
 import * as accountService from '../services/accountService'
 import type { AuthUser } from '../services/authService'
 import * as categoryService from '../services/categoryService'
 import * as cardService from '../services/cardService'
 import * as installmentService from '../services/installmentService'
+import * as loanService from '../services/loanService'
 import { loadProfile, setAiConsent, setPayoffStrategy } from '../services/profileService'
 import * as subscriptionService from '../services/subscriptionService'
 import * as transactionService from '../services/transactionService'
 import {
   INCOME_CATEGORY,
+  LOAN_CATEGORY,
   PAYMENT_CATEGORY,
   TRANSFER_CATEGORY,
   type Account,
   type CreditCard,
   type CustomCategory,
   type Installment,
+  type Loan,
+  type LoanType,
   type NewCard,
   type NewCategory,
   type NewInstallment,
@@ -40,6 +45,7 @@ import { showToast, useUi } from './ui'
 
 interface Data {
   accounts: Account[]
+  loans: Loan[]
   categories: CustomCategory[]
   cards: CreditCard[]
   installments: Installment[]
@@ -52,21 +58,22 @@ interface DataState extends Data {
   status: 'idle' | 'loading' | 'ready' | 'error'
 }
 
-const EMPTY: Data = { accounts: [], categories: [], cards: [], installments: [], subscriptions: [], transactions: [], profile: null }
+const EMPTY: Data = { accounts: [], loans: [], categories: [], cards: [], installments: [], subscriptions: [], transactions: [], profile: null }
 
 export const useData = create<DataState>(() => ({ ...EMPTY, user: null, status: 'idle' }))
 
 async function fetchAll(user: AuthUser): Promise<Data> {
-  const [profile, accounts, categories, cards, installments, subscriptions, transactions] = await Promise.all([
+  const [profile, accounts, loans, categories, cards, installments, subscriptions, transactions] = await Promise.all([
     loadProfile(user.id, user.name),
     accountService.listAccounts(),
+    loanService.listLoans(),
     categoryService.listCategories(),
     cardService.listCards(),
     installmentService.listInstallments(),
     subscriptionService.listSubscriptions(),
     transactionService.listTransactions(),
   ])
-  return { profile, accounts, categories, cards, installments, subscriptions, transactions }
+  return { profile, accounts, loans, categories, cards, installments, subscriptions, transactions }
 }
 
 /** Loads everything for an account, or clears it all on logout. */
@@ -289,17 +296,6 @@ export const closeInstallment = (card: CardView, inst: InstallmentView) =>
 
 // Cards ---------------------------------------------------------------------
 
-export function addCard(card: Omit<NewCard, 'id' | 'sort_order'>) {
-  const sort_order = Math.max(0, ...useData.getState().cards.map((c) => c.sort_order)) + 1
-  const row = { id: newId(), ...card, sort_order }
-  useUi.setState({ cardId: row.id })
-  return commit(
-    (d) => ({ cards: [...d.cards, { ...row, ...serverFields() }] }),
-    (d) => ({ cards: without(d.cards, row.id) }),
-    () => cardService.addCard(row),
-  )
-}
-
 export function updateCard(id: string, patch: Partial<CreditCard>) {
   const before = find(useData.getState().cards, id)
   if (!before) return Promise.resolve(false)
@@ -307,6 +303,45 @@ export function updateCard(id: string, patch: Partial<CreditCard>) {
     (d) => ({ cards: patched(d.cards, id, patch) }),
     (d) => ({ cards: patched(d.cards, id, before) }),
     () => cardService.updateCard(id, patch),
+  )
+}
+
+export type CardInput = Omit<NewCard, 'id' | 'sort_order' | 'limit_group'>
+
+/**
+ * Adds a card, or saves the one with `id`. `shareWith` is a card whose credit limit this one uses
+ * too, or null for a limit of its own. Every card of the shared group gets the limit typed in.
+ */
+export async function saveCard(id: string | null, input: CardInput, shareWith: string | null) {
+  const { cards } = useData.getState()
+  const before = id ? find(cards, id) : undefined
+  if (id && !before) return false
+  const target = shareWith ? find(cards, shareWith) : undefined
+  const limit_group = target ? (target.limit_group ?? newId()) : null
+  const others = new Map<string, Partial<CreditCard>>()
+  if (target) {
+    for (const c of cards) {
+      if (c.id === id || (c.id !== target.id && (!target.limit_group || c.limit_group !== target.limit_group))) continue
+      const patch: Partial<CreditCard> = {}
+      if (c.limit_group !== limit_group) patch.limit_group = limit_group
+      if (c.credit_limit !== input.credit_limit) patch.credit_limit = input.credit_limit
+      if (Object.keys(patch).length) others.set(c.id, patch)
+    }
+  }
+  const row = before ? { ...input, limit_group } : { id: newId(), ...input, limit_group, sort_order: Math.max(0, ...cards.map((c) => c.sort_order)) + 1 }
+  const cardId = before?.id ?? (row as CreditCard).id
+  // Sent only when it changes, so a database without migration 0008 still saves other edits.
+  const patch: Partial<CreditCard> = { ...input, ...(before?.limit_group === limit_group ? {} : { limit_group }) }
+  const oldOthers = cards.filter((c) => others.has(c.id))
+  if (!before) useUi.setState({ cardId })
+  const applyOthers = (list: CreditCard[]) => list.map((c) => (others.has(c.id) ? { ...c, ...others.get(c.id) } : c))
+  return commit(
+    (d) => ({ cards: applyOthers(before ? patched(d.cards, cardId, patch) : [...d.cards, { ...(row as CreditCard), ...serverFields() }]) }),
+    (d) => ({ cards: oldOthers.reduce((list, c) => patched(list, c.id, c), before ? patched(d.cards, cardId, before) : without(d.cards, cardId)) }),
+    async () => {
+      await (before ? cardService.updateCard(cardId, patch) : cardService.addCard(row as NewCard))
+      await Promise.all([...others].map(([otherId, p]) => cardService.updateCard(otherId, p)))
+    },
   )
 }
 
@@ -530,6 +565,84 @@ export const recordTransfer = (account: Account, transfer: 'deposit' | 'withdraw
     },
   ])
 
+// Loans ---------------------------------------------------------------------
+
+export interface LoanInput {
+  type: LoanType
+  name: string
+  lender: string
+  /** Principal owed now. */
+  balance: number
+  monthly: number
+  day: number
+  rate: number | null
+  total: number | null
+  /** Periods paid so far. */
+  paid: number
+}
+
+const loanFields = (input: LoanInput, base: { base_balance: number; paid_months: number }) => ({
+  type: input.type,
+  name: input.name.trim(),
+  lender: input.lender.trim() || null,
+  ...base,
+  monthly_amount: input.monthly,
+  due_day: input.day,
+  interest_rate: input.rate,
+  total_months: input.total,
+})
+
+export function addLoan(input: LoanInput) {
+  const sort_order = Math.max(0, ...useData.getState().loans.map((l) => l.sort_order)) + 1
+  const row = { id: newId(), ...loanFields(input, loanBaseFor(input.balance, input.paid, null, [])), sort_order }
+  return commit(
+    (d) => ({ loans: [...d.loans, { ...row, ...serverFields() }] }),
+    (d) => ({ loans: without(d.loans, row.id) }),
+    () => loanService.addLoan(row),
+  )
+}
+
+/** Typing in a new balance or number of periods paid keeps the payments recorded in the app. */
+export function updateLoan(id: string, input: LoanInput) {
+  const { loans, transactions } = useData.getState()
+  const before = find(loans, id)
+  if (!before) return Promise.resolve(false)
+  const patch = loanFields(input, loanBaseFor(input.balance, input.paid, before, transactions))
+  return commit(
+    (d) => ({ loans: patched(d.loans, id, patch) }),
+    (d) => ({ loans: patched(d.loans, id, before) }),
+    () => loanService.updateLoan(id, patch),
+  )
+}
+
+/** Its payments stay in the history as expenses. */
+export function deleteLoan(id: string) {
+  const before = find(useData.getState().loans, id)
+  if (!before) return Promise.resolve(false)
+  return commit(
+    (d) => ({ loans: without(d.loans, id) }),
+    (d) => ({ loans: [...d.loans, before] }),
+    () => loanService.deleteLoan(id),
+  )
+}
+
+/** Records this month's payment as an expense paid in cash. */
+export const payLoan = (loan: LoanView) =>
+  addTransactions([
+    {
+      id: newId(),
+      tx_date: new Date().toISOString(),
+      type: 'EXPENSE',
+      category: LOAN_CATEGORY,
+      category_id: null,
+      item_title: loanPaymentTitle(loan),
+      amount: loan.monthly_amount,
+      ...methodFields(null),
+      is_edited: false,
+      metadata: { loan_id: loan.id },
+    },
+  ])
+
 // Profile -------------------------------------------------------------------
 
 export function changeStrategy(payoff_strategy: PayoffStrategy) {
@@ -603,6 +716,13 @@ export function useIncomeToCome() {
     () => incomeToCome(subscriptions, profile?.monthly_income ?? 0, monthIncome(transactions, today), today),
     [subscriptions, transactions, profile, today],
   )
+}
+
+/** Every loan with its balance and this month's payment worked out from the latest data. */
+export function useLoanViews(): LoanView[] {
+  const { loans, transactions } = useData()
+  const today = useUi((s) => s.today)
+  return useMemo(() => loans.map((l) => loanView(l, transactions, today)), [loans, transactions, today])
 }
 
 /** Every card with its balance, bill and installments worked out from the latest data. */
