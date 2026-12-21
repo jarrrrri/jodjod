@@ -6,6 +6,8 @@ import type { Transaction } from '../types/database'
 export type Tab = 'chat' | 'summary' | 'cards'
 /** Which list the accounts tab shows. */
 export type AccountTab = 'cards' | 'save' | 'invest'
+/** Which part of "บัตร & สินเชื่อ" shows. */
+export type DebtTab = 'card' | 'loan' | 'debt'
 
 /** What a new recurring item starts with. */
 export interface SubscriptionDraft {
@@ -47,6 +49,7 @@ export type Sheet =
 interface UiState {
   tab: Tab
   accountTab: AccountTab
+  debtTab: DebtTab
   /** Card shown in the cards tab. */
   cardId: string | null
   /** Payment method for the next chat message: null is cash. Never saved, so it starts as cash. */
@@ -59,6 +62,7 @@ interface UiState {
 export const useUi = create<UiState>(() => ({
   tab: 'chat',
   accountTab: 'cards',
+  debtTab: 'card',
   cardId: null,
   payWith: null,
   sheets: [],

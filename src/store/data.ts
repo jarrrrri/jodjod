@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { create } from 'zustand'
 import { CONSENT_VERSION } from '../lib/consent'
-import { allocatePayment, cardView, monthIncome, type CardView, type InstallmentView } from '../lib/calculators'
+import { allocatePayment, cardView, monthIncome, round2, type CardView, type InstallmentView } from '../lib/calculators'
 import { switchDirection } from '../lib/direction'
 import { baht } from '../lib/format'
 import type { ParsedItem } from '../lib/multiParser'
@@ -388,12 +388,27 @@ export function deleteCard(id: string) {
 
 // Installments --------------------------------------------------------------
 
-export function addInstallment(item: Omit<NewInstallment, 'id'>) {
+/**
+ * `fromBalance` is the part of the card's balance that was this installment all along, as when the
+ * balance was copied from a bank app: it moves out of normal spending so it isn't counted twice.
+ */
+export function addInstallment(item: Omit<NewInstallment, 'id'>, fromBalance = 0) {
   const row = { id: newId(), ...item }
+  const card = fromBalance ? find(useData.getState().cards, item.card_id) : undefined
+  const initial = card ? { initial_balance: round2(card.initial_balance - fromBalance) } : undefined
   return commit(
-    (d) => ({ installments: [...d.installments, { ...row, ...serverFields() }] }),
-    (d) => ({ installments: without(d.installments, row.id) }),
-    () => installmentService.addInstallment(row),
+    (d) => ({
+      installments: [...d.installments, { ...row, ...serverFields() }],
+      ...(card && initial ? { cards: patched(d.cards, card.id, initial) } : {}),
+    }),
+    (d) => ({
+      installments: without(d.installments, row.id),
+      ...(card ? { cards: patched(d.cards, card.id, { initial_balance: card.initial_balance }) } : {}),
+    }),
+    async () => {
+      await installmentService.addInstallment(row)
+      if (card && initial) await cardService.updateCard(card.id, initial)
+    },
   )
 }
 

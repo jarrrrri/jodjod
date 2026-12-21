@@ -1,7 +1,7 @@
 import { ChevronLeft, Link2, Lock } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Chip, digitsOnly, ErrorNote, Field, moneyOnly, Switch } from '../../components/ui/controls'
-import { limitPools, round2, type CardView } from '../../lib/calculators'
+import { initialFromUsed, limitPools, round2, type CardView } from '../../lib/calculators'
 import { baht, toNumber } from '../../lib/format'
 import { saveCard, useCardViews } from '../../store/data'
 import { closeSheet } from '../../store/ui'
@@ -25,7 +25,7 @@ export function CardForm({ card }: { card?: CardView }) {
     name: card?.card_name ?? '',
     last4: card?.last_four_digits ?? '',
     limit: card ? String(card.credit_limit) : '',
-    balance: card ? String(card.normal) : '',
+    balance: card ? String(round2(card.normal + card.instRemain)) : '',
     apr: card ? String(card.interest_rate) : '16',
     statement: card ? String(card.statement_day) : '',
     due: card ? String(card.due_day) : '',
@@ -43,6 +43,8 @@ export function CardForm({ card }: { card?: CardView }) {
   const sharing = shareOptions.find((o) => o.keys.includes(f.shareWith))
   const limit = toNumber(f.limit)
   const balance = f.balance.trim() ? toNumber(f.balance) : 0
+  const instLeft = card?.instRemain ?? 0
+  const normal = round2(balance - instLeft)
   const apr = toNumber(f.apr)
   const due = Number(f.due)
   // Most banks close the bill about 20 days before it is due.
@@ -52,7 +54,8 @@ export function CardForm({ card }: { card?: CardView }) {
     !f.name.trim() && 'ชื่อบัตร',
     f.last4.length !== 4 && 'เลข 4 หลักท้าย',
     !(limit > 0) && 'วงเงิน',
-    !(balance >= 0) && 'ยอดค้าง',
+    !(balance >= 0) && 'ยอดที่ใช้ไป',
+    !(normal >= 0) && 'ยอดที่ใช้ไป (น้อยกว่ายอดผ่อนคงเหลือ)',
     !(apr >= 0 && apr < 100) && 'ดอกเบี้ย',
     !isDay(due) && 'วันครบกำหนด (1–31)',
     f.statement !== '' && !isDay(statement) && 'วันสรุปยอด (1–31)',
@@ -67,8 +70,8 @@ export function CardForm({ card }: { card?: CardView }) {
       last_four_digits: f.last4,
       card_color: f.color,
       credit_limit: limit,
-      // The form shows today's balance; store it as the starting point before app entries.
-      initial_balance: !card ? balance : balance === card.normal ? card.initial_balance : round2(card.initial_balance + balance - card.normalSigned),
+      // The form takes what the bank app shows as used, installments left included.
+      initial_balance: initialFromUsed(balance, card),
       interest_rate: apr,
       statement_day: statement,
       due_day: due,
@@ -119,7 +122,7 @@ export function CardForm({ card }: { card?: CardView }) {
           <div className="grid grid-cols-2 gap-3">
             <Field label="เลข 4 หลักท้าย" placeholder="0000" inputMode="numeric" value={f.last4} onValue={(v) => set({ last4: digitsOnly(v, 4) })} />
             <Field label={sharing ? 'วงเงินร่วม (บาท)' : 'วงเงิน (บาท)'} placeholder="เช่น 50,000" inputMode="decimal" value={f.limit} onValue={(v) => set({ limit: moneyOnly(v) })} />
-            <Field label="ยอดค้างตอนนี้" placeholder="0" inputMode="decimal" value={f.balance} onValue={(v) => set({ balance: moneyOnly(v) })} />
+            <Field label="ยอดที่ใช้ไป" placeholder="0" inputMode="decimal" value={f.balance} onValue={(v) => set({ balance: moneyOnly(v) })} />
             <Field label="ดอกเบี้ย (%/ปี)" placeholder="16" inputMode="decimal" value={f.apr} onValue={(v) => set({ apr: moneyOnly(v).slice(0, 5) })} />
             <Field label="วันสรุปยอด" placeholder="เช่น 25" inputMode="numeric" value={f.statement} onValue={(v) => set({ statement: digitsOnly(v, 2) })} />
             <Field label="วันครบกำหนด" placeholder="เช่น 15" inputMode="numeric" value={f.due} onValue={(v) => set({ due: digitsOnly(v, 2) })} />
@@ -160,7 +163,11 @@ export function CardForm({ card }: { card?: CardView }) {
               </span>
             </div>
           )}
-          <p className="text-xs leading-relaxed text-muted">ยอดค้างไม่ต้องรวมรายการผ่อน เพิ่มรายการผ่อนแยกได้หลังบันทึกบัตร</p>
+          <p className="text-xs leading-relaxed text-muted">
+            {instLeft > 0
+              ? `กรอกยอดที่ใช้ไปตามแอปธนาคารได้เลย ยอดนี้รวมผ่อนคงเหลือ ${baht(instLeft)} แล้ว แอปหักออกให้ · ยอดรูดปกติ ${normal >= 0 ? baht(normal) : '฿—'}`
+              : 'กรอกยอดที่ใช้ไปตามแอปธนาคารได้เลย ถ้ามีรายการผ่อน เพิ่มแยกได้หลังบันทึกบัตร แอปจะหักยอดผ่อนออกจากยอดนี้ให้'}
+          </p>
           <div className="flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-xs leading-relaxed text-slate-600">
             <Lock size={16} className="mt-px shrink-0" />
             ไม่ต้องกรอกเลขบัตรเต็มหรือ CVV แอปใช้แค่ 4 หลักท้ายเพื่อแยกบัตรแต่ละใบ
