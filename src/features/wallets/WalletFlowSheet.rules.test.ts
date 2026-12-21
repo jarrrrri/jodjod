@@ -5,10 +5,14 @@ import type { Account, Transaction } from '../../types/database'
 vi.mock('../../lib/supabase', () => ({ supabase: null, isDemo: true }))
 vi.mock('../../services/accountService', () => ({ addAccount: vi.fn(async () => {}), deleteAccount: vi.fn(async () => {}), updateAccount: vi.fn(async () => {}), listAccounts: vi.fn(async () => []) }))
 vi.mock('../../services/transactionService', () => ({ addTransactions: vi.fn(async () => {}), listTransactions: vi.fn(async () => []) }))
+vi.mock('../../services/categoryService', () => ({ deleteCategory: vi.fn(async () => {}), listCategories: vi.fn(async () => []) }))
 vi.stubGlobal('window', globalThis)
 
 const { useData } = await import('../../store/data')
 const { walletBalance, walletsTotal } = await import('../../lib/wallets')
+const { monthSummary } = await import('../../lib/calculators')
+const { toNumber } = await import('../../lib/format')
+const { moneyOnly } = await import('../../components/ui/controls')
 const { checkFlow, flowPreview, flowToast, flowWarning, saveFlow } = await import('./WalletFlowSheet.rules')
 type FlowDraft = import('./WalletFlowSheet.rules').FlowDraft
 
@@ -127,5 +131,166 @@ describe('saveFlow', () => {
     expect(await saveFlow(main, draft({ mode: 'xfer', amount: 10, toId: 'main' }))).toBe(false)
     expect(await saveFlow(main, draft({ mode: 'xfer', amount: 10, toId: null }))).toBe(false)
     expect(txs()).toEqual([])
+  })
+})
+
+describe('amount as typed in the sheet', () => {
+  // The sheet keeps only digits, dots and commas, then reads that with toNumber.
+  const typed = (text: string) => toNumber(moneyOnly(text))
+
+  it('reads commas, satang and spaces', () => {
+    expect(typed('1,234.50')).toBe(1234.5)
+    expect(typed(' 12 ')).toBe(12)
+    expect(typed('.5')).toBe(0.5)
+    expect(typed('5.')).toBe(5)
+    expect(typed('0.005')).toBe(0.01)
+    expect(typed('100.999')).toBe(101)
+  })
+
+  it('turns a minus sign into a plain number, so a negative can never be typed', () => {
+    expect(typed('-50')).toBe(50)
+  })
+
+  it('refuses nothing, zero, a lone dot and two dots, in every mode', () => {
+    for (const text of ['', ' ', '.', ',', '0', '0.00', '0.004', '1.2.3', 'abc']) {
+      for (const mode of ['in', 'out', 'xfer'] as const) {
+        expect(checkFlow(ew, draft({ mode, amount: typed(text), title: 'x', toId: 'save' }), []), `${mode} "${text}"`).toEqual({ ok: false, error: 'ใส่จำนวนเงินมากกว่า 0' })
+      }
+    }
+  })
+
+  it('a smallest amount of 0.01 is accepted', () => {
+    expect(checkFlow(ew, draft({ mode: 'in', amount: typed('0.01') }), [])).toEqual({ ok: true, warning: null })
+  })
+})
+
+describe('paying up to the balance', () => {
+  it('saves a payment or transfer equal to the balance, leaving 0', async () => {
+    expect(checkFlow(ew, draft({ mode: 'out', amount: 300, title: 'ข้าว' }), [])).toEqual({ ok: true, warning: null })
+    expect(checkFlow(ew, draft({ mode: 'xfer', amount: 300, toId: 'save' }), [])).toEqual({ ok: true, warning: null })
+    expect(flowPreview(ew, { mode: 'out', amount: 300 }, [])).toEqual({ before: 300, after: 0 })
+    await saveFlow(ew, draft({ mode: 'xfer', amount: 300, toId: 'save' }))
+    expect(balanceOf(ew)).toBe(0)
+    expect(balanceOf(saved)).toBe(300)
+  })
+
+  it('refuses 0.01 over the balance, for both modes, and says how much there is', () => {
+    const short = 'ยอดใน วอลเล็ต ไม่พอ มีแค่ ฿300'
+    expect(checkFlow(ew, draft({ mode: 'out', amount: 300.01, title: 'ข้าว' }), [])).toEqual({ ok: false, error: short })
+    expect(checkFlow(ew, draft({ mode: 'xfer', amount: 300.01, toId: 'save' }), [])).toEqual({ ok: false, error: short })
+  })
+
+  it('compares satang without float drift, after earlier rows', () => {
+    const wal = wallet({ id: 'f', name: 'ทดสอบ', base_amount: 0.7, sort_order: 2 })
+    const out = (amount: number) => ({ ...spent(amount), id: `o${amount}`, account_id: 'f' }) as Transaction
+    // 0.7 - 0.1 is 0.6 up to float rounding; paying 0.6 must work and 0.61 must not.
+    expect(checkFlow(wal, draft({ mode: 'out', amount: 0.6, title: 'x' }), [out(0.1)])).toEqual({ ok: true, warning: null })
+    expect(checkFlow(wal, draft({ mode: 'out', amount: 0.61, title: 'x' }), [out(0.1)]).ok).toBe(false)
+    const rows = [out(0.1), out(0.2)]
+    expect(checkFlow(wal, draft({ mode: 'out', amount: 0.4, title: 'x' }), rows)).toEqual({ ok: true, warning: null })
+    expect(checkFlow(wal, draft({ mode: 'out', amount: 0.41, title: 'x' }), rows).ok).toBe(false)
+  })
+
+  it('a wallet at exactly 0 refuses any payment, but takes money in', () => {
+    const empty = wallet({ id: 'e', name: 'ว่าง', base_amount: 0 })
+    expect(checkFlow(empty, draft({ mode: 'out', amount: 0.01, title: 'x' }), [])).toEqual({ ok: false, error: 'ยอดใน ว่าง ไม่พอ มีแค่ ฿0' })
+    expect(checkFlow(empty, draft({ mode: 'in', amount: 0.01 }), [])).toEqual({ ok: true, warning: null })
+  })
+})
+
+describe('a wallet below zero already', () => {
+  it('saves a payment, a transfer, and keeps the warning only for money out', async () => {
+    useData.setState({ transactions: [spent(2500)] })
+    const d = draft({ mode: 'out', amount: 100, title: 'ข้าว' })
+    expect(checkFlow(main, d, txs()).ok).toBe(true)
+    expect(flowPreview(main, d, txs())).toEqual({ before: -500, after: -600 })
+    expect(await saveFlow(main, d)).toBe(true)
+    expect(balanceOf(main)).toBe(-600)
+  })
+
+  it('still asks for the title and the destination when it is below zero', () => {
+    const below = [spent(2500)]
+    expect(checkFlow(main, draft({ mode: 'out', amount: 100 }), below)).toEqual({ ok: false, error: 'ใส่ชื่อรายการที่จ่าย' })
+    expect(checkFlow(main, draft({ mode: 'xfer', amount: 100 }), below)).toEqual({ ok: false, error: 'เลือกกระเป๋าปลายทาง' })
+  })
+
+  it('money in raises it back, and the warning is gone once it is not below zero', () => {
+    const below = [spent(2500)]
+    expect(flowPreview(main, { mode: 'in', amount: 500 }, below)).toEqual({ before: -500, after: 0 })
+    expect(flowWarning(main, 'out', [spent(2000)])).toBeNull()
+  })
+})
+
+describe('transfers', () => {
+  it('refuses a transfer to the wallet itself, in the check and when saving', async () => {
+    expect(checkFlow(ew, draft({ mode: 'xfer', amount: 10, toId: 'ew' }), [])).toEqual({ ok: false, error: 'เลือกกระเป๋าปลายทาง' })
+    expect(await saveFlow(ew, draft({ mode: 'xfer', amount: 10, toId: 'ew' }))).toBe(false)
+    expect(txs()).toEqual([])
+  })
+
+  it('moves money to savings and back, and the total of all wallets stays', async () => {
+    const total = () => walletsTotal(useData.getState().accounts, txs())
+    const start = total()
+    await saveFlow(main, draft({ mode: 'xfer', amount: 123.45, toId: 'save' }))
+    expect(balanceOf(saved)).toBe(123.45)
+    expect(total()).toBe(start)
+    await saveFlow(saved, draft({ mode: 'xfer', amount: 23.45, toId: 'ew' }))
+    expect(balanceOf(saved)).toBe(100)
+    expect(balanceOf(ew)).toBe(323.45)
+    expect(balanceOf(main)).toBe(1876.55)
+    expect(total()).toBe(start)
+  })
+
+  it('refuses a destination that does not exist', async () => {
+    expect(await saveFlow(main, draft({ mode: 'xfer', amount: 10, toId: 'gone' }))).toBe(false)
+    expect(txs()).toEqual([])
+  })
+
+  it('names the transfer after both wallets', async () => {
+    await saveFlow(main, draft({ mode: 'xfer', amount: 10, toId: 'save' }))
+    expect(txs()[0]).toMatchObject({ item_title: 'โอนจาก บัญชีหลัก ไป เงินเก็บ', payment_method: 'CASH_TRANSFER', card_id: null })
+  })
+})
+
+describe('rows saved', () => {
+  it('money in from the default wallet keeps its own id, never null', async () => {
+    await saveFlow(main, draft({ mode: 'in', amount: 10 }))
+    expect(txs()[0].account_id).toBe('main')
+    expect(txs()[0].to_account_id ?? null).toBeNull()
+  })
+
+  it('a title with spaces is trimmed and an income source is kept as picked', async () => {
+    await saveFlow(ew, draft({ mode: 'in', amount: 10, source: 'คืนเงิน' }))
+    expect(txs()[0].item_title).toBe('คืนเงิน')
+  })
+
+  it('an expense in a category of the user’s, after that category is deleted, falls back to others and still counts', async () => {
+    useData.setState({ categories: [{ id: 'mine', label: 'กาแฟ', kind: 'out', color: 1, keywords: [] } as never] })
+    await saveFlow(ew, draft({ mode: 'out', amount: 40, title: 'ลาเต้', category: { category: 'อื่นๆ', category_id: 'mine' } }))
+    const { deleteCategory } = await import('../../store/data')
+    await deleteCategory('mine')
+    expect(txs()[0]).toMatchObject({ category: 'อื่นๆ', category_id: null, account_id: 'ew', amount: 40 })
+    expect(balanceOf(ew)).toBe(260)
+  })
+})
+
+describe('month summary', () => {
+  it('counts money in as income and money out as expense, never a transfer', async () => {
+    const now = new Date()
+    await saveFlow(ew, draft({ mode: 'in', amount: 1000 }))
+    await saveFlow(ew, draft({ mode: 'out', amount: 250.5, title: 'ข้าว' }))
+    await saveFlow(main, draft({ mode: 'xfer', amount: 700, toId: 'save' }))
+    const s = monthSummary(txs(), now.getFullYear(), now.getMonth(), now)
+    expect(s.income).toBe(1000)
+    expect(s.expense).toBe(250.5)
+    expect(s.net).toBe(749.5)
+    expect(s.days.flatMap((d) => d.transactions)).toHaveLength(3)
+  })
+
+  it('a transfer alone changes neither income nor expense', async () => {
+    const now = new Date()
+    await saveFlow(main, draft({ mode: 'xfer', amount: 700, toId: 'save' }))
+    const s = monthSummary(txs(), now.getFullYear(), now.getMonth(), now)
+    expect([s.income, s.expense, s.net]).toEqual([0, 0, 0])
   })
 })
