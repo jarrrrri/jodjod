@@ -124,6 +124,11 @@ export interface TxMetadata {
   voice?: boolean
   /** Set on items read from a slip. `ref` is "bank:reference" from its QR code. */
   slip?: { ref?: string }
+  /**
+   * Set on items imported from a card statement: `fp` is the file's fingerprint, `line` the row in it,
+   * `at` when it was imported and `period` the statement date, for the chat.
+   */
+  statement?: { fp: string; line: string; at: string; period: string }
   /** Set on items recorded automatically on a recurring item's day. */
   subscription_id?: string
   /** Set on a TRANSFER: money into the account, or back out of it. */

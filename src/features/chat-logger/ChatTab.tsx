@@ -1,4 +1,4 @@
-import { ArrowLeftRight, ArrowUp, Bell, Check, ChevronRight, CircleCheck, CreditCard, ImagePlus, LoaderCircle, Mic, Minus, Pencil, PiggyBank, Plus, Repeat, Sparkles, X } from 'lucide-react'
+import { ArrowLeftRight, ArrowUp, Bell, Check, ChevronRight, CircleCheck, CreditCard, FileText, LoaderCircle, Mic, Minus, Pencil, PiggyBank, Plus, Repeat, Sparkles, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CardSwatch } from '../../components/ui/Sheet'
 import { CategoryBadge } from '../../components/ui/CategoryBadge'
@@ -15,7 +15,6 @@ import { openSheet, showToast, useUi } from '../../store/ui'
 import type { Transaction } from '../../types/database'
 import { useRecorder } from '../ai/useRecorder'
 import { AccountButton } from '../auth/Account'
-import { readSlip } from '../qr-slip-scanner/readSlip'
 
 interface Group {
   id: string
@@ -35,8 +34,9 @@ function groupMessages(transactions: Transaction[]): Group[] {
     .map(([id, items]) => {
       items.sort((a, b) => (a.metadata.item_index ?? 0) - (b.metadata.item_index ?? 0))
       const first = items[0]
-      const at = new Date(Math.min(...items.map((t) => new Date(t.tx_date).getTime())))
-      const text = first.type === 'CARD_BILL_PAYMENT' || first.type === 'TRANSFER' || first.metadata.subscription_id || first.metadata.loan_id ? null : (first.metadata.message_text ?? `${first.item_title} ${first.amount}`)
+      // An import shows when it was made, not on the statement's dates.
+      const at = first.metadata.statement ? new Date(first.metadata.statement.at) : new Date(Math.min(...items.map((t) => new Date(t.tx_date).getTime())))
+      const text = first.metadata.statement || first.type === 'CARD_BILL_PAYMENT' || first.type === 'TRANSFER' || first.metadata.subscription_id || first.metadata.loan_id ? null : (first.metadata.message_text ?? `${first.item_title} ${first.amount}`)
       return { id, at, text, items }
     })
     .sort((a, b) => a.at.getTime() - b.at.getTime())
@@ -191,6 +191,61 @@ function Summary({ cards }: { cards: CardView[] }) {
 const signedAmount = (t: Transaction) => (t.type === 'INCOME' ? t.amount : t.type === 'TRANSFER' ? -transferSign(t) * t.amount : -t.amount)
 
 function MessageGroup({ group, cards, isLast }: { group: Group; cards: CardView[]; isLast: boolean }) {
+  if (group.items[0]?.metadata.statement) return <ImportGroup group={group} cards={cards} />
+  return <PlainGroup group={group} cards={cards} isLast={isLast} />
+}
+
+const IMPORT_SHOWN = 5
+
+/** Rows saved from a card statement, as one compact card. */
+function ImportGroup({ group, cards }: { group: Group; cards: CardView[] }) {
+  const [all, setAll] = useState(false)
+  const { items, at } = group
+  const period = items[0].metadata.statement?.period
+  const names = [...new Set(items.map((t) => cards.find((c) => c.id === t.card_id)?.card_name ?? t.card_name_snapshot ?? 'บัตรที่ลบแล้ว'))]
+  const spent = round2(items.filter((t) => t.type === 'EXPENSE').reduce((n, t) => n + t.amount, 0))
+  const list = [...items].sort((a, b) => a.tx_date.localeCompare(b.tx_date))
+  const shown = all ? list : list.slice(0, IMPORT_SHOWN)
+  return (
+    <div className="flex w-[292px] max-w-full flex-col gap-2.5 rounded-[18px] rounded-tl border border-slate-200 bg-white px-3.5 py-3 shadow-xs">
+      <div className="flex items-center gap-1.5">
+        <CircleCheck size={16} className="shrink-0 text-emerald-700" />
+        <span className="shrink-0 text-xs font-semibold text-emerald-700">นำเข้า Statement แล้ว</span>
+        <span className="min-w-0 flex-1 truncate text-[11px] text-muted">· บันทึกตามวันที่ในใบแจ้งยอด</span>
+        <span className="shrink-0 text-[11px] text-muted">{timeOf(at)}</span>
+      </div>
+      <div className="flex items-center gap-2.5 rounded-xl bg-indigo-50 px-3 py-2.5 text-indigo-950">
+        <FileText size={18} className="shrink-0 text-indigo-700" />
+        <span className="flex min-w-0 flex-1 flex-col gap-px">
+          <span className="text-[13px] font-bold">
+            {items.length} รายการ · {baht(spent)}
+          </span>
+          <span className="truncate text-xs text-indigo-700">
+            {names.join(', ')}
+            {period && ` · รอบบิล ${shortDate(new Date(`${period}T12:00:00`))}`}
+          </span>
+        </span>
+      </div>
+      {shown.map((t) => (
+        <button key={t.id} aria-label={`แก้ไขหรือลบ ${t.item_title} ${signed(signedAmount(t))}`} onClick={() => openSheet({ kind: 'tx', tx: t, date: new Date(t.tx_date) })} className="flex w-full items-center gap-2.5 py-0.5 text-left">
+          <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
+            <span className="max-w-full truncate text-sm font-semibold">{t.item_title}</span>
+            <span className="text-[11px] text-muted">{shortDate(new Date(t.tx_date))}</span>
+          </span>
+          <span className={`shrink-0 text-sm font-bold ${t.type === 'CARD_BILL_PAYMENT' ? 'text-indigo-700' : ''}`}>{signed(signedAmount(t))}</span>
+          <ChevronRight size={16} className="shrink-0 text-slate-400" />
+        </button>
+      ))}
+      {list.length > IMPORT_SHOWN && (
+        <button onClick={() => setAll(!all)} className="h-10 rounded-xl bg-slate-50 text-[13px] font-semibold text-indigo-700">
+          {all ? 'ย่อรายการ' : `ดูอีก ${list.length - IMPORT_SHOWN} รายการ`}
+        </button>
+      )}
+    </div>
+  )
+}
+
+function PlainGroup({ group, cards, isLast }: { group: Group; cards: CardView[]; isLast: boolean }) {
   const { items, text, at } = group
   const payment = items[0]?.type === 'CARD_BILL_PAYMENT' ? items[0] : null
   const transfer = items[0]?.type === 'TRANSFER' ? items[0] : null
@@ -553,7 +608,7 @@ function Composer({ cards, onUnread, onWait }: ComposerProps) {
           className={`flex items-center gap-1.5 rounded-[22px] bg-white px-1 ${card ? 'border-2 border-indigo-500' : 'border border-slate-300'}`}
         >
           <div className={recording ? 'hidden' : 'contents'}>
-            <SlipButton />
+            <AttachButton />
           </div>
           {aiOn && !recording && (
             <button
@@ -636,48 +691,14 @@ function Composer({ cards, onUnread, onWait }: ComposerProps) {
   )
 }
 
-/** Picks a slip image, reads it, and opens the form to check the result. */
-function SlipButton() {
-  const input = useRef<HTMLInputElement>(null)
-  const open = useRef(true)
-  const [progress, setProgress] = useState<number | null>(null)
-  useEffect(() => {
-    open.current = true
-    return () => {
-      open.current = false
-    }
-  }, [])
-
-  async function read(file: File) {
-    setProgress(0)
-    try {
-      const slip = await readSlip(file, setProgress)
-      // Don't interrupt someone who has moved to another tab.
-      if (open.current) openSheet({ kind: 'tx', slip, date: slip.date ?? new Date() })
-    } catch (err) {
-      console.error('slip failed', err)
-      showToast('เปิดรูปนี้ไม่ได้ ลองเลือกรูปอื่น')
-    } finally {
-      setProgress(null)
-    }
-  }
-
+/** "+": attach a slip picture or a card statement. Shows progress while a slip is read. */
+function AttachButton() {
+  const progress = useUi((s) => s.slipProgress)
   const busy = progress !== null
   return (
     <>
-      <input
-        ref={input}
-        type="file"
-        accept="image/*"
-        hidden
-        onChange={(e) => {
-          const file = e.target.files?.[0]
-          e.target.value = '' // so the same image can be picked again
-          if (file) void read(file)
-        }}
-      />
-      <button type="button" aria-label="เพิ่มจากรูปสลิป" disabled={busy} onClick={() => input.current?.click()} className="my-1 flex h-9 min-w-9 shrink-0 items-center justify-center gap-1 self-end rounded-full text-slate-600">
-        {busy ? <LoaderCircle size={20} className="animate-spin" /> : <ImagePlus size={20} />}
+      <button type="button" aria-label="แนบสลิป หรือ statement" disabled={busy} onClick={() => openSheet({ kind: 'attach' })} className="my-1 flex h-9 min-w-9 shrink-0 items-center justify-center gap-1 self-end rounded-full text-slate-600">
+        {busy ? <LoaderCircle size={20} className="animate-spin" /> : <Plus size={21} strokeWidth={2.4} />}
       </button>
       {busy && (
         <span role="status" className="shrink-0 text-xs font-semibold text-slate-600">

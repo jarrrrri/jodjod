@@ -1,5 +1,7 @@
 import { CalendarDays, MessageSquare, Wallet } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { AttachSheet } from './features/statement-import/AttachSheet'
+import { StatementPage } from './features/statement-import/StatementPage'
 import { ConfirmDialog } from './components/ui/ConfirmDialog'
 import { ConsentSheet } from './features/ai/ConsentSheet'
 import { PrivacyPage } from './features/ai/PrivacyPage'
@@ -194,6 +196,10 @@ function SheetView({ sheet }: { sheet: Sheet }) {
       return <CategoriesPage />
     case 'categoryForm':
       return <CategoryForm category={categories.find((c) => c.id === sheet.id)} type={sheet.type} onCreated={sheet.onCreated} />
+    case 'attach':
+      return <AttachSheet />
+    case 'statement':
+      return <StatementPage />
     case 'confirm':
       return <ConfirmDialog sheet={sheet} />
   }

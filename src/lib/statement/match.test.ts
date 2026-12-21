@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest'
+import type { CreditCard, Installment, Subscription, Transaction } from '../../types/database'
+import { cardView } from '../calculators'
+import { buildRows, importedBefore, normalFromStatement } from './match'
+import type { Statement, StatementLine } from './types'
+
+const today = new Date(2026, 11, 20, 12)
+const card: CreditCard = {
+  id: 'c1', user_id: 'u', bank_name: 'TTB', card_name: 'ttb so fast', last_four_digits: '1234', card_color: '#000', credit_limit: 50000,
+  initial_balance: 0, interest_rate: 16, statement_day: 10, due_day: 3, is_pinned: false, sort_order: 0, limit_group: null, created_at: '',
+}
+const netflix: Subscription = {
+  id: 's1', user_id: 'u', card_id: 'c1', service_name: 'Netflix', monthly_amount: 419, billing_day: 15, is_active: true, auto_record: true,
+  cycle_months: 1, billed_through: null, kind: 'out', category: 'บิล', category_id: null, start_month: null, created_at: '',
+} as unknown as Subscription
+const sofa: Installment = { id: 'i1', user_id: 'u', card_id: 'c1', item_name: 'โซฟา', total_amount: 15000, monthly_amount: 1500, total_months: 10, paid_months: 3, created_at: '' }
+const line = (over: Partial<StatementLine>): StatementLine => ({ txDate: '2026-12-01', postDate: '2026-12-01', description: 'SHOP', amount: 100, kind: 'purchase', ...over })
+const statement = (lines: StatementLine[], total = 0): Statement => ({
+  fingerprint: 'fp1', bank: 'ttb', statementDate: '2026-12-10', cards: [{ last4: '1234', previousBalance: null, totalBalance: total, balanceChecks: null, lines }],
+})
+const tx = (over: Partial<Transaction>): Transaction => ({
+  id: crypto.randomUUID(), user_id: 'u', tx_date: new Date(2026, 11, 2, 9).toISOString(), type: 'EXPENSE', category: 'อาหาร', category_id: null, item_title: 'ข้าว',
+  amount: 100, payment_method: 'CREDIT_CARD', card_id: 'c1', card_name_snapshot: null, is_edited: false, metadata: {}, created_at: '', ...over,
+})
+
+describe('buildRows', () => {
+  const view = (txs: Transaction[] = []) => cardView(card, [sofa], [netflix], txs, today)
+
+  it('ticks purchases, and guesses their category', () => {
+    const [row] = buildRows(statement([line({ description: 'GRAB FOOD BANGKOK', amount: 289 })]), [view()], { transactions: [], subscriptions: [netflix], custom: [] })
+    expect(row).toMatchObject({ on: true, amount: 289, date: '2026-12-01', category: { category: 'อาหาร' } })
+    expect(row.flag).toBeUndefined()
+  })
+
+  it('leaves out what the app already counts', () => {
+    const rows = buildRows(
+      statement([
+        line({ description: 'NETFLIX.COM', amount: 419 }),
+        line({ description: 'SC IPP PRINCIPLE 1 004/010', amount: 1500, kind: 'installment' }),
+        line({ description: 'Payment via ttb touch', amount: -2000, kind: 'payment' }),
+        line({ description: 'Cash Back INT Bot', amount: -1.5, kind: 'credit' }),
+        line({ description: 'Cash advance via ttb', amount: 5000, kind: 'cash_advance' }),
+        line({ description: 'SOME SHOP', amount: 100 }),
+      ]),
+      [view([tx({})])],
+      { transactions: [tx({})], subscriptions: [netflix], custom: [] },
+    )
+    expect(rows.map((r) => [r.flag, r.flagRef, r.on, r.payment, r.locked])).toEqual([
+      ['sub', 'Netflix', false, false, false],
+      ['inst', 'โซฟา', false, false, false],
+      ['pay', undefined, false, true, false],
+      ['credit', undefined, false, false, true],
+      ['cash', undefined, false, false, false],
+      ['dup', 'ข้าว', false, false, false],
+    ])
+  })
+
+  it('knows rows imported from the same file', () => {
+    const s = statement([line({})])
+    const done = tx({ amount: 999, metadata: { statement: { fp: 'fp1', line: '0:0', at: '', period: '' } } })
+    expect(importedBefore(s, [done])).toBe(true)
+    expect(buildRows(s, [view([done])], { transactions: [done], subscriptions: [], custom: [] })[0]).toMatchObject({ flag: 'done', on: false })
+  })
+})
+
+describe('normalFromStatement', () => {
+  it('takes billed installments out of the balance and adds what came after', () => {
+    const s = statement([line({ kind: 'installment', amount: 1500 }), line({ amount: 500 })], 12000)
+    const later = tx({ amount: 300, tx_date: new Date(2026, 11, 15, 9).toISOString() })
+    const v = cardView(card, [sofa], [], [later], today)
+    expect(normalFromStatement(s, 0, v, [later])).toBe(10800)
+  })
+
+  it('keeps installments in when the card has none in the app', () => {
+    const s = statement([line({ kind: 'installment', amount: 1500 })], 12000)
+    expect(normalFromStatement(s, 0, cardView(card, [], [], [], today), [])).toBe(12000)
+  })
+})
