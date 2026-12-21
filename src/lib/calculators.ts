@@ -101,6 +101,8 @@ export interface CardView extends CreditCard {
   remaining: number
   minimumDue: number
   fullyPaid: boolean
+  /** Installment periods not paid yet: the bank holds this much of the limit. */
+  instRemain: number
   /** Everything owed on the card, future installment periods included. */
   owed: number
   dueDate: Date
@@ -142,6 +144,7 @@ export function cardView(
   const billedSubs = Math.min(normalBeforePayment, sumBy(monthCharges.filter((t) => t.metadata.subscription_id), (t) => t.amount))
 
   const dueDate = nextDate(card.due_day, today)
+  const instRemain = sumBy(insts, (i) => i.remaining)
   return {
     ...card,
     normalSigned,
@@ -161,7 +164,8 @@ export function cardView(
     remaining,
     minimumDue: Math.min(remaining, Math.max(0, round2(minimum - paidThisMonth))),
     fullyPaid: remaining === 0 && paidThisMonth > 0,
-    owed: Math.max(0, round2(normalSigned + sumBy(insts, (i) => i.remaining))),
+    instRemain,
+    owed: Math.max(0, round2(normalSigned + instRemain)),
     dueDate,
     statementDate: lastDate(card.statement_day, today),
     dueIn: daysUntil(dueDate, today),
@@ -216,6 +220,51 @@ export function limitPools(cards: CardView[]) {
     pools.set(poolKey(c), { limit: Math.max(pool.limit, c.credit_limit), owed: round2(pool.owed + c.owed), cards: [...pool.cards, c] })
   }
   return pools
+}
+
+/** How a card's credit limit is used: the parts add up to `limit` (`free` is negative when over it). */
+export interface LimitUse {
+  limit: number
+  shared: boolean
+  normal: number
+  installments: number
+  /** Used by the other cards that share the limit. */
+  others: number
+  free: number
+  /** Bar widths in percent, never more than 100 together. */
+  bar: { normal: number; installments: number; others: number }
+}
+
+export function limitUse(card: CardView, pool?: LimitPool): LimitUse {
+  const shared = !!pool && pool.cards.length > 1
+  const limit = shared ? pool.limit : card.credit_limit
+  const normal = card.normal
+  const installments = card.instRemain
+  const others = shared ? round2(pool.owed - card.owed) : 0
+  const free = round2(limit - normal - installments - others)
+  const pct = (n: number) => (limit > 0 ? (n / limit) * 100 : 0)
+  const barNormal = Math.min(limit, normal)
+  const barInst = Math.min(Math.max(0, limit - barNormal), installments)
+  const barOthers = Math.min(Math.max(0, limit - barNormal - barInst), others)
+  return { limit, shared, normal, installments, others, free, bar: { normal: pct(barNormal), installments: pct(barInst), others: pct(barOthers) } }
+}
+
+/** What the user owes across cards and loans, split the way the debt tab shows it. */
+export function debtParts(cards: CardView[], loanBalances: number[]) {
+  const normal = sumBy(cards, (c) => Math.max(0, c.normalSigned))
+  const installments = sumBy(cards, (c) => c.instRemain)
+  const loans = round2(loanBalances.reduce((n, b) => n + b, 0))
+  return { normal, installments, loans, total: round2(normal + installments + loans) }
+}
+
+/**
+ * The card's normal spending, from the "used" amount a bank app shows, which already holds the
+ * installment periods left. Returned as the `initial_balance` to store.
+ */
+export function initialFromUsed(used: number, card?: CardView) {
+  if (!card) return used
+  const normal = round2(used - card.instRemain)
+  return normal === card.normalSigned ? card.initial_balance : round2(card.initial_balance + normal - card.normalSigned)
 }
 
 // Cash and monthly summary ------------------------------------------------

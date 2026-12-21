@@ -29,3 +29,11 @@ dist-ssr
 
 # Supabase CLI
 supabase/.temp
+
+# Real bank statements and anything taken from them: names, addresses, card numbers
+/statement/
+*.pdf
+statement-text*/
+
+# Claude Code local settings
+.claude/settings.local.json

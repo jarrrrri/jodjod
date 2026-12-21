@@ -1,6 +1,6 @@
 import { Check, Pencil, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { digitsOnly, ErrorNote, Field, FormButtons, moneyOnly, ProgressBar } from '../../components/ui/controls'
+import { digitsOnly, ErrorNote, Field, FormButtons, moneyOnly, ProgressBar, Switch } from '../../components/ui/controls'
 import { OnCard, Sheet } from '../../components/ui/Sheet'
 import { round2, type CardView, type InstallmentView } from '../../lib/calculators'
 import { baht, toNumber } from '../../lib/format'
@@ -104,6 +104,8 @@ export function InstallmentForm({ card, item }: { card: CardView; item?: Install
   const [paidText, setPaid] = useState(item ? String(item.paid) : '')
   const [totalText, setTotal] = useState(item ? String(item.total_months) : '')
   const [tried, setTried] = useState(false)
+  // A new installment is usually one the bank already shows in the card's "used" amount.
+  const [inBalance, setInBalance] = useState(true)
 
   const amount = toNumber(monthly)
   const paid = Number(paidText || 0)
@@ -124,7 +126,8 @@ export function InstallmentForm({ card, item }: { card: CardView; item?: Install
       paid_months: item ? item.paid_months + paid - item.paid : paid,
     }
     closeSheet()
-    void (item ? updateInstallment(item.id, row) : addInstallment(row))
+    const left = round2((months - paid) * amount)
+    void (item ? updateInstallment(item.id, row) : addInstallment(row, inBalance ? Math.min(left, Math.max(0, card.normalSigned)) : 0))
   }
 
   return (
@@ -143,6 +146,17 @@ export function InstallmentForm({ card, item }: { card: CardView; item?: Install
             {periodsOk && amount > 0 && <span className="font-semibold">{paid === months ? 'ผ่อนครบแล้ว' : `เหลือ ${months - paid} งวด · ${baht(round2((months - paid) * amount))}`}</span>}
           </div>
         </div>
+        {!item && (
+          <div className="flex items-center gap-3 rounded-[14px] border border-slate-200 px-3 py-2.5">
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-sm font-semibold">รวมอยู่ใน “ยอดที่ใช้ไป” ของบัตรแล้ว</span>
+              <span className="text-xs leading-normal text-muted">
+                {inBalance ? 'แอปจะย้ายยอดผ่อนที่เหลือออกจากยอดรูดปกติ ไม่นับซ้ำ' : 'ผ่อนใหม่ที่ยังไม่อยู่ในยอดบัตร แอปจะบวกเพิ่ม'}
+              </span>
+            </span>
+            <Switch on={inBalance} label="รวมอยู่ในยอดที่ใช้ไปของบัตรแล้ว" onClick={() => setInBalance(!inBalance)} />
+          </div>
+        )}
         {tried && !valid && <ErrorNote>กรุณากรอกชื่อรายการ ยอดต่องวด และจำนวนงวด (งวดที่จ่ายแล้วต้องไม่เกินจำนวนงวดทั้งหมด)</ErrorNote>}
         <FormButtons saveLabel={item ? 'บันทึกการแก้ไข' : 'เพิ่มรายการผ่อน'} onDelete={item && (() => askDelete(item, 2))} />
       </form>

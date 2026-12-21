@@ -2,13 +2,13 @@ import { ArrowDownUp, Check, ChevronDown, ChevronRight, CircleAlert, CreditCard,
 import { useState, type ReactNode } from 'react'
 import { ProgressBar } from '../../components/ui/controls'
 import { CardSwatch } from '../../components/ui/Sheet'
-import { limitPools, payoffOrder, poolKey, round2, type CardView, type LimitPool } from '../../lib/calculators'
+import { debtParts, limitPools, limitUse, payoffOrder, poolKey, round2, type CardView, type LimitPool, type LimitUse } from '../../lib/calculators'
 import { cycleLabel, monthlyCost, nextBilling, perCycle } from '../../lib/subscriptions'
 import { baht, dayMonth, monthShort, shortDate, timeOf } from '../../lib/format'
 import { accountBalance } from '../../lib/accounts'
 import { loanStyle, type LoanView } from '../../lib/loans'
 import { changeStrategy, deleteCard, deleteTransaction, PAY_LABEL, payLoan, useCardViews, useData, useLoanViews } from '../../store/data'
-import { openSheet, useUi, type AccountTab } from '../../store/ui'
+import { openSheet, useUi, type AccountTab, type DebtTab } from '../../store/ui'
 import { AccountList } from '../accounts/AccountList'
 import { AccountButton } from '../auth/Account'
 import { CardCarousel } from './CardCarousel'
@@ -84,6 +84,12 @@ function CardsList({ cards, loans }: { cards: CardView[]; loans: LoanView[] }) {
   const subscriptions = useData((s) => s.subscriptions).filter((s) => s.is_active)
   const monthlyOut = monthlyCost(subscriptions.filter((s) => s.kind === 'out'))
   const monthlyIn = monthlyCost(subscriptions.filter((s) => s.kind === 'in'))
+  const tab = useUi((s) => s.debtTab)
+  const tabs: { id: DebtTab; label: string; count: number }[] = [
+    { id: 'card', label: 'บัตรเครดิต', count: cards.length },
+    { id: 'loan', label: 'สินเชื่อ', count: loans.length },
+    { id: 'debt', label: 'หนี้ & แผน', count: cards.length + loans.length },
+  ]
 
   return (
     <>
@@ -115,23 +121,46 @@ function CardsList({ cards, loans }: { cards: CardView[]; loans: LoanView[] }) {
         </button>
       </div>
 
-      <div className="flex items-center justify-between px-5 pt-3.5">
-        <span className="text-[13px] font-semibold text-slate-700">บัตรเครดิต {cards.length} ใบ</span>
-        {cards.length > 1 && (
-          <button onClick={() => openSheet({ kind: 'sortCards' })} className="-my-1 -mr-2 flex h-10 items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700">
-            <ArrowDownUp size={15} /> จัดลำดับ
+      <div role="tablist" aria-label="บัตรเครดิต สินเชื่อ และหนี้" className="mx-4 mt-3.5 grid grid-cols-3 gap-1 rounded-[14px] bg-slate-200 p-1">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => useUi.setState({ debtTab: t.id })}
+            className={`flex h-10 items-center justify-center gap-[5px] rounded-[10px] text-[13px] whitespace-nowrap ${tab === t.id ? 'bg-white font-bold text-slate-900 shadow-sm' : 'font-medium text-slate-600'}`}
+          >
+            {t.label}
+            <span className={`min-w-[18px] rounded-full px-1.5 py-px text-[11px] font-bold ${tab === t.id ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-300/70 text-slate-700'}`}>{t.count}</span>
           </button>
-        )}
+        ))}
       </div>
-      <CardCarousel cards={cards} index={selected ? cards.indexOf(selected) : 0} shared={(c) => (pools.get(poolKey(c))?.cards.length ?? 0) > 1} />
 
-      {selected ? (
-        <CardDetail card={selected} pool={pools.get(poolKey(selected))} canDelete={cards.length > 1} />
-      ) : (
-        <p className="mx-4 rounded-[20px] border border-slate-200 bg-white p-5 text-center text-[13px] leading-relaxed text-muted">เพิ่มบัตรใบแรกเพื่อติดตามยอดบิล รายการผ่อน และรายจ่ายประจำ ใช้แค่เลข 4 หลักท้าย</p>
+      {tab === 'card' && (
+        <>
+          <div className="flex items-center justify-between px-5 pt-3.5">
+            <span className="text-[13px] font-semibold text-slate-700">บัตรเครดิต {cards.length} ใบ</span>
+            {cards.length > 1 && (
+              <button onClick={() => openSheet({ kind: 'sortCards' })} className="-my-1 -mr-2 flex h-10 items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700">
+                <ArrowDownUp size={15} /> จัดลำดับ
+              </button>
+            )}
+          </div>
+          <CardCarousel cards={cards} index={selected ? cards.indexOf(selected) : 0} shared={(c) => (pools.get(poolKey(c))?.cards.length ?? 0) > 1} />
+          {selected ? (
+            <CardDetail card={selected} pool={pools.get(poolKey(selected))} canDelete={cards.length > 1} />
+          ) : (
+            <p className="mx-4 rounded-[20px] border border-slate-200 bg-white p-5 text-center text-[13px] leading-relaxed text-muted">เพิ่มบัตรใบแรกเพื่อติดตามยอดบิล รายการผ่อน และรายจ่ายประจำ ใช้แค่เลข 4 หลักท้าย</p>
+          )}
+        </>
       )}
-      <LoanList loans={loans} />
-      {cards.length > 0 && <PayoffPlan cards={cards} />}
+      {tab === 'loan' && <LoanList loans={loans} />}
+      {tab === 'debt' && (
+        <>
+          <DebtSummary cards={cards} loans={loans} due={round2(cardDue + loanDue)} />
+          <PayoffPlan cards={cards} />
+        </>
+      )}
     </>
   )
 }
@@ -172,6 +201,15 @@ function Fold({ title, summary, children }: { title: string; summary: string; ch
   )
 }
 
+function SectionHead({ title, summary }: { title: string; summary: string }) {
+  return (
+    <div className="flex min-h-11 flex-col justify-center gap-0.5">
+      <h3 className="text-[15px] font-bold">{title}</h3>
+      <span className="truncate text-xs text-muted">{summary}</span>
+    </div>
+  )
+}
+
 const Empty = ({ children }: { children: ReactNode }) => <span className="rounded-xl bg-slate-50 px-3 py-2.5 text-[13px] text-muted">{children}</span>
 
 function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
@@ -196,11 +234,10 @@ function CardDetail({ card, pool, canDelete }: { card: CardView; pool?: LimitPoo
           urgent ? 'bg-rose-50 text-rose-700' : card.dueIn <= 7 ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600',
         ]
   // Cards that share a limit use it up together.
-  const shared = !!pool && pool.cards.length > 1
-  const limit = shared ? pool.limit : card.credit_limit
-  const owedAll = shared ? pool.owed : card.owed
-  const used = limit > 0 ? (owedAll / limit) * 100 : 0
-  const free = round2(limit - owedAll)
+  const use = limitUse(card, pool)
+  const shared = use.shared
+  const otherNames = pool ? pool.cards.filter((c) => c.id !== card.id).map((c) => c.card_name).join(', ') : ''
+  const [showLimit, setShowLimit] = useState(false)
   const subsMonthly = monthlyCost(card.subscriptions)
   const paidPercent = card.statement > 0 ? (card.paidThisMonth / card.statement) * 100 : 0
 
@@ -220,19 +257,16 @@ function CardDetail({ card, pool, canDelete }: { card: CardView; pool?: LimitPoo
       </div>
 
       <div className="flex flex-col gap-2">
-        <SectionTitle title="ยอดรูดใช้จ่ายปกติ" right={`${shared ? 'วงเงินร่วม' : 'วงเงิน'} ${baht(limit)}`} />
+        <SectionTitle title="ยอดรูดใช้จ่ายปกติ" right={`${shared ? 'วงเงินร่วม' : 'วงเงิน'} ${baht(use.limit)}`} />
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="text-[26px] leading-tight font-bold tracking-tight">{baht(card.normal)}</span>
           {card.chatAdded > 0 && <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">รูดเดือนนี้ {baht(card.chatAdded)}</span>}
         </div>
-        <ProgressBar percent={used} className={used > 100 ? 'bg-rose-100 text-rose-600' : 'bg-indigo-50 text-indigo-500'} />
-        <span className="text-xs text-muted">
-          {shared ? `ทั้งกลุ่มใช้ไป ${used.toFixed(0)}% · ใบนี้ ${baht(card.owed)}` : `ใช้วงเงินไป ${used.toFixed(0)}% (รวมยอดผ่อนคงเหลือ)`} ·{' '}
-          {free < 0 ? `เกินวงเงิน ${baht(-free)}` : `ว่าง${shared ? 'รวม' : ''} ${baht(free)}`}
-        </span>
+        <LimitBar use={use} open={showLimit} onToggle={() => setShowLimit(!showLimit)} />
+        {showLimit && <LimitParts use={use} otherNames={otherNames} />}
         {shared && (
           <span className="flex items-center gap-1.5 self-start rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">
-            <Link2 size={13} className="shrink-0" /> ใช้วงเงินร่วมกับ {pool.cards.filter((c) => c.id !== card.id).map((c) => c.card_name).join(', ')}
+            <Link2 size={13} className="shrink-0" /> ใช้วงเงินร่วมกับ {otherNames}
           </span>
         )}
       </div>
@@ -416,6 +450,108 @@ function BillSource({ card }: { card: CardView }) {
   )
 }
 
+const LIMIT_COLORS = { normal: 'bg-indigo-500', installments: 'bg-violet-300', others: 'bg-slate-400', loans: 'bg-amber-500' }
+
+/** A bar of the parts, as wide as the whole. */
+function PartsBar({ parts }: { parts: { percent: number; color: string }[] }) {
+  return (
+    <span aria-hidden="true" className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
+      {parts.map((p) => (
+        <span key={p.color} style={{ width: `${Math.max(0, p.percent)}%` }} className={`h-full shrink-0 ${p.color}`} />
+      ))}
+    </span>
+  )
+}
+
+function LimitBar({ use, open, onToggle }: { use: LimitUse; open: boolean; onToggle: () => void }) {
+  const over = use.free < 0
+  return (
+    <button aria-expanded={open} onClick={onToggle} className="flex w-full flex-col gap-2 rounded-[14px] border border-slate-200 bg-slate-50 px-3 py-2.5 text-left">
+      <span className="flex w-full items-center gap-2">
+        <span className="min-w-0 flex-1 text-xs text-slate-600">
+          {use.shared ? 'วงเงินร่วม ' : 'วงเงิน '}
+          <b className="font-bold text-slate-900">{baht(use.limit)}</b> ·{' '}
+          <span className={`font-semibold ${over ? 'text-rose-700' : 'text-emerald-700'}`}>{over ? `เกินวงเงิน ${baht(-use.free)}` : `ว่าง ${baht(use.free)}`}</span>
+        </span>
+        <span className="shrink-0 text-xs font-semibold text-indigo-700">{open ? 'ซ่อน' : 'ดูรายละเอียด'}</span>
+        <ChevronDown size={14} strokeWidth={2.6} aria-hidden="true" className={`shrink-0 text-indigo-700 ${open ? 'rotate-180' : ''}`} />
+      </span>
+      <PartsBar
+        parts={[
+          { percent: use.bar.normal, color: LIMIT_COLORS.normal },
+          { percent: use.bar.installments, color: LIMIT_COLORS.installments },
+          { percent: use.bar.others, color: LIMIT_COLORS.others },
+        ]}
+      />
+    </button>
+  )
+}
+
+function PartRow({ color, label, note, amount, className = '' }: { color: string; label: string; note?: string; amount: string; className?: string }) {
+  return (
+    <div role="listitem" className={`flex items-center gap-2 text-[13px] ${className}`}>
+      <span className={`size-2.5 shrink-0 rounded-[3px] ${color}`} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-slate-700">{label}</span>
+        {note && <span className="text-[11px] text-muted">{note}</span>}
+      </span>
+      <span className="shrink-0 font-bold">{amount}</span>
+    </div>
+  )
+}
+
+function LimitParts({ use, otherNames }: { use: LimitUse; otherNames: string }) {
+  const over = use.free < 0
+  return (
+    <div className="flex flex-col gap-2 px-1 pt-0.5">
+      <div role="list" aria-label="วงเงินแบ่งเป็น" className="flex flex-col gap-2">
+        <PartRow color={LIMIT_COLORS.normal} label="รูดปกติ" amount={baht(use.normal)} />
+        <PartRow color={LIMIT_COLORS.installments} label="ผ่อนคงเหลือ" note="ธนาคารกันวงเงินไว้" amount={baht(use.installments)} />
+        {use.shared && <PartRow color={LIMIT_COLORS.others} label={`ใช้โดย ${otherNames}`} amount={baht(use.others)} />}
+        <div role="listitem" className={`flex items-center gap-2 text-[13px] ${over ? 'text-rose-700' : 'text-emerald-700'}`}>
+          <span className="size-2.5 shrink-0 rounded-[3px] border-[1.5px] border-slate-400 bg-white" />
+          <span className="flex-1">{over ? 'เกินวงเงิน' : 'ว่าง'}</span>
+          <span className="font-bold">{over ? `−${baht(-use.free)}` : baht(use.free)}</span>
+        </div>
+      </div>
+      <div className="flex items-center gap-2 border-t border-dashed border-slate-300 pt-2 text-xs text-muted">
+        <span className="flex-1">รวมทุกบรรทัด = {use.shared ? 'วงเงินร่วม' : 'วงเงิน'}</span>
+        <span className="font-bold text-slate-900">{baht(use.limit)}</span>
+      </div>
+      <span className="text-[11px] leading-normal text-muted">“ยอดรูดใช้จ่ายปกติ” ด้านบนคือยอดรูดอย่างเดียว ยอดผ่อนคงเหลือไม่รวมอยู่ในนั้น แต่ใช้วงเงินของบัตรไปแล้ว</span>
+    </div>
+  )
+}
+
+function DebtSummary({ cards, loans, due }: { cards: CardView[]; loans: LoanView[]; due: number }) {
+  const d = debtParts(cards, loans.map((l) => l.balance))
+  const pct = (n: number) => (d.total > 0 ? (n / d.total) * 100 : 0)
+  return (
+    <section aria-label="หนี้ทั้งหมด" className="mx-4 mt-3 flex shrink-0 flex-col gap-3 rounded-[20px] border border-slate-200 bg-white p-4">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-[15px] font-bold">หนี้คงเหลือทั้งหมด</span>
+        <span className="text-[22px] font-bold tracking-tight">{baht(d.total)}</span>
+      </div>
+      <PartsBar
+        parts={[
+          { percent: pct(d.normal), color: LIMIT_COLORS.normal },
+          { percent: pct(d.installments), color: LIMIT_COLORS.installments },
+          { percent: pct(d.loans), color: LIMIT_COLORS.loans },
+        ]}
+      />
+      <div role="list" className="flex flex-col gap-2">
+        <PartRow color={LIMIT_COLORS.normal} label="ยอดรูดบัตรเครดิต" note={`${cards.length} ใบ · ยอดที่ยังไม่ได้ชำระ`} amount={baht(d.normal)} />
+        <PartRow color={LIMIT_COLORS.installments} label="ผ่อนในบัตรคงเหลือ" note="งวดที่ยังเหลือทั้งหมด" amount={baht(d.installments)} />
+        <PartRow color={LIMIT_COLORS.loans} label="สินเชื่อคงเหลือ" note={`${loans.length} รายการ · บ้าน / รถ / ส่วนบุคคล`} amount={baht(d.loans)} />
+      </div>
+      <div className="flex justify-between gap-2 border-t border-dashed border-slate-300 pt-2.5 text-[13px]">
+        <span className="text-slate-600">ต้องจ่ายเดือนนี้</span>
+        <span className="font-bold text-indigo-700">{baht(due)}</span>
+      </div>
+    </section>
+  )
+}
+
 function PayoffPlan({ cards }: { cards: CardView[] }) {
   const strategy = useData((s) => s.profile?.payoff_strategy ?? 'AVALANCHE')
   const order = payoffOrder(cards, strategy)
@@ -424,8 +560,8 @@ function PayoffPlan({ cards }: { cards: CardView[] }) {
     { id: 'SNOWBALL' as const, label: 'ยอดน้อยก่อน', name: 'Snowball', icon: <Snowflake size={16} /> },
   ]
   return (
-    <section aria-label="ลำดับการปิดหนี้ที่แนะนำ" className="mx-4 mt-3 flex shrink-0 flex-col rounded-[20px] border border-slate-200 bg-white px-4 py-2">
-      <Fold title="ลำดับการปิดหนี้ที่แนะนำ" summary={`${strategy === 'AVALANCHE' ? 'ดอกเบี้ยแพงก่อน' : 'ยอดน้อยก่อน'}${order.length ? ` · จ่ายใบ ${order[0].card_name} ก่อน` : ''}`}>
+    <section aria-label="ลำดับการปิดหนี้ที่แนะนำ" className="mx-4 mt-3 flex shrink-0 flex-col gap-3 rounded-[20px] border border-slate-200 bg-white px-4 pt-2 pb-2">
+      <SectionHead title="ลำดับการปิดหนี้ที่แนะนำ" summary={`${strategy === 'AVALANCHE' ? 'ดอกเบี้ยแพงก่อน' : 'ยอดน้อยก่อน'}${order.length ? ` · จ่ายใบ ${order[0].card_name} ก่อน` : ''}`} />
       <div role="group" aria-label="วิธีจัดลำดับการปิดหนี้" className="grid grid-cols-2 gap-1 rounded-[14px] bg-slate-100 p-1">
         {options.map((o) => (
           <button key={o.id} aria-pressed={strategy === o.id} onClick={() => changeStrategy(o.id)} className={`flex h-[50px] items-center justify-center gap-1.5 rounded-[10px] ${strategy === o.id ? 'bg-white shadow-sm' : 'text-slate-600'}`}>
@@ -458,7 +594,6 @@ function PayoffPlan({ cards }: { cards: CardView[] }) {
           </div>
         ))}
       </div>
-      </Fold>
     </section>
   )
 }
@@ -468,7 +603,7 @@ function LoanList({ loans }: { loans: LoanView[] }) {
   const monthly = round2(loans.filter((l) => !l.closed).reduce((n, l) => n + l.monthly_amount, 0))
   return (
     <section aria-label="สินเชื่อ" className="mx-4 mt-3 flex shrink-0 flex-col rounded-[20px] border border-slate-200 bg-white px-4 py-2">
-      <Fold title={`สินเชื่อ ${loans.length} รายการ`} summary={loans.length ? `ค่างวดรวม ${baht(monthly)} / เดือน` : 'ผ่อนบ้าน ผ่อนรถ · แตะเพื่อเพิ่ม'}>
+      <SectionHead title={`สินเชื่อ ${loans.length} รายการ`} summary={loans.length ? `ค่างวดรวม ${baht(monthly)} / เดือน` : 'ผ่อนบ้าน ผ่อนรถ หรือสินเชื่อส่วนบุคคล'} />
         <div className="flex flex-col pb-2">
           {loans.map((l, i) => (
             <LoanRow key={l.id} loan={l} first={i === 0} />
@@ -483,7 +618,6 @@ function LoanList({ loans }: { loans: LoanView[] }) {
             เพิ่มสินเชื่อ บ้าน / รถ / ส่วนบุคคล
           </button>
         </div>
-      </Fold>
     </section>
   )
 }
