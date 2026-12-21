@@ -141,3 +141,204 @@ describe('showing a message', () => {
     expect(walletBalanceAt(ew, rows, new Date('2026-12-02T10:00:00.000Z'))).toBe(150)
   })
 })
+
+describe('edge cases: checking the wallet', () => {
+  it('counts only expenses of a message with both expenses and income', () => {
+    // 300 held: the expenses 250 fit, even though adding the income to them (1250) would not.
+    expect(checkChatSpend(ew, [food(100), pay(1000), food(150)], [])).toEqual({ status: 'ok' })
+    expect(checkChatSpend(ew, [food(150), pay(1000), food(151)], [])).toMatchObject({ status: 'short' })
+  })
+
+  it('does not count income towards what the wallet holds', () => {
+    expect(checkChatSpend(ew, [pay(1000), food(301)], [])).toMatchObject({ status: 'short' })
+  })
+
+  it('allows spending exactly what the wallet holds, and stops 0.01 over', () => {
+    expect(checkChatSpend(ew, [food(300)], [])).toEqual({ status: 'ok' })
+    expect(checkChatSpend(ew, [food(300.01)], [])).toMatchObject({ status: 'short', message: 'ยอดใน วอลเล็ต มีแค่ ฿300 เลือกกระเป๋าอื่น หรือเติมเงินก่อน' })
+  })
+
+  it('does not drift on decimals', () => {
+    const w = wallet({ id: 'd', name: 'ทศนิยม', base_amount: 0.3 })
+    expect(checkChatSpend(w, [food(0.1), food(0.2)], [])).toEqual({ status: 'ok' })
+    expect(checkChatSpend(w, [food(0.1), food(0.21)], [])).toMatchObject({ status: 'short' })
+    expect(checkChatSpend(wallet({ id: 'e', base_amount: 10.1 }), [food(10.1)], [tx({ account_id: 'e', amount: 0 })])).toEqual({ status: 'ok' })
+  })
+
+  it('stops any spending from an empty wallet, and a zero amount is fine', () => {
+    const empty = wallet({ id: 'z', name: 'ว่าง', base_amount: 0 })
+    expect(checkChatSpend(empty, [food(0.01)], [])).toEqual({ status: 'short', message: 'ยอดใน ว่าง มีแค่ ฿0 เลือกกระเป๋าอื่น หรือเติมเงินก่อน' })
+    expect(checkChatSpend(empty, [food(0)], [])).toEqual({ status: 'ok' })
+    expect(checkChatSpend(empty, [], [])).toEqual({ status: 'ok' })
+  })
+
+  it('lets a wallet already below zero spend any amount with a warning', () => {
+    const below = wallet({ id: 'n', name: 'ติดลบ', base_amount: -100.5 })
+    const check = checkChatSpend(below, [food(99999)], [])
+    expect(check.status).toBe('negative')
+    expect(check).toMatchObject({ message: 'ยอดใน ติดลบ ติดลบอยู่ ฿100.50 ลองแก้ยอดยกมาให้ตรงกับยอดจริง' })
+  })
+
+  it('does not warn about a wallet that is back at exactly zero', () => {
+    const w = wallet({ id: 'p', base_amount: 40 })
+    expect(checkChatSpend(w, [food(40)], [])).toEqual({ status: 'ok' })
+    const rows = [tx({ account_id: 'p', amount: 40 })]
+    expect(checkChatSpend(w, [food(1)], rows)).toMatchObject({ status: 'short' })
+  })
+})
+
+describe('edge cases: saving', () => {
+  it('saves an income-only message into an empty or negative wallet', async () => {
+    useData.setState({ accounts: [main, wallet({ id: 'neg', name: 'ติดลบ', base_amount: -500 })] })
+    const { saved: ok, check } = await saveChatMessage('เงินเดือน 100', [pay(100)], { cardId: null, walletId: 'neg' }, new Date(), {})
+    expect(ok).toBe(true)
+    expect(check).toEqual({ status: 'ok' })
+  })
+
+  it('saves into a wallet that is below zero and returns the warning', async () => {
+    useData.setState({ accounts: [main, wallet({ id: 'neg', name: 'ติดลบ', base_amount: -50 })] })
+    const { saved: ok, check } = await saveChatMessage('ข้าว 40', [food(40)], { cardId: null, walletId: 'neg' }, new Date(), {})
+    expect(ok).toBe(true)
+    expect(check.status).toBe('negative')
+    expect(useData.getState().transactions[0].account_id).toBe('neg')
+  })
+
+  it('saves a mixed message: expenses checked, both rows into the same wallet', async () => {
+    const { saved: ok } = await saveChatMessage('ข้าว 250 เงินเดือน 1000', [food(250), pay(1000)], { cardId: null, walletId: 'ew' }, new Date(), {})
+    expect(ok).toBe(true)
+    const rows = useData.getState().transactions
+    expect(rows.map((t) => [t.type, t.account_id]).sort()).toEqual([['EXPENSE', 'ew'], ['INCOME', 'ew']])
+    expect(walletBalance(ew, rows)).toBe(1050)
+  })
+
+  it('does not save any row of a message when the wallet is short', async () => {
+    const { saved: ok } = await saveChatMessage('ข้าว 100 เงินเดือน 1000 ทีวี 500', [food(100), pay(1000), food(500)], { cardId: null, walletId: 'ew' }, new Date(), {})
+    expect(ok).toBe(false)
+    expect(useData.getState().transactions).toEqual([])
+  })
+
+  it('does not stop a card message, even for more than any wallet holds, and puts no account on any row', async () => {
+    const { saved: ok, check } = await saveChatMessage('ทีวี 99999 ข้าว 50', [{ title: 'ทีวี', amount: 99999, category: 'ช้อปปิ้ง' }, food(50)], { cardId: 'c1', walletId: null }, new Date(), {})
+    expect(ok).toBe(true)
+    expect(check).toEqual({ status: 'ok' })
+    expect(useData.getState().transactions.map((t) => t.account_id)).toEqual([null, null])
+  })
+
+  it('falls back to the default wallet when the wallet remembered was deleted', async () => {
+    const { saved: ok } = await saveChatMessage('ข้าว 40', [food(40)], { cardId: null, walletId: 'deleted-wallet' }, new Date(), {})
+    expect(ok).toBe(true)
+    expect(useData.getState().transactions[0].account_id).toBe('main')
+  })
+
+  it('falls back to the default wallet when the remembered one is an investment', async () => {
+    await saveChatMessage('ข้าว 40', [food(40)], { cardId: null, walletId: 'fund' }, new Date(), {})
+    expect(useData.getState().transactions[0].account_id).toBe('main')
+  })
+
+  it('checks the default wallet, not the missing one, when the remembered wallet is gone', async () => {
+    const { saved: ok, check } = await saveChatMessage('ข้าว 1001', [food(1001)], { cardId: null, walletId: 'deleted-wallet' }, new Date(), {})
+    expect(ok).toBe(false)
+    expect(check).toMatchObject({ status: 'short', message: expect.stringContaining('บัญชีหลัก') })
+  })
+
+  it('counts rows saved earlier when checking the next message', async () => {
+    await saveChatMessage('ข้าว 200', [food(200)], { cardId: null, walletId: 'ew' }, new Date(), {})
+    const { saved: ok } = await saveChatMessage('ข้าว 101', [food(101)], { cardId: null, walletId: 'ew' }, new Date(), {})
+    expect(ok).toBe(false)
+    expect((await saveChatMessage('ข้าว 100', [food(100)], { cardId: null, walletId: 'ew' }, new Date(), {})).saved).toBe(true)
+    expect(walletBalance(ew, useData.getState().transactions)).toBe(0)
+  })
+
+  it('does not save when there is no default wallet and none picked (wallets not loaded)', async () => {
+    useData.setState({ accounts: [] })
+    const { check } = await saveChatMessage('ข้าว 40', [food(40)], { cardId: null, walletId: null }, new Date(), {})
+    expect(check).toEqual({ status: 'ok' })
+    expect(useData.getState().transactions[0]?.account_id ?? null).toBeNull()
+  })
+})
+
+describe('edge cases: chips', () => {
+  it('lists wallets first, spending before savings, with a hidden wallet left out', () => {
+    expect(chatWallets(accounts, main).map((w) => w.id)).not.toContain('cash')
+    expect(chatWallets(accounts, main).map((w) => w.id)).not.toContain('fund')
+  })
+
+  it('never shows the wallet twice when it is both shown in chat and picked', () => {
+    expect(chatWallets(accounts, ew).filter((w) => w.id === 'ew')).toHaveLength(1)
+  })
+
+  it('shows no chips when there are no wallets', () => {
+    expect(chatWallets([], undefined)).toEqual([])
+  })
+})
+
+describe('edge cases: showing messages', () => {
+  it('shows a wallet move as the amount, with decimals, and never a sign', () => {
+    const move = tx({ type: 'TRANSFER', amount: 12.5, account_id: 'main', to_account_id: 'ew', metadata: { transfer: 'wallet' } })
+    expect(amountLabel(move)).toBe('฿12.50')
+    expect(amountLabel(tx({ type: 'TRANSFER', amount: 0, metadata: { transfer: 'wallet' } }))).toBe('฿0')
+  })
+
+  it('shows a row saved before wallets existed (no account) under the default wallet', () => {
+    expect(walletsOfItems([tx({ account_id: null })], accounts).map((w) => w.id)).toEqual(['main'])
+  })
+
+  it('shows income as a wallet too', () => {
+    expect(walletsOfItems([tx({ type: 'INCOME', account_id: 'ew' })], accounts).map((w) => w.id)).toEqual(['ew'])
+  })
+
+  it('shows the balance after the message, not the current one', () => {
+    const rows = [
+      tx({ account_id: 'ew', amount: 100, tx_date: '2026-12-01T10:00:00.000Z' }),
+      tx({ account_id: 'ew', amount: 50, tx_date: '2026-12-01T10:00:00.000Z' }),
+      tx({ account_id: 'ew', amount: 70, tx_date: '2026-12-03T10:00:00.000Z' }),
+    ]
+    expect(walletBalanceAt(ew, rows, new Date('2026-12-01T10:00:00.000Z'))).toBe(150)
+    expect(walletBalance(ew, rows)).toBe(80)
+  })
+
+  it('shows the balance after a message that took the wallet below zero', () => {
+    const rows = [tx({ account_id: 'ew', amount: 350 })]
+    expect(walletBalanceAt(ew, rows, new Date('2026-12-01T10:00:00.000Z'))).toBe(-50)
+  })
+
+  it('ignores a later row in the balance after a message, including a transfer in', () => {
+    const rows = [
+      tx({ account_id: 'ew', amount: 100, tx_date: '2026-12-01T10:00:00.000Z' }),
+      tx({ type: 'TRANSFER', account_id: 'main', to_account_id: 'ew', amount: 500, tx_date: '2026-12-02T10:00:00.000Z', metadata: { transfer: 'wallet' } }),
+    ]
+    expect(walletBalanceAt(ew, rows, new Date('2026-12-01T10:00:00.000Z'))).toBe(200)
+  })
+})
+
+describe('edge cases: the wallet remembered on this device', () => {
+  const store = new Map<string, string>()
+  beforeEach(() => {
+    store.clear()
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) })
+  })
+
+  it('keeps a wallet under jodjai:chat-wallet, and forgets it for the default wallet', async () => {
+    const { loadPickedWallet, savePickedWallet } = await import('./payFrom')
+    expect(loadPickedWallet()).toBeNull()
+    savePickedWallet('ew')
+    expect(store.get('jodjai:chat-wallet')).toBe('ew')
+    expect(loadPickedWallet()).toBe('ew')
+    savePickedWallet(null)
+    expect(loadPickedWallet()).toBeNull()
+  })
+
+  it('uses the default wallet when the remembered wallet is deleted', async () => {
+    const { loadPickedWallet } = await import('./payFrom')
+    store.set('jodjai:chat-wallet', 'deleted-wallet')
+    expect(chatWallet(accounts, loadPickedWallet())?.id).toBe('main')
+  })
+
+  it('does not throw when storage is blocked', async () => {
+    const { loadPickedWallet, savePickedWallet } = await import('./payFrom')
+    const blocked = () => { throw new Error('blocked') }
+    vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked, removeItem: blocked })
+    expect(loadPickedWallet()).toBeNull()
+    expect(() => savePickedWallet('ew')).not.toThrow()
+  })
+})

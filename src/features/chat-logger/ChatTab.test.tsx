@@ -82,3 +82,127 @@ describe('ChatTab pay from a wallet', () => {
     expect(html).toContain('วอลเล็ต ตอนนี้ ฿450')
   })
 })
+
+const card = (over: Record<string, unknown>) => ({ id: 'c1', user_id: 'u', card_name: 'บัตรทดสอบ', is_pinned: true, card_color: 0, credit_limit: 10000, statement_day: 1, due_day: 20, ...over }) as never
+const chipNames = (row: string) => [...row.matchAll(/<button aria-pressed="(true|false)"[^>]*>(.*?)<\/button>/gs)].map((m) => m[2].replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim())
+
+describe('ChatTab edge cases', () => {
+  it('lists the wallets first and then the pinned cards, then the add chips', () => {
+    useData.setState({ cards: [card({})] })
+    const row = payRow(render())
+    expect(chipNames(row)).toEqual(['บัญชีหลัก ฿1,000', 'วอลเล็ต ฿300', 'บัตรทดสอบ'])
+    expect(row.indexOf('วอลเล็ต')).toBeLessThan(row.indexOf('บัตรทดสอบ'))
+    expect(row.indexOf('บัตรทดสอบ')).toBeLessThan(row.indexOf('บัตรอื่น'))
+    expect(row.indexOf('บัตรอื่น')).toBeLessThan(row.indexOf('กระเป๋าใหม่'))
+  })
+
+  it('does not list an unpinned card', () => {
+    useData.setState({ cards: [card({ is_pinned: false })] })
+    expect(chipNames(payRow(render()))).not.toContain('บัตรทดสอบ')
+  })
+
+  it('shows no wallet as picked while a card is picked', () => {
+    useData.setState({ cards: [card({})] })
+    useUi.setState({ payWith: 'c1' })
+    const row = payRow(render())
+    const pressed = [...row.matchAll(/aria-pressed="true"[^>]*>(.*?)<\/button>/gs)].map((m) => m[1])
+    expect(pressed).toHaveLength(1)
+    expect(pressed[0]).toContain('บัตรทดสอบ')
+  })
+
+  it('goes back to the default wallet when the wallet remembered was deleted', () => {
+    useUi.setState({ chatWalletId: 'deleted-wallet' })
+    const html = render()
+    expect(html).toContain('คงเหลือใน บัญชีหลัก')
+    expect(html).toContain('฿1,000')
+    expect(payRow(html).match(/aria-pressed="true"[^>]*>(.*?)<\/button>/s)?.[1]).toContain('บัญชีหลัก')
+  })
+
+  it('keeps showing a wallet that is picked even when it is set to not show in the chat', () => {
+    useUi.setState({ chatWalletId: 'save' })
+    const row = payRow(render())
+    expect(row).toContain('เงินเก็บ')
+    expect(row.match(/aria-pressed="true"[^>]*>(.*?)<\/button>/s)?.[1]).toContain('เงินเก็บ')
+  })
+
+  it('does not show a wallet set to not show in the chat when another is picked', () => {
+    expect(payRow(render())).not.toContain('เงินเก็บ')
+  })
+
+  it('shows a wallet below zero in the header in red', () => {
+    useData.setState({ transactions: [tx({ account_id: 'main', amount: 1250 })] })
+    const html = render()
+    expect(html).toContain('-฿250')
+    expect(html).toMatch(/text-rose-700[^>]*>-฿250/)
+  })
+
+  it('shows what the wallet held after the message, not now', () => {
+    const early = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString()
+    useData.setState({
+      transactions: [
+        tx({ account_id: 'ew', amount: 100, tx_date: early, metadata: { message_id: 'm1', message_text: 'ข้าว 100' } }),
+        tx({ account_id: 'ew', amount: 50, metadata: { message_id: 'm2', message_text: 'กาแฟ 50' } }),
+      ],
+    })
+    const html = render()
+    expect(html).toContain('เหลือ ฿200')
+    expect(html).toContain('เหลือ ฿150')
+  })
+
+  it('shows income as going into the wallet', () => {
+    useData.setState({ transactions: [tx({ type: 'INCOME', category: 'รายรับ', item_title: 'เงินเดือน', amount: 500, account_id: 'ew', metadata: { message_id: 'm1', message_text: 'เงินเดือน 500' } })] })
+    const html = render()
+    expect(html).toContain('เข้า วอลเล็ต')
+    expect(html).toContain('เหลือ ฿800')
+  })
+
+  it('shows a message of expenses and income as one wallet line with the balance after both', () => {
+    const meta = { message_id: 'm1', message_text: 'ข้าว 100 เงินเดือน 500' }
+    useData.setState({ transactions: [tx({ account_id: 'ew', amount: 100, metadata: meta }), tx({ type: 'INCOME', category: 'รายรับ', account_id: 'ew', amount: 500, metadata: meta })] })
+    const html = render()
+    expect(html.match(/จ่ายจาก วอลเล็ต/g)).toHaveLength(1)
+    expect(html).toContain('เหลือ ฿700')
+  })
+
+  it('puts an old row with no account under the default wallet', () => {
+    useData.setState({ transactions: [tx({ account_id: null, amount: 100, metadata: { message_id: 'm1', message_text: 'ข้าว 100' } })] })
+    const html = render()
+    expect(html).toContain('จ่ายจาก บัญชีหลัก')
+    expect(html).toContain('เหลือ ฿900')
+  })
+
+  it('shows a card message with no wallet line', () => {
+    useData.setState({ cards: [card({})], transactions: [tx({ payment_method: 'CREDIT_CARD', card_id: 'c1', card_name_snapshot: 'บัตรทดสอบ', metadata: { message_id: 'm1', message_text: 'ข้าว 40' } })] })
+    const html = render()
+    expect(html).not.toContain('จ่ายจาก บัญชีหลัก')
+    expect(html).not.toContain('เหลือ ฿')
+  })
+
+  it('shows a move between wallets with no zero, in the row and in its label', () => {
+    useData.setState({ transactions: [tx({ type: 'TRANSFER', item_title: 'โอนจาก บัญชีหลัก ไป วอลเล็ต', amount: 150.5, account_id: 'main', to_account_id: 'ew', metadata: { transfer: 'wallet' } })] })
+    const html = render()
+    expect(html).toContain('฿150.50')
+    expect(html).not.toContain('+฿0')
+    expect(html).not.toContain('−฿0')
+    expect(html).toContain('แก้ไขหรือลบ โอนจาก บัญชีหลัก ไป วอลเล็ต ฿150.50')
+    expect(html).toContain('บัญชีหลัก ตอนนี้ ฿849.50')
+    expect(html).toContain('วอลเล็ต ตอนนี้ ฿450.50')
+  })
+
+  it('says so when a wallet of a move was deleted', () => {
+    useData.setState({ transactions: [tx({ type: 'TRANSFER', item_title: 'โอน', amount: 10, account_id: 'main', to_account_id: 'gone', metadata: { transfer: 'wallet' } })] })
+    expect(render()).toContain('กระเป๋าที่ลบแล้ว')
+  })
+
+  it('still shows a saving deposit as before', () => {
+    useData.setState({ transactions: [tx({ type: 'TRANSFER', item_title: 'ฝาก', amount: 200, account_id: 'save', metadata: { transfer: 'deposit' } })] })
+    const html = render()
+    expect(html).toContain('−฿200')
+    expect(html).toContain('หักจากเงินสดคงเหลือ')
+  })
+
+  it('shows the total of all wallets, with savings but not investments', () => {
+    useData.setState({ accounts: [main, ew, hidden, wallet({ id: 'fund', kind: 'invest', name: 'กองทุน', base_amount: 90000 })] })
+    expect(render()).toContain('฿6,300')
+  })
+})
