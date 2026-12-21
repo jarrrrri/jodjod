@@ -164,3 +164,11 @@ export function keywordsAreSure(text: string, items: ParsedItem[]): boolean {
     return new Set(keywordHits(item.title).map((h) => h.category)).size === 1
   })
 }
+
+// Number words, as in "ข้าวสี่สิบ" or "ห้าร้อย". "ห้าง" also matches; that only costs one AI call.
+const NUMBER_WORDS = /หนึ่ง|สอง|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า|สิบ|ยี่|ร้อย|พัน|หมื่น|แสน|ล้าน/
+
+/** Whether `text` has an amount in any form. Without one there is nothing to record, so no need to ask the AI. */
+export function mayHaveAmount(text: string): boolean {
+  return /\d/.test(arabicDigits(text)) || NUMBER_WORDS.test(text)
+}
