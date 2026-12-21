@@ -6,23 +6,25 @@ import { openSheet, useUi } from '../../store/ui'
 
 const signedBaht = (n: number) => `${n < 0 ? '−' : '+'}${baht(Math.abs(n))}`
 
-/** The savings or investment accounts of `kind`, with deposit and withdraw buttons. */
-export function AccountList({ kind }: { kind: 'save' | 'invest' }) {
+/**
+ * The investment accounts, with buy and sell buttons. Savings accounts are wallets now and show in
+ * the wallet list instead.
+ */
+export function AccountList({ kind }: { kind: 'invest' }) {
   const transactions = useData((s) => s.transactions)
   const today = useUi((s) => s.today)
   const accounts = useData((s) => s.accounts)
     .filter((a) => a.kind === kind)
     .sort((a, b) => a.sort_order - b.sort_order)
-  const invest = kind === 'invest'
   const monthFlow = accounts.reduce((sum, a) => sum + accountMonthFlow(a, transactions, today), 0)
 
   return (
     <div className="flex flex-col gap-3 px-4 pt-3.5">
       <section className="flex flex-col rounded-[20px] border border-slate-200 bg-white px-4 py-3.5">
         <div className="flex items-baseline justify-between gap-2 pb-1.5">
-          <h2 className="text-[15px] font-bold">{invest ? 'พอร์ตลงทุน' : 'บัญชีเงินออม'}</h2>
+          <h2 className="text-[15px] font-bold">พอร์ตลงทุน</h2>
           <span className="text-xs text-muted">
-            {monthFlow ? `${invest ? 'ลงเพิ่มเดือนนี้' : 'ออมเพิ่มเดือนนี้'} ${signedBaht(monthFlow)}` : 'เดือนนี้ยังไม่มีรายการ'}
+            {monthFlow ? `ลงเพิ่มเดือนนี้ ${signedBaht(monthFlow)}` : 'เดือนนี้ยังไม่มีรายการ'}
           </span>
         </div>
         {accounts.map((a, i) => {
@@ -44,45 +46,41 @@ export function AccountList({ kind }: { kind: 'save' | 'invest' }) {
                 <span className="flex shrink-0 flex-col items-end">
                   <span className="text-[15px] font-bold">{baht(accountBalance(a, transactions))}</span>
                   <span className={`text-[11px] ${flow > 0 ? 'text-emerald-700' : flow < 0 ? 'text-rose-700' : 'text-muted'}`}>
-                    {flow ? `${signedBaht(flow)} เดือนนี้` : invest && a.value_updated_at ? `อัปเดต ${shortDate(new Date(a.value_updated_at))}` : ''}
+                    {flow ? `${signedBaht(flow)} เดือนนี้` : a.value_updated_at ? `อัปเดต ${shortDate(new Date(a.value_updated_at))}` : ''}
                   </span>
                 </span>
               </button>
               <div className="flex gap-2">
                 <FlowButton onClick={() => openSheet({ kind: 'transfer', accountId: a.id, direction: 'deposit' })}>
-                  <ArrowDownToLine size={14} /> {invest ? 'ซื้อเพิ่ม' : 'ฝาก'}
+                  <ArrowDownToLine size={14} /> ซื้อเพิ่ม
                 </FlowButton>
                 <FlowButton onClick={() => openSheet({ kind: 'transfer', accountId: a.id, direction: 'withdraw' })}>
-                  <ArrowUpFromLine size={14} /> {invest ? 'ขาย/ถอน' : 'ถอน'}
+                  <ArrowUpFromLine size={14} /> ขาย/ถอน
                 </FlowButton>
-                {invest && (
-                  <FlowButton onClick={() => openSheet({ kind: 'accountForm', id: a.id })}>
-                    <Pencil size={14} /> แก้มูลค่า
-                  </FlowButton>
-                )}
+                <FlowButton onClick={() => openSheet({ kind: 'accountForm', id: a.id })}>
+                  <Pencil size={14} /> แก้มูลค่า
+                </FlowButton>
               </div>
             </div>
           )
         })}
         {accounts.length === 0 && (
           <div className="flex flex-col items-center gap-1 py-5 text-center">
-            <span className="text-sm font-semibold">{invest ? 'ยังไม่มีพอร์ตลงทุน' : 'ยังไม่มีบัญชีเงินออม'}</span>
-            <span className="text-xs text-muted">{invest ? 'เพิ่มพอร์ตหุ้นหรือกองทุน แล้วใส่มูลค่าตั้งต้นได้เลย' : 'เพิ่มบัญชีเงินฝากหรือกองทุนที่แยกเก็บไว้'}</span>
+            <span className="text-sm font-semibold">ยังไม่มีพอร์ตลงทุน</span>
+            <span className="text-xs text-muted">เพิ่มพอร์ตหุ้นหรือกองทุน แล้วใส่มูลค่าตั้งต้นได้เลย</span>
           </div>
         )}
         <button
           onClick={() => openSheet({ kind: 'accountForm', type: kind })}
           className="mt-1 flex h-11 items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-dashed border-slate-300 text-[13px] font-semibold text-slate-700"
         >
-          <Plus size={15} /> {invest ? 'เพิ่มพอร์ตลงทุน' : 'เพิ่มบัญชีเงินออม'}
+          <Plus size={15} /> เพิ่มพอร์ตลงทุน
         </button>
       </section>
       <p className="flex gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs leading-relaxed text-slate-600">
         <Info size={14} className="mt-0.5 shrink-0" />
         <span>
-          {invest
-            ? 'มูลค่าพอร์ตคือตัวเลขที่คุณบันทึกเอง แอปไม่คำนวณกำไร/ขาดทุนให้ ซื้อเพิ่มจะบวกเงินต้น ถ้าราคาเปลี่ยนกด “แก้มูลค่า” ได้ทุกเมื่อ'
-            : 'เงินที่ฝากเข้าไม่นับเป็นรายจ่าย เพราะยังเป็นเงินของคุณ แต่จะหักออกจากเงินสดคงเหลือ ถอนออกก็จะบวกกลับ ไม่นับเป็นรายรับ'}
+          มูลค่าพอร์ตคือตัวเลขที่คุณบันทึกเอง แอปไม่คำนวณกำไร/ขาดทุนให้ ซื้อเพิ่มจะบวกเงินต้น ถ้าราคาเปลี่ยนกด “แก้มูลค่า” ได้ทุกเมื่อ
         </span>
       </p>
     </div>

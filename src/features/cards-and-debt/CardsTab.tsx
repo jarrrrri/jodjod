@@ -7,38 +7,39 @@ import { cycleLabel, monthlyCost, nextBilling, perCycle } from '../../lib/subscr
 import { baht, dayMonth, monthShort, shortDate, timeOf } from '../../lib/format'
 import { accountBalance } from '../../lib/accounts'
 import { loanStyle, type LoanView } from '../../lib/loans'
+import { walletsTotal } from '../../lib/wallets'
 import { changeStrategy, deleteCard, deleteTransaction, PAY_LABEL, payLoan, useCardViews, useData, useLoanViews } from '../../store/data'
-import { openSheet, useUi, type AccountTab, type DebtTab } from '../../store/ui'
+import { openSheet, useUi, type AccountTab, type DebtTab, type Sheet } from '../../store/ui'
 import { AccountList } from '../accounts/AccountList'
 import { WalletList } from '../wallets/WalletList'
 import { AccountButton } from '../auth/Account'
 import { CardCarousel } from './CardCarousel'
 
-/**
- * JJ-14 turns this on (and changes the 'wallets' tab header) to show the new wallet list. Until
- * then the 'wallets' tab shows the savings accounts as before.
- */
-const WALLET_LIST_READY = false
-
 const total = (cards: CardView[], pick: (c: CardView) => number) => round2(cards.reduce((sum, c) => sum + pick(c), 0))
 
-/** "บัญชีของฉัน": credit cards, savings and investments, one list at a time. */
+const ACCOUNT_TABS: { id: AccountTab; label: string; add: string }[] = [
+  { id: 'wallets', label: 'กระเป๋าเงิน', add: 'เพิ่มบัญชี / วอลเล็ต' },
+  { id: 'cards', label: 'บัตร & สินเชื่อ', add: 'เพิ่มบัตร & สินเชื่อ' },
+  { id: 'invest', label: 'ลงทุน', add: 'เพิ่มพอร์ต' },
+]
+
+const ADD_SHEET: Record<AccountTab, Sheet> = {
+  wallets: { kind: 'walletForm' },
+  cards: { kind: 'addDebt' },
+  invest: { kind: 'accountForm', type: 'invest' },
+}
+
+/** "บัญชีของฉัน": wallets, credit cards and loans, and investments, one tab at a time. */
 export function CardsTab() {
   const cards = useCardViews()
   const loans = useLoanViews()
   const show = useUi((s) => s.accountTab)
   const accounts = useData((s) => s.accounts)
   const transactions = useData((s) => s.transactions)
-  const saved = accounts.filter((a) => a.kind === 'save')
-  const invested = accounts.filter((a) => a.kind === 'invest')
-  const sum = (list: typeof accounts) => round2(list.reduce((n, a) => n + accountBalance(a, transactions), 0))
+  const invested = round2(accounts.filter((a) => a.kind === 'invest').reduce((n, a) => n + accountBalance(a, transactions), 0))
   const owed = round2(total(cards, (c) => c.owed) + loans.reduce((n, l) => n + l.balance, 0))
-  const net = round2(sum(saved) + sum(invested) - owed)
-  const lists: { id: AccountTab; label: string; amount: number; sub: string; dot: string }[] = [
-    { id: 'cards', label: 'บัตร & สินเชื่อ', amount: owed, sub: loans.length ? `${cards.length} บัตร · ${loans.length} สินเชื่อ` : `หนี้ ${cards.length} ใบ`, dot: 'bg-indigo-600' },
-    { id: 'wallets', label: 'เงินออม', amount: sum(saved), sub: `${saved.length} บัญชี`, dot: 'bg-teal-500' },
-    { id: 'invest', label: 'ลงทุน', amount: sum(invested), sub: `${invested.length} พอร์ต`, dot: 'bg-amber-500' },
-  ]
+  const net = round2(walletsTotal(accounts, transactions) + invested - owed)
+  const tab = ACCOUNT_TABS.find((t) => t.id === show) ?? ACCOUNT_TABS[0]
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-6">
@@ -46,45 +47,60 @@ export function CardsTab() {
         <div className="flex items-center gap-2">
           <div className="flex min-w-0 flex-1 flex-col">
             <h1 className="text-[22px] leading-tight font-bold">บัญชีของฉัน</h1>
-            <span title="เงินออม + ลงทุน − หนี้บัตรและสินเชื่อ" className="text-xs whitespace-nowrap text-muted">
+            <span title="เงินในทุกกระเป๋า + ลงทุน − หนี้บัตรและสินเชื่อ" className="text-xs whitespace-nowrap text-muted">
               ทรัพย์สินสุทธิ <b className={`font-bold ${net < 0 ? 'text-rose-700' : 'text-slate-900'}`}>{net < 0 ? `−${baht(-net)}` : baht(net)}</b>
             </span>
           </div>
           <button
-            onClick={() => openSheet(show === 'cards' ? { kind: 'addDebt' } : { kind: 'accountForm', type: show === 'wallets' ? 'save' : 'invest' })}
-            className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-indigo-600 px-3.5 text-[13px] font-semibold text-white"
+            onClick={() => openSheet(ADD_SHEET[tab.id])}
+            className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-indigo-600 px-3.5 text-[13px] font-semibold whitespace-nowrap text-white"
           >
-            <Plus size={15} /> {show === 'cards' ? 'เพิ่ม' : show === 'wallets' ? 'เพิ่มบัญชี' : 'เพิ่มพอร์ต'}
+            <Plus size={15} /> {tab.add}
           </button>
           <AccountButton />
         </div>
-        <div role="tablist" aria-label="ประเภทบัญชี" className="grid grid-cols-3 gap-2">
-          {lists.map((l) => (
-            <button
-              key={l.id}
-              role="tab"
-              aria-selected={show === l.id}
-              onClick={() => useUi.setState({ accountTab: l.id })}
-              className={`flex min-w-0 flex-col items-start gap-0.5 rounded-[14px] border px-2.5 py-2 text-left ${show === l.id ? 'border-indigo-500 bg-white shadow-sm' : 'border-slate-200 bg-slate-50'}`}
-            >
-              <span className={`flex items-center gap-1.5 text-xs font-semibold ${show === l.id ? 'text-indigo-800' : 'text-slate-600'}`}>
-                <span className={`size-2 shrink-0 rounded-full ${l.dot}`} />
-                {l.label}
-              </span>
-              <span className="max-w-full truncate text-[15px] font-bold">{baht(l.amount)}</span>
-              <span className="text-[11px] text-muted">{l.sub}</span>
-            </button>
-          ))}
-        </div>
       </header>
-      {show === 'cards' ? (
-        <CardsList cards={cards} loans={loans} />
-      ) : show === 'wallets' && WALLET_LIST_READY ? (
-        <WalletList />
-      ) : (
-        <AccountList kind={show === 'wallets' ? 'save' : 'invest'} />
-      )}
+      <div role="tablist" aria-label="ประเภทบัญชี" className="mx-4 mt-3 grid grid-cols-3 gap-1 rounded-[14px] bg-slate-200 p-1">
+        {ACCOUNT_TABS.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={tab.id === t.id}
+            onClick={() => useUi.setState({ accountTab: t.id })}
+            className={`flex h-10 items-center justify-center rounded-[10px] text-[13px] whitespace-nowrap ${tab.id === t.id ? 'bg-white font-bold text-slate-900 shadow-sm' : 'font-medium text-slate-600'}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div className="px-4 pt-3">
+        <SubscriptionsButton />
+      </div>
+      {tab.id === 'wallets' ? <WalletList /> : tab.id === 'cards' ? <CardsList cards={cards} loans={loans} /> : <AccountList kind="invest" />}
     </div>
+  )
+}
+
+/** "รายการประจำ": how many, and what they pay and bring in a month. Under the tabs, on every tab. */
+function SubscriptionsButton() {
+  const subscriptions = useData((s) => s.subscriptions).filter((s) => s.is_active)
+  const monthlyOut = monthlyCost(subscriptions.filter((s) => s.kind === 'out'))
+  const monthlyIn = monthlyCost(subscriptions.filter((s) => s.kind === 'in'))
+  return (
+    <button onClick={() => openSheet({ kind: 'subscriptions' })} className="flex w-full items-center gap-3 rounded-[14px] border border-violet-200 bg-violet-50 p-3 text-left text-violet-900">
+      <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-violet-100 text-violet-800">
+        <Repeat size={18} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-sm font-bold">รายการประจำ {subscriptions.length} รายการ</span>
+        <span className="text-xs text-violet-700">
+          จ่าย {baht(monthlyOut)} · รับ {baht(monthlyIn)} / เดือน
+        </span>
+      </span>
+      <span className="flex shrink-0 items-center gap-0.5 text-[13px] font-semibold text-violet-800">
+        ดูทั้งหมด <ChevronRight size={18} />
+      </span>
+    </button>
   )
 }
 
@@ -94,9 +110,6 @@ function CardsList({ cards, loans }: { cards: CardView[]; loans: LoanView[] }) {
   const pools = limitPools(cards)
   const cardDue = total(cards, (c) => c.remaining)
   const loanDue = round2(loans.reduce((n, l) => n + l.due, 0))
-  const subscriptions = useData((s) => s.subscriptions).filter((s) => s.is_active)
-  const monthlyOut = monthlyCost(subscriptions.filter((s) => s.kind === 'out'))
-  const monthlyIn = monthlyCost(subscriptions.filter((s) => s.kind === 'in'))
   const tab = useUi((s) => s.debtTab)
   const tabs: { id: DebtTab; label: string; count: number }[] = [
     { id: 'card', label: 'บัตรเครดิต', count: cards.length },
@@ -118,20 +131,6 @@ function CardsList({ cards, loans }: { cards: CardView[]; loans: LoanView[] }) {
           </span>
           <span className="text-lg font-bold break-words text-indigo-700">{baht(round2(cardDue + loanDue))}</span>
         </div>
-        <button onClick={() => openSheet({ kind: 'subscriptions' })} className="flex items-center gap-3 rounded-[14px] border border-violet-200 bg-violet-50 p-3 text-left text-violet-900">
-          <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-violet-100 text-violet-800">
-            <Repeat size={18} />
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-sm font-bold">รายการประจำ {subscriptions.length} รายการ</span>
-            <span className="text-xs text-violet-700">
-              จ่าย {baht(monthlyOut)} · รับ {baht(monthlyIn)} / เดือน
-            </span>
-          </span>
-          <span className="flex shrink-0 items-center gap-0.5 text-[13px] font-semibold text-violet-800">
-            ดูทั้งหมด <ChevronRight size={18} />
-          </span>
-        </button>
       </div>
 
       <div role="tablist" aria-label="บัตรเครดิต สินเชื่อ และหนี้" className="mx-4 mt-3.5 grid grid-cols-3 gap-1 rounded-[14px] bg-slate-200 p-1">
