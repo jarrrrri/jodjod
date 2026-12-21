@@ -24,6 +24,9 @@ import { DaySheet } from './features/monthly-summary/DaySheet'
 import { SummaryTab } from './features/monthly-summary/SummaryTab'
 import { SubscriptionForm } from './features/subscriptions/SubscriptionForm'
 import { SubscriptionsPage } from './features/subscriptions/SubscriptionsPage'
+import { WalletDetail } from './features/wallets/WalletDetail'
+import { WalletFlowSheet } from './features/wallets/WalletFlowSheet'
+import { WalletForm } from './features/wallets/WalletForm'
 import { aiConsent } from './lib/consent'
 import { isDemo } from './lib/supabase'
 import { onAuthChange, signOut, type AuthUser } from './services/authService'
@@ -80,7 +83,7 @@ const TABS: { id: Tab; label: string; icon: typeof Wallet }[] = [
 
 function Main({ user }: { user: AuthUser }) {
   const status = useData((s) => s.status)
-  const { tab, sheets, today } = useUi()
+  const { tab, sheets, today, walletDetailId } = useUi()
   const askConsent = useData((s) => !isDemo && aiConsent(s.profile) === 'ask')
 
   useEffect(() => {
@@ -123,7 +126,7 @@ function Main({ user }: { user: AuthUser }) {
       <main className="flex min-h-0 flex-1 flex-col" inert={sheets.length > 0 || askConsent}>
         {tab === 'chat' && <ChatTab />}
         {tab === 'summary' && <SummaryTab />}
-        {tab === 'cards' && <CardsTab />}
+        {tab === 'cards' && (walletDetailId ? <WalletDetail walletId={walletDetailId} /> : <CardsTab />)}
         <nav aria-label="เมนูหลัก" className="grid shrink-0 grid-cols-3 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]">
           {TABS.map(({ id, label, icon: Icon }) => (
             <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => useUi.setState({ tab: id })} className={`flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${tab === id ? 'text-indigo-600' : 'text-slate-500'}`}>
@@ -184,10 +187,10 @@ function SheetView({ sheet }: { sheet: Sheet }) {
       const account = accounts.find((a) => a.id === sheet.accountId)
       return account && <TransferSheet account={account} direction={sheet.direction} />
     }
-    // The screens come with JJ-15 and JJ-16.
     case 'walletFlow':
+      return <WalletFlowSheet walletId={sheet.walletId} mode={sheet.mode} />
     case 'walletForm':
-      return null
+      return <WalletForm />
     case 'addDebt':
       return <AddDebtSheet />
     case 'loanForm':

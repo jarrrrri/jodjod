@@ -1,12 +1,42 @@
 import type { Account, Transaction, WalletKind } from '../types/database'
 import { isSameMonth, round2 } from './calculators'
+import { baht } from './format'
 
 type Wallet = Pick<Account, 'id' | 'kind' | 'is_default'>
 type WalletRow = Pick<Transaction, 'type' | 'amount' | 'payment_method' | 'account_id' | 'to_account_id' | 'metadata'>
 
 export const isWallet = (a: Pick<Account, 'kind'>): a is Pick<Account, 'kind'> & { kind: WalletKind } => a.kind !== 'invest'
 
+export const WALLET_KINDS: WalletKind[] = ['bank', 'ewallet', 'cash', 'save']
 const SPENDING: WalletKind[] = ['bank', 'ewallet', 'cash']
+
+export const WALLET_KIND_LABEL: Record<WalletKind, string> = {
+  bank: 'บัญชีธนาคาร',
+  ewallet: 'e-Wallet',
+  cash: 'เงินสด',
+  save: 'บัญชีเงินเก็บ',
+}
+
+/** The 6 wallet colours; `Account.color` is an index into this. */
+export const WALLET_COLORS = [
+  { name: 'น้ำเงิน', fg: '#2563EB', bg: '#DBEAFE' },
+  { name: 'ม่วง', fg: '#7C3AED', bg: '#EDE9FE' },
+  { name: 'เขียว', fg: '#059669', bg: '#D1FAE5' },
+  { name: 'เขียวหัวเป็ด', fg: '#0F766E', bg: '#CCFBF1' },
+  { name: 'ส้ม', fg: '#C2410C', bg: '#FFEDD5' },
+  { name: 'ชมพู', fg: '#BE185D', bg: '#FCE7F3' },
+] as const
+
+/** Out-of-range colours (e.g. typed in the database by hand) show as the first. */
+export const walletColor = (w: Pick<Account, 'color'>) => WALLET_COLORS[w.color] ?? WALLET_COLORS[0]
+
+/** What a new wallet of the kind starts with. Savings are left out of the chat. */
+export const WALLET_DEFAULTS: Record<WalletKind, { color: number; showInChat: boolean }> = {
+  bank: { color: 0, showInChat: true },
+  ewallet: { color: 1, showInChat: true },
+  cash: { color: 2, showInChat: true },
+  save: { color: 3, showInChat: false },
+}
 
 /** Does a row paid by transfer or cash belong to `w`? No account_id: the default wallet's. */
 const owns = (w: Wallet, id: string | null | undefined) => (id == null ? w.is_default : id === w.id)
@@ -104,3 +134,24 @@ export function walletGroups(wallets: Account[]): WalletGroup[] {
     { id: 'savings', label: 'เงินเก็บ', wallets: sorted.filter((w) => w.kind === 'save') },
   ]
 }
+
+export type SpendCheck =
+  | { status: 'ok' }
+  /** More than the wallet holds: not allowed. */
+  | { status: 'short'; balance: number; message: string }
+  /** The wallet was below zero already: allowed, with a warning (PO answer 3). */
+  | { status: 'negative'; balance: number; message: string }
+
+/**
+ * May `amount` be paid or moved out of the wallet? Not more than it holds, unless it is below zero
+ * already, as a default wallet starting at 0 can be: then it is allowed with a warning.
+ */
+export function checkSpend(wallet: Pick<Account, 'id' | 'kind' | 'is_default' | 'base_amount' | 'name'>, amount: number, transactions: WalletRow[]): SpendCheck {
+  const balance = walletBalance(wallet, transactions)
+  if (balance < 0) return { status: 'negative', balance, message: `ยอดใน ${wallet.name} ติดลบอยู่ ${baht(-balance)} ลองแก้ยอดยกมาให้ตรงกับยอดจริง` }
+  if (amount > balance) return { status: 'short', balance, message: `ยอดใน ${wallet.name} ไม่พอ มีแค่ ${baht(balance)}` }
+  return { status: 'ok' }
+}
+
+/** The title of a move between wallets, in the chat and the history. */
+export const walletTransferTitle = (from: Pick<Account, 'name'>, to: Pick<Account, 'name'>) => `โอนจาก ${from.name} ไป ${to.name}`

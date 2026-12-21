@@ -10,8 +10,15 @@ import { loanStyle, type LoanView } from '../../lib/loans'
 import { changeStrategy, deleteCard, deleteTransaction, PAY_LABEL, payLoan, useCardViews, useData, useLoanViews } from '../../store/data'
 import { openSheet, useUi, type AccountTab, type DebtTab } from '../../store/ui'
 import { AccountList } from '../accounts/AccountList'
+import { WalletList } from '../wallets/WalletList'
 import { AccountButton } from '../auth/Account'
 import { CardCarousel } from './CardCarousel'
+
+/**
+ * JJ-14 turns this on (and changes the 'wallets' tab header) to show the new wallet list. Until
+ * then the 'wallets' tab shows the savings accounts as before.
+ */
+const WALLET_LIST_READY = false
 
 const total = (cards: CardView[], pick: (c: CardView) => number) => round2(cards.reduce((sum, c) => sum + pick(c), 0))
 
@@ -70,7 +77,13 @@ export function CardsTab() {
           ))}
         </div>
       </header>
-      {show === 'cards' ? <CardsList cards={cards} loans={loans} /> : <AccountList kind={show === 'wallets' ? 'save' : 'invest'} />}
+      {show === 'cards' ? (
+        <CardsList cards={cards} loans={loans} />
+      ) : show === 'wallets' && WALLET_LIST_READY ? (
+        <WalletList />
+      ) : (
+        <AccountList kind={show === 'wallets' ? 'save' : 'invest'} />
+      )}
     </div>
   )
 }

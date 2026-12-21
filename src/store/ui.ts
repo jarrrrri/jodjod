@@ -86,11 +86,36 @@ export const useUi = create<UiState>(() => ({
   slipProgress: null,
 }))
 
+/** What a history entry holds: how many sheets are open, over which wallet's details. */
+interface HistoryState {
+  depth?: number
+  walletDetailId?: string | null
+}
+
 // Each open sheet is one browser history entry, so the phone's back gesture closes it.
 export function openSheet(sheet: Sheet) {
-  const sheets = [...useUi.getState().sheets, sheet]
-  history.pushState({ depth: sheets.length }, '')
+  const { sheets: open, walletDetailId } = useUi.getState()
+  const sheets = [...open, sheet]
+  history.pushState({ depth: sheets.length, walletDetailId } satisfies HistoryState, '')
   useUi.setState({ sheets })
+}
+
+/**
+ * Shows the wallet's details in place of the accounts tab, as one history entry under any sheets,
+ * so the back gesture closes it. Opening another wallet replaces it.
+ */
+export function openWalletDetail(id: string) {
+  const { sheets, walletDetailId } = useUi.getState()
+  if (sheets.length) return
+  if (walletDetailId) history.replaceState({ depth: 0, walletDetailId: id } satisfies HistoryState, '')
+  else history.pushState({ depth: 0, walletDetailId: id } satisfies HistoryState, '')
+  useUi.setState({ tab: 'cards', walletDetailId: id })
+}
+
+/** Goes back to the accounts tab, closing any sheets over the details too. */
+export function closeWalletDetail() {
+  const { sheets, walletDetailId } = useUi.getState()
+  if (walletDetailId) history.go(-(sheets.length + 1))
 }
 
 /** Shows `sheet` in place of the top one, in the same history entry. */
@@ -105,8 +130,9 @@ export function closeSheet(count = 1) {
 
 export function listenToBack() {
   const onPop = (e: PopStateEvent) => {
-    const depth = (e.state as { depth?: number } | null)?.depth ?? 0
-    useUi.setState((s) => ({ sheets: s.sheets.slice(0, depth) }))
+    const state = e.state as HistoryState | null
+    const depth = state?.depth ?? 0
+    useUi.setState((s) => ({ sheets: s.sheets.slice(0, depth), walletDetailId: state?.walletDetailId ?? null }))
   }
   window.addEventListener('popstate', onPop)
   return () => window.removeEventListener('popstate', onPop)
