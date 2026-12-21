@@ -13,8 +13,9 @@ export function DaySheet({ date }: { date: Date }) {
   const day = monthSummary(transactions, date.getFullYear(), date.getMonth(), today).days[date.getDate() - 1]
   const method = (t: Transaction) =>
     t.type === 'INCOME' ? 'เข้าบัญชี' : t.type === 'TRANSFER' ? 'ไม่นับเป็นรายจ่าย/รายรับ' : t.payment_method === 'CREDIT_CARD' ? t.card_name_snapshot : 'โอน/เงินสด'
-  // Money back from savings reads as money in, money put away as money out.
-  const sign = (t: Transaction) => (t.type === 'INCOME' || (t.type === 'TRANSFER' && t.metadata.transfer === 'withdraw') ? '+' : t.type === 'TRANSFER' ? '−' : '')
+  // Money back from savings reads as money in, money put away as money out. A move between wallets is neither.
+  const sign = (t: Transaction) =>
+    t.type === 'INCOME' || (t.type === 'TRANSFER' && t.metadata.transfer === 'withdraw') ? '+' : t.type === 'TRANSFER' && t.metadata.transfer !== 'wallet' ? '−' : ''
   return (
     <Sheet
       title={longDate(date)}

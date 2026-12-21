@@ -29,7 +29,7 @@ export function CardsTab() {
   const net = round2(sum(saved) + sum(invested) - owed)
   const lists: { id: AccountTab; label: string; amount: number; sub: string; dot: string }[] = [
     { id: 'cards', label: 'บัตร & สินเชื่อ', amount: owed, sub: loans.length ? `${cards.length} บัตร · ${loans.length} สินเชื่อ` : `หนี้ ${cards.length} ใบ`, dot: 'bg-indigo-600' },
-    { id: 'save', label: 'เงินออม', amount: sum(saved), sub: `${saved.length} บัญชี`, dot: 'bg-teal-500' },
+    { id: 'wallets', label: 'เงินออม', amount: sum(saved), sub: `${saved.length} บัญชี`, dot: 'bg-teal-500' },
     { id: 'invest', label: 'ลงทุน', amount: sum(invested), sub: `${invested.length} พอร์ต`, dot: 'bg-amber-500' },
   ]
 
@@ -44,10 +44,10 @@ export function CardsTab() {
             </span>
           </div>
           <button
-            onClick={() => openSheet(show === 'cards' ? { kind: 'addDebt' } : { kind: 'accountForm', type: show })}
+            onClick={() => openSheet(show === 'cards' ? { kind: 'addDebt' } : { kind: 'accountForm', type: show === 'wallets' ? 'save' : 'invest' })}
             className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-indigo-600 px-3.5 text-[13px] font-semibold text-white"
           >
-            <Plus size={15} /> {show === 'cards' ? 'เพิ่ม' : show === 'save' ? 'เพิ่มบัญชี' : 'เพิ่มพอร์ต'}
+            <Plus size={15} /> {show === 'cards' ? 'เพิ่ม' : show === 'wallets' ? 'เพิ่มบัญชี' : 'เพิ่มพอร์ต'}
           </button>
           <AccountButton />
         </div>
@@ -70,7 +70,7 @@ export function CardsTab() {
           ))}
         </div>
       </header>
-      {show === 'cards' ? <CardsList cards={cards} loans={loans} /> : <AccountList kind={show} />}
+      {show === 'cards' ? <CardsList cards={cards} loans={loans} /> : <AccountList kind={show === 'wallets' ? 'save' : 'invest'} />}
     </div>
   )
 }

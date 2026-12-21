@@ -1,4 +1,4 @@
-import type { TableName, Tables } from '../types/database'
+import type { Account, TableName, Tables } from '../types/database'
 import { dateInput } from './format'
 import { supabase } from './supabase'
 
@@ -61,9 +61,41 @@ function readDemo(): Store {
   store.subscriptions = store.subscriptions.map((s) => ({ ...s, billed_through: s.billed_through ?? lastMonth }))
   store.transactions = store.transactions.map((t) => ({ ...t, category_id: t.category_id ?? null }))
   store.credit_cards = store.credit_cards.map((c) => ({ ...c, limit_group: c.limit_group ?? null }))
+  // Like migration 0009: wallet columns, savings "กองทุน" become investments, and a default wallet.
+  store.accounts = store.accounts.map((a) => ({
+    ...a,
+    color: a.color ?? 0,
+    show_in_chat: a.show_in_chat ?? true,
+    is_default: a.is_default ?? false,
+    ...(a.kind === 'save' && a.type === 'กองทุน' && { kind: 'invest' as const, type: 'กองทุนรวม' }),
+  }))
+  if (!store.accounts.some((a) => a.is_default)) {
+    store.accounts.unshift(defaultWallet())
+    // Saved now, so the wallet keeps its id.
+    localStorage.setItem(DEMO_KEY, JSON.stringify(store))
+  }
   return store
 }
-function changeDemo(change: (store: Record<TableName, { id: string; card_id?: string | null; category_id?: string | null; account_id?: string | null }[]>) => void) {
+
+/** "บัญชีหลัก", as the database makes it for a new user. */
+const defaultWallet = (): Account => ({
+  id: crypto.randomUUID(),
+  user_id: 'demo',
+  kind: 'bank',
+  type: 'บัญชีธนาคาร',
+  name: 'บัญชีหลัก',
+  institution: null,
+  base_amount: 0,
+  value_updated_at: null,
+  sort_order: 0,
+  color: 0,
+  show_in_chat: true,
+  is_default: true,
+  created_at: new Date().toISOString(),
+})
+
+type DemoRow = { id: string; card_id?: string | null; category_id?: string | null; account_id?: string | null; to_account_id?: string | null }
+function changeDemo(change: (store: Record<TableName, DemoRow[]>) => void) {
   const store = readDemo()
   change(store)
   localStorage.setItem(DEMO_KEY, JSON.stringify(store))
@@ -93,7 +125,13 @@ const demoDb: Db = {
         s.transactions = s.transactions.map((r) => (r.category_id === id ? { ...r, category_id: null } : r))
         s.subscriptions = s.subscriptions.map((r) => (r.category_id === id ? { ...r, category_id: null } : r))
       }
-      if (table === 'accounts') s.transactions = s.transactions.map((r) => (r.account_id === id ? { ...r, account_id: null } : r))
+      if (table === 'accounts') {
+        s.transactions = s.transactions.map((r) => ({
+          ...r,
+          ...(r.account_id === id && { account_id: null }),
+          ...(r.to_account_id === id && { to_account_id: null }),
+        }))
+      }
       if (table !== 'credit_cards') return
       s.installments = s.installments.filter((r) => r.card_id !== id)
       s.subscriptions = s.subscriptions.filter((r) => r.card_id !== id)

@@ -39,7 +39,7 @@ export function AccountForm({ id, type }: { id?: string; type?: Account['kind'] 
     if (!valid) return setTried(true)
     const input = { kind, type: accountType, name, institution, value }
     closeSheet()
-    useUi.setState({ accountTab: kind })
+    useUi.setState({ accountTab: kind === 'invest' ? 'invest' : 'wallets' })
     void (item ? updateAccount(item.id, input) : addAccount(input))
   }
 

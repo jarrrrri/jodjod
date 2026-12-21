@@ -82,7 +82,7 @@ export async function startSession(user: AuthUser | null) {
   if (user && user.id === useData.getState().user?.id && useData.getState().status !== 'error') return
   useData.setState({ ...EMPTY, user, status: user ? 'loading' : 'idle' })
   if (!user) {
-    useUi.setState({ tab: 'chat', accountTab: 'cards', cardId: null, payWith: null, sheets: [] })
+    useUi.setState({ tab: 'chat', accountTab: 'wallets', cardId: null, walletDetailId: null, chatWalletId: null, payWith: null, sheets: [] })
     return
   }
   try {
@@ -581,6 +581,9 @@ export interface AccountInput {
   institution: string
   /** The balance now, or the value of an investment. */
   value: number
+  /** Wallets only; left as they are when not given. */
+  color?: number
+  showInChat?: boolean
 }
 
 const accountFields = (input: AccountInput, base_amount: number) => ({
@@ -590,11 +593,14 @@ const accountFields = (input: AccountInput, base_amount: number) => ({
   institution: input.institution.trim() || null,
   base_amount,
   value_updated_at: new Date().toISOString(),
+  ...(input.color !== undefined && { color: input.color }),
+  ...(input.showInChat !== undefined && { show_in_chat: input.showInChat }),
 })
 
+/** The default wallet is made by the database (or `lib/db` in demo mode), never here. */
 export function addAccount(input: AccountInput) {
   const sort_order = Math.max(0, ...useData.getState().accounts.map((a) => a.sort_order)) + 1
-  const row = { id: newId(), ...accountFields(input, input.value), sort_order }
+  const row = { id: newId(), color: 0, show_in_chat: true, ...accountFields(input, input.value), sort_order, is_default: false }
   return commit(
     (d) => ({ accounts: [...d.accounts, { ...row, ...serverFields() }] }),
     (d) => ({ accounts: without(d.accounts, row.id) }),
@@ -615,15 +621,30 @@ export function updateAccount(id: string, input: AccountInput) {
   )
 }
 
-/** Its transfers stay in the history and in the cash left, without the account. */
+/** Its rows stay in the history and in the cash left, without the account. The default wallet stays. */
 export function deleteAccount(id: string) {
   const { accounts, transactions } = useData.getState()
   const before = find(accounts, id)
   if (!before) return Promise.resolve(false)
-  const txIds = new Set(transactions.filter((t) => t.account_id === id).map((t) => t.id))
+  if (before.is_default) {
+    showToast('ลบบัญชีหลักไม่ได้')
+    return Promise.resolve(false)
+  }
+  const fromIds = new Set(transactions.filter((t) => t.account_id === id).map((t) => t.id))
+  const toIds = new Set(transactions.filter((t) => t.to_account_id === id).map((t) => t.id))
+  const unlink = (t: Transaction): Transaction => ({
+    ...t,
+    ...(fromIds.has(t.id) && { account_id: null }),
+    ...(toIds.has(t.id) && { to_account_id: null }),
+  })
+  const relink = (t: Transaction): Transaction => ({
+    ...t,
+    ...(fromIds.has(t.id) && { account_id: id }),
+    ...(toIds.has(t.id) && { to_account_id: id }),
+  })
   return commit(
-    (d) => ({ accounts: without(d.accounts, id), transactions: d.transactions.map((t) => (txIds.has(t.id) ? { ...t, account_id: null } : t)) }),
-    (d) => ({ accounts: [...d.accounts, before], transactions: d.transactions.map((t) => (txIds.has(t.id) ? { ...t, account_id: id } : t)) }),
+    (d) => ({ accounts: without(d.accounts, id), transactions: d.transactions.map(unlink) }),
+    (d) => ({ accounts: [...d.accounts, before], transactions: d.transactions.map(relink) }),
     () => accountService.deleteAccount(id),
   )
 }

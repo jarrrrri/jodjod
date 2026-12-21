@@ -184,6 +184,10 @@ function SheetView({ sheet }: { sheet: Sheet }) {
       const account = accounts.find((a) => a.id === sheet.accountId)
       return account && <TransferSheet account={account} direction={sheet.direction} />
     }
+    // The screens come with JJ-15 and JJ-16.
+    case 'walletFlow':
+    case 'walletForm':
+      return null
     case 'addDebt':
       return <AddDebtSheet />
     case 'loanForm':

@@ -4,7 +4,7 @@ import { accountBalance, accountMonthFlow, baseFor, netTransfers, transferTitle 
 import { cashSummary, monthSummary } from './calculators'
 
 const today = new Date(2026, 11, 20, 12)
-const account: Account = { id: 'a1', user_id: 'u', kind: 'save', type: 'ออมทรัพย์', name: 'บัญชีเงินเก็บ', institution: 'KBank', base_amount: 85000, value_updated_at: null, sort_order: 1, created_at: '' }
+const account: Account = { id: 'a1', user_id: 'u', kind: 'save', type: 'ออมทรัพย์', name: 'บัญชีเงินเก็บ', institution: 'KBank', base_amount: 85000, value_updated_at: null, sort_order: 1, color: 0, show_in_chat: true, is_default: false, created_at: '' }
 const tx = (over: Partial<Transaction>): Transaction => ({
   id: crypto.randomUUID(), user_id: 'u', tx_date: today.toISOString(), type: 'EXPENSE', category: 'อาหาร', category_id: null, item_title: 'x', amount: 100,
   payment_method: 'CASH_TRANSFER', card_id: null, card_name_snapshot: null, is_edited: false, metadata: {}, created_at: '', ...over,

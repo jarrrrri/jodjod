@@ -3,12 +3,11 @@ import { accountBalance, accountMonthFlow, accountStyle } from '../../lib/accoun
 import { baht, shortDate } from '../../lib/format'
 import { useData } from '../../store/data'
 import { openSheet, useUi } from '../../store/ui'
-import type { Account } from '../../types/database'
 
 const signedBaht = (n: number) => `${n < 0 ? '−' : '+'}${baht(Math.abs(n))}`
 
 /** The savings or investment accounts of `kind`, with deposit and withdraw buttons. */
-export function AccountList({ kind }: { kind: Account['kind'] }) {
+export function AccountList({ kind }: { kind: 'save' | 'invest' }) {
   const transactions = useData((s) => s.transactions)
   const today = useUi((s) => s.today)
   const accounts = useData((s) => s.accounts)

@@ -1,5 +1,8 @@
 export type PayoffStrategy = 'AVALANCHE' | 'SNOWBALL'
-/** TRANSFER: cash moved into a savings or investment account, or back. Neither income nor an expense. */
+/**
+ * TRANSFER: money moved into a savings or investment account, back out of it, or from one wallet
+ * to another; see `TxMetadata.transfer`. Neither income nor an expense.
+ */
 export type TxType = 'INCOME' | 'EXPENSE' | 'CARD_BILL_PAYMENT' | 'TRANSFER'
 export type PaymentMethod = 'CASH_TRANSFER' | 'CREDIT_CARD'
 
@@ -131,8 +134,11 @@ export interface TxMetadata {
   statement?: { fp: string; line: string; at: string; period: string }
   /** Set on items recorded automatically on a recurring item's day. */
   subscription_id?: string
-  /** Set on a TRANSFER: money into the account, or back out of it. */
-  transfer?: 'deposit' | 'withdraw'
+  /**
+   * Set on a TRANSFER. `deposit`: from the default wallet into `account_id`; `withdraw`: back out
+   * of it. `wallet`: from the wallet `account_id` to the wallet `to_account_id`.
+   */
+  transfer?: 'deposit' | 'withdraw' | 'wallet'
   /** Set on a loan payment (category LOAN_CATEGORY). */
   loan_id?: string
 }
@@ -150,27 +156,45 @@ export interface Transaction {
   payment_method: PaymentMethod
   card_id: string | null
   card_name_snapshot: string | null
-  /** The savings or investment account of a TRANSFER. Missing on rows saved before it existed. */
+  /**
+   * The wallet a row paid by transfer or cash spends or receives; null: the default wallet.
+   * On a TRANSFER, the account money goes into (deposit), comes out of (withdraw) or leaves (wallet).
+   * Missing on rows saved before it existed.
+   */
   account_id?: string | null
+  /** The wallet a 'wallet' TRANSFER goes to; null once it is deleted. */
+  to_account_id?: string | null
   is_edited: boolean
   metadata: TxMetadata
   created_at: string
 }
 
-/** Money kept aside (`save`: deposits, funds) or invested (`invest`: stocks, funds, crypto). */
+/**
+ * Where money is kept. Every kind but `invest` is a wallet: a bank account, an e-wallet, cash, or
+ * savings (`save`: deposits). `invest`: stocks, funds, crypto.
+ */
+export type AccountKind = 'bank' | 'ewallet' | 'cash' | 'save' | 'invest'
+export type WalletKind = Exclude<AccountKind, 'invest'>
+
 export interface Account {
   id: string
   user_id: string
-  kind: 'save' | 'invest'
+  kind: AccountKind
   /** e.g. ออมทรัพย์, หุ้น; see `accountTypes`. */
   type: string
   name: string
   institution: string | null
-  /** Balance before any transfer recorded in the app; see `accountBalance`. */
+  /** Balance before anything recorded in the app; see `accountBalance` and `walletBalance`. */
   base_amount: number
   /** When the user last typed in the value. */
   value_updated_at: string | null
   sort_order: number
+  /** Index into the palette of 6 wallet colours. */
+  color: number
+  /** Offered as "จ่ายจาก" in the chat. */
+  show_in_chat: boolean
+  /** "บัญชีหลัก": one per user, made by the database. Cannot be deleted. */
+  is_default: boolean
   created_at: string
 }
 

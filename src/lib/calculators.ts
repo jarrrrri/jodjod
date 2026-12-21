@@ -269,12 +269,18 @@ export function initialFromUsed(used: number, card?: CardView) {
 
 // Cash and monthly summary ------------------------------------------------
 
-/** How a transfer changes the account it belongs to: deposits add, withdrawals take away. */
-export const transferSign = (t: Pick<Transaction, 'metadata'>) => (t.metadata.transfer === 'withdraw' ? -1 : 1)
+/**
+ * How a deposit or withdrawal changes the account it belongs to: deposits add, withdrawals take
+ * away. 0 for a move between wallets, which leaves the money as it was; see `walletEffect`.
+ */
+export const transferSign = (t: Pick<Transaction, 'metadata'>) => (t.metadata.transfer === 'wallet' ? 0 : t.metadata.transfer === 'withdraw' ? -1 : 1)
+
+/** A deposit into, or withdrawal from, an account: not a move between wallets. */
+export const isAccountTransfer = (t: Pick<Transaction, 'type' | 'metadata'>) => t.type === 'TRANSFER' && t.metadata.transfer !== 'wallet'
 
 /** Money moved into savings or investments, less what came back out. Positive leaves less cash. */
 export const netTransfers = (transactions: Transaction[]) =>
-  round2(transactions.reduce((sum, t) => (t.type === 'TRANSFER' ? sum + transferSign(t) * t.amount : sum), 0))
+  round2(transactions.reduce((sum, t) => (isAccountTransfer(t) ? sum + transferSign(t) * t.amount : sum), 0))
 
 const isCashOut = (t: Transaction) => t.type === 'CARD_BILL_PAYMENT' || (t.type === 'EXPENSE' && t.payment_method === 'CASH_TRANSFER')
 
@@ -307,7 +313,8 @@ export function monthSummary(transactions: Transaction[], year: number, month: n
   const list = transactions.filter((t) => isSameMonth(new Date(t.tx_date), new Date(year, month, 1)))
   const expenses = list.filter((t) => t.type === 'EXPENSE')
   const payments = list.filter((t) => t.type === 'CARD_BILL_PAYMENT')
-  const transfers = list.filter((t) => t.type === 'TRANSFER')
+  // Moves between wallets are not savings: the money stays as it was.
+  const transfers = list.filter(isAccountTransfer)
   const income = round2(sumBy(list.filter((t) => t.type === 'INCOME'), (t) => t.amount) + toCome)
   const expense = sumBy(expenses, (t) => t.amount)
   const total = daysInMonth(year, month)

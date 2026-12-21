@@ -5,7 +5,7 @@ import type { Transaction } from '../types/database'
 
 export type Tab = 'chat' | 'summary' | 'cards'
 /** Which list the accounts tab shows. */
-export type AccountTab = 'cards' | 'save' | 'invest'
+export type AccountTab = 'wallets' | 'cards' | 'invest'
 /** Which part of "บัตร & สินเชื่อ" shows. */
 export type DebtTab = 'card' | 'loan' | 'debt'
 
@@ -36,6 +36,10 @@ export type Sheet =
   /** `kind` is the list it was opened from, for a new account. */
   | { kind: 'accountForm'; id?: string; type?: 'save' | 'invest' }
   | { kind: 'transfer'; accountId: string; direction: 'deposit' | 'withdraw' }
+  /** Money into the wallet, out of it, or moved to another wallet. */
+  | { kind: 'walletFlow'; walletId: string; mode: 'in' | 'out' | 'xfer' }
+  /** A new wallet. */
+  | { kind: 'walletForm' }
   /** A credit card or a loan? */
   | { kind: 'addDebt' }
   | { kind: 'loanForm'; id?: string }
@@ -55,6 +59,10 @@ interface UiState {
   debtTab: DebtTab
   /** Card shown in the cards tab. */
   cardId: string | null
+  /** Wallet whose details show over the accounts tab; null: none. */
+  walletDetailId: string | null
+  /** Wallet last picked as "จ่ายจาก" in the chat; null: the default wallet. */
+  chatWalletId: string | null
   /** Payment method for the next chat message: null is cash. Never saved, so it starts as cash. */
   payWith: string | null
   sheets: Sheet[]
@@ -66,9 +74,11 @@ interface UiState {
 
 export const useUi = create<UiState>(() => ({
   tab: 'chat',
-  accountTab: 'cards',
+  accountTab: 'wallets',
   debtTab: 'card',
   cardId: null,
+  walletDetailId: null,
+  chatWalletId: null,
   payWith: null,
   sheets: [],
   toast: null,

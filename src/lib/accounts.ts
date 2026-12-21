@@ -1,10 +1,15 @@
 import type { Account, Transaction } from '../types/database'
-import { isSameMonth, netTransfers, round2 } from './calculators'
+import { isSameMonth, round2, transferSign } from './calculators'
+import { walletEffect } from './wallets'
 
 export { netTransfers, transferSign } from './calculators'
 
+/** Types to pick from for each kind. A savings "กองทุน" became an investment "กองทุนรวม" in 0009. */
 export const ACCOUNT_TYPES: Record<Account['kind'], string[]> = {
-  save: ['ออมทรัพย์', 'ฝากประจำ', 'กองทุน', 'อื่นๆ'],
+  bank: ['บัญชีธนาคาร'],
+  ewallet: ['e-Wallet'],
+  cash: ['เงินสด'],
+  save: ['ออมทรัพย์', 'ฝากประจำ', 'อื่นๆ'],
   invest: ['หุ้น', 'กองทุนรวม', 'คริปโต', 'อื่นๆ'],
 }
 
@@ -18,19 +23,24 @@ const TYPE_STYLE: Record<string, { fg: string; bg: string }> = {
 }
 export const accountStyle = (type: string) => TYPE_STYLE[type] ?? { fg: '#475569', bg: '#F1F5F9' }
 
-const transfersOf = (account: Pick<Account, 'id'>, transactions: Transaction[]) =>
-  transactions.filter((t) => t.type === 'TRANSFER' && t.account_id === account.id)
+/** What the row adds to the account: a wallet as in `walletBalance`, an investment its deposits less withdrawals. */
+function movement(account: Pick<Account, 'id' | 'kind' | 'is_default'>, t: Transaction) {
+  if (account.kind !== 'invest') return walletEffect(account, t)
+  return t.type === 'TRANSFER' && t.account_id === account.id ? transferSign(t) * t.amount : 0
+}
+const movements = (account: Pick<Account, 'id' | 'kind' | 'is_default'>, transactions: Transaction[]) =>
+  round2(transactions.reduce((n, t) => n + movement(account, t), 0))
 
-export const accountBalance = (account: Account, transactions: Transaction[]) =>
-  round2(account.base_amount + netTransfers(transfersOf(account, transactions)))
+/** For a wallet, the same as `walletBalance`. */
+export const accountBalance = (account: Account, transactions: Transaction[]) => round2(account.base_amount + movements(account, transactions))
 
 /** Net amount moved into the account in the month of `today`. */
-export const accountMonthFlow = (account: Pick<Account, 'id'>, transactions: Transaction[], today: Date) =>
-  netTransfers(transfersOf(account, transactions).filter((t) => isSameMonth(new Date(t.tx_date), today)))
+export const accountMonthFlow = (account: Pick<Account, 'id' | 'kind' | 'is_default'>, transactions: Transaction[], today: Date) =>
+  movements(account, transactions.filter((t) => isSameMonth(new Date(t.tx_date), today)))
 
-/** The `base_amount` that makes the balance `value`, keeping the transfers already recorded. */
-export const baseFor = (value: number, account: Pick<Account, 'id'> | null, transactions: Transaction[]) =>
-  round2(value - (account ? netTransfers(transfersOf(account, transactions)) : 0))
+/** The `base_amount` that makes the balance `value`, keeping what is already recorded. */
+export const baseFor = (value: number, account: Pick<Account, 'id' | 'kind' | 'is_default'> | null, transactions: Transaction[]) =>
+  round2(value - (account ? movements(account, transactions) : 0))
 
 /** What a transfer is called in the chat and the history. */
 export function transferTitle(account: Pick<Account, 'kind' | 'name'>, direction: 'deposit' | 'withdraw') {
