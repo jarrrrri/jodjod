@@ -15,7 +15,7 @@ vi.stubGlobal('history', {
 })
 
 const { WalletForm, WalletFormView } = await import('./WalletForm')
-const { initialWalletForm, pickWalletKind, saveWalletForm, NAME_ERROR } = await import('./WalletFormModel')
+const { initialWalletForm, pickWalletKind, saveWalletForm, closeWalletForm, NAME_ERROR, BASE_ERROR } = await import('./WalletFormModel')
 const { useData, whenSaved } = await import('../../store/data')
 const { useUi, openSheet, closeSheet } = await import('../../store/ui')
 const accountService = await import('../../services/accountService')
@@ -23,7 +23,7 @@ const accountService = await import('../../services/accountService')
 type Form = ReturnType<typeof initialWalletForm>
 const noop = () => {}
 const render = (form: Form, tried = false) =>
-  renderToStaticMarkup(<WalletFormView form={form} tried={tried} onKind={noop} onChange={noop} onSubmit={noop} />)
+  renderToStaticMarkup(<WalletFormView form={form} tried={tried} onKind={noop} onChange={noop} onSubmit={noop} onClose={noop} />)
 
 // Made-up wallets.
 const wallet = (over: Partial<Account>): Account => ({
@@ -225,6 +225,57 @@ describe('saving the form: edge cases', () => {
     expect(render(bad)).not.toContain('ใส่ยอดเงินเป็นตัวเลข')
     expect(render(bad, true)).toContain('ใส่ยอดเงินเป็นตัวเลข')
     expect(render(bad, true)).not.toContain(NAME_ERROR)
+  })
+
+  it.each(['1.2.3', ','])('marks the balance field itself when "%s" is typed, with the error right under it', (base) => {
+    const html = render({ ...initialWalletForm(), name: 'ก', base }, true)
+    const input = html.match(/<input[^>]*inputMode="decimal"[^>]*>/)![0]
+    expect(input).toContain('aria-invalid="true"')
+    expect(input).toMatch(/class="[^"]*border-rose-500/)
+    const [errorId, hintId] = input.match(/aria-describedby="([^"]+)"/)![1].split(' ')
+    expect(html).toContain(`${input}<span id="${errorId}" class="text-xs text-rose-700">${BASE_ERROR}</span>`)
+    expect(html).toContain(`<span id="${hintId}"`)
+    expect(html.split(BASE_ERROR)).toHaveLength(2) // shown once
+  })
+
+  it('leaves the balance field unmarked before saving and when the balance is fine', () => {
+    for (const html of [render({ ...initialWalletForm(), base: '1.2.3' }), render({ ...initialWalletForm(), base: '1,500.50' }, true)]) {
+      const input = html.match(/<input[^>]*inputMode="decimal"[^>]*>/)![0]
+      expect(input).not.toContain('aria-invalid')
+      expect(input).not.toContain('border-rose-500')
+      const ids = input.match(/aria-describedby="([^"]+)"/)![1].split(' ')
+      expect(ids).toHaveLength(1)
+      expect(html).toContain(`<span id="${ids[0]}" class="text-xs leading-relaxed text-muted">ใส่ยอดที่มีอยู่จริงตอนนี้`)
+    }
+  })
+
+  it('labels the colour buttons as a group by its heading, like the kinds', () => {
+    const html = render(initialWalletForm())
+    const id = html.match(/<span id="([^"]+)"[^>]*>สีกระเป๋า<\/span>/)![1]
+    expect(html).toMatch(new RegExp(`<div role="group" aria-labelledby="${id}"[^>]*><button[^>]*aria-label="สีน้ำเงิน"`))
+    expect(html.match(/role="group"/g)).toHaveLength(2)
+  })
+
+  it('the X does nothing once saved, so it does not go back a second step', () => {
+    setup([main])
+    useUi.setState({ sheets: [] })
+    openSheet({ kind: 'attach' } as never)
+    openSheet({ kind: 'walletForm' })
+    const real = history.go
+    const go = vi.fn((n: number) => real(n))
+    vi.stubGlobal('history', { ...history, go })
+    const saved = { current: false }
+    saveWalletForm({ ...initialWalletForm(), name: 'ก' }, saved)
+    closeWalletForm(saved)
+    vi.stubGlobal('history', { pushState: () => {}, replaceState: () => {}, go: real })
+    expect(go).toHaveBeenCalledTimes(1)
+    expect(useUi.getState().sheets).toEqual([{ kind: 'attach' }])
+  })
+
+  it('the X closes the page when nothing was saved', () => {
+    setup([main])
+    closeWalletForm({ current: false })
+    expect(useUi.getState().sheets).toEqual([])
   })
 
   it('saves a satang balance as 2 places and an empty one as 0', async () => {

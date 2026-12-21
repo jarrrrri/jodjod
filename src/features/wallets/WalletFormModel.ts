@@ -109,3 +109,9 @@ export function saveWalletForm(form: WalletFormState, saved: { current: boolean 
   void addWallet(input).then((ok) => ok && showToast(`เพิ่ม “${input.name}” แล้ว`))
   return true
 }
+
+/** The X button. Once saved, the page is already on its way back (popstate), so it must not go back again. */
+export function closeWalletForm(saved: { current: boolean }) {
+  if (saved.current) return
+  closeSheet()
+}

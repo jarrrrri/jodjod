@@ -2,13 +2,13 @@
 // openSheet({ kind: 'walletForm' }) from the wallets tab or the chat; closing goes back to either.
 import { X } from 'lucide-react'
 import { useId, useRef, useState, type FormEvent } from 'react'
-import { ErrorNote, Field, moneyOnly, Switch } from '../../components/ui/controls'
+import { Field, moneyOnly, Switch } from '../../components/ui/controls'
 import { WALLET_COLORS, WALLET_KIND_LABEL, WALLET_KINDS } from '../../lib/wallets'
-import { closeSheet } from '../../store/ui'
 import { WALLET_ICON } from './walletStyle'
 import {
   clipInstitution,
   clipName,
+  closeWalletForm,
   initialWalletForm,
   INSTITUTION_MAX,
   KIND_COPY,
@@ -37,6 +37,7 @@ export function WalletForm() {
       onKind={(kind) => setForm((old) => pickWalletKind(old, kind))}
       onChange={set}
       onSubmit={save}
+      onClose={() => closeWalletForm(saved)}
     />
   )
 }
@@ -48,21 +49,25 @@ interface ViewProps {
   onKind: (kind: WalletFormState['kind']) => void
   onChange: (patch: Partial<WalletFormState>) => void
   onSubmit: (e: FormEvent) => void
+  onClose: () => void
 }
 
 /** The page itself, without state. Exported for tests. */
-export function WalletFormView({ form, tried, onKind, onChange, onSubmit }: ViewProps) {
+export function WalletFormView({ form, tried, onKind, onChange, onSubmit, onClose }: ViewProps) {
   const copy = KIND_COPY[form.kind]
   const errors = tried ? walletFormErrors(form) : {}
   const nameId = useId()
   const nameErrorId = useId()
+  const baseId = useId()
+  const baseErrorId = useId()
   const baseHintId = useId()
   const kindTitleId = useId()
+  const colorTitleId = useId()
 
   return (
     <form noValidate onSubmit={onSubmit} role="dialog" aria-modal="true" aria-label="เพิ่มบัญชี / วอลเล็ต" className="absolute inset-0 z-30 flex flex-col bg-page">
       <header className="flex h-14 shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-2">
-        <button type="button" aria-label="ปิด กลับไปหน้ากระเป๋าเงิน" onClick={() => closeSheet()} className="grid size-11 shrink-0 place-items-center rounded-xl">
+        <button type="button" aria-label="ปิด กลับไปหน้ากระเป๋าเงิน" onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-xl">
           <X size={22} />
         </button>
         <h2 className="text-[17px] font-bold">เพิ่มบัญชี / วอลเล็ต</h2>
@@ -132,15 +137,28 @@ export function WalletFormView({ form, tried, onKind, onChange, onSubmit }: View
             />
           )}
 
-          <div className="flex flex-col gap-1.5">
-            <Field
-              label="ยอดเงินตอนนี้ (บาท)"
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <label htmlFor={baseId} className="text-[13px] font-semibold text-slate-700">
+              ยอดเงินตอนนี้ (บาท)
+            </label>
+            <input
+              id={baseId}
+              autoComplete="off"
               inputMode="decimal"
               placeholder="0"
-              aria-describedby={baseHintId}
               value={form.base}
-              onValue={(v) => onChange({ base: moneyOnly(v) })}
+              aria-invalid={errors.base ? true : undefined}
+              aria-describedby={errors.base ? `${baseErrorId} ${baseHintId}` : baseHintId}
+              onChange={(e) => onChange({ base: moneyOnly(e.target.value) })}
+              className={`h-[46px] w-full min-w-0 rounded-xl border bg-white px-3.5 text-base placeholder:text-slate-400 ${
+                errors.base ? 'border-2 border-rose-500' : 'border-slate-300'
+              }`}
             />
+            {errors.base && (
+              <span id={baseErrorId} className="text-xs text-rose-700">
+                {errors.base}
+              </span>
+            )}
             <span id={baseHintId} className="text-xs leading-relaxed text-muted">
               ใส่ยอดที่มีอยู่จริงตอนนี้ เป็นยอดยกมา ไม่นับเป็นรายรับ จากนั้นกด “เงินเข้า / จ่ายออก” ในกระเป๋านี้
             </span>
@@ -148,8 +166,10 @@ export function WalletFormView({ form, tried, onKind, onChange, onSubmit }: View
         </div>
 
         <div className="flex flex-col gap-2">
-          <span className="text-[13px] font-semibold text-slate-700">สีกระเป๋า</span>
-          <div className="flex flex-wrap gap-2.5">
+          <span id={colorTitleId} className="text-[13px] font-semibold text-slate-700">
+            สีกระเป๋า
+          </span>
+          <div role="group" aria-labelledby={colorTitleId} className="flex flex-wrap gap-2.5">
             {WALLET_COLORS.map((c, i) => (
               <button
                 key={c.fg}
@@ -171,8 +191,6 @@ export function WalletFormView({ form, tried, onKind, onChange, onSubmit }: View
           </div>
           <Switch on={form.showInChat} label="แสดงในปุ่ม “จ่ายจาก” ตอนจดในแชท" onClick={() => onChange({ showInChat: !form.showInChat })} />
         </div>
-
-        {errors.base && <ErrorNote>{errors.base}</ErrorNote>}
       </div>
 
       <div className="shrink-0 border-t border-slate-200 bg-white px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
