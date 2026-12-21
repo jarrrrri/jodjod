@@ -238,11 +238,11 @@ export function deleteTransaction(id: string) {
 
 // Payments ------------------------------------------------------------------
 
-const addPayment = (card: { id: string; card_name: string }, title: string, amount: number, payment: PaymentDetails) =>
+const addPayment = (card: { id: string; card_name: string }, title: string, amount: number, payment: PaymentDetails, date = new Date(), slip?: TxMetadata['slip']) =>
   addTransactions([
     {
       id: newId(),
-      tx_date: new Date().toISOString(),
+      tx_date: date.toISOString(),
       type: 'CARD_BILL_PAYMENT',
       category: PAYMENT_CATEGORY,
       category_id: null,
@@ -252,7 +252,7 @@ const addPayment = (card: { id: string; card_name: string }, title: string, amou
       card_id: card.id,
       card_name_snapshot: card.card_name,
       is_edited: false,
-      metadata: { payment },
+      metadata: slip ? { payment, slip } : { payment },
     },
   ])
 
@@ -266,6 +266,12 @@ export const PAY_LABEL: Record<PayType, string> = {
 
 export const payBill = (card: CardView, amount: number, type: 'min' | 'custom' | 'full') =>
   addPayment(card, `ชำระบัตร ${card.card_name} (${PAY_LABEL[type]})`, amount, allocatePayment(card, amount, type))
+
+/** A bill payment read from a slip, on the slip's date. */
+export function payBillFromSlip(card: CardView, amount: number, date: Date, ref?: string) {
+  const type = amount === card.remaining ? 'full' : 'custom'
+  return addPayment(card, `ชำระบัตร ${card.card_name} (${PAY_LABEL[type]})`, amount, allocatePayment(card, amount, type), date, { ref })
+}
 
 export const payInstallmentMonth = (card: CardView, inst: InstallmentView) =>
   addPayment(card, `ผ่อน ${inst.item_name} (งวด ${inst.paid + 1}/${inst.total_months})`, inst.monthly_amount, {
