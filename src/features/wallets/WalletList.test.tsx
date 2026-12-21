@@ -140,6 +140,29 @@ describe('CardsTab header', () => {
     const html = renderToStaticMarkup(<CardsTab />)
     expect(html).toMatch(/ทรัพย์สินสุทธิ <b[^>]*>฿1,400<\/b>/)
   })
+
+  it('puts net worth on its own line under the title and the add button, not in their row (375px)', () => {
+    // Open elements around a piece of text, outermost first. Each element gets its own number.
+    const ancestors = (html: string, text: string) => {
+      const stack: string[] = []
+      let n = 0
+      for (const m of html.slice(0, html.indexOf(text)).matchAll(/<(\/?)([a-z0-9]+)[^>]*?(\/?)>/g)) {
+        if (m[1]) stack.pop()
+        else if (!m[3] && !['br', 'img', 'input', 'hr'].includes(m[2])) stack.push(`${m[2]}#${n++}`)
+      }
+      return stack
+    }
+    for (const accountTab of ['wallets', 'cards', 'invest'] as const) {
+      useUi.setState({ accountTab })
+      const html = renderToStaticMarkup(<CardsTab />)
+      const net = ancestors(html, 'ทรัพย์สินสุทธิ')
+      const add = ancestors(html, ['เพิ่มบัญชี / วอลเล็ต', 'เพิ่มบัตร &amp; สินเชื่อ', 'เพิ่มพอร์ต'].find((t) => html.includes(t))!)
+      const shared = net.filter((el, i) => add[i] === el)
+      // The closest element holding both is the header itself, not the flex row of title and button.
+      expect(shared.at(-1)).toMatch(/^header#/)
+      expect(html).not.toMatch(/whitespace-nowrap[^"]*"[^>]*>\s*ทรัพย์สินสุทธิ/)
+    }
+  })
 })
 
 // Edge cases (tester).

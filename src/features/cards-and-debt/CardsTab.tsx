@@ -43,22 +43,20 @@ export function CardsTab() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-6">
-      <header className="flex flex-col gap-3 px-5 pt-[18px]">
+      <header className="flex flex-col px-5 pt-[18px]">
         <div className="flex items-center gap-2">
-          <div className="flex min-w-0 flex-1 flex-col">
-            <h1 className="text-[22px] leading-tight font-bold">บัญชีของฉัน</h1>
-            <span title="เงินในทุกกระเป๋า + ลงทุน − หนี้บัตรและสินเชื่อ" className="text-xs whitespace-nowrap text-muted">
-              ทรัพย์สินสุทธิ <b className={`font-bold ${net < 0 ? 'text-rose-700' : 'text-slate-900'}`}>{net < 0 ? `−${baht(-net)}` : baht(net)}</b>
-            </span>
-          </div>
+          <h1 className="flex-1 shrink-0 text-[22px] leading-tight font-bold whitespace-nowrap">บัญชีของฉัน</h1>
           <button
             onClick={() => openSheet(ADD_SHEET[tab.id])}
-            className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-indigo-600 px-3.5 text-[13px] font-semibold whitespace-nowrap text-white"
+            className="flex min-h-10 min-w-0 items-center gap-1.5 rounded-full bg-indigo-600 px-3.5 py-1 text-left text-[13px] leading-tight font-semibold text-white"
           >
-            <Plus size={15} /> {tab.add}
+            <Plus size={15} className="shrink-0" /> {tab.add}
           </button>
           <AccountButton />
         </div>
+        <span title="เงินในทุกกระเป๋า + ลงทุน − หนี้บัตรและสินเชื่อ" className="text-xs break-words text-muted">
+          ทรัพย์สินสุทธิ <b className={`font-bold ${net < 0 ? 'text-rose-700' : 'text-slate-900'}`}>{net < 0 ? `−${baht(-net)}` : baht(net)}</b>
+        </span>
       </header>
       <div role="tablist" aria-label="ประเภทบัญชี" className="mx-4 mt-3 grid grid-cols-3 gap-1 rounded-[14px] bg-slate-200 p-1">
         {ACCOUNT_TABS.map((t) => (

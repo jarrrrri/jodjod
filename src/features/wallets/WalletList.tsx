@@ -1,6 +1,5 @@
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronDown, ChevronRight, Plus } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { round2 } from '../../lib/calculators'
 import { baht } from '../../lib/format'
 import { isWallet, monthFlowAll, WALLET_KIND_LABEL, walletBalance, walletColor, walletGroups, walletMonthFlow, walletsTotal } from '../../lib/wallets'
 import { useData } from '../../store/data'
@@ -49,7 +48,7 @@ export function WalletList() {
         <section key={g.id} aria-label={g.label} className="flex flex-col rounded-[20px] border border-slate-200 bg-white px-4 pt-3 pb-1.5">
           <div className="flex items-baseline justify-between gap-2 pb-1">
             <h2 className="text-[15px] font-bold">{g.label}</h2>
-            <span className="text-[13px] font-semibold text-slate-700">{signed(round2(g.wallets.reduce((n, w) => n + walletBalance(w, transactions), 0)))}</span>
+            <span className="text-[13px] font-semibold text-slate-700">{signed(walletsTotal(g.wallets, transactions))}</span>
           </div>
           {g.wallets.map((w, i) => (
             <WalletRow
@@ -90,7 +89,7 @@ function FlowBox({ label, value, tone }: { label: string; value: string; tone: s
   return (
     <div className="flex min-w-0 flex-col rounded-xl bg-slate-50 px-3 py-2">
       <span className="text-[11px] text-muted">{label}</span>
-      <span className={`truncate text-[15px] font-bold ${tone}`}>{value}</span>
+      <span className={`text-[15px] font-bold break-words ${tone}`}>{value}</span>
     </div>
   )
 }
