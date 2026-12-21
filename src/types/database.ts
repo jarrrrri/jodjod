@@ -5,10 +5,12 @@ export type PaymentMethod = 'CASH_TRANSFER' | 'CREDIT_CARD'
 
 export const PAYMENT_CATEGORY = 'ชำระบัตรเครดิต'
 export const TRANSFER_CATEGORY = 'ออม/ลงทุน'
+/** A loan payment recorded from the accounts tab: an expense, paid in cash. */
+export const LOAN_CATEGORY = 'ผ่อนสินเชื่อ'
 export const EXPENSE_CATEGORIES = ['อาหาร', 'เดินทาง', 'ช้อปปิ้ง', 'บิล', 'อื่นๆ'] as const
 export const INCOME_CATEGORY = 'รายรับ'
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number]
-export type Category = ExpenseCategory | typeof INCOME_CATEGORY | typeof PAYMENT_CATEGORY | typeof TRANSFER_CATEGORY
+export type Category = ExpenseCategory | typeof INCOME_CATEGORY | typeof PAYMENT_CATEGORY | typeof TRANSFER_CATEGORY | typeof LOAN_CATEGORY
 
 export interface Profile {
   id: string
@@ -50,6 +52,8 @@ export interface CreditCard {
   is_pinned: boolean
   /** Lower comes first. */
   sort_order: number
+  /** Cards with the same group share one credit limit; see `limitPools`. null: its own limit. */
+  limit_group: string | null
   created_at: string
 }
 
@@ -124,6 +128,8 @@ export interface TxMetadata {
   subscription_id?: string
   /** Set on a TRANSFER: money into the account, or back out of it. */
   transfer?: 'deposit' | 'withdraw'
+  /** Set on a loan payment (category LOAN_CATEGORY). */
+  loan_id?: string
 }
 
 export interface Transaction {
@@ -163,8 +169,31 @@ export interface Account {
   created_at: string
 }
 
+export type LoanType = 'home' | 'car' | 'personal' | 'other'
+
+/** A loan paid in equal monthly amounts, with no billing cycle. */
+export interface Loan {
+  id: string
+  user_id: string
+  type: LoanType
+  name: string
+  lender: string | null
+  /** Principal owed before any payment recorded in the app; see `loanView`. */
+  base_balance: number
+  monthly_amount: number
+  due_day: number
+  /** %/year; null when the user doesn't know it. */
+  interest_rate: number | null
+  total_months: number | null
+  /** Periods paid outside the app. */
+  paid_months: number
+  sort_order: number
+  created_at: string
+}
+
 export interface Tables {
   profiles: Profile
+  loans: Loan
   accounts: Account
   categories: CustomCategory
   credit_cards: CreditCard
@@ -178,6 +207,7 @@ type ServerSet = 'user_id' | 'created_at'
 export type NewCategory = Omit<CustomCategory, ServerSet>
 export type NewAccount = Omit<Account, ServerSet>
 export type NewCard = Omit<CreditCard, ServerSet>
+export type NewLoan = Omit<Loan, ServerSet>
 export type NewInstallment = Omit<Installment, ServerSet>
 export type NewSubscription = Omit<Subscription, ServerSet>
 export type NewTransaction = Omit<Transaction, ServerSet>

@@ -53,13 +53,14 @@ const DEMO_KEY = 'jodjai:demo'
 type Store = { [T in TableName]: Row<T>[] }
 
 function readDemo(): Store {
-  const empty: Store = { profiles: [], accounts: [], categories: [], credit_cards: [], installments: [], subscriptions: [], transactions: [] }
+  const empty: Store = { profiles: [], accounts: [], loans: [], categories: [], credit_cards: [], installments: [], subscriptions: [], transactions: [] }
   const store = { ...empty, ...(JSON.parse(localStorage.getItem(DEMO_KEY) ?? '{}') as Partial<Store>) }
   // Saved before billed_through existed: start with this month, like migration 0002.
   const now = new Date()
   const lastMonth = dateInput(new Date(now.getFullYear(), now.getMonth(), 0))
   store.subscriptions = store.subscriptions.map((s) => ({ ...s, billed_through: s.billed_through ?? lastMonth }))
   store.transactions = store.transactions.map((t) => ({ ...t, category_id: t.category_id ?? null }))
+  store.credit_cards = store.credit_cards.map((c) => ({ ...c, limit_group: c.limit_group ?? null }))
   return store
 }
 function changeDemo(change: (store: Record<TableName, { id: string; card_id?: string | null; category_id?: string | null; account_id?: string | null }[]>) => void) {

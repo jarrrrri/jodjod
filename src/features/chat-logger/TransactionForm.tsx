@@ -23,6 +23,8 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
   const custom = useData((s) => s.categories)
   const isPayment = tx?.type === 'CARD_BILL_PAYMENT'
   const isTransfer = tx?.type === 'TRANSFER'
+  const loan = useData((s) => (tx?.metadata.loan_id ? (s.loans.find((l) => l.id === tx.metadata.loan_id) ?? null) : undefined))
+  const isLoan = loan !== undefined
   const account = useData((s) => s.accounts.find((a) => a.id === tx?.account_id))
   const deletedCard = tx?.payment_method === 'CREDIT_CARD' && !tx.card_id
   const [title, setTitle] = useState(tx?.item_title ?? slip?.payee ?? '')
@@ -75,7 +77,7 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
         if (saved) showToast(`บันทึก ${baht(value)} ลงวันที่ ${shortDate(when)} แล้ว`)
       })
     } else if (!tx) void addTransaction(input)
-    else if (isPayment || isTransfer) void editPayment(tx.id, input)
+    else if (isPayment || isTransfer || isLoan) void editPayment(tx.id, input)
     else void editTransaction(tx.id, input)
   }
 
@@ -87,7 +89,9 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
         title: isPayment ? 'ยกเลิกการชำระนี้?' : `ลบรายการ “${tx.item_title}”?`,
         body: isPayment
           ? `ยอด ${baht(tx.amount)} จะกลับไปเป็นยอดที่ต้องชำระ และเงินสดคงเหลือจะเพิ่มคืน`
-          : isTransfer
+          : isLoan
+            ? `ค่างวดนี้จะกลับไปเป็น “ยังไม่จ่าย” และเงินต้นคงเหลือของสินเชื่อจะคำนวณใหม่ ลบแล้วกู้คืนไม่ได้`
+            : isTransfer
             ? `ยอดในบัญชีและเงินสดคงเหลือจะกลับไปเหมือนก่อน${tx.metadata.transfer === 'withdraw' ? 'ถอน' : 'ฝาก'} ลบแล้วกู้คืนไม่ได้`
             : `ยอด ${baht(tx.amount)} จะถูกลบออกจากสรุปรายเดือนและยอดบัตร ลบแล้วกู้คืนไม่ได้`,
         yes: 'ลบเลย',
@@ -142,6 +146,10 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
         ) : isPayment ? (
           <p className="rounded-xl bg-indigo-50 px-3 py-2.5 text-[13px] leading-relaxed text-indigo-800">
             ชำระบัตร {tx.card_name_snapshot} ด้วยโอน/เงินสด แก้ยอดแล้วยอดค้างของบัตรจะคำนวณใหม่ให้
+          </p>
+        ) : isLoan ? (
+          <p className="rounded-xl bg-orange-50 px-3 py-2.5 text-[13px] leading-relaxed text-orange-900">
+            ค่างวด {loan?.name ?? 'สินเชื่อที่ลบแล้ว'} · รายจ่ายหมวดผ่อนสินเชื่อ จ่ายด้วยโอน/เงินสด แก้ยอดแล้วเงินต้นคงเหลือจะคำนวณใหม่ให้
           </p>
         ) : isTransfer ? (
           <p className="rounded-xl bg-teal-50 px-3 py-2.5 text-[13px] leading-relaxed text-teal-800">

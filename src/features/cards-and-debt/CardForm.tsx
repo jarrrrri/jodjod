@@ -1,10 +1,11 @@
-import { ChevronLeft, Lock } from 'lucide-react'
+import { ChevronLeft, Link2, Lock } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Chip, digitsOnly, ErrorNote, Field, moneyOnly, Switch } from '../../components/ui/controls'
-import { round2, type CardView } from '../../lib/calculators'
+import { limitPools, round2, type CardView } from '../../lib/calculators'
 import { baht, toNumber } from '../../lib/format'
-import { addCard, updateCard } from '../../store/data'
+import { saveCard, useCardViews } from '../../store/data'
 import { closeSheet } from '../../store/ui'
+import { CardSwatch } from '../../components/ui/Sheet'
 import { PinBadge } from './CardsTab'
 
 const BANKS = [
@@ -18,6 +19,7 @@ const COLORS = [
 const isDay = (n: number) => n >= 1 && n <= 31
 
 export function CardForm({ card }: { card?: CardView }) {
+  const cards = useCardViews()
   const [f, setF] = useState({
     bank: card?.bank_name ?? '',
     name: card?.card_name ?? '',
@@ -29,10 +31,16 @@ export function CardForm({ card }: { card?: CardView }) {
     due: card ? String(card.due_day) : '',
     color: card?.card_color ?? '#475569',
     pinned: card?.is_pinned ?? false,
+    /** A card whose credit limit this one uses too; '' for a limit of its own. */
+    shareWith: (card?.limit_group && cards.find((c) => c.id !== card.id && c.limit_group === card.limit_group)?.id) || '',
   })
   const [tried, setTried] = useState(false)
   const set = (patch: Partial<typeof f>) => setF((old) => ({ ...old, ...patch }))
 
+  // Only cards of the same bank can share a limit. One choice per group of cards already sharing.
+  const pools = f.bank && f.bank !== 'อื่นๆ' ? [...limitPools(cards.filter((c) => c.id !== card?.id && c.bank_name === f.bank)).values()] : []
+  const shareOptions = pools.map((p) => ({ id: p.cards[0].id, keys: p.cards.map((c) => c.id), names: p.cards.map((c) => c.card_name).join(', '), limit: p.limit, color: p.cards[0].card_color }))
+  const sharing = shareOptions.find((o) => o.keys.includes(f.shareWith))
   const limit = toNumber(f.limit)
   const balance = f.balance.trim() ? toNumber(f.balance) : 0
   const apr = toNumber(f.apr)
@@ -67,7 +75,7 @@ export function CardForm({ card }: { card?: CardView }) {
       is_pinned: f.pinned,
     }
     closeSheet()
-    void (card ? updateCard(card.id, row) : addCard(row))
+    void saveCard(card?.id ?? null, row, sharing?.id ?? null)
   }
 
   return (
@@ -99,7 +107,7 @@ export function CardForm({ card }: { card?: CardView }) {
           <span className="text-[13px] font-semibold text-slate-700">ธนาคาร / ผู้ออกบัตร</span>
           <div className="flex flex-wrap gap-2">
             {BANKS.map(([bank, color]) => (
-              <Chip key={bank} active={f.bank === bank} onClick={() => set({ bank, color })}>
+              <Chip key={bank} active={f.bank === bank} onClick={() => set({ bank, color, shareWith: '' })}>
                 {bank}
               </Chip>
             ))}
@@ -110,12 +118,48 @@ export function CardForm({ card }: { card?: CardView }) {
           <Field label="ชื่อบัตร / รุ่นบัตร" placeholder="เช่น Visa Signature" value={f.name} onValue={(name) => set({ name })} />
           <div className="grid grid-cols-2 gap-3">
             <Field label="เลข 4 หลักท้าย" placeholder="0000" inputMode="numeric" value={f.last4} onValue={(v) => set({ last4: digitsOnly(v, 4) })} />
-            <Field label="วงเงิน (บาท)" placeholder="เช่น 50,000" inputMode="decimal" value={f.limit} onValue={(v) => set({ limit: moneyOnly(v) })} />
+            <Field label={sharing ? 'วงเงินร่วม (บาท)' : 'วงเงิน (บาท)'} placeholder="เช่น 50,000" inputMode="decimal" value={f.limit} onValue={(v) => set({ limit: moneyOnly(v) })} />
             <Field label="ยอดค้างตอนนี้" placeholder="0" inputMode="decimal" value={f.balance} onValue={(v) => set({ balance: moneyOnly(v) })} />
             <Field label="ดอกเบี้ย (%/ปี)" placeholder="16" inputMode="decimal" value={f.apr} onValue={(v) => set({ apr: moneyOnly(v).slice(0, 5) })} />
             <Field label="วันสรุปยอด" placeholder="เช่น 25" inputMode="numeric" value={f.statement} onValue={(v) => set({ statement: digitsOnly(v, 2) })} />
             <Field label="วันครบกำหนด" placeholder="เช่น 15" inputMode="numeric" value={f.due} onValue={(v) => set({ due: digitsOnly(v, 2) })} />
           </div>
+          {shareOptions.length > 0 && (
+            <div className="flex flex-col gap-2 rounded-[14px] border border-slate-200 bg-slate-50 p-3">
+              <span id="share-title" className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-700">
+                <Link2 size={15} /> วงเงินของบัตรนี้
+              </span>
+              <div role="radiogroup" aria-labelledby="share-title" className="flex flex-col gap-2">
+                {[{ id: '', names: '', limit: 0, color: '' }, ...shareOptions].map((o) => {
+                  const on = (sharing?.id ?? '') === o.id
+                  return (
+                    <button
+                      key={o.id || 'own'}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => set(o.id ? { shareWith: o.id, limit: String(o.limit) } : { shareWith: '' })}
+                      className={`flex min-h-12 items-center gap-2.5 rounded-xl border px-3 py-2 text-left ${on ? 'border-indigo-500 bg-white' : 'border-slate-200'}`}
+                    >
+                      <span className={`grid size-[18px] shrink-0 place-items-center rounded-full border-2 ${on ? 'border-indigo-600' : 'border-slate-400'}`}>
+                        {on && <span className="size-2 rounded-full bg-indigo-600" />}
+                      </span>
+                      {o.color && <CardSwatch color={o.color} className="h-3 w-[18px] rounded-[3px]" />}
+                      <span className="flex min-w-0 flex-col">
+                        <span className="text-sm font-semibold break-words">{o.id ? `ใช้ร่วมกับ ${o.names}` : 'วงเงินแยกของบัตรนี้'}</span>
+                        <span className="text-xs text-muted">{o.id ? `วงเงินรวม ${baht(o.limit)}` : 'ใช้วงเงินตามที่กรอกด้านบน'}</span>
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+              <span className="text-xs leading-relaxed text-muted">
+                {sharing
+                  ? 'บัตรที่ใช้วงเงินร่วมกันจะคิดวงเงินว่างรวมกัน ถ้าแก้วงเงินตรงนี้ บัตรทุกใบในกลุ่มจะเปลี่ยนตาม'
+                  : 'บางธนาคารให้บัตรหลายใบใช้วงเงินก้อนเดียวกัน ถ้าบัตรนี้เป็นแบบนั้น ให้เลือกบัตรที่ใช้ร่วมกัน'}
+              </span>
+            </div>
+          )}
           <p className="text-xs leading-relaxed text-muted">ยอดค้างไม่ต้องรวมรายการผ่อน เพิ่มรายการผ่อนแยกได้หลังบันทึกบัตร</p>
           <div className="flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-xs leading-relaxed text-slate-600">
             <Lock size={16} className="mt-px shrink-0" />

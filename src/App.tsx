@@ -8,6 +8,7 @@ import { AuthScreens, Logo, NewPassword } from './features/auth/AuthScreens'
 import { CardForm } from './features/cards-and-debt/CardForm'
 import { AccountForm } from './features/accounts/AccountForm'
 import { TransferSheet } from './features/accounts/TransferSheet'
+import { AddDebtSheet, LoanForm } from './features/loans/LoanSheets'
 import { CardsTab } from './features/cards-and-debt/CardsTab'
 import { InstallmentForm, InstallmentSheet } from './features/cards-and-debt/InstallmentSheets'
 import { PaySheet } from './features/cards-and-debt/PaySheet'
@@ -181,6 +182,10 @@ function SheetView({ sheet }: { sheet: Sheet }) {
       const account = accounts.find((a) => a.id === sheet.accountId)
       return account && <TransferSheet account={account} direction={sheet.direction} />
     }
+    case 'addDebt':
+      return <AddDebtSheet />
+    case 'loanForm':
+      return <LoanForm id={sheet.id} />
     case 'consent':
       return <ConsentSheet />
     case 'privacy':
