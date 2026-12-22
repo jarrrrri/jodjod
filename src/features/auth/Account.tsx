@@ -57,6 +57,9 @@ export function AccountSheet() {
       >
         <LogOut size={17} /> ออกจากระบบ
       </button>
+      <button onClick={() => openSheet({ kind: 'deleteAccount' })} className="min-h-10 self-center px-3 text-[13px] text-slate-500 underline underline-offset-2">
+        ยกเลิกบัญชีและลบข้อมูลทั้งหมด
+      </button>
     </Sheet>
   )
 }

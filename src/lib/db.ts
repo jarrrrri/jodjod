@@ -50,6 +50,8 @@ const remoteDb: Db = {
 // Demo mode: the same operations on localStorage -----------------------------
 
 const DEMO_KEY = 'jodjai:demo'
+/** Deletes every table of demo mode. */
+export const clearDemo = () => localStorage.removeItem(DEMO_KEY)
 type Store = { [T in TableName]: Row<T>[] }
 
 function readDemo(): Store {

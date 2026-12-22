@@ -1,3 +1,7 @@
 # The function checks the login itself, which also works with the newer signing keys.
 [functions.ai-parse]
 verify_jwt = false
+
+# Same here: it deletes only the user the login token belongs to.
+[functions.delete-account]
+verify_jwt = false

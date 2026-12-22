@@ -6,6 +6,7 @@ import { ConfirmDialog } from './components/ui/ConfirmDialog'
 import { ConsentSheet } from './features/ai/ConsentSheet'
 import { PrivacyPage } from './features/ai/PrivacyPage'
 import { AccountSheet } from './features/auth/Account'
+import { AccountDeleted, DeleteAccountDialog } from './features/auth/DeleteAccount'
 import { AuthScreens, Logo, NewPassword } from './features/auth/AuthScreens'
 import { CardForm } from './features/cards-and-debt/CardForm'
 import { AccountForm } from './features/accounts/AccountForm'
@@ -37,6 +38,7 @@ export default function App() {
   // undefined while the saved login is being restored.
   const [user, setUser] = useState<AuthUser | null | undefined>(undefined)
   const [recovering, setRecovering] = useState(false)
+  const deletedEmail = useUi((s) => s.deletedEmail)
   useEffect(
     () =>
       onAuthChange((next, isRecovery) => {
@@ -51,7 +53,7 @@ export default function App() {
 
   return (
     <div className="relative mx-auto flex h-dvh max-w-[480px] flex-col overflow-hidden bg-page pt-[env(safe-area-inset-top)]">
-      {user === undefined ? <Splash /> : !user ? <AuthScreens /> : recovering ? <NewPassword onDone={() => setRecovering(false)} /> : <Main user={user} />}
+      {deletedEmail !== null ? <AccountDeleted email={deletedEmail} /> : user === undefined ? <Splash /> : !user ? <AuthScreens /> : recovering ? <NewPassword onDone={() => setRecovering(false)} /> : <Main user={user} />}
       <Toast />
     </div>
   )
@@ -159,6 +161,8 @@ function SheetView({ sheet }: { sheet: Sheet }) {
   switch (sheet.kind) {
     case 'account':
       return <AccountSheet />
+    case 'deleteAccount':
+      return <DeleteAccountDialog />
     case 'pins':
       return <PinSheet />
     case 'cardForm':

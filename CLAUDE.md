@@ -19,6 +19,7 @@ React (Vite) + TypeScript + Tailwind + Zustand + Supabase · `npm test` · `npm 
 - ห้ามแก้ไฟล์ migration ที่ merge เข้า main แล้ว ให้สร้างไฟล์ใหม่เสมอ
 - ก่อนตั้งเลข ให้ `git fetch` แล้วดูเลขสูงสุดทั้งใน main และ branch อื่นที่ยังเปิดอยู่ (`git ls-tree -r --name-only origin/<branch> supabase/migrations`) แล้วใช้เลขถัดไป เพื่อไม่ให้สอง session ใช้เลขเดียวกัน
 - ทุกไฟล์ต้องมี begin/commit และใช้ if not exists, เปิด RLS และมี policy ทุกตารางใหม่
+- ทุกตารางใหม่ที่เก็บข้อมูลผู้ใช้ ต้องมี `user_id ... references auth.users on delete cascade` เพื่อให้การลบบัญชีลบข้อมูลครบ
 
 ## บอร์ดทีม: อัปเดตทุกครั้งที่ทำงาน
 

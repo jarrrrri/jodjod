@@ -39,12 +39,23 @@ npx supabase functions deploy ai-parse --use-api --remote=<project-ref>
 - ก่อนให้คนอื่นใช้ ใส่ชื่อผู้ดูแลและอีเมลใน `src/features/ai/PrivacyPage.tsx`
 - ถ้าเปลี่ยนข้อมูลที่ส่งหรือผู้รับ ให้แก้ข้อความใน `ConsentSheet.tsx` และเพิ่ม `CONSENT_VERSION` ทั้งใน `src/lib/consent.ts` และ `supabase/functions/ai-parse/index.ts` แอปจะขอความยินยอมใหม่
 
+## ลบบัญชี
+
+ผู้ใช้ลบบัญชีเองได้จากรูปโปรไฟล์ แอปเรียก Edge Function `delete-account` ซึ่งลบได้เฉพาะเจ้าของ token ข้อมูลทุกตารางหายตามด้วย `on delete cascade` **ต้อง deploy function ก่อน deploy เว็บ** ไม่อย่างนั้นปุ่มลบจะใช้ไม่ได้
+
+```bash
+npx supabase functions deploy delete-account --use-api --remote=<project-ref>
+```
+
+ไม่ต้องตั้ง secret เอง Supabase ใส่ `SUPABASE_URL` และ `SUPABASE_SERVICE_ROLE_KEY` ให้ทุก function อยู่แล้ว ห้ามนำ service role key มาใส่ในโค้ดเว็บหรือตั้งชื่อขึ้นต้นด้วย `VITE_`
+
 ## โครงสร้าง
 
 - `src/lib/multiParser.ts` แยกข้อความแชทเป็นรายการและเดาหมวด
 - `src/lib/categories.ts` หมวดของแอปและหมวดที่ผู้ใช้สร้าง ลบหมวดแล้วรายการกลับไปอยู่ “อื่นๆ” หรือ “รายรับ”
 - `src/features/ai/` หน้าขอความยินยอม นโยบายความเป็นส่วนตัว และการอัดเสียง
 - `supabase/functions/ai-parse/` ส่งข้อความหรือเสียงให้ Gemini
+- `supabase/functions/delete-account/` ลบบัญชีของผู้เรียกและข้อมูลทั้งหมด
 - `src/features/qr-slip-scanner/` อ่านสลิปจากรูปในเครื่องผู้ใช้: ยอด วันที่ ผู้รับจาก OCR (tesseract.js) และเลขอ้างอิงจาก QR ไว้เตือนสลิปซ้ำ รูปไม่ถูกส่งออกหรือเก็บไว้ แต่ครั้งแรกต้องต่อเน็ตเพื่อโหลดข้อมูลภาษา
 - `src/lib/calculators.ts` สูตรทั้งหมด: เงินสด ยอดบัตร งวดผ่อน สรุปเดือน ลำดับปิดหนี้
 - `src/lib/subscriptions.ts` สร้างรายจ่ายของ subscription เมื่อถึงวันตัดเงิน (ตรวจตอนเปิดแอป)
