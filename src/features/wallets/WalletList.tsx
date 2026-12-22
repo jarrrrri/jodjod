@@ -47,10 +47,8 @@ export function WalletList() {
 
       {groups.map((g) => (
         <section key={g.id} aria-label={g.label} className="flex flex-col rounded-[20px] border border-slate-200 bg-white px-4 pt-3 pb-1.5">
-          <div className="flex items-baseline justify-between gap-2 pb-1">
-            <h2 className="text-[15px] font-bold">{g.label}</h2>
-            <span className="text-[13px] font-semibold text-slate-700">{signed(walletsTotal(g.wallets, transactions))}</span>
-          </div>
+          {/* Just the name: the summary card has the total and each row has its own balance. */}
+          <h2 className="pb-1 text-[15px] font-bold">{g.label}</h2>
           {g.wallets.map((w, i) => (
             <WalletRow
               key={w.id}
