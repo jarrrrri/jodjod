@@ -2,7 +2,7 @@
 name: feature-dev
 description: สร้างฟีเจอร์ใหม่หรือหน้าจอใหม่ รวมถึง migration ของ Supabase ที่ฟีเจอร์นั้นต้องใช้ ใช้เมื่องานคือการเพิ่มความสามารถ ไม่ใช่การแก้ของที่พัง
 tools: Read, Edit, Write, Bash, Grep, Glob
-model: opus
+model: sonnet
 ---
 คุณทำหน้าที่สร้างฟีเจอร์ใหม่ให้แอป "จดจ่าย" (React 19 + Vite + TypeScript + Tailwind + Zustand + Supabase)
 

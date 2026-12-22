@@ -59,3 +59,9 @@ migration: ไม่มี
 - ถามสถานะงานทั้งหมด: พิมพ์ `/pm` (skill ใน `.claude/skills/pm` ทำงานใน session หลัก ไล่ถาม session ที่ไม่ได้อัปเดตบอร์ดได้ อ่านอย่างเดียว)
 - ลำดับปกติ: (ba ถ้างานยังไม่มี ticket หรือยังไม่ชัด) → bug-fixer หรือ feature-dev → tester → reviewer → เปิด PR
 - ทุกตัวต้องอัปเดตบอร์ดทีมตอนเริ่ม ตอนเสร็จหรือส่งต่อ และตอนติดปัญหา
+
+## ประหยัด token
+
+- `docs/BACKLOG.md` ห้ามอ่านทั้งไฟล์ อ่านแค่ตาราง "สถานะรวม" กับ ticket ที่ทำ (`grep -n '^### JJ-'` แล้ว `sed -n` เฉพาะช่วง) ticket ที่เสร็จแล้วอยู่ใน `docs/BACKLOG-DONE.md`
+- agent ทุกตัวใช้ sonnet เป็นค่าเริ่มต้น ส่ง `model: "opus"` ตอนเรียก Agent เฉพาะงาน L, งานที่แตะเงินหรือการคำนวณ (`src/lib/calculators.ts`, parser statement), migration, RLS หรือ auth
+- งาน S ที่แตะไม่เกิน 2 ไฟล์ และไม่ใช่เรื่องในข้อบน: session หลักทำเอง แล้วรัน `npm test` กับ `npm run lint` ไม่ต้องเปิด agent ทีละตัวจนครบสาย
