@@ -278,8 +278,32 @@ describe('parseLines: CardX edge cases', () => {
     expect(s.cards[0].balanceChecks).toBe(false)
   })
 
-  it('gives no_lines when there is no PREVIOUS BALANCE line (the balanceChecks null branch is never reached)', () => {
-    expect(() => parseLines(ONE_PAGE.filter((l) => !l.startsWith('PREVIOUS BALANCE')))).toThrow(StatementError)
+  it('imports unchecked when the PREVIOUS BALANCE amount cannot be read', () => {
+    const s = parseLines(ONE_PAGE.map((l) => (l.startsWith('PREVIOUS BALANCE') ? 'PREVIOUS BALANCE | ยอดยกมา' : l)))
+    expect(s.cards[0]).toMatchObject({ previousBalance: null, totalBalance: 9510.48, balanceChecks: null })
+    expect(s.cards[0].lines).toHaveLength(8)
+  })
+
+  it('gives no_lines when there is no PREVIOUS BALANCE line at all', () => {
+    expect(() => parseLines(ONE_PAGE.filter((l) => !l.startsWith('PREVIOUS BALANCE')))).toThrow('no_lines')
+  })
+
+  it('gives no_lines, not unknown_bank, for a CardX file without its closing-date row', () => {
+    expect(() => parseLines(ONE_PAGE.filter((l) => !l.startsWith('23/11/26')))).toThrow('no_lines')
+  })
+
+  it('keeps a shop whose name ends in NNN/NNN as a purchase, name and all', () => {
+    const s = parseLines([
+      ...head('23/11/26', '600.00', '13/12/26'),
+      'PREVIOUS BALANCE | 0.00',
+      '05/11 | 05/11 | FAKE SHOP 101/202 | 500.00',
+      '06/11 | 06/11 | FAKE SHOP | 012/010 | 100.00',
+      'TOTAL BALANCE | 600.00',
+    ])
+    expect(s.cards[0].lines.map((l) => [l.kind, l.description, l.installment])).toEqual([
+      ['purchase', 'FAKE SHOP 101/202', undefined],
+      ['purchase', 'FAKE SHOP 012/010', undefined],
+    ])
   })
 
   it('rejects a CardX file with no rows', () => {

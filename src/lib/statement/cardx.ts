@@ -39,6 +39,7 @@ export function parseCardx(lines: string[]): ParsedStatement {
   let creditLimit: number | undefined
   let summary: RegExpExecArray | null = null
   let closingSeen = false
+  let started = false
   let previous: number | null = null
   let total: number | null = null
   const rows: StatementLine[] = []
@@ -66,9 +67,13 @@ export function parseCardx(lines: string[]): ParsedStatement {
       summary = SUMMARY.exec(line)
       if (summary) continue
     }
-    if (previous === null) {
-      const prev = new RegExp(String.raw`^PREVIOUS BALANCE \| (${AMOUNT})$`).exec(line)
-      if (prev) previous = signed(prev[1])
+    if (!started) {
+      // Rows start here. Without an amount we can read, the file still imports, unchecked.
+      if (/^PREVIOUS BALANCE\b/.test(line)) {
+        started = true
+        const prev = new RegExp(String.raw`^PREVIOUS BALANCE \| (${AMOUNT})$`).exec(line)
+        if (prev) previous = signed(prev[1])
+      }
       continue
     }
     if (total !== null) continue
@@ -81,7 +86,8 @@ export function parseCardx(lines: string[]): ParsedStatement {
     if (row) rows.push(rowOf(row))
   }
 
-  if (!summary) throw new StatementError('unknown_bank')
+  // A CardX file, but not one we can read rows from.
+  if (!summary) throw new StatementError('no_lines')
   const stmt = { y: 2000 + Number(summary[3]), m: Number(summary[2]), d: Number(summary[1]) }
   // Rows carry no year: a month after the statement's is from the year before.
   const rowDate = (d: string, m: string) => iso(Number(m) > stmt.m ? stmt.y - 1 : stmt.y, Number(m), Number(d))
@@ -113,12 +119,14 @@ export function parseCardx(lines: string[]): ParsedStatement {
 /** Dates are left as "DD/MM" here and given a year once the statement date is known. */
 function rowOf(row: RegExpExecArray): StatementLine {
   let description = row[5].trim()
-  let period = row[8] ? { period: Number(row[8]), of: Number(row[9]) } : null
   const interest = /^IPP Interest\b/i.test(description)
-  const inDescription = PERIOD.exec(description)
-  if (!period && inDescription) {
-    period = { period: Number(inDescription[2]), of: Number(inDescription[3]) }
-    if (!interest) description = inDescription[1]
+  // The principal's period has a column of its own; the interest's is part of its name. A shop
+  // whose name ends in "101/202" is not an installment.
+  const found = interest ? PERIOD.exec(description)?.slice(2) : row[8] ? [row[8], row[9]] : undefined
+  let period = found ? { period: Number(found[0]), of: Number(found[1]) } : null
+  if (period && !(period.period >= 1 && period.period <= period.of)) {
+    if (!interest) description = `${description} ${row[8]}/${row[9]}`
+    period = null
   }
   let s = signed(row[10])
   if (s > 0 && (isPayment(description) || isCredit(description))) s = -s

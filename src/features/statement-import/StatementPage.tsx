@@ -336,7 +336,7 @@ function ReviewStep(p: ReviewProps) {
           <div role="tablist" aria-label="บัตรใน Statement นี้" className="flex gap-1.5 overflow-x-auto">
             {statement.cards.map((c, i) => (
               <button key={c.last4 + i} role="tab" aria-selected={i === shown} onClick={() => p.onShown(i)} className={`h-9 shrink-0 rounded-full border px-3 text-xs font-semibold ${i === shown ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-700'}`}>
-                {c.product ?? 'บัตร'} •••• {c.last4}
+                {c.product ?? 'บัตร'}{c.last4 && ` •••• ${c.last4}`}
               </button>
             ))}
           </div>
@@ -347,11 +347,11 @@ function ReviewStep(p: ReviewProps) {
             <CardSwatch color={card?.card_color ?? '#94A3B8'} className="h-[26px] w-10 rounded-[5px]" />
             <span className="flex min-w-0 flex-1 flex-col gap-px">
               <span className="truncate text-[15px] font-bold">
-                {card ? `${card.card_name} •••• ${card.last_four_digits}` : `${sc.product ?? BANK_LABEL[statement.bank]} •••• ${sc.last4}`}
+                {card ? `${card.card_name} •••• ${card.last_four_digits}` : `${sc.product ?? BANK_LABEL[statement.bank]}${sc.last4 && ` •••• ${sc.last4}`}`}
               </span>
-              {card && card.last_four_digits !== sc.last4 && (
+              {card && sc.last4 && card.last_four_digits !== sc.last4 && (
                 <span className="text-xs text-amber-800">
-                  ใน Statement คือ {sc.product ?? 'บัตร'} •••• {sc.last4} ·{' '}
+                  ใน Statement คือ {sc.product ?? 'บัตร'}{sc.last4 && ` •••• ${sc.last4}`} ·{' '}
                   <button onClick={() => p.onCardIds(p.cardIds.map((x, i) => (i === shown ? null : x)))} className="font-semibold underline">
                     เปลี่ยนบัตร
                   </button>
@@ -454,10 +454,10 @@ function ReviewStep(p: ReviewProps) {
 }
 
 function CardPicker({ cards, last4, onPick }: { cards: CardView[]; last4: string; onPick: (id: string) => void }) {
-  if (!cards.length) return <ErrorNote>ยังไม่มีบัตรในแอป เพิ่มบัตรที่ลงท้าย {last4} ก่อน แล้วนำเข้าใหม่</ErrorNote>
+  if (!cards.length) return <ErrorNote>ยังไม่มีบัตรในแอป เพิ่มบัตร{last4 && `ที่ลงท้าย ${last4} `}ก่อน แล้วนำเข้าใหม่</ErrorNote>
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-amber-50 p-2.5">
-      <span className="text-xs text-amber-900">ไม่พบบัตรที่ลงท้าย {last4} ในแอป เลือกบัตรที่จะบันทึกรายการเข้าไป</span>
+      <span className="text-xs text-amber-900">{last4 ? `ไม่พบบัตรที่ลงท้าย ${last4} ในแอป` : 'ใน Statement ไม่มีเลขท้ายบัตร'} เลือกบัตรที่จะบันทึกรายการเข้าไป</span>
       <div className="flex flex-wrap gap-1.5">
         {cards.map((c) => (
           <button key={c.id} onClick={() => onPick(c.id)} className="flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold">
