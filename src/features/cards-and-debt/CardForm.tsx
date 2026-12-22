@@ -1,6 +1,7 @@
 import { ChevronLeft, Link2, Lock } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Chip, digitsOnly, ErrorNote, Field, moneyOnly, Switch } from '../../components/ui/controls'
+import { BANKS } from '../../lib/banks'
 import { initialFromUsed, limitPools, round2, type CardView } from '../../lib/calculators'
 import { baht, toNumber } from '../../lib/format'
 import { saveCard, useCardViews } from '../../store/data'
@@ -8,10 +9,6 @@ import { closeSheet } from '../../store/ui'
 import { CardSwatch } from '../../components/ui/Sheet'
 import { PinBadge } from './CardsTab'
 
-const BANKS = [
-  ['KTC', '#3730A3'], ['KBank', '#6D28D9'], ['SCB', '#1E293B'], ['Krungsri', '#92400E'],
-  ['UOB', '#0F766E'], ['TTB', '#475569'], ['BBL', '#0369A1'], ['อื่นๆ', '#BE185D'],
-]
 const COLORS = [
   ['คราม', '#3730A3'], ['ม่วง', '#6D28D9'], ['กรมท่า', '#1E293B'], ['เขียวหัวเป็ด', '#0F766E'],
   ['น้ำตาล', '#92400E'], ['เทา', '#475569'], ['ฟ้า', '#0369A1'], ['ชมพู', '#BE185D'],

@@ -5,10 +5,11 @@ import { round2 } from '../calculators'
 import { matchCustom, type CategoryRef } from '../categories'
 import { detectExpenseCategory } from '../multiParser'
 import type { CustomCategory, Subscription, Transaction } from '../../types/database'
+import { plansOf } from './installments'
 import type { Statement, StatementLine } from './types'
 
 /** Why a row starts unticked. */
-export type ImportFlag = 'sub' | 'inst' | 'pay' | 'credit' | 'cash' | 'dup' | 'done' | 'converted'
+export type ImportFlag = 'sub' | 'inst' | 'plan' | 'pay' | 'credit' | 'cash' | 'dup' | 'done' | 'converted'
 
 export interface ImportRow {
   id: string
@@ -34,6 +35,7 @@ export interface ImportRow {
 export const FLAG_LABEL: Record<ImportFlag, (ref?: string) => string> = {
   sub: (ref) => `อาจซ้ำกับรายการประจำ${ref ? ` ${ref}` : ''}`,
   inst: (ref) => (ref ? `มีในรายการผ่อน ${ref} แล้ว` : 'ค่างวดผ่อน นับแยกในรายการผ่อน'),
+  plan: () => 'งวดผ่อน ดูด้านบน',
   pay: () => 'ชำระบัตร ไม่นับเป็นรายจ่าย',
   credit: () => 'เครดิต / เงินคืน ไม่บันทึก',
   cash: () => 'เบิกเงินสด ไม่ใช่รายจ่าย',
@@ -77,6 +79,8 @@ export function buildRows(statement: Statement, cards: (CardView | null)[], data
     const card = cards[ci]
     const own = card ? data.transactions.filter((t) => t.card_id === card.id) : []
     const converted = conversions(sc.lines)
+    // Plans are handled in their own section once the card is chosen.
+    const planLines = new Set(card ? plansOf(statement, ci).flatMap((p) => p.lines) : [])
     sc.lines.forEach((line, li) => {
       const id = `${ci}:${li}`
       const amount = round2(Math.abs(line.amount))
@@ -88,6 +92,7 @@ export function buildRows(statement: Statement, cards: (CardView | null)[], data
       else if (line.kind === 'credit') Object.assign(flag('credit'), { locked: true })
       else if (line.kind === 'payment') Object.assign(flag('pay'), { payment: true })
       else if (line.kind === 'cash_advance') flag('cash')
+      else if (planLines.has(li)) flag('plan')
       else if (line.kind === 'installment') flag('inst', card?.installments.find((i) => !i.closed && Math.abs(i.monthly_amount - amount) < 1)?.item_name)
       else {
         const when = dayOf(line.txDate)
@@ -117,9 +122,10 @@ export const importedBefore = (statement: Statement, transactions: Transaction[]
 /**
  * The card's normal spending once its balance follows the statement: the statement's balance, less
  * the installment periods it bills (the app counts those apart, if the card has installments), plus
- * what the app has on the card after the statement date.
+ * what the app has on the card after the statement date. `tracksInstallments`: whether the app
+ * counts the card's installments apart once saved; by default, when the card has open ones.
  */
-export function normalFromStatement(statement: Statement, index: number, card: CardView, transactions: Transaction[]) {
+export function normalFromStatement(statement: Statement, index: number, card: CardView, transactions: Transaction[], tracksInstallments = card.installments.some((i) => !i.closed)) {
   const sc = statement.cards[index]
   const after = dayOf(statement.statementDate).getTime()
   const later = transactions.filter((t) => t.card_id === card.id && new Date(t.tx_date).getTime() > after + DAY / 2)
@@ -127,6 +133,6 @@ export function normalFromStatement(statement: Statement, index: number, card: C
   const paid = later
     .filter((t) => t.type === 'CARD_BILL_PAYMENT')
     .reduce((n, t) => n + t.amount - (t.metadata.payment?.pay_type?.startsWith('installment') ? t.amount : (t.metadata.payment?.installment_amount ?? 0)), 0)
-  const installments = card.installments.some((i) => !i.closed) ? sc.lines.filter((l) => l.kind === 'installment').reduce((n, l) => n + l.amount, 0) : 0
+  const installments = tracksInstallments ? sc.lines.filter((l) => l.kind === 'installment').reduce((n, l) => n + l.amount, 0) : 0
   return round2(sc.totalBalance - installments + charged - paid)
 }
