@@ -224,7 +224,7 @@ export function SubscriptionForm({ cardId: initialCard, id, type, draft }: { car
               </Chip>
               {cards.map((c) => (
                 <Chip key={c.id} active={cardId === c.id} onClick={() => setCardId(c.id)}>
-                  <CardSwatch color={c.card_color} /> {c.card_name}
+                  <CardSwatch color={c.card_color} /> <span className="min-w-0 truncate">{c.card_name}</span>
                 </Chip>
               ))}
             </div>

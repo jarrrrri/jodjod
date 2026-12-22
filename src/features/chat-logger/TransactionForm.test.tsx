@@ -40,7 +40,7 @@ const { addTransaction, deleteCard, deleteTransaction, editPayment, editTransact
 const { useUi } = await import('../../store/ui')
 const { monthFlowAll, walletBalance, walletsTotal } = await import('../../lib/wallets')
 const { TransactionForm } = await import('./TransactionForm')
-const { methodInput, pickCard, pickedWalletId, pickWallet, startMethod } = await import('./payMethod')
+const { methodInput, pickCard, pickedWalletId, pickWallet, resolveMethod, startMethod } = await import('./payMethod')
 const transactionService = await import('../../services/transactionService')
 
 // Made-up wallets and rows.
@@ -529,5 +529,64 @@ describe('JJ-33: two edits of the same row, one after the other', () => {
     useData.setState({ user: { id: 'other' } as never, transactions: [] })
     expect(await saving).toBe(false)
     expect(rows()).toEqual([])
+  })
+})
+
+// JJ-34 -----------------------------------------------------------------------
+
+describe('JJ-34: a wallet or card deleted while the form is open', () => {
+  const gone = { ...b, id: 'c', name: 'ใบซี', archived_at }
+  const cardsNow = [card]
+  const resolved = (m: ReturnType<typeof pickCard>, t?: Transaction, cards: { id: string }[] = cardsNow) => resolveMethod(m, t, accounts(), cards)
+
+  beforeEach(() => useData.setState({ accounts: [main, b, gone], cards: [card as never] }))
+
+  it('1, editing: a wallet picked and then deleted goes back to the wallet of the row', () => {
+    const t = tx({ account_id: 'b' })
+    const m = resolved(pickWallet('c'), t)
+    expect(m).toEqual({ cardId: null, walletId: 'b' })
+    expect(pickedWalletId(m, t, accounts())).toBe('b')
+    // Nothing is moved when saved: the row stays in B.
+    expect(methodInput(m, t, accounts())).toEqual({ cardId: null, walletId: undefined })
+  })
+
+  it('1, adding: a wallet picked and then deleted goes back to the default wallet', () => {
+    const m = resolved(pickWallet('c'))
+    expect(pickedWalletId(m, undefined, accounts())).toBe('main')
+    expect(methodInput(m, undefined, accounts())).toEqual({ cardId: null, walletId: 'main' })
+  })
+
+  it('1: a card picked and then deleted goes back to how the row was paid', () => {
+    expect(resolved(pickCard('x'), tx({ account_id: 'b' }))).toEqual({ cardId: null, walletId: 'b' })
+    expect(resolved(pickCard('x'))).toEqual({ cardId: null, walletId: null })
+    expect(resolved(pickCard('c1'), tx({ account_id: 'b' }))).toEqual({ cardId: 'c1', walletId: null })
+  })
+
+  const byCard = { payment_method: 'CREDIT_CARD', card_id: 'x', card_name_snapshot: 'บัตรเก่า' } as const
+
+  it('2, editing: a card deleted while open shows as deleted and is picked', () => {
+    expect(editing(tx(byCard))).toEqual(['จ่ายด้วย', 'บัญชีหลัก', 'ใบบี', 'บัตรสมมติ', '*บัตรเก่า (ลบแล้ว)'])
+    expect(resolved(startMethod(tx(byCard)), tx(byCard))).toEqual({ cardId: undefined, walletId: null })
+  })
+
+  it('2, editing: changing only the title keeps the row on the deleted card, and no money moves', async () => {
+    useData.setState({ transactions: [tx(byCard)] })
+    const before = [balance('main'), balance('b')]
+    // The form opened with the card still there, so its row names it; the store no longer has it.
+    await press(<TransactionForm tx={rows()[0]} date={date} />)
+    expect(rows()[0]).toMatchObject({ ...byCard, is_edited: true })
+    expect(vi.mocked(transactionService.updateTransaction).mock.calls[0][1]).not.toHaveProperty('card_id')
+    expect([balance('main'), balance('b')]).toEqual(before)
+  })
+
+  it('2, adding: a card named by the slip that is deleted falls back to the default wallet', () => {
+    expect(resolveMethod(pickCard('x'), undefined, accounts(), cardsNow, 'x')).toEqual({ cardId: null, walletId: null })
+  })
+
+  it('shows a long card name cut short, with "(ลบแล้ว)" apart', () => {
+    const long = 'บัตรชื่อยาวมากๆ'.repeat(5)
+    useData.setState({ cards: [{ ...card, card_name: long } as never] })
+    expect(renderToStaticMarkup(<TransactionForm date={date} />)).toContain(`<span class="min-w-0 truncate">${long}</span>`)
+    expect(renderToStaticMarkup(<TransactionForm tx={tx({ ...byCard, card_name_snapshot: long })} date={date} />)).toContain('<span class="shrink-0">(ลบแล้ว)</span>')
   })
 })

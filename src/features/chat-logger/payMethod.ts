@@ -33,6 +33,20 @@ export function deletedWallet(tx: Row | undefined, accounts: Account[]): { id: s
   return { id, account: accounts.find((a) => a.id === id) }
 }
 
+/**
+ * What is really picked when a wallet or card was deleted while the form is open (e.g. from another device):
+ * back to how `tx` was paid (a card now gone stays as "deleted"), or for a new row to the card its slip names, else the default wallet.
+ */
+export function resolveMethod(method: PayMethod, tx: Row | undefined, accounts: Account[], cards: { id: string }[], slipCardId?: string): PayMethod {
+  const cardGone = typeof method.cardId === 'string' && !cards.some((c) => c.id === method.cardId)
+  const walletGone =
+    method.cardId === null && method.walletId !== null && !activeWallets(accounts).some((w) => w.id === method.walletId) && deletedWallet(tx, accounts)?.id !== method.walletId
+  if (!cardGone && !walletGone) return method
+  const start = startMethod(tx, slipCardId)
+  if (typeof start.cardId === 'string' && !cards.some((c) => c.id === start.cardId)) return { cardId: tx ? undefined : null, walletId: null }
+  return start
+}
+
 /** The id of the wallet picked. One deleted while the form is open is the default wallet, unless `tx` belongs to it. */
 export function pickedWalletId(method: PayMethod, tx: Row | undefined, accounts: Account[]): string | null {
   const wallets = activeWallets(accounts)
