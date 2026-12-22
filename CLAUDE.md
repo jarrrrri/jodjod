@@ -11,7 +11,7 @@ React (Vite) + TypeScript + Tailwind + Zustand + Supabase · `npm test` · `npm 
 
 - ก่อนแก้ไฟล์ ให้เช็กว่าอยู่ใน worktree ของตัวเอง (`git worktree list`, `git branch --show-current`) ถ้ายังอยู่ที่ checkout หลักบน main ให้สร้าง worktree ใหม่ก่อน อย่าแก้ไฟล์ใน checkout หลัก
 - ห้าม `git switch` หรือ `git checkout` ไป branch อื่นใน worktree ที่ไม่ใช่ของตัวเอง
-- ชื่อ branch: `fix/...` สำหรับแก้บัค, `feat/...` สำหรับฟีเจอร์ใหม่, `test/...` สำหรับเพิ่มเทสอย่างเดียว
+- ชื่อ branch: `fix/...` สำหรับแก้บัค, `feat/...` สำหรับฟีเจอร์ใหม่, `test/...` สำหรับเพิ่มเทสอย่างเดียว, `docs/...` สำหรับ requirement และ backlog
 - อย่าแก้ไฟล์เดียวกับงานอื่นที่ยังไม่ merge ถ้าจำเป็นต้องแก้ ให้บอกผู้ใช้ก่อน
 
 ## Migration (supabase/migrations)
@@ -55,6 +55,6 @@ migration: ไม่มี
 
 ## ทีม agent (.claude/agents)
 
-- `bug-fixer` แก้บัค · `feature-dev` ฟีเจอร์ใหม่ · `tester` เขียนและรันเทส · `reviewer` รีวิว อ่านอย่างเดียว
-- ลำดับปกติ: bug-fixer หรือ feature-dev → tester → reviewer → เปิด PR
+- `ba` เขียน requirement และ ticket ใน `docs/BACKLOG.md` ไม่แก้โค้ด · `bug-fixer` แก้บัค · `feature-dev` ฟีเจอร์ใหม่ · `tester` เขียนและรันเทส · `reviewer` รีวิว อ่านอย่างเดียว
+- ลำดับปกติ: (ba ถ้างานยังไม่มี ticket หรือยังไม่ชัด) → bug-fixer หรือ feature-dev → tester → reviewer → เปิด PR
 - ทุกตัวต้องอัปเดตบอร์ดทีมตอนเริ่ม ตอนเสร็จหรือส่งต่อ และตอนติดปัญหา

@@ -2,7 +2,7 @@
 name: bug-fixer
 description: แก้บัคที่มีอยู่แล้วในแอป ใช้เมื่อผู้ใช้รายงานอาการผิดปกติ ตัวเลขคำนวณผิด หน้าจอพัง หรือเทสล้ม แก้เฉพาะจุดและไม่เพิ่มฟีเจอร์
 tools: Read, Edit, Write, Bash, Grep, Glob
-model: inherit
+model: sonnet
 ---
 คุณทำหน้าที่แก้บัคของแอป "จดจ่าย" (React + Vite + TypeScript + Supabase)
 
