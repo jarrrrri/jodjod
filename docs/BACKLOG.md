@@ -60,6 +60,7 @@
 | JJ-30 | ฟอร์มบัตร: เพิ่ม CardX เป็นผู้ออกบัตรแยกจาก SCB | รอ enhance · ยังไม่ต้องทำ |
 | JJ-31 | หน้าแนบไฟล์ตามดีไซน์ใหม่: อ่านและบันทึกสลิปในชีต + เมนูใบเสร็จ / Statement บัญชีธนาคาร (ปิดไว้ก่อน) | PR #56 รอ merge · ส่วนผลอ่านสลิปสะอาดยังไม่ได้ลองในเบราว์เซอร์ |
 | JJ-35 | หน้ากระเป๋าเงิน: ไม่กางแถวแรกให้เอง | พร้อมทำ · ยังไม่แจกงาน · change request ของ JJ-14 |
+| JJ-40 | บัค: ปิด "แสดงในปุ่มจ่ายจาก" แล้ว กระเป๋ายังแสดงในแชท | เปิดไว้ ยังไม่ต้องทำ · รอ PO สั่งเริ่ม · ขนาด S |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -302,6 +303,46 @@ const openId = picked === undefined ? (groups[0]?.wallets[0]?.id ?? null) : pick
 **PO ตอบแล้ว (22 ธ.ค. 69):**
 1. มีกระเป๋าใบเดียว → หุบเหมือนกัน กฎเดียวทุกกรณี
 2. ย้อนกลับจาก "ดูรายละเอียดทั้งหมด" → หุบหมด ไม่จำค่า (state อยู่ใน component ตามเดิม ไม่ต้องแตะ `src/store/ui.ts`)
+
+---
+
+### JJ-40 · Bug: wallet hidden from the chat still shows as a "จ่ายจาก" chip
+| | |
+|---|---|
+| สถานะ | **เปิดไว้ ยังไม่ต้องทำ** · waiting for the PO to start it |
+| Type / size | Bug (JJ-18, JJ-23) · S |
+| Branch | `fix/hidden-wallet-chip` |
+| Likely files | `src/features/chat-logger/payFrom.ts`, `src/features/wallets/WalletFormModel.ts` (`saveWalletEdit`), tests: `payFrom.test.ts`, `ChatTab.test.tsx`, `WalletEdit.test.tsx` |
+| Migration | none |
+| Depends on | nothing. JJ-38 and JJ-39 touch the same area (default wallet, wallet form): don't run in parallel |
+
+**Reported (PO, 23 Dec 2026, iPhone):** the switch "แสดงในปุ่ม “จ่ายจาก” ตอนจดในแชท" is off for a savings wallet, but the wallet is still in the chat's "จ่ายจาก" row, selected, and the header shows "คงเหลือใน {that wallet}".
+
+**Steps** (from reading the code, not reproduced in a running app)
+1. Pick a non-default wallet in the chat's "จ่ายจาก" row.
+2. Edit that wallet, turn the switch off, save.
+3. Back to the chat: its chip is still there and still selected. Same after a reload.
+
+**Expected:** the chip is gone and the chat pays from the default wallet.
+
+**Cause:** `chatWallets` (`payFrom.ts:16-19`) keeps a wallet when `show_in_chat || w.id === picked?.id`, and `chatWallet` (`payFrom.ts:10-13`) accepts a picked wallet without looking at `show_in_chat`. The pick (`chatWalletId`, plus `localStorage` `jodjai:chat-wallet:{userId}`) is not cleared when the switch is turned off; only `deleteWallet` clears it. This was deliberate: `ChatTab.test.tsx` "keeps showing a wallet that is picked even when it is set to not show in the chat" asserts it and must be changed.
+
+**Impact:** new messages and slips keep being paid from a wallet the user meant to keep out of spending. The chip disappears only after another wallet is picked.
+
+**Suggested fix**
+- `chatWallet`: a picked wallet that is not `show_in_chat` counts as not picked, so it falls back to the default wallet. The header, saving and the slip sheet all use this function, so they stay in step.
+- Clear the pick (store and `localStorage`) once the switch-off is saved, so turning the switch on later does not silently select the wallet again.
+- Keep the exception for the **default wallet**: hidden but in use, its chip still shows (see JJ-39, the switch is not locked for it).
+
+**Acceptance criteria**
+- [ ] Picked non-default wallet, switch turned off and saved: no chip in the chat, the default wallet is selected, the header shows the default wallet's name and balance
+- [ ] Still so after a reload, and when the switch was turned off on another device
+- [ ] The next chat message and the next slip are saved to the default wallet, not the hidden one
+- [ ] Turning the switch on again brings the chip back, not selected
+- [ ] Saving the switch-off fails (offline): the wallet and its chip come back as before
+- [ ] Default wallet with the switch off: its chip still shows while it is the one in use
+- [ ] A card picked as the payer stays picked
+- [ ] Earlier transactions and wallet balances do not change; the hidden wallet stays on the wallet page and in "ทุกกระเป๋ารวม"
 
 ---
 
@@ -876,3 +917,4 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 | 22 ธ.ค. 69 | JJ-37, JJ-38 (แก้ JJ-24) | PO สั่ง: กระเป๋าเงินต้องมีอย่างน้อยหนึ่งใบเสมอ ลบใบไหนก็ได้ (รวมบัญชีหลัก) จนเหลือใบสุดท้าย ใบสุดท้ายปุ่ม "ลบ" disable และมีข้อความ "ต้องมีอย่างน้อยหนึ่งบัญชี" บัตรเครดิตกับพอร์ตลงทุนลบจนไม่เหลือได้ · JJ-24 เดิมห้ามลบบัญชีหลักเด็ดขาด จึงแยก JJ-37 (กฎใบสุดท้าย + ปุ่ม) กับ JJ-38 (ลบบัญชีหลัก ต้องมี migration และย้ายฝั่งนัยของรายการ รอ PO ตอบ 3 ข้อ) |
 | 22 ธ.ค. 69 | JJ-37, JJ-38, JJ-39 | PO ตอบ JJ-38 ครบ: บัญชีหลักใหม่ = ใบแรกตามลำดับ แอปเลือกเอง · อนุมัติบรรทัดเตือนในชีตลบ · "ตั้งเป็นบัญชีหลัก" อยู่ในขอบเขต (ดีไซน์ W14) · JJ-38 กลายเป็นตั๋วฐาน: ฟังก์ชันสลับบัญชีหลัก `set_default_wallet` + แปลงแถว `account_id = null`/ฝาก/ถอนให้ชี้ใบเดิม ใช้ทั้งตอนลบและตอนตั้ง · เปิด JJ-39 (M) หน้าจอตั้งบัญชีหลัก ป้าย และบัญชีหลักขึ้นก่อน รอ JJ-38 · ลำดับ JJ-37 → JJ-38 → JJ-39 · ดีไซน์ขัด PO 2 จุด (ชีตใบสุดท้ายแทนปุ่ม disable, เลือกบัญชีหลักใหม่จากใบที่เปิดในแชทก่อน) ยึด PO และจดคำถามไว้ |
 | 22 ธ.ค. 69 | JJ-37, JJ-38, JJ-39 | PO ตอบคำถามค้างครบ: ใบสุดท้ายปุ่มลบ disable + "ต้องมีอย่างน้อยหนึ่งบัญชี" ไม่มีชีต · บัญชีหลักใหม่ตามลำดับหน้ารายการ · ชีตลบบัญชีหลักมีบรรทัดเตือนที่อนุมัติ + toast · ไม่ล็อกสวิตช์ "แสดงในปุ่มจ่ายจาก" ของบัญชีหลัก · PO สั่งพักไว้ก่อน ยังไม่ส่ง dev |
+| 23 ธ.ค. 69 | JJ-40 | PO reported: a savings wallet with "แสดงในปุ่มจ่ายจาก" off still shows in the chat. Opened as a bug, size S, not to be started yet |
