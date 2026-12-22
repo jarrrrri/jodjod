@@ -36,7 +36,7 @@ vi.stubGlobal('localStorage', {
   removeItem: (k: string) => void memory.delete(k),
 })
 
-const { archiveWallet, deleteTransaction, editTransaction, recordWalletTransfer, updateAccount, useData, whenSaved } = await import('../../store/data')
+const { archiveWallet, deleteTransaction, editTransaction, recordWalletTransfer, setDirection, updateAccount, useData, whenSaved } = await import('../../store/data')
 const { listenToBack, openSheet, openWalletDetail, useUi } = await import('../../store/ui')
 const { monthFlowAll, walletBalance, walletOf, walletsTotal } = await import('../../lib/wallets')
 const { chatWallet, chatWallets, loadPickedWallet, savePickedWallet, walletsOfItems } = await import('../chat-logger/payFrom')
@@ -295,5 +295,88 @@ describe('deleteWallet', () => {
     }
     expect(accountService.archiveAccount).not.toHaveBeenCalled()
     expect(useData.getState().accounts.some((a) => a.archived_at)).toBe(false)
+  })
+})
+
+describe('old rows of a deleted wallet', () => {
+  it('stay in it through switching money out to in and back', async () => {
+    await deleteWallet('b')
+    await setDirection([rows()[0]], true)
+    expect(rows()[0]).toMatchObject({ type: 'INCOME', account_id: 'b' })
+    expect([balance('main'), balance('b'), balance('c'), total()]).toEqual([1000, 800, 50, 1050])
+    await setDirection([rows()[0]], false)
+    expect(rows()[0]).toMatchObject({ type: 'EXPENSE', account_id: 'b' })
+    expect([balance('main'), balance('b'), balance('c'), total()]).toEqual([1000, 200, 50, 1050])
+  })
+
+  it('stay in it when moved to a card and back to cash', async () => {
+    set(useData, { cards: [{ id: 'card', card_name: 'บัตรสมมติ' } as never] })
+    await deleteWallet('b')
+    const input = { title: 'ข้าว', amount: 300, category: 'อาหาร' as const, date: today }
+    await editTransaction('food', { ...input, cardId: 'card' })
+    expect(rows()[0]).toMatchObject({ payment_method: 'CREDIT_CARD', account_id: 'b' })
+    expect([balance('main'), balance('c'), total()]).toEqual([1000, 50, 1050])
+    await editTransaction('food', { ...input, cardId: null })
+    expect(rows()[0]).toMatchObject({ payment_method: 'CASH_TRANSFER', account_id: 'b' })
+    expect([balance('main'), balance('b'), balance('c'), total()]).toEqual([1000, 200, 50, 1050])
+  })
+})
+
+describe('a savings wallet with old deposits and withdrawals', () => {
+  const save = wallet({ id: 'save', kind: 'save', type: 'ออมทรัพย์', name: 'ใบออม', base_amount: 100, sort_order: 3, color: 3 })
+  const moves = () => [
+    tx({ id: 'dep', type: 'TRANSFER', account_id: 'save', amount: 400, metadata: { transfer: 'deposit' } }),
+    tx({ id: 'wd', type: 'TRANSFER', account_id: 'save', amount: 150, metadata: { transfer: 'withdraw' } }),
+  ]
+
+  it('is deleted without giving the money back to the default wallet', async () => {
+    const list = moves()
+    set(useData, { accounts: [main, save], transactions: list })
+    expect([balance('main'), balance('save'), total()]).toEqual([750, 350, 1100])
+    const flow = monthFlowAll(useData.getState().accounts, rows(), today)
+    await deleteWallet('save')
+    expect(rows()).toBe(list)
+    expect([balance('main'), total()]).toEqual([750, 750])
+    expect(monthFlowAll(useData.getState().accounts, rows(), today)).toEqual(flow)
+    expect(walletRows(get('main'), rows(), useData.getState().accounts, [], 'all').map((r) => r.title).sort()).toEqual(['รับโอนจาก ใบออม', 'โอนไป ใบออม'])
+  })
+
+  // A transfer has two sides: taking one back changes the wallet on the other side, by its amount.
+  it('keeps account_id, and only deleting the transfer itself changes the other side', async () => {
+    set(useData, { accounts: [main, c, save], transactions: moves() })
+    await deleteWallet('save')
+    await deleteTransaction('dep')
+    expect([balance('main'), balance('c')]).toEqual([1150, 50])
+    expect(rows().map((t) => t.account_id)).toEqual(['save'])
+  })
+})
+
+describe('deleting with satang, below zero, or one after another', () => {
+  it('moves all of a balance with satang first, then deletes without changing the total', async () => {
+    set(useData, { transactions: [tx({ amount: 299.45 })] })
+    expect(balance('b')).toBe(200.55)
+    expect(render(<WalletDeleteSheet walletId="b" />)).toContain('฿200.55')
+    expect(render(<WalletFlowSheet walletId="b" mode="xfer" amount={200.55} />)).toContain('value="200.55"')
+    expect(await recordWalletTransfer('b', 'main', 200.55)).toBe(true)
+    expect([balance('main'), balance('b')]).toEqual([1200.55, 0])
+    expect(accountService.archiveAccount).not.toHaveBeenCalled()
+    const before = total()
+    await deleteWallet('b')
+    expect([balance('main'), total()]).toEqual([1200.55, before])
+  })
+
+  it('raises the total by what a wallet below zero owed', async () => {
+    set(useData, { transactions: [tx({ amount: 700.25 })] })
+    expect([balance('b'), total()]).toEqual([-200.25, 849.75])
+    await deleteWallet('b')
+    expect([balance('main'), balance('c'), total()]).toEqual([1000, 50, 1050])
+  })
+
+  it('leaves only the default wallet after the others are deleted', async () => {
+    set(useData, { transactions: [tx({ type: 'TRANSFER', account_id: 'b', to_account_id: 'c', amount: 20, metadata: { transfer: 'wallet' } })] })
+    await deleteWallet('b')
+    await deleteWallet('c')
+    expect([balance('main'), total()]).toEqual([1000, 1000])
+    expect(chatWallets(useData.getState().accounts, undefined).map((w) => w.id)).toEqual(['main'])
   })
 })
