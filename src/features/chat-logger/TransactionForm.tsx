@@ -4,6 +4,7 @@ import { Chip, ErrorNote, Field, FormButtons, moneyOnly } from '../../components
 import { CardSwatch, Sheet } from '../../components/ui/Sheet'
 import { categoryStyle, customRef, type CategoryRef } from '../../lib/categories'
 import { baht, dateInput, longDate, shortDate, timeOf, toNumber } from '../../lib/format'
+import { walletLabel, walletOf } from '../../lib/wallets'
 import { addTransaction, deleteTransaction, editPayment, editTransaction, payBillFromSlip, useCardViews, useData } from '../../store/data'
 import { closeSheet, openSheet, showToast } from '../../store/ui'
 import { EXPENSE_CATEGORIES, INCOME_CATEGORY, type CustomCategory, type Transaction } from '../../types/database'
@@ -25,7 +26,13 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
   const isTransfer = tx?.type === 'TRANSFER'
   const loan = useData((s) => (tx?.metadata.loan_id ? (s.loans.find((l) => l.id === tx.metadata.loan_id) ?? null) : undefined))
   const isLoan = loan !== undefined
-  const account = useData((s) => s.accounts.find((a) => a.id === tx?.account_id))
+  const accounts = useData((s) => s.accounts)
+  const account = accounts.find((a) => a.id === tx?.account_id)
+  // A move between wallets leaves `account_id`; deposits and withdrawals name only the one account.
+  const move =
+    tx && isTransfer && tx.metadata.transfer === 'wallet'
+      ? { from: walletLabel(walletOf(tx, accounts)), to: walletLabel(accounts.find((a) => a.id === tx.to_account_id)) }
+      : undefined
   const deletedCard = tx?.payment_method === 'CREDIT_CARD' && !tx.card_id
   const [title, setTitle] = useState(tx?.item_title ?? slip?.payee ?? '')
   const [amount, setAmount] = useState(String(tx?.amount ?? slip?.amount ?? ''))
@@ -91,6 +98,8 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
           ? `ยอด ${baht(tx.amount)} จะกลับไปเป็นยอดที่ต้องชำระ และเงินสดคงเหลือจะเพิ่มคืน`
           : isLoan
             ? `ค่างวดนี้จะกลับไปเป็น “ยังไม่จ่าย” และเงินต้นคงเหลือของสินเชื่อจะคำนวณใหม่ ลบแล้วกู้คืนไม่ได้`
+            : move
+            ? `ยอดของ ${move.from} และ ${move.to} จะกลับไปเหมือนก่อนโอน ลบแล้วกู้คืนไม่ได้`
             : isTransfer
             ? `ยอดในบัญชีและเงินสดคงเหลือจะกลับไปเหมือนก่อน${tx.metadata.transfer === 'withdraw' ? 'ถอน' : 'ฝาก'} ลบแล้วกู้คืนไม่ได้`
             : `ยอด ${baht(tx.amount)} จะถูกลบออกจากสรุปรายเดือนและยอดบัตร ลบแล้วกู้คืนไม่ได้`,
@@ -150,6 +159,10 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
         ) : isLoan ? (
           <p className="rounded-xl bg-orange-50 px-3 py-2.5 text-[13px] leading-relaxed text-orange-900">
             ค่างวด {loan?.name ?? 'สินเชื่อที่ลบแล้ว'} · รายจ่ายหมวดผ่อนสินเชื่อ จ่ายด้วยโอน/เงินสด แก้ยอดแล้วเงินต้นคงเหลือจะคำนวณใหม่ให้
+          </p>
+        ) : move ? (
+          <p className="rounded-xl bg-teal-50 px-3 py-2.5 text-[13px] leading-relaxed break-words text-teal-800">
+            โอนจาก {move.from} ไป {move.to} · ไม่นับเป็นรายรับ/รายจ่าย แก้ยอดแล้วยอดของทั้งสองกระเป๋าจะคำนวณใหม่ให้
           </p>
         ) : isTransfer ? (
           <p className="rounded-xl bg-teal-50 px-3 py-2.5 text-[13px] leading-relaxed text-teal-800">

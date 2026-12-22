@@ -164,3 +164,6 @@ export function checkSpend(wallet: Pick<Account, 'id' | 'kind' | 'is_default' | 
 
 /** The title of a move between wallets, in the chat and the history. */
 export const walletTransferTitle = (from: Pick<Account, 'name'>, to: Pick<Account, 'name'>) => `โอนจาก ${from.name} ไป ${to.name}`
+
+/** How a wallet is named on the rows of the history: "(ลบแล้ว)" after the name of a deleted one. */
+export const walletLabel = (w: Pick<Account, 'name' | 'archived_at'> | undefined) => (!w ? 'กระเป๋าที่ลบแล้ว' : isArchived(w) ? `${w.name} (ลบแล้ว)` : w.name)
