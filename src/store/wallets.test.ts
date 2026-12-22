@@ -9,7 +9,8 @@ vi.mock('../services/transactionService', () => ({ addTransactions: vi.fn(async 
 vi.stubGlobal('window', globalThis)
 
 const accountService = await import('../services/accountService')
-const { addWallet, deleteAccount, logMessage, recordWalletExpense, recordWalletIncome, recordWalletTransfer, useData, whenSaved } = await import('./data')
+const { addWallet, deleteAccount, logMessage, recordWalletExpense, recordWalletIncome, recordWalletTransfer, startSession, useData, whenSaved } = await import('./data')
+const { useUi } = await import('./ui')
 const { walletBalance } = await import('../lib/wallets')
 
 // Made-up wallets.
@@ -202,5 +203,20 @@ describe('deleteAccount, edges', () => {
     useData.setState({ transactions: [{ id: 't1', account_id: 'ew', to_account_id: 'ew' } as never] })
     await deleteAccount('ew')
     expect(useData.getState().transactions[0]).toMatchObject({ account_id: null, to_account_id: null })
+  })
+})
+
+describe('startSession', () => {
+  it('clears the picked and shown wallets when another user signs in without logging out', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    useUi.setState({ tab: 'cards', walletDetailId: 'ew', chatWalletId: 'ew' })
+    // Loading B fails here (no storage in the test); the wallets of A are gone either way.
+    await startSession({ id: 'b' } as never)
+    expect(useUi.getState()).toMatchObject({ walletDetailId: null, chatWalletId: null, tab: 'cards' })
+  })
+  it('resets the accounts tab to cards on logout', async () => {
+    useUi.setState({ accountTab: 'invest', walletDetailId: 'ew', chatWalletId: 'ew' })
+    await startSession(null)
+    expect(useUi.getState()).toMatchObject({ accountTab: 'cards', walletDetailId: null, chatWalletId: null })
   })
 })

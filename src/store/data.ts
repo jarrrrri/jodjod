@@ -84,8 +84,10 @@ async function fetchAll(user: AuthUser): Promise<Data> {
 export async function startSession(user: AuthUser | null) {
   if (user && user.id === useData.getState().user?.id && useData.getState().status !== 'error') return
   useData.setState({ ...EMPTY, user, status: user ? 'loading' : 'idle' })
+  // Another user's wallets must not stay picked, e.g. when switching accounts without logging out.
+  useUi.setState({ walletDetailId: null, chatWalletId: null })
   if (!user) {
-    useUi.setState({ tab: 'chat', accountTab: 'wallets', cardId: null, walletDetailId: null, chatWalletId: null, payWith: null, sheets: [] })
+    useUi.setState({ tab: 'chat', accountTab: 'cards', cardId: null, walletDetailId: null, chatWalletId: null, payWith: null, sheets: [] })
     return
   }
   try {

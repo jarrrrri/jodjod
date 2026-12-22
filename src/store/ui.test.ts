@@ -68,3 +68,28 @@ describe('selectTab', () => {
     expect(useUi.getState()).toMatchObject({ sheets: [], walletDetailId: 'w1' })
   })
 })
+
+describe('back after a reload', () => {
+  it('brings wallet details back only on the accounts tab', async () => {
+    // Entries left from before a reload: the store starts empty but history still names a wallet.
+    history.pushState({ depth: 0, walletDetailId: 'w1' }, '')
+    history.pushState({ depth: 1, walletDetailId: 'w1' }, '')
+    useUi.setState({ tab: 'chat' })
+    history.go(-1)
+    await tick()
+    expect(useUi.getState()).toMatchObject({ tab: 'chat', walletDetailId: null })
+    useUi.setState({ tab: 'cards' })
+    history.go(1)
+    history.go(-1)
+    await tick()
+    expect(useUi.getState()).toMatchObject({ tab: 'cards', walletDetailId: 'w1' })
+  })
+})
+
+describe('defaults', () => {
+  it('opens the accounts tab on cards until JJ-14 turns the wallet list on', async () => {
+    vi.resetModules()
+    const fresh = await import('./ui')
+    expect(fresh.useUi.getState().accountTab).toBe('cards')
+  })
+})

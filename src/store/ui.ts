@@ -74,7 +74,8 @@ interface UiState {
 
 export const useUi = create<UiState>(() => ({
   tab: 'chat',
-  accountTab: 'wallets',
+  // JJ-14 makes this 'wallets' once the wallet list is on.
+  accountTab: 'cards',
   debtTab: 'card',
   cardId: null,
   walletDetailId: null,
@@ -145,7 +146,8 @@ export function listenToBack() {
   const onPop = (e: PopStateEvent) => {
     const state = e.state as HistoryState | null
     const depth = state?.depth ?? 0
-    useUi.setState((s) => ({ sheets: s.sheets.slice(0, depth), walletDetailId: state?.walletDetailId ?? null }))
+    // An entry left from before a reload may name wallet details: they only show on the accounts tab.
+    useUi.setState((s) => ({ sheets: s.sheets.slice(0, depth), walletDetailId: s.tab === 'cards' ? (state?.walletDetailId ?? null) : null }))
   }
   window.addEventListener('popstate', onPop)
   return () => window.removeEventListener('popstate', onPop)
