@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// junior-dev: hand a small, clear task to a local model (Ollama) so Claude spends fewer tokens.
+// junior-dev: hand a small, clear task to a cheap model so Claude spends fewer tokens.
+// Uses Groq (free tier) when GROQ_API_KEY is set, else local Ollama; falls back to Ollama when Groq is rate-limited or down.
 // Usage: npm run junior -- "task" <file to edit>... [--ref <read-only file>]... [--retries N] [--keep]
 // See docs/JUNIOR.md for which tasks may go to junior.
 import { execFileSync } from 'node:child_process'
@@ -8,11 +9,28 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import {
   applyEdit, applyRange, buildPrompt, checkPaths, MAX_CONTEXT_CHARS, MAX_WHOLE_FILE_LINES,
-  parseEdits, parseRanges, parseTarget, RANGE_CONTEXT_LINES, SYSTEM_PROMPT, tail,
+  parseEdits, parseEnv, parseRanges, parseTarget, RANGE_CONTEXT_LINES, retryAfterSecs, stripThink, SYSTEM_PROMPT, tail,
 } from './junior-lib.mjs'
 
 const OLLAMA = process.env.OLLAMA_HOST ?? 'http://localhost:11434'
 const MODEL = process.env.JUNIOR_MODEL ?? 'qwen2.5-coder:7b'
+
+// The Groq key lives in .env.local of the main checkout, so every worktree finds it.
+// Only GROQ_* values are read from it; Vite never exposes non-VITE_ values to the app.
+function mainCheckoutEnv() {
+  try {
+    const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim()
+    const f = join(common, '..', '.env.local')
+    return existsSync(f) ? parseEnv(readFileSync(f, 'utf8')) : {}
+  } catch { return {} }
+}
+const fileEnv = mainCheckoutEnv()
+const GROQ_KEY = process.env.GROQ_API_KEY ?? fileEnv.GROQ_API_KEY ?? ''
+const GROQ_MODEL = process.env.GROQ_MODEL ?? fileEnv.GROQ_MODEL ?? 'llama-3.3-70b-versatile'
+const GROQ_URL = `${process.env.GROQ_BASE_URL ?? 'https://api.groq.com/openai/v1'}/chat/completions`
+// JUNIOR_PROVIDER=ollama forces local even with a key.
+let provider = process.env.JUNIOR_PROVIDER === 'ollama' || !GROQ_KEY ? 'ollama' : 'groq'
+let fallbackNote = ''
 
 function parseArgs(argv) {
   const out = { task: '', edit: [], ref: [], retries: 2, keep: false }
@@ -29,7 +47,52 @@ function parseArgs(argv) {
 
 const read = (p) => (existsSync(p) ? readFileSync(p, 'utf8') : null)
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const messages = (prompt) => [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: prompt }]
+
+// Returns the answer text, or null when the caller should fall back to Ollama.
+async function askGroq(prompt, waited = false) {
+  let res
+  try {
+    res = await fetch(GROQ_URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${GROQ_KEY}` },
+      signal: AbortSignal.timeout(3 * 60_000),
+      body: JSON.stringify({ model: GROQ_MODEL, temperature: 0, messages: messages(prompt) }),
+    })
+  } catch (e) {
+    fallbackNote = `Groq ต่อไม่ได้ (${e.message})`
+    return null
+  }
+  if (res.ok) return stripThink((await res.json()).choices[0].message.content ?? '')
+  const body = tail(await res.text(), 300)
+  // A short rate-limit wait is cheaper than switching to the slow local model.
+  const wait = retryAfterSecs(res.headers.get('retry-after'))
+  if (res.status === 429 && !waited && wait !== null && wait <= 20) {
+    await sleep(wait * 1000 + 250)
+    return askGroq(prompt, true)
+  }
+  // Any other failure (bad key, too large for the free tier, retired model, outage): use Ollama.
+  fallbackNote = `Groq ${res.status}: ${body}`
+  return null
+}
+
+async function ollamaUp() {
+  try { await fetch(`${OLLAMA}/api/version`); return true } catch { return false }
+}
+
 async function ask(prompt) {
+  if (provider === 'groq') {
+    const answer = await askGroq(prompt)
+    if (answer !== null) return answer
+    // Stay on Ollama for the rest of this run so every attempt uses the same model.
+    provider = 'ollama'
+    if (!(await ollamaUp())) throw new Error(`${fallbackNote} · และต่อ Ollama ไม่ได้ให้ใช้แทน`)
+  }
+  return askOllama(prompt)
+}
+
+async function askOllama(prompt) {
   const res = await fetch(`${OLLAMA}/api/chat`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -38,7 +101,7 @@ async function ask(prompt) {
       model: MODEL,
       stream: false,
       options: { temperature: 0, num_ctx: 24_576 },
-      messages: [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: prompt }],
+      messages: messages(prompt),
     }),
   })
   if (!res.ok) throw new Error(`Ollama ${res.status}: ${await res.text()}`)
@@ -97,8 +160,8 @@ async function main() {
   const bad = checkPaths(args.edit)
   if (bad) { console.log(`JUNIOR: REFUSED · ${bad}`); process.exit(2) }
 
-  try { await fetch(`${OLLAMA}/api/version`) } catch {
-    console.log('JUNIOR: ERROR · ต่อ Ollama ไม่ได้ ให้เปิดแอป Ollama หรือรัน `ollama serve`')
+  if (provider === 'ollama' && !(await ollamaUp())) {
+    console.log('JUNIOR: ERROR · ต่อ Ollama ไม่ได้ ให้เปิดแอป Ollama หรือรัน `ollama serve` (หรือใส่ GROQ_API_KEY ใน .env.local)')
     process.exit(2)
   }
 
@@ -162,18 +225,20 @@ async function main() {
   }
 
   const secs = Math.round((Date.now() - started) / 1000)
+  const used = provider === 'groq' ? `groq ${GROQ_MODEL}` : `ollama ${MODEL}`
+  const via = fallbackNote ? `${used} (สลับจาก Groq: ${tail(fallbackNote, 120)})` : used
   if (!ok) {
     if (!args.keep) {
       for (const [p, c] of Object.entries(original)) {
         if (c === null) { if (existsSync(p)) execFileSync('rm', [p]) } else writeFileSync(p, c)
       }
     }
-    console.log(`JUNIOR: FAIL · ${attempt - 1} รอบ · ${secs} วินาที · ${args.keep ? 'เก็บไฟล์ไว้' : 'คืนไฟล์เดิมแล้ว'}`)
+    console.log(`JUNIOR: FAIL · ${attempt - 1} รอบ · ${secs} วินาที · ${via} · ${args.keep ? 'เก็บไฟล์ไว้' : 'คืนไฟล์เดิมแล้ว'}`)
     console.log(`log: ${log}`)
     console.log(`ปัญหาล่าสุด:\n${tail(feedback, 1500)}`)
     process.exit(1)
   }
-  console.log(`JUNIOR: PASS · ${attempt} รอบ · ${secs} วินาที · lint + tsc + vitest related ผ่าน`)
+  console.log(`JUNIOR: PASS · ${attempt} รอบ · ${secs} วินาที · ${via} · lint + tsc + vitest related ผ่าน`)
   console.log(`log: ${log}`)
   console.log(execFileSync('git', ['diff', '--stat', '--', ...paths], { encoding: 'utf8' }).trim())
   console.log('รีวิวด้วย: git diff -- ' + paths.join(' '))
