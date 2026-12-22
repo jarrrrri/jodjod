@@ -55,3 +55,51 @@ describe('cardDraftFrom', () => {
     expect(cardDraftFrom(statement('ttb', { cards: [sc({ totalBalance: -50 })] }), 0, [null]).balance).toBe(0)
   })
 })
+
+describe('JJ-21 edge cases: cardDraftFrom', () => {
+  it('leaves the limit empty for 0 or a negative limit', () => {
+    expect(cardDraftFrom(statement('ttb', { creditLimit: 0 }), 0, [null]).limit).toBeNull()
+    expect(cardDraftFrom(statement('ttb', { creditLimit: -1 }), 0, [null]).limit).toBeNull()
+  })
+
+  it('keeps day 29, 30 and 31 of the statement and due dates', () => {
+    const d = cardDraftFrom(statement('ttb', { statementDate: '2026-12-31', dueDate: '2027-01-29' }), 0, [null])
+    expect([d.statementDay, d.dueDay]).toEqual([31, 29])
+    expect(cardDraftFrom(statement('ttb', { statementDate: '2027-01-30', dueDate: '2027-02-28' }), 0, [null])).toMatchObject({ statementDay: 30, dueDay: 28 })
+  })
+
+  it('leaves the due day empty for a malformed date, and falls back to day 1 for a malformed statement date', () => {
+    const d = cardDraftFrom(statement('ttb', { dueDate: '', statementDate: 'bad' }), 0, [null])
+    expect(d.dueDay).toBeNull()
+    expect(d.statementDay).toBe(1)
+  })
+
+  it('uses the bank name when the product is blank or only spaces', () => {
+    expect(cardDraftFrom(statement('uob', { cards: [sc({ product: '   ' })] }), 0, [null]).name).toBe('UOB บัตรเครดิต')
+    expect(cardDraftFrom(statement('ttb', { cards: [sc({ product: '  FAKE GOLD ' })] }), 0, [null]).name).toBe('FAKE GOLD')
+  })
+
+  it('keeps the decimal balance and a zero balance', () => {
+    expect(cardDraftFrom(statement('ttb', { cards: [sc({ totalBalance: 0 })] }), 0, [null]).balance).toBe(0)
+    expect(cardDraftFrom(statement('ttb', { cards: [sc({ totalBalance: 0.05 })] }), 0, [null]).balance).toBe(0.05)
+  })
+
+  it('does not share a limit with the card itself, and takes the first matched UOB card when several', () => {
+    const s = statement('uob', { cards: [sc({ last4: '1111' }), sc({ last4: '2222' }), sc({ last4: '3333' })] })
+    expect(cardDraftFrom(s, 1, [null, { id: 'self', bank_name: 'UOB' }, null]).shareWith).toBeNull()
+    expect(cardDraftFrom(s, 2, [{ id: 'first', bank_name: 'UOB' }, { id: 'second', bank_name: 'UOB' }, null]).shareWith).toBe('first')
+  })
+
+  it('does not share for a single UOB card statement', () => {
+    expect(cardDraftFrom(statement('uob'), 0, [null]).shareWith).toBeNull()
+  })
+
+  it.each(['ttb', 'krungsri', 'cardx'] as const)('%s never shares even when another card of the same bank is matched', (bank) => {
+    const s = statement(bank, { cards: [sc({ last4: '1111' }), sc({ last4: '2222' })] })
+    expect(cardDraftFrom(s, 1, [{ id: 'x', bank_name: CARD_BANK[bank] }, null]).shareWith).toBeNull()
+  })
+
+  it('still offers the limit of the statement to a UOB card with nothing to share with', () => {
+    expect(cardDraftFrom(statement('uob', { creditLimit: 120000 }), 0, [null]).limit).toBe(120000)
+  })
+})

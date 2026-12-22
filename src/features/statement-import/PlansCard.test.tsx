@@ -83,3 +83,81 @@ describe('NewCardChoice', () => {
     expect(h).toContain('เลือกบัตรที่จะบันทึกรายการลงไปก่อน')
   })
 })
+
+describe('JJ-21 edge cases: PlansCard', () => {
+  it('shows 0 / 0 in the header when every plan is ok, closed or over', () => {
+    const h = html([row({ status: 'ok', inst: inst(), on: false }), row({ id: '0:p1', status: 'closed', inst: inst(), on: false }), row({ id: '0:p2', status: 'over', inst: inst({ paid: 7 }), on: false })])
+    expect(h).toContain('0 ผ่อนใหม่ · 0 อัปเดต')
+  })
+
+  it('keeps a switch for an "app counts more" row, off by default, labelled as an update', () => {
+    const h = html([row({ status: 'over', inst: inst({ paid: 7 }), target: 5, on: false })])
+    expect(h).toContain('แอปนับเกิน')
+    expect(h).toContain('aria-pressed="false"')
+    expect(h).toContain('aria-label="อัปเดต ทีวีสมมติ"')
+    expect(h).toContain('>ข้าม<')
+    expect(h).not.toContain('จ่ายแล้ว')
+  })
+
+  it('shows the paired name (not the statement code) for an update, and the typed name for a new plan', () => {
+    const h = html([row({ status: 'update', inst: inst(), target: 5, name: 'CODE-0001' })])
+    expect(h).toContain('ทีวีสมมติ')
+    expect(h).not.toContain('CODE-0001')
+    expect(html([row({ name: 'ชื่อที่ตั้งเอง' })])).toContain('aria-label="เพิ่มรายการผ่อน ชื่อที่ตั้งเอง"')
+  })
+
+  it('shows the balance before and after: 6 left x 3,500 now, 5 left after period 5', () => {
+    const h = html([row({ status: 'update', inst: inst({ remaining: 21000 }), target: 5 })])
+    expect(h).toContain('฿21,000')
+    expect(h).toContain('฿17,500')
+  })
+
+  it('shows period and amount per month with decimals', () => {
+    const h = html([row({ plan: { key: 'k', name: 'FAKE PLAN', period: 10, of: 10, principal: 333.33, interest: 16.67, monthly: 350.5, lines: [0] } })])
+    expect(h).toContain('บิลนี้งวดที่ 10/10')
+    expect(h).toContain('฿350.5')
+  })
+
+  it('shows the mismatch warning on a new-looking ok row too, only when paired', () => {
+    expect(html([row({ mismatch: true })])).not.toContain('จำนวนงวดไม่ตรง')
+    expect(html([row({ status: 'ok', inst: inst({ total_months: 12 }), mismatch: true, on: false })])).toContain('จำนวนงวดไม่ตรงกับในแอป (10 กับ 12)')
+  })
+})
+
+describe('JJ-21 edge cases: NewCardChoice', () => {
+  const draft: CardDraft = { bank: 'TTB', color: '#475569', name: 'FAKE', last4: '1111', limit: null, balance: 0, statementDay: 31, dueDay: null, shareWith: null }
+  const card = { id: 'c1', card_name: 'บัตรสมมติ', card_color: '#000', last_four_digits: '1234' } as CardView
+  const render = (over: Partial<Parameters<typeof NewCardChoice>[0]> = {}) =>
+    renderToStaticMarkup(<NewCardChoice draft={draft} cards={[card]} choice="new" onChoice={vi.fn()} onAdd={vi.fn()} onPick={vi.fn()} pickError={false} {...over} />)
+
+  it('shows a dash for a limit and a due date the statement does not have', () => {
+    const h = render()
+    expect(h).toContain('ทุกวันที่ 31')
+    expect(h.match(/>—</g)?.length).toBe(2)
+  })
+
+  it('hides the card chips while "new" is chosen, and the facts table while "existing" is chosen', () => {
+    const asNew = render()
+    expect(asNew).toContain('ทุกวันที่ 31')
+    expect(asNew).not.toContain('•• 34')
+    expect(asNew).toContain('aria-checked="true"')
+    const asExisting = render({ choice: 'existing' })
+    expect(asExisting).toContain('•• 34')
+    expect(asExisting).not.toContain('ทุกวันที่ 31')
+    expect(asExisting).not.toContain('เพิ่มบัตรใหม่ ••••')
+  })
+
+  it('does not show the pick error while "new" is chosen', () => {
+    expect(render({ pickError: true })).not.toContain('เลือกบัตรที่จะบันทึกรายการลงไปก่อน')
+  })
+
+  it('leaves out the last digits on the button when the statement has none', () => {
+    expect(render({ draft: { ...draft, last4: '' } })).not.toContain('••••')
+  })
+
+  it('shows a card with no last digits without the "••" tail', () => {
+    const h = render({ choice: 'existing', cards: [{ ...card, last_four_digits: null } as unknown as CardView] })
+    expect(h).toContain('บัตรสมมติ')
+    expect(h).not.toContain('•• ')
+  })
+})

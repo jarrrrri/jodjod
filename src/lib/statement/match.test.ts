@@ -127,3 +127,26 @@ describe('buildRows: installment plans', () => {
     expect(buildRows(statement(plan), [null], { transactions: [], subscriptions: [], custom: [] }).map((r) => r.flag)).toEqual(['inst', 'inst'])
   })
 })
+
+describe('JJ-21 edge cases: buildRows with plans', () => {
+  const data = { transactions: [], subscriptions: [], custom: [] }
+  const principal = line({ description: 'PLAN ONE 002/006', amount: 800, kind: 'installment', installment: { ref: 'P1', period: 2, of: 6, part: 'principal' } })
+
+  it('flags an interest line with no principal as an old-style installment row, and a principal-only plan as plan', () => {
+    const orphan = line({ description: 'PLAN ONE INT', amount: 40, kind: 'installment', installment: { ref: 'P1', period: 3, of: 6, part: 'interest' } })
+    const rows = buildRows(statement([principal, orphan]), [cardView(card, [], [], [], today)], data)
+    expect(rows.map((r) => [r.flag, r.on])).toEqual([['plan', false], ['inst', false]])
+  })
+
+  it('still ticks ordinary purchases next to plan rows', () => {
+    const rows = buildRows(statement([principal, line({ description: 'FAKE CAFE', amount: 90 })]), [cardView(card, [], [], [], today)], data)
+    expect(rows.map((r) => [r.flag, r.on])).toEqual([['plan', false], [undefined, true]])
+  })
+
+  it('tracksInstallments false keeps the installment lines in the card balance, true takes them out', () => {
+    const s = statement([principal], 5000)
+    const v = cardView(card, [], [], [], today)
+    expect(normalFromStatement(s, 0, v, [], false)).toBe(5000)
+    expect(normalFromStatement(s, 0, v, [], true)).toBe(4200)
+  })
+})

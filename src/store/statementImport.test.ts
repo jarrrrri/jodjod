@@ -105,3 +105,113 @@ describe('importStatement with installments', () => {
     expect(matchPlans(plansOf(statement, 0), after.installments)[0].status).toBe('ok')
   })
 })
+
+describe('JJ-21 edge cases: importStatement', () => {
+  const noRows = { transactions: [], subscriptions: [], custom: [] }
+  const base = () => ({ fingerprint: 'fp-fake', statementDate: '2026-12-10', rows: [], cardIds: ['c1'], normals: new Map<string, number>() })
+
+  it('saves with only installments ticked (no rows) and reports 0 rows, not a failure', async () => {
+    const count = await importStatement({ ...base(), installments: { add: [], update: [{ id: 'i1', patch: { paid_months: 5 } }] } })
+    expect(count).toBe(0)
+    expect(useData.getState().installments[0].paid_months).toBe(5)
+    expect(installmentService.updateInstallment).toHaveBeenCalledWith('i1', { paid_months: 5 })
+    expect(installmentService.addInstallments).not.toHaveBeenCalled()
+  })
+
+  it('does nothing to installments when none are given', async () => {
+    await importStatement(base())
+    expect(useData.getState().installments).toEqual([old])
+    expect(installmentService.addInstallments).not.toHaveBeenCalled()
+    expect(installmentService.updateInstallment).not.toHaveBeenCalled()
+  })
+
+  it('skips an installment for a card that is not in the app, and an update of an unknown id', async () => {
+    await importStatement({
+      ...base(),
+      installments: { add: [{ card_id: 'ghost', item_name: 'x', total_amount: 100, monthly_amount: 10, total_months: 10, paid_months: 0 }], update: [{ id: 'nope', patch: { paid_months: 1 } }] },
+    })
+    expect(useData.getState().installments).toEqual([old])
+    expect(installmentService.addInstallments).not.toHaveBeenCalled()
+    expect(installmentService.updateInstallment).not.toHaveBeenCalled()
+  })
+
+  it('puts the old paid_months back when an update fails after the add went through', async () => {
+    // Rows from the database always carry statement_ref (null when unset); a row with no key would keep the new one on rollback.
+    const fromDb = { ...old, statement_ref: null }
+    useData.setState({ installments: [fromDb] })
+    vi.mocked(installmentService.updateInstallment).mockRejectedValueOnce(new Error('offline'))
+    const count = await importStatement({
+      ...base(),
+      installments: { add: [{ card_id: 'c1', item_name: 'แผนใหม่', total_amount: 10000, monthly_amount: 1000, total_months: 10, paid_months: 2 }], update: [{ id: 'i1', patch: { paid_months: 9, statement_ref: 'ttb:0001' } }] },
+    })
+    expect(count).toBeNull()
+    expect(useData.getState().installments).toEqual([fromDb])
+  })
+
+  it('takes back the ticked rows and the card balance patch when an installment save fails', async () => {
+    vi.mocked(installmentService.addInstallments).mockRejectedValueOnce(new Error('offline'))
+    const rows = buildRows(statement, [view('c1')], noRows).map((r) => ({ ...r, on: true }))
+    const count = await importStatement({
+      ...base(), rows, normals: new Map([['c1', 777]]),
+      installments: { add: [{ card_id: 'c1', item_name: 'แผนใหม่', total_amount: 1000, monthly_amount: 100, total_months: 10, paid_months: 0 }], update: [] },
+    })
+    expect(count).toBeNull()
+    expect(useData.getState().transactions).toEqual([])
+    expect(useData.getState().cards).toEqual([card])
+  })
+
+  it('a card added from the statement stays in the app when the import itself fails', async () => {
+    useData.setState({ cards: [], installments: [] })
+    const draft = cardDraftFrom(statement, 0, [null])
+    const id = await saveCard(null, { bank_name: draft.bank, card_name: draft.name, last_four_digits: draft.last4, card_color: draft.color, credit_limit: 50000, initial_balance: draft.balance, interest_rate: 16, statement_day: 10, due_day: 28, is_pinned: false }, null)
+    vi.mocked(installmentService.addInstallments).mockRejectedValueOnce(new Error('offline'))
+    const count = await importStatement({ ...base(), cardIds: [id!], installments: { add: [{ card_id: id!, item_name: 'x', total_amount: 100, monthly_amount: 10, total_months: 10, paid_months: 0 }], update: [] } })
+    expect(count).toBeNull()
+    expect(useData.getState().cards.map((c) => c.id)).toEqual([id])
+  })
+
+  it('imports the same file twice: the second time every plan is ok and nothing is left to save', async () => {
+    const plansNow = () => matchPlans(plansOf(statement, 0), view('c1').installments)
+    const first = plansNow()
+    expect(first.map((m) => [m.status, m.paidMonths])).toEqual([['update', 5]])
+    await importStatement({ ...base(), installments: { add: [], update: [{ id: first[0].inst!.id, patch: { paid_months: first[0].paidMonths, statement_ref: first[0].plan.key } }] } })
+    expect(plansNow().map((m) => m.status)).toEqual(['ok'])
+  })
+
+  it('next month the plan is found by statement_ref although the amount changed (last period remainder)', async () => {
+    const [m] = matchPlans(plansOf(statement, 0), view('c1').installments)
+    await importStatement({ ...base(), installments: { add: [], update: [{ id: m.inst!.id, patch: { paid_months: m.paidMonths, statement_ref: m.plan.key } }] } })
+    const next: Statement = {
+      ...statement, statementDate: '2027-01-10',
+      cards: [{ ...statement.cards[0], lines: [line({ description: 'SC IPP PRINCIPLE 0001 007/010', amount: 2999.5, kind: 'installment', installment: { ref: '0001', period: 7, of: 10, part: 'principal' } })] }],
+    }
+    const [m2] = matchPlans(plansOf(next, 0), view('c1').installments)
+    expect(m2).toMatchObject({ status: 'update', target: 6, paidMonths: 6 })
+    expect(m2.inst?.id).toBe('i1')
+  })
+
+  it('subtracts a period paid in the app so it is not counted twice', async () => {
+    // 3 from paid_months + 1 the app counted from a bill payment: the bank says 5 paid, so paid_months becomes 4.
+    const i = { ...old, statement_ref: 'ttb:0001' }
+    useData.setState({ installments: [i] })
+    const v = view('c1').installments[0]
+    const forced = { ...v, paid: 4, paid_months: 3 }
+    expect(matchPlans(plansOf(statement, 0), [forced])[0]).toMatchObject({ target: 5, paidMonths: 4, status: 'update' })
+  })
+
+  it('a second UOB card added from the statement shares the limit of the first', async () => {
+    useData.setState({ cards: [], installments: [] })
+    const uob: Statement = { ...statement, bank: 'uob', creditLimit: 90000, cards: [{ ...statement.cards[0], last4: '1111', lines: [] }, { ...statement.cards[0], last4: '2222', lines: [] }] }
+    const input = (d: ReturnType<typeof cardDraftFrom>) => ({ bank_name: d.bank, card_name: d.name, last_four_digits: d.last4, card_color: d.color, credit_limit: d.limit!, initial_balance: d.balance, interest_rate: 16, statement_day: d.statementDay, due_day: d.dueDay!, is_pinned: false })
+    const first = await saveCard(null, input(cardDraftFrom(uob, 0, [null, null])), null)
+    const cardsNow = useData.getState().cards
+    const draft2 = cardDraftFrom(uob, 1, [cardsNow[0], null])
+    expect(draft2.shareWith).toBe(first)
+    const second = await saveCard(null, input(draft2), draft2.shareWith)
+    const [a, b] = ['1111', '2222'].map((l) => useData.getState().cards.find((c) => c.last_four_digits === l)!)
+    expect(second).toBeTruthy()
+    expect(a.limit_group).toBeTruthy()
+    expect(b.limit_group).toBe(a.limit_group)
+    expect(b.credit_limit).toBe(90000)
+  })
+})

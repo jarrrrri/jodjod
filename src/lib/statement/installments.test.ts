@@ -173,3 +173,228 @@ describe('planRows and planChanges', () => {
     expect(planChanges(rows, ['c1']).update).toEqual([{ id: 'i1', patch: { paid_months: 5 } }])
   })
 })
+
+describe('JJ-21 edge cases: plansOf', () => {
+  const principal = (over: Partial<StatementLine> = {}, inst = { period: 3, of: 10 }) =>
+    line({ description: 'Fake Plan', amount: 1000, installment: { ...inst, part: 'principal' }, ...over })
+
+  it('returns nothing for an empty card, a card with no plan lines, or a card index out of range', () => {
+    expect(plansOf(statement('ttb', []), 0)).toEqual([])
+    expect(plansOf(statement('ttb', [line({ kind: 'purchase' })]), 0)).toEqual([])
+    expect(plansOf(statement('ttb', [principal()]), 5)).toEqual([])
+  })
+
+  it('keeps the no-ref key across a year rollover (period 1 and period 3 in January)', () => {
+    expect(plansOf(statement('cardx', [principal({}, { period: 1, of: 6 })], '2027-01-10'), 0)[0].key).toBe('cardx:Fake Plan:6:2027-01')
+    expect(plansOf(statement('cardx', [principal({}, { period: 3, of: 6 })], '2027-01-10'), 0)[0].key).toBe('cardx:Fake Plan:6:2026-11')
+    expect(plansOf(statement('cardx', [principal({}, { period: 14, of: 24 })], '2027-01-31'), 0)[0].key).toBe('cardx:Fake Plan:24:2025-12')
+  })
+
+  it('gives the same no-ref key for the first period and the last period of one plan', () => {
+    const first = plansOf(statement('cardx', [principal({}, { period: 1, of: 3 })], '2026-10-31'), 0)[0]
+    const last = plansOf(statement('cardx', [principal({}, { period: 3, of: 3 })], '2026-12-31'), 0)[0]
+    expect(last.key).toBe(first.key)
+  })
+
+  it('rounds decimal amounts and sums principal + interest without float drift', () => {
+    const s = statement('uob', [
+      line({ description: 'AAA MONTHLY PRIN 02/06', amount: 333.33, installment: { ref: 'AAA', period: 2, of: 6, part: 'principal' } }),
+      line({ description: 'AAA MONTHLY INT 02/06', amount: 16.67, installment: { ref: 'AAA', period: 2, of: 6, part: 'interest' } }),
+    ])
+    expect(plansOf(s, 0)[0]).toMatchObject({ principal: 333.33, interest: 16.67, monthly: 350 })
+    const s2 = statement('uob', [
+      line({ description: 'BBB PRIN 02/06', amount: 0.1, installment: { ref: 'BBB', period: 2, of: 6, part: 'principal' } }),
+      line({ description: 'BBB INT 02/06', amount: 0.2, installment: { ref: 'BBB', period: 2, of: 6, part: 'interest' } }),
+    ])
+    expect(plansOf(s2, 0)[0].monthly).toBe(0.3)
+  })
+
+  it('does not pair a no-ref interest line posted on another day', () => {
+    const s = statement('cardx', [
+      principal({ postDate: '2026-12-01' }, { period: 4, of: 10 }),
+      line({ description: 'Interest', amount: 50, postDate: '2026-12-02', installment: { period: 4, of: 10, part: 'interest' } }),
+    ])
+    expect(plansOf(s, 0)).toMatchObject([{ interest: 0, monthly: 1000, lines: [0] }])
+  })
+
+  it('does not pair interest with a different number of periods', () => {
+    const s = statement('cardx', [principal({}, { period: 4, of: 10 }), line({ description: 'Interest', amount: 50, installment: { period: 4, of: 12, part: 'interest' } })])
+    expect(plansOf(s, 0)[0].interest).toBe(0)
+  })
+
+  it('gives each of two same-day same-period plans its own interest line', () => {
+    const s = statement('cardx', [
+      principal({ description: 'One' }, { period: 4, of: 10 }),
+      principal({ description: 'Two' }, { period: 4, of: 10 }),
+      line({ description: 'Interest', amount: 10, installment: { period: 4, of: 10, part: 'interest' } }),
+      line({ description: 'Interest', amount: 20, installment: { period: 4, of: 10, part: 'interest' } }),
+    ])
+    expect(plansOf(s, 0).map((p) => [p.interest, p.lines])).toEqual([[10, [0, 2]], [20, [1, 3]]])
+  })
+
+  it('reads plans of the card asked for only', () => {
+    const s: Statement = { ...statement('ttb', [principal()]), cards: [{ last4: '1111', previousBalance: null, totalBalance: 0, balanceChecks: null, lines: [principal()] }, { last4: '2222', previousBalance: null, totalBalance: 0, balanceChecks: null, lines: [] }] }
+    expect(plansOf(s, 0)).toHaveLength(1)
+    expect(plansOf(s, 1)).toEqual([])
+  })
+
+  it('keeps a plan with a zero principal (a free first period) at monthly 0', () => {
+    expect(plansOf(statement('ttb', [principal({ amount: 0 })]), 0)[0].monthly).toBe(0)
+  })
+})
+
+describe('JJ-21 edge cases: planName', () => {
+  it('falls back to the description when only bank words are left', () => {
+    expect(planName('MONTHLY PRIN 01/12')).toBe('MONTHLY PRIN 01/12')
+    expect(planName('  INT  ')).toBe('INT')
+  })
+
+  it('does not strip bank words inside other words', () => {
+    expect(planName('PRINTER SHOP 003/010')).toBe('PRINTER SHOP')
+  })
+})
+
+describe('JJ-21 edge cases: matchPlans', () => {
+  it('matches by amount at exactly 1 baht apart but not beyond', () => {
+    expect(matchPlans([plan], [view({ monthly_amount: 3501 })])[0].inst?.id).toBe('i1')
+    expect(matchPlans([plan], [view({ monthly_amount: 3501.01 })])[0].status).toBe('new')
+    expect(matchPlans([plan], [view({ monthly_amount: 2999 })])[0].inst?.id).toBe('i1')
+    expect(matchPlans([plan], [view({ monthly_amount: 2998.99 })])[0].status).toBe('new')
+  })
+
+  it('prefers the statement_ref installment over an amount match', () => {
+    const [m] = matchPlans([plan], [view({ id: 'by-amount', monthly_amount: 3500 }), view({ id: 'by-ref', statement_ref: 'ttb:0001', monthly_amount: 1 })])
+    expect(m.inst?.id).toBe('by-ref')
+  })
+
+  it('does not take an installment by amount when another plan owns it by ref, even if listed first', () => {
+    const other = { ...plan, key: 'ttb:0002', ref: '0002' }
+    const [a, b] = matchPlans([plan, other], [view({ id: 'x', statement_ref: 'ttb:0002', monthly_amount: 3500 })])
+    expect(a.status).toBe('new')
+    expect(b.inst?.id).toBe('x')
+  })
+
+  it('pairs one installment to one plan when two plans have the same amount (first plan wins)', () => {
+    const second = { ...plan, key: 'ttb:0002', ref: '0002' }
+    const [a, b] = matchPlans([plan, second], [view({ monthly_amount: 3500 })])
+    expect([a.status, b.status]).toEqual(['update', 'new'])
+  })
+
+  it('pairs two same-name no-ref plans with two ref-tagged installments separately', () => {
+    const s = statement('cardx', [
+      line({ description: 'Fake Transfer', amount: 2000, installment: { period: 8, of: 10, part: 'principal' } }),
+      line({ description: 'Fake Transfer', amount: 2000, installment: { period: 3, of: 10, part: 'principal' } }),
+    ])
+    const [p1, p2] = plansOf(s, 0)
+    const [a, b] = matchPlans([p1, p2], [view({ id: 'late', statement_ref: p2.key, paid: 2, paid_months: 2 }), view({ id: 'early', statement_ref: p1.key, paid: 7, paid_months: 7 })])
+    expect([a.inst?.id, a.status, b.inst?.id, b.status]).toEqual(['early', 'ok', 'late', 'ok'])
+  })
+
+  it('does not match an installment that already has another plan key by amount', () => {
+    expect(matchPlans([plan], [view({ statement_ref: 'ttb:9999', monthly_amount: 3500 })])[0].status).toBe('new')
+  })
+
+  it('returns nothing for no plans, and all new for no installments', () => {
+    expect(matchPlans([], [view()])).toEqual([])
+    expect(matchPlans([plan, { ...plan, key: 'ttb:2' }], []).map((m) => m.status)).toEqual(['new', 'new'])
+  })
+
+  it('shows closed (not update) for a closed installment even with fewer periods than the plan', () => {
+    expect(matchPlans([plan], [view({ statement_ref: 'ttb:0001', closed: true, paid: 3, paid_months: 3 })])[0]).toMatchObject({ status: 'closed', on: false })
+  })
+
+  it('shows mismatch and does not tick when of differs even for a ref match that needs an update', () => {
+    const m = matchPlans([plan], [view({ statement_ref: 'ttb:0001', total_months: 6, paid: 1, paid_months: 1 })])[0]
+    expect(m).toMatchObject({ mismatch: true, on: false })
+    // target is capped at the app's number of periods
+    expect(m.target).toBe(5)
+  })
+})
+
+describe('JJ-21 edge cases: matchFor counting rule', () => {
+  it('subtracts periods paid in the app: 2 of the 4 paid came from the app, so paid_months becomes 3', () => {
+    expect(matchFor(plan, view({ paid: 4, paid_months: 2 }))).toMatchObject({ target: 5, paidMonths: 3, status: 'update' })
+  })
+
+  it('never saves a negative paid_months when the app counted more periods in the app than the bill target', () => {
+    const m = matchFor({ ...plan, period: 2 }, view({ paid: 6, paid_months: 1 }))
+    expect(m).toMatchObject({ target: 1, paidMonths: 0, status: 'over' })
+  })
+
+  it('caps the target at the number of periods of the installment', () => {
+    expect(matchFor({ ...plan, period: 12, of: 12 }, view({ paidThisMonth: true, paid: 10, paid_months: 10 }))).toMatchObject({ target: 10 })
+    expect(matchFor({ ...plan, period: 12, of: 12 }, view({ paid: 4, paid_months: 4 })).target).toBe(10)
+  })
+
+  it('paid this month with period 1 targets 1', () => {
+    expect(matchFor({ ...plan, period: 1 }, view({ paidThisMonth: true, paid: 0, paid_months: 0 }))).toMatchObject({ target: 1, paidMonths: 1, status: 'update' })
+  })
+
+  it('a new plan at the last period starts at of - 1', () => {
+    expect(matchFor({ ...plan, period: 10, of: 10 }, null)).toMatchObject({ target: 9, paidMonths: 9 })
+  })
+
+  it('a new plan with a nonsense period 0 never goes negative', () => {
+    expect(matchFor({ ...plan, period: 0 }, null)).toMatchObject({ target: 0, paidMonths: 0 })
+  })
+
+  it('same file again after the app also paid this bill: ok, nothing to change', () => {
+    expect(matchFor(plan, view({ statement_ref: 'ttb:0001', paidThisMonth: true, paid: 6, paid_months: 5 }))).toMatchObject({ status: 'ok', on: false })
+  })
+})
+
+describe('JJ-21 edge cases: planChanges', () => {
+  const s = statement('ttb', [
+    line({ description: 'PLAN A 003/010', amount: 333.33, installment: { ref: 'A', period: 3, of: 10, part: 'principal' } }),
+    line({ description: 'PLAN A INT', amount: 16.67, installment: { ref: 'A', period: 3, of: 10, part: 'interest' } }),
+  ])
+
+  it('saves decimals: monthly = principal + interest, total = monthly x periods rounded to 2 places', () => {
+    const rows = planRows(s, [{ installments: [] }])
+    expect(planChanges(rows, ['c1']).add).toEqual([{ card_id: 'c1', item_name: 'PLAN A', total_amount: 3500, monthly_amount: 350, total_months: 10, paid_months: 2, statement_ref: 'ttb:A' }])
+  })
+
+  it('falls back to the plan name when the edited name is blank', () => {
+    const rows = planRows(s, [{ installments: [] }])
+    rows[0].name = '   '
+    expect(planChanges(rows, ['c1']).add[0].item_name).toBe('PLAN A')
+  })
+
+  it('does not add a plan that costs nothing a period', () => {
+    const rows = planRows(statement('ttb', [line({ description: 'FREE', amount: 0, installment: { ref: 'F', period: 1, of: 3, part: 'principal' } })]), [{ installments: [] }])
+    expect(planChanges(rows, ['c1'])).toEqual({ add: [], update: [] })
+  })
+
+  it('keeps the existing statement_ref of a paired installment (no overwrite)', () => {
+    const rows = planRows(s, [{ installments: [view({ statement_ref: 'ttb:A', paid: 1, paid_months: 1 })] }])
+    expect(planChanges(rows, ['c1']).update).toEqual([{ id: 'i1', patch: { paid_months: 2 } }])
+  })
+
+  it('never saves a closed or ok row even when switched on', () => {
+    const rows = planRows(s, [{ installments: [view({ statement_ref: 'ttb:A', closed: true })] }])
+    rows[0].on = true
+    expect(planChanges(rows, ['c1'])).toEqual({ add: [], update: [] })
+    const ok = planRows(s, [{ installments: [view({ statement_ref: 'ttb:A', paid: 2, paid_months: 2 })] }])
+    ok[0].on = true
+    expect(planChanges(ok, ['c1'])).toEqual({ add: [], update: [] })
+  })
+
+  it('saves a mismatched row only when the user switches it on, and caps periods to the app total', () => {
+    const rows = planRows(s, [{ installments: [view({ statement_ref: 'ttb:A', total_months: 2, paid: 0, paid_months: 0 })] }])
+    expect(rows[0]).toMatchObject({ mismatch: true, on: false })
+    expect(planChanges(rows, ['c1']).update).toEqual([])
+    rows[0].on = true
+    expect(planChanges(rows, ['c1']).update).toEqual([{ id: 'i1', patch: { paid_months: 2 } }])
+  })
+
+  it('numbers rows per card and keeps each plan on its own card', () => {
+    const two: Statement = {
+      ...s,
+      cards: [s.cards[0], { ...s.cards[0], last4: '2222' }],
+    }
+    const rows = planRows(two, [{ installments: [] }, { installments: [] }])
+    expect(rows.map((r) => [r.id, r.card])).toEqual([['0:p0', 0], ['1:p0', 1]])
+    expect(planChanges(rows, ['c1', 'c2']).add.map((a) => a.card_id)).toEqual(['c1', 'c2'])
+    expect(planChanges(rows, ['c1', null]).add.map((a) => a.card_id)).toEqual(['c1'])
+  })
+})
