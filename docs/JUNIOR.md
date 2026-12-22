@@ -1,16 +1,29 @@
 # junior-dev: hand small tasks to a local model
 
-junior-dev is `qwen2.5-coder:7b` running on Ollama locally. It costs no Claude tokens. Use it for small tasks that can be specified precisely, then have Claude review only the diff.
+junior-dev is a cheap non-Claude model: Groq's free tier (`openai/gpt-oss-120b`) when a key is set, otherwise `qwen2.5-coder:7b` on local Ollama. It costs no Claude tokens. Use it for small tasks that can be specified precisely, then have Claude review only the diff.
 
-It is not an agent in `.claude/agents`, because Claude Code agents can't use non-Claude models. The main session calls it through a script instead.
+It is not an agent in `.claude/agents`, because Claude Code agents can't use non-Claude models. The main session and the `tester` agent call it through a script instead.
 
 ## First-time setup
+
+Groq (recommended: faster, a 120B model, no local queue between sessions):
+
+1. Get a free key at console.groq.com.
+2. Add `GROQ_API_KEY=...` to `.env.local` in the **main checkout** (not in git; every worktree reads it from there).
+
+Ollama (fallback, and the only option without a key):
 
 ```bash
 ollama pull qwen2.5-coder:7b   # the Ollama app must be open, or run ollama serve
 ```
 
-Change the model with `JUNIOR_MODEL=...` and the Ollama address with `OLLAMA_HOST=...`.
+Settings (env var or `.env.local`): `GROQ_MODEL=...` changes the Groq model (list yours: `GET https://api.groq.com/openai/v1/models`; `llama-3.3-70b-versatile` is gone); `JUNIOR_PROVIDER=ollama` forces local; `JUNIOR_MODEL=...` and `OLLAMA_HOST=...` set the local model and address.
+
+How the switch works:
+- A 429 with `retry-after` of 20 s or less: wait once and retry Groq.
+- Any other Groq failure (bad key, request too big for the free tier, retired model, outage): switch to Ollama for the rest of that run. The output line shows which model ran and why it switched.
+- Free-tier limits are shared by every session and run. Large requests (near the 60,000-character cap) may exceed the per-minute token limit and land on Ollama.
+- Code in the given range and `--ref` files leaves the machine. That's acceptable because test data is fake (CLAUDE.md), and forbidden files are still refused before anything is sent.
 
 ## Usage
 
@@ -42,6 +55,8 @@ The first output line is one of
   | Line range, vague instruction | failed (invented a property, tsc caught it) |
   | Line range, exact "change X to Y" | passed first round, 49 seconds, correct diff |
 
+- Trial, Groq vs local (17-case test file for `src/lib/displayName.ts`, same instruction): Groq `openai/gpt-oss-120b` passed first round in 7 seconds; qwen 7B failed 3 rounds in 98 seconds (ignored the reply format).
+
 ## What junior can take
 
 Eligible only if all hold: at most 3 files, you can say exactly what changes to what, no logic decisions.
@@ -59,6 +74,7 @@ Eligible only if all hold: at most 3 files, you can say exactly what changes to 
 ## Splitting sub-tasks when taking a ticket
 
 - The main session splits at the start of a ticket, since it's already reading the ticket and grepping code. No separate step or agent for splitting; it would have to read the code again.
+- The `tester` agent sends test files itself: it lists the edge cases, junior writes the tests, tester reviews the diff.
 - Normal order: Claude writes the logic → sends worthwhile sub-tasks to junior (e.g. tests for the function just written) → reviews the diff → runs the full `npm test`.
 - If the ticket has a "junior can do:" line from the BA, start from it but re-judge by the criteria above.
 - Example JJ-03: Claude writes `payoffOrder` itself, then sends the 5 test cases from the acceptance criteria to junior as a new test file, e.g. `src/lib/payoffOrder.test.ts`, with `--ref src/lib/calculators.ts` (the script refuses files starting with `src/lib/calculators`, including `calculators.test.ts`, so use a separate file).

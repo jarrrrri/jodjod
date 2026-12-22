@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { applyEdit, buildPrompt, checkPaths, parseEdits, tail } from './junior-lib.mjs'
+import {
+  applyEdit, buildPrompt, checkPaths, parseEdits, parseEnv, retryAfterSecs, stripThink, tail,
+} from './junior-lib.mjs'
 
 describe('checkPaths', () => {
   it('accepts small UI files', () => {
@@ -114,5 +116,35 @@ describe('line ranges', () => {
     expect(p).toContain('CONTEXT before (read only): a.tsx:8-19\nL8\n')
     expect(p).toContain('CONTEXT after (read only): a.tsx:22-33\nL22\n')
     expect(p).not.toContain('EDITABLE: a.tsx')
+  })
+})
+
+describe('parseEnv', () => {
+  it('reads keys, skips comments and strips quotes', () => {
+    expect(parseEnv('# c\nGROQ_API_KEY=abc\n\nexport GROQ_MODEL="m/x"\nBAD LINE\nA=\'q\'')).toEqual({
+      GROQ_API_KEY: 'abc', GROQ_MODEL: 'm/x', A: 'q',
+    })
+  })
+  it('handles missing text', () => {
+    expect(parseEnv(null)).toEqual({})
+  })
+})
+
+describe('retryAfterSecs', () => {
+  it('parses seconds', () => {
+    expect(retryAfterSecs('7')).toBe(7)
+    expect(retryAfterSecs('0.5')).toBe(0.5)
+  })
+  it.each([null, undefined, '', 'Wed, 21 Oct 2026 07:28:00 GMT', '-1'])('returns null for %s', (h) => {
+    expect(retryAfterSecs(h)).toBeNull()
+  })
+})
+
+describe('stripThink', () => {
+  it('removes think blocks', () => {
+    expect(stripThink('<think>hmm\nok</think>\n=== FILE: a')).toBe('=== FILE: a')
+  })
+  it('leaves plain answers alone', () => {
+    expect(stripThink('=== FILE: a')).toBe('=== FILE: a')
   })
 })

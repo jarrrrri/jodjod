@@ -157,3 +157,25 @@ export function tail(text, max = 3000) {
   const t = text.trim()
   return t.length <= max ? t : '...\n' + t.slice(-max)
 }
+
+// Read KEY=value lines from an env file's text. Ignores comments, blank lines and surrounding quotes.
+export function parseEnv(text) {
+  const out = {}
+  for (const line of (text ?? '').split('\n')) {
+    const m = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/)
+    if (!m) continue
+    out[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2')
+  }
+  return out
+}
+
+// Seconds from a Retry-After header, or null when missing or not a number.
+export function retryAfterSecs(header) {
+  const n = Number(header)
+  return header != null && header !== '' && Number.isFinite(n) && n >= 0 ? n : null
+}
+
+// Reasoning models may wrap their thinking in <think>...</think> before the answer.
+export function stripThink(text) {
+  return text.replace(/<think>[\s\S]*?<\/think>\s*/g, '')
+}
