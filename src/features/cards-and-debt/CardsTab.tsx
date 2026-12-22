@@ -168,7 +168,7 @@ function CardsList({ cards, loans }: { cards: CardView[]; loans: LoanView[] }) {
       {tab === 'debt' && (
         <>
           <DebtSummary cards={cards} loans={loans} due={round2(cardDue + loanDue)} />
-          <PayoffPlan cards={cards} />
+          <PayoffPlan cards={cards} loans={loans} />
         </>
       )}
     </>
@@ -562,16 +562,19 @@ function DebtSummary({ cards, loans, due }: { cards: CardView[]; loans: LoanView
   )
 }
 
-function PayoffPlan({ cards }: { cards: CardView[] }) {
+/** "สินเชื่อรถ", "สินเชื่อบ้าน"...; a personal loan is already "สินเชื่อส่วนบุคคล". */
+const loanLabel = (type: LoanView['type']) => (type === 'personal' ? loanStyle(type).label : `สินเชื่อ${loanStyle(type).short}`)
+
+function PayoffPlan({ cards, loans }: { cards: CardView[]; loans: LoanView[] }) {
   const strategy = useData((s) => s.profile?.payoff_strategy ?? 'AVALANCHE')
-  const order = payoffOrder(cards, strategy)
+  const order = payoffOrder(cards, loans, strategy)
   const options = [
     { id: 'AVALANCHE' as const, label: 'ดอกเบี้ยแพงก่อน', name: 'Avalanche', icon: <Flame size={16} /> },
     { id: 'SNOWBALL' as const, label: 'ยอดน้อยก่อน', name: 'Snowball', icon: <Snowflake size={16} /> },
   ]
   return (
     <section aria-label="ลำดับการปิดหนี้ที่แนะนำ" className="mx-4 mt-3 flex shrink-0 flex-col gap-3 rounded-[20px] border border-slate-200 bg-white px-4 pt-2 pb-2">
-      <SectionHead title="ลำดับการปิดหนี้ที่แนะนำ" summary={`${strategy === 'AVALANCHE' ? 'ดอกเบี้ยแพงก่อน' : 'ยอดน้อยก่อน'}${order.length ? ` · จ่ายใบ ${order[0].card_name} ก่อน` : ''}`} />
+      <SectionHead title="ลำดับการปิดหนี้ที่แนะนำ" summary={`${strategy === 'AVALANCHE' ? 'ดอกเบี้ยแพงก่อน' : 'ยอดน้อยก่อน'}${order.length ? ` · ปิด ${order[0].name} ก่อน` : ''}`} />
       <div role="group" aria-label="วิธีจัดลำดับการปิดหนี้" className="grid grid-cols-2 gap-1 rounded-[14px] bg-slate-100 p-1">
         {options.map((o) => (
           <button key={o.id} aria-pressed={strategy === o.id} onClick={() => changeStrategy(o.id)} className={`flex h-[50px] items-center justify-center gap-1.5 rounded-[10px] ${strategy === o.id ? 'bg-white shadow-sm' : 'text-slate-600'}`}>
@@ -585,22 +588,27 @@ function PayoffPlan({ cards }: { cards: CardView[] }) {
       </div>
       <p className="text-xs leading-relaxed text-muted">
         {strategy === 'AVALANCHE'
-          ? 'เรียงจากดอกเบี้ยสูงสุด จ่ายขั้นต่ำทุกใบ แล้วโปะใบบนสุดก่อน ประหยัดดอกเบี้ยรวมได้มากที่สุด'
-          : 'เรียงจากยอดหนี้น้อยสุด ปิดได้ไวทีละใบ เห็นความคืบหน้าเร็ว ช่วยให้มีกำลังใจ'}
+          ? 'รวมบัตรและสินเชื่อ เรียงจากดอกเบี้ยสูงสุด จ่ายขั้นต่ำหรือค่างวดทุกก้อน แล้วโปะก้อนบนสุดก่อน ประหยัดดอกเบี้ยรวมได้มากที่สุด'
+          : 'รวมบัตรและสินเชื่อ เรียงจากยอดคงเหลือน้อยสุด ปิดได้ไวทีละก้อน เห็นความคืบหน้าเร็ว ช่วยให้มีกำลังใจ'}
       </p>
-      {order.length === 0 && <Empty>ไม่มีหนี้บัตรคงค้าง</Empty>}
+      {order.length === 0 && <Empty>ไม่มีหนี้คงค้าง</Empty>}
       <div className="flex flex-col">
-        {order.map((c, i) => (
-          <div key={c.id} className="flex items-center gap-3 border-b border-slate-100 py-2.5 last:border-0">
+        {order.map((d, i) => (
+          <div key={`${d.kind}-${d.id}`} className="flex items-center gap-3 border-b border-slate-100 py-2.5 last:border-0">
             <span className={`grid size-7 shrink-0 place-items-center rounded-full text-[13px] font-bold ${i === 0 ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}`}>{i + 1}</span>
-            <CardSwatch color={c.card_color} className="h-4 w-6 rounded-[3px]" />
+            {d.kind === 'card' ? (
+              <CardSwatch color={d.card.card_color} className="h-4 w-6 rounded-[3px]" />
+            ) : (
+              <span aria-hidden="true" style={{ background: loanStyle(d.loan.type).fg }} className="h-4 w-6 shrink-0 rounded-[3px]" />
+            )}
             <div className="flex min-w-0 flex-1 flex-col">
-              <span className="text-sm font-semibold break-words">{c.card_name}</span>
+              <span className="text-sm font-semibold break-words">{d.name}</span>
+              <span className="text-[11px] font-medium text-slate-500">{d.kind === 'card' ? 'บัตร' : loanLabel(d.loan.type)}</span>
               <span className="text-xs text-muted">
-                ดอกเบี้ย {c.interest_rate}% · ยอดรวม {baht(c.owed)}
+                {d.kind === 'loan' && d.loan.interest_rate == null ? 'ไม่ระบุดอกเบี้ย' : `ดอกเบี้ย ${d.rate}%/ปี`} · คงเหลือ {baht(d.balance)}
               </span>
             </div>
-            {i === 0 && <span className="shrink-0 rounded-full bg-orange-50 px-2 py-0.5 text-[11px] font-semibold text-orange-700">จ่ายใบนี้ก่อน</span>}
+            {i === 0 && <span className="shrink-0 rounded-full bg-orange-50 px-2 py-0.5 text-[11px] font-semibold text-orange-700">ปิดก่อน</span>}
           </div>
         ))}
       </div>

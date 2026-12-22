@@ -110,8 +110,8 @@ it('orders payoff by strategy', () => {
   const a = cardView(card({ id: 'a', interest_rate: 16, initial_balance: 9000 }), [], [], [], today)
   const b = cardView(card({ id: 'b', interest_rate: 13, initial_balance: 1000 }), [], [], [], today)
   const none = cardView(card({ id: 'c', initial_balance: 0 }), [], [], [], today)
-  expect(payoffOrder([b, none, a], 'AVALANCHE').map((c) => c.id)).toEqual(['a', 'b'])
-  expect(payoffOrder([a, none, b], 'SNOWBALL').map((c) => c.id)).toEqual(['b', 'a'])
+  expect(payoffOrder([b, none, a], [], 'AVALANCHE').map((c) => c.id)).toEqual(['a', 'b'])
+  expect(payoffOrder([a, none, b], [], 'SNOWBALL').map((c) => c.id)).toEqual(['b', 'a'])
 })
 
 it('clamps day 31 and rolls over the year', () => {
