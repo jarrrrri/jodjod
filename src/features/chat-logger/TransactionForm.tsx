@@ -9,7 +9,7 @@ import { addTransaction, deleteTransaction, editPayment, editTransaction, payBil
 import { closeSheet, openSheet, showToast } from '../../store/ui'
 import { EXPENSE_CATEGORIES, INCOME_CATEGORY, type CustomCategory, type Transaction } from '../../types/database'
 import type { Slip } from '../qr-slip-scanner/readSlip'
-import { deletedWallet, methodInput, pickCard, pickedWalletId, pickWallet, startMethod, walletChoices } from './payMethod'
+import { deletedWallet, methodInput, pickCard, pickedWalletId, pickWallet, resolveMethod, startMethod, walletChoices } from './payMethod'
 
 const builtIn = (category: CategoryRef['category']): CategoryRef => ({ category, category_id: null })
 const choices = (custom: CustomCategory[]): CategoryRef[] => [
@@ -34,7 +34,7 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
     tx && isTransfer && tx.metadata.transfer === 'wallet'
       ? { from: walletLabel(walletOf(tx, accounts)), to: walletLabel(accounts.find((a) => a.id === tx.to_account_id)) }
       : undefined
-  const deletedCard = tx?.payment_method === 'CREDIT_CARD' && !tx.card_id
+  const deletedCard = tx?.payment_method === 'CREDIT_CARD' && (!tx.card_id || !cards.some((c) => c.id === tx.card_id))
   const [title, setTitle] = useState(tx?.item_title ?? slip?.payee ?? '')
   const [amount, setAmount] = useState(String(tx?.amount ?? slip?.amount ?? ''))
   const [day, setDay] = useState(dateInput(date))
@@ -52,9 +52,11 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
   // Paying one's own card bill moves debt, it isn't spending.
   const [asPayment, setAsPayment] = useState(!!billCard)
   const paying = asPayment && billCard
-  const [method, setMethod] = useState(() => startMethod(tx, payerCard?.id))
+  const [chosen, setMethod] = useState(() => startMethod(tx, payerCard?.id))
   const [tried, setTried] = useState(false)
 
+  // A wallet or card deleted from another device while this form is open.
+  const method = resolveMethod(chosen, tx, accounts, cards, payerCard?.id)
   const income = category?.category === INCOME_CATEGORY
   const wallets = walletChoices(accounts)
   const goneWallet = deletedWallet(tx, accounts)
@@ -235,12 +237,12 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
                 {!income &&
                   cards.map((c) => (
                     <Chip key={c.id} active={method.cardId === c.id} onClick={() => setMethod(pickCard(c.id))}>
-                      <CardSwatch color={c.card_color} /> {c.card_name}
+                      <CardSwatch color={c.card_color} /> <span className="min-w-0 truncate">{c.card_name}</span>
                     </Chip>
                   ))}
                 {!income && deletedCard && (
                   <Chip active={method.cardId === undefined} onClick={() => setMethod(pickCard(undefined))}>
-                    <CardSwatch color="#94A3B8" /> {tx.card_name_snapshot} (ลบแล้ว)
+                    <CardSwatch color="#94A3B8" /> <span className="min-w-0 truncate">{tx.card_name_snapshot}</span> <span className="shrink-0">(ลบแล้ว)</span>
                   </Chip>
                 )}
               </div>
