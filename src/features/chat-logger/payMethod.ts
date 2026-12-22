@@ -43,6 +43,8 @@ export function resolveMethod(method: PayMethod, tx: Row | undefined, accounts: 
     method.cardId === null && method.walletId !== null && !activeWallets(accounts).some((w) => w.id === method.walletId) && deletedWallet(tx, accounts)?.id !== method.walletId
   if (!cardGone && !walletGone) return method
   const start = startMethod(tx, slipCardId)
+  // Start card is gone too: editing keeps the row on its deleted card (undefined = "(ลบแล้ว)" chip, nothing sent);
+  // a new row falls back to the default wallet.
   if (typeof start.cardId === 'string' && !cards.some((c) => c.id === start.cardId)) return { cardId: tx ? undefined : null, walletId: null }
   return start
 }
