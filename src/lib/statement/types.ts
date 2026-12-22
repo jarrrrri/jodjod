@@ -1,7 +1,7 @@
-export type StatementBank = 'ttb' | 'uob' | 'cardx'
+export type StatementBank = 'ttb' | 'uob' | 'cardx' | 'krungsri'
 
 /** How each bank writes its own name. */
-export const BANK_LABEL: Record<StatementBank, string> = { ttb: 'ttb', uob: 'UOB', cardx: 'CardX' }
+export const BANK_LABEL: Record<StatementBank, string> = { ttb: 'ttb', uob: 'UOB', cardx: 'CardX', krungsri: 'กรุงศรี' }
 
 export type LineKind = 'purchase' | 'interest' | 'fee' | 'credit' | 'payment' | 'installment' | 'cash_advance'
 
@@ -40,6 +40,21 @@ export interface Statement {
   /** For UOB, the limit all cards on the statement share. */
   creditLimit?: number
   cards: StatementCard[]
+  /** The file also bills loans (Krungsri). Only the card's rows are read. */
+  hasLoanSection?: boolean
+}
+
+export type ParsedStatement = Omit<Statement, 'fingerprint'>
+
+/** Plain words for each kind of line, for the review screen. */
+export const KIND_LABEL: Record<LineKind, string> = {
+  purchase: 'รายการใช้จ่าย',
+  interest: 'ดอกเบี้ย',
+  fee: 'ค่าธรรมเนียม',
+  credit: 'เครดิต / เงินคืน',
+  payment: 'ชำระบัตร',
+  installment: 'ค่างวดผ่อน',
+  cash_advance: 'เบิกเงินสด',
 }
 
 export type StatementErrorCode = 'password_cancelled' | 'not_pdf' | 'unknown_bank' | 'no_lines'

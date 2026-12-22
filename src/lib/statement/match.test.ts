@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CreditCard, Installment, Subscription, Transaction } from '../../types/database'
 import { cardView } from '../calculators'
-import { buildRows, importedBefore, normalFromStatement } from './match'
+import { buildRows, FLAG_LABEL, importedBefore, normalFromStatement } from './match'
 import type { Statement, StatementLine } from './types'
 
 const today = new Date(2026, 11, 20, 12)
@@ -53,6 +53,37 @@ describe('buildRows', () => {
       ['cash', undefined, false, false, false],
       ['dup', 'ข้าว', false, false, false],
     ])
+  })
+
+  it('leaves out a purchase turned into an installment, and its reversal', () => {
+    const rows = buildRows(
+      statement([
+        line({ txDate: '2026-11-15', postDate: '2026-11-16', description: 'SOME TRAVEL', amount: 9000 }),
+        line({ txDate: '2026-11-15', postDate: '2026-11-17', description: 'REV-FC PLAN ON DEMAND: SOME TRAVEL', amount: -9000, kind: 'credit' }),
+        line({ txDate: '2026-11-15', postDate: '2026-12-01', description: 'FIRST CHOICE PLAN ON DEMAND: SOME TRAVEL', amount: 3000, kind: 'installment', installment: { period: 1, of: 3, part: 'principal' } }),
+        // Same amount, another day: a purchase of its own.
+        line({ txDate: '2026-11-20', description: 'SOME TRAVEL', amount: 9000 }),
+      ]),
+      [view()],
+      { transactions: [], subscriptions: [], custom: [] },
+    )
+    expect(rows.map((r) => [r.flag, r.on, r.locked])).toEqual([
+      ['converted', false, false],
+      ['converted', false, true],
+      ['inst', false, false],
+      [undefined, true, false],
+    ])
+    expect(FLAG_LABEL.converted()).toBe('แปลงเป็นผ่อนแล้ว')
+  })
+
+  it('pairs each reversal with one purchase only', () => {
+    const buy = line({ txDate: '2026-11-15', description: 'SHOP', amount: 500 })
+    const rows = buildRows(
+      statement([buy, buy, line({ txDate: '2026-11-15', description: 'REV-FC PLAN ON DEMAND: SHOP', amount: -500, kind: 'credit' })]),
+      [view()],
+      { transactions: [], subscriptions: [], custom: [] },
+    )
+    expect(rows.map((r) => r.flag)).toEqual(['converted', undefined, 'converted'])
   })
 
   it('knows rows imported from the same file', () => {
