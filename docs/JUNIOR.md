@@ -1,12 +1,12 @@
 # junior-dev: hand small tasks to a local model
 
-junior-dev is a cheap non-Claude model: Groq's free tier (`llama-3.3-70b-versatile`) when a key is set, otherwise `qwen2.5-coder:7b` on local Ollama. It costs no Claude tokens. Use it for small tasks that can be specified precisely, then have Claude review only the diff.
+junior-dev is a cheap non-Claude model: Groq's free tier (`openai/gpt-oss-120b`) when a key is set, otherwise `qwen2.5-coder:7b` on local Ollama. It costs no Claude tokens. Use it for small tasks that can be specified precisely, then have Claude review only the diff.
 
 It is not an agent in `.claude/agents`, because Claude Code agents can't use non-Claude models. The main session and the `tester` agent call it through a script instead.
 
 ## First-time setup
 
-Groq (recommended: faster, a 70B model, no local queue between sessions):
+Groq (recommended: faster, a 120B model, no local queue between sessions):
 
 1. Get a free key at console.groq.com.
 2. Add `GROQ_API_KEY=...` to `.env.local` in the **main checkout** (not in git; every worktree reads it from there).
@@ -17,7 +17,7 @@ Ollama (fallback, and the only option without a key):
 ollama pull qwen2.5-coder:7b   # the Ollama app must be open, or run ollama serve
 ```
 
-Settings (env var or `.env.local`): `GROQ_MODEL=...` changes the Groq model; `JUNIOR_PROVIDER=ollama` forces local; `JUNIOR_MODEL=...` and `OLLAMA_HOST=...` set the local model and address.
+Settings (env var or `.env.local`): `GROQ_MODEL=...` changes the Groq model (list yours: `GET https://api.groq.com/openai/v1/models`; `llama-3.3-70b-versatile` is gone); `JUNIOR_PROVIDER=ollama` forces local; `JUNIOR_MODEL=...` and `OLLAMA_HOST=...` set the local model and address.
 
 How the switch works:
 - A 429 with `retry-after` of 20 s or less: wait once and retry Groq.
@@ -54,6 +54,8 @@ The first output line is one of
   | Whole file, SEARCH/REPLACE | failed 3 rounds, 8 minutes (wrong place) |
   | Line range, vague instruction | failed (invented a property, tsc caught it) |
   | Line range, exact "change X to Y" | passed first round, 49 seconds, correct diff |
+
+- Trial, Groq vs local (17-case test file for `src/lib/displayName.ts`, same instruction): Groq `openai/gpt-oss-120b` passed first round in 7 seconds; qwen 7B failed 3 rounds in 98 seconds (ignored the reply format).
 
 ## What junior can take
 
