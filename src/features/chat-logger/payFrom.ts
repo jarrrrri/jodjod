@@ -2,7 +2,7 @@
 import { round2, transferSign } from '../../lib/calculators'
 import { baht, signed } from '../../lib/format'
 import type { ParsedItem } from '../../lib/multiParser'
-import { checkSpend, isWallet, walletBalance, walletGroups, walletOf } from '../../lib/wallets'
+import { checkSpend, isWallet, walletBalance, walletEffect, walletGroups, walletOf } from '../../lib/wallets'
 import { logMessage, useData } from '../../store/data'
 import { INCOME_CATEGORY, type Account, type Transaction, type TxMetadata } from '../../types/database'
 
@@ -80,21 +80,60 @@ export const signedAmount = (t: Pick<Transaction, 'type' | 'amount' | 'metadata'
 /** The amount shown on a row: signed, except a move between wallets, shown as the amount moved. */
 export const amountLabel = (t: Pick<Transaction, 'type' | 'amount' | 'metadata'>) => (isWalletTransfer(t) ? baht(t.amount) : signed(signedAmount(t)))
 
-/** The wallet last picked, kept on this device so the chat starts with it after a reload. */
-const PICKED_KEY = 'jodjai:chat-wallet'
+/**
+ * For each message (`message_id`, or the row id): each wallet it was paid from or into, and that
+ * wallet's balance just after the message's last row, rows at the same moment included. The same as
+ * `walletBalanceAt` for each, worked out in one pass over the rows sorted by time.
+ */
+export function messageWalletBalances(transactions: Transaction[], accounts: Account[]): Map<string, Map<string, number>> {
+  const wallets = accounts.filter(isWallet)
+  const rows = transactions.map((t) => ({ t, at: new Date(t.tx_date).getTime() })).sort((a, b) => a.at - b.at)
+  const messages = new Map<string, { until: number; wallets: Map<string, Account> }>()
+  for (const { t, at } of rows) {
+    const id = t.metadata.message_id ?? t.id
+    const m = messages.get(id) ?? { until: at, wallets: new Map<string, Account>() }
+    m.until = Math.max(m.until, at)
+    const w = walletOf(t, accounts)
+    if (w) m.wallets.set(w.id, w)
+    messages.set(id, m)
+  }
+  const pending = [...messages].filter(([, m]) => m.wallets.size).sort((a, b) => a[1].until - b[1].until)
+  const sums = new Map(wallets.map((w) => [w.id, 0]))
+  const found = new Map<string, Map<string, number>>()
+  let next = 0
+  rows.forEach(({ t, at }, i) => {
+    for (const w of wallets) sums.set(w.id, (sums.get(w.id) ?? 0) + walletEffect(w, t))
+    if (rows[i + 1]?.at === at) return
+    for (; next < pending.length && pending[next][1].until <= at; next++) {
+      const [id, m] = pending[next]
+      found.set(id, new Map([...m.wallets.values()].map((w) => [w.id, round2(w.base_amount + round2(sums.get(w.id) ?? 0))])))
+    }
+  })
+  return found
+}
+
+/** The wallet last picked, kept on this device for each user so the chat starts with it after a reload. */
+const pickedKey = (userId: string) => `jodjai:chat-wallet:${userId}`
+/** Kept for every user of the device before it was kept for each user; removed when a user's is read. */
+const OLD_PICKED_KEY = 'jodjai:chat-wallet'
 
 export function loadPickedWallet(): string | null {
+  const user = useData.getState().user?.id
+  if (!user) return null
   try {
-    return localStorage.getItem(PICKED_KEY)
+    localStorage.removeItem(OLD_PICKED_KEY)
+    return localStorage.getItem(pickedKey(user))
   } catch {
     return null
   }
 }
 
 export function savePickedWallet(id: string | null) {
+  const user = useData.getState().user?.id
+  if (!user) return
   try {
-    if (id) localStorage.setItem(PICKED_KEY, id)
-    else localStorage.removeItem(PICKED_KEY)
+    if (id) localStorage.setItem(pickedKey(user), id)
+    else localStorage.removeItem(pickedKey(user))
   } catch {
     // Private mode: it is only kept until the page is reloaded.
   }

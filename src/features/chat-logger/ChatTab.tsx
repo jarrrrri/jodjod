@@ -16,7 +16,7 @@ import { openSheet, showToast, useUi } from '../../store/ui'
 import type { Account, Transaction, TxMetadata } from '../../types/database'
 import { useRecorder } from '../ai/useRecorder'
 import { AccountButton } from '../auth/Account'
-import { amountLabel, chatWallet, chatWallets, loadPickedWallet, saveChatMessage, savePickedWallet, signedAmount, walletBalanceAt, walletsOfItems, type ChatTarget } from './payFrom'
+import { amountLabel, chatWallet, chatWallets, loadPickedWallet, messageWalletBalances, saveChatMessage, savePickedWallet, signedAmount, walletsOfItems, type ChatTarget } from './payFrom'
 
 interface Group {
   id: string
@@ -76,6 +76,8 @@ function loadDeclined(): string[] {
 
 export function ChatTab() {
   const transactions = useData((s) => s.transactions)
+  const accounts = useData((s) => s.accounts)
+  const userId = useData((s) => s.user?.id ?? null)
   const today = useUi((s) => s.today)
   const cards = useCardViews()
   const [unread, setUnread] = useState<Group[]>([]) // messages without an amount; never saved
@@ -83,10 +85,16 @@ export function ChatTab() {
   const [limit, setLimit] = useState(PAGE)
   const feed = useRef<HTMLDivElement>(null)
 
-  // Start with the wallet last picked on this device.
+  // Start with the wallet the user last picked on this device, and again when the user changes.
+  const loadedFor = useRef<string | null | undefined>(undefined)
   useEffect(() => {
-    if (useUi.getState().chatWalletId === null) useUi.setState({ chatWalletId: loadPickedWallet() })
-  }, [])
+    const first = loadedFor.current === undefined
+    loadedFor.current = userId
+    if (!first || useUi.getState().chatWalletId === null) useUi.setState({ chatWalletId: loadPickedWallet() })
+  }, [userId])
+
+  // "เหลือ ฿x" under each message, worked out once for the whole feed.
+  const balances = useMemo(() => messageWalletBalances(transactions, accounts), [transactions, accounts])
 
   const groups = useMemo(
     () => [...groupMessages(transactions), ...unread].sort((a, b) => a.at.getTime() - b.at.getTime()),
@@ -124,7 +132,7 @@ export function ChatTab() {
                   {shortDate(g.at)}
                 </div>
               )}
-              <MessageGroup group={g} cards={cards} isLast={g.id === lastId} />
+              <MessageGroup group={g} cards={cards} isLast={g.id === lastId} balances={balances.get(g.id)} />
             </div>
           )
         })}
@@ -195,9 +203,12 @@ function Summary({ cards }: { cards: CardView[] }) {
   )
 }
 
-function MessageGroup({ group, cards, isLast }: { group: Group; cards: CardView[]; isLast: boolean }) {
+/** `balances`: each wallet the message was paid from or into, and its balance just after the message. */
+type GroupProps = { group: Group; cards: CardView[]; isLast: boolean; balances?: Map<string, number> }
+
+function MessageGroup({ group, cards, isLast, balances }: GroupProps) {
   if (group.items[0]?.metadata.statement) return <ImportGroup group={group} cards={cards} />
-  return <PlainGroup group={group} cards={cards} isLast={isLast} />
+  return <PlainGroup group={group} cards={cards} isLast={isLast} balances={balances} />
 }
 
 const IMPORT_SHOWN = 5
@@ -250,7 +261,7 @@ function ImportGroup({ group, cards }: { group: Group; cards: CardView[] }) {
   )
 }
 
-function PlainGroup({ group, cards, isLast }: { group: Group; cards: CardView[]; isLast: boolean }) {
+function PlainGroup({ group, cards, isLast, balances }: GroupProps) {
   const { items, text, at } = group
   const payment = items[0]?.type === 'CARD_BILL_PAYMENT' ? items[0] : null
   const transfer = items[0]?.type === 'TRANSFER' ? items[0] : null
@@ -262,7 +273,6 @@ function PlainGroup({ group, cards, isLast }: { group: Group; cards: CardView[];
   const transactions = useData((s) => s.transactions)
   // The wallets the message was paid from or into; bill payments and transfers say so in their own note.
   const paidFrom = payment || transfer ? [] : walletsOfItems(items, accounts)
-  const until = new Date(Math.max(...items.map((t) => new Date(t.tx_date).getTime())))
   const methods = [...new Map(items.map((t) => [t.payment_method === 'CREDIT_CARD' ? (t.card_id ?? t.card_name_snapshot) : 'cash', t])).values()]
   const charged = methods.filter((t) => t.payment_method === 'CREDIT_CARD')
   const allIncome = items.every((t) => t.type === 'INCOME')
@@ -371,7 +381,7 @@ function PlainGroup({ group, cards, isLast }: { group: Group; cards: CardView[];
                 <span className="min-w-0 flex-1 truncate font-semibold text-slate-700">
                   {allIncome ? 'เข้า' : 'จ่ายจาก'} {w.name}
                 </span>
-                <span className="shrink-0 text-muted">เหลือ {baht(walletBalanceAt(w, transactions, until))}</span>
+                <span className="shrink-0 text-muted">เหลือ {baht(balances?.get(w.id) ?? 0)}</span>
               </div>
             ))}
             {isLast && <SuggestRecurring group={group} />}
@@ -502,7 +512,8 @@ function Composer({ cards, onUnread, onWait }: ComposerProps) {
   const transactions = useData((s) => s.transactions)
   const chatWalletId = useUi((s) => s.chatWalletId)
   const wallet = chatWallet(accounts, chatWalletId)
-  const wallets = chatWallets(accounts, wallet)
+  const wallets = useMemo(() => chatWallets(accounts, wallet), [accounts, wallet])
+  const chipBalances = useMemo(() => new Map(wallets.map((w) => [w.id, walletBalance(w, transactions)])), [wallets, transactions])
   /** Why the last message was not saved (`short`), or a warning about the wallet it was saved into. */
   const [notice, setNotice] = useState<{ status: 'short' | 'negative'; message: string } | null>(null)
   const payingFrom = card ? `บัตร ${card.card_name}` : (wallet?.name ?? 'โอน/เงินสด')
@@ -618,7 +629,7 @@ function Composer({ cards, onUnread, onWait }: ComposerProps) {
               <PayChip key={w.id} active={!card && w.id === wallet?.id} wallet onClick={() => pickWallet(w)}>
                 <span className="size-[9px] shrink-0 rounded-full" style={{ backgroundColor: walletColor(w).fg }} />
                 {w.name}
-                <span className="text-xs font-medium text-muted">{baht(walletBalance(w, transactions))}</span>
+                <span className="text-xs font-medium text-muted">{baht(chipBalances.get(w.id) ?? 0)}</span>
               </PayChip>
             ))
           ) : (

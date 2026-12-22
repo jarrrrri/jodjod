@@ -9,7 +9,7 @@ vi.stubGlobal('window', globalThis)
 
 const { useData } = await import('../../store/data')
 const { walletBalance } = await import('../../lib/wallets')
-const { amountLabel, cashSpent, chatWallet, chatWallets, checkChatSpend, saveChatMessage, signedAmount, walletBalanceAt, walletsOfItems } = await import('./payFrom')
+const { amountLabel, cashSpent, chatWallet, chatWallets, checkChatSpend, messageWalletBalances, saveChatMessage, signedAmount, walletBalanceAt, walletsOfItems } = await import('./payFrom')
 
 // Made-up wallets and amounts.
 const wallet = (over: Partial<Account>): Account => ({
@@ -318,19 +318,45 @@ describe('edge cases: the wallet remembered on this device', () => {
     vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) })
   })
 
-  it('keeps a wallet under jodjai:chat-wallet, and forgets it for the default wallet', async () => {
+  it('keeps a wallet under jodjai:chat-wallet:<user id>, and forgets it for the default wallet', async () => {
     const { loadPickedWallet, savePickedWallet } = await import('./payFrom')
     expect(loadPickedWallet()).toBeNull()
     savePickedWallet('ew')
-    expect(store.get('jodjai:chat-wallet')).toBe('ew')
+    expect(store.get('jodjai:chat-wallet:u')).toBe('ew')
     expect(loadPickedWallet()).toBe('ew')
     savePickedWallet(null)
     expect(loadPickedWallet()).toBeNull()
   })
 
+  it('keeps each user their own wallet on a shared device', async () => {
+    const { loadPickedWallet, savePickedWallet } = await import('./payFrom')
+    useData.setState({ user: { id: 'user-a' } as never })
+    savePickedWallet('ew')
+    useData.setState({ user: { id: 'user-b' } as never })
+    expect(loadPickedWallet()).toBeNull()
+    useData.setState({ user: { id: 'user-a' } as never })
+    expect(loadPickedWallet()).toBe('ew')
+  })
+
+  it('reads null and writes nothing when no one is signed in', async () => {
+    const { loadPickedWallet, savePickedWallet } = await import('./payFrom')
+    store.set('jodjai:chat-wallet', 'ew')
+    useData.setState({ user: null })
+    expect(loadPickedWallet()).toBeNull()
+    savePickedWallet('ew')
+    expect([...store.keys()]).toEqual(['jodjai:chat-wallet'])
+  })
+
+  it('removes the wallet kept for every user of the device before, and does not use it', async () => {
+    const { loadPickedWallet } = await import('./payFrom')
+    store.set('jodjai:chat-wallet', 'ew')
+    expect(loadPickedWallet()).toBeNull()
+    expect(store.has('jodjai:chat-wallet')).toBe(false)
+  })
+
   it('uses the default wallet when the remembered wallet is deleted', async () => {
     const { loadPickedWallet } = await import('./payFrom')
-    store.set('jodjai:chat-wallet', 'deleted-wallet')
+    store.set('jodjai:chat-wallet:u', 'deleted-wallet')
     expect(chatWallet(accounts, loadPickedWallet())?.id).toBe('main')
   })
 
@@ -340,5 +366,31 @@ describe('edge cases: the wallet remembered on this device', () => {
     vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked, removeItem: blocked })
     expect(loadPickedWallet()).toBeNull()
     expect(() => savePickedWallet('ew')).not.toThrow()
+  })
+})
+
+describe('the balance under each message, worked out once', () => {
+  it('matches walletBalanceAt for each wallet of each message, rows at the same moment and transfers included', () => {
+    const msg = (id: string) => ({ message_id: id })
+    const rows = [
+      tx({ amount: 50, account_id: 'ew', tx_date: '2026-12-02T10:00:00.000Z', metadata: msg('m2') }),
+      tx({ amount: 30, tx_date: '2026-12-02T10:00:00.000Z', metadata: msg('m2b') }),
+      tx({ amount: 100, account_id: 'ew', tx_date: '2026-12-01T10:00:00.000Z', metadata: msg('m1') }),
+      tx({ amount: 20.1, tx_date: '2026-12-01T10:00:00.000Z', metadata: { ...msg('m1'), item_index: 1 } }),
+      tx({ type: 'INCOME', category: 'รายรับ', amount: 500, tx_date: '2026-12-03T10:00:00.000Z', metadata: msg('m3') }),
+      tx({ type: 'TRANSFER', amount: 70, account_id: 'main', to_account_id: 'ew', tx_date: '2026-12-04T10:00:00.000Z', metadata: { transfer: 'wallet' } }),
+      tx({ amount: 9, payment_method: 'CREDIT_CARD', card_id: 'c1', tx_date: '2026-12-05T10:00:00.000Z', metadata: msg('m5') }),
+      tx({ amount: 15.35, account_id: 'ew', tx_date: '2026-12-06T10:00:00.000Z', metadata: msg('m6') }),
+    ]
+    const found = messageWalletBalances(rows, accounts)
+    const ids = new Set(rows.map((t) => t.metadata.message_id ?? t.id))
+    for (const id of ids) {
+      const items = rows.filter((t) => (t.metadata.message_id ?? t.id) === id)
+      const until = new Date(Math.max(...items.map((t) => new Date(t.tx_date).getTime())))
+      const expected = walletsOfItems(items, accounts).map((w) => [w.id, walletBalanceAt(w, rows, until)])
+      expect([...(found.get(id) ?? new Map())]).toEqual(expected)
+    }
+    expect(found.get('m1')).toEqual(new Map([['ew', 200], ['main', 979.9]]))
+    expect(found.get('m5')).toBeUndefined()
   })
 })
