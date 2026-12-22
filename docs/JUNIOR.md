@@ -1,79 +1,79 @@
-# junior-dev: ส่งงานเล็กให้โมเดลในเครื่อง
+# junior-dev: hand small tasks to a local model
 
-junior-dev คือ `qwen2.5-coder:7b` ที่รันบน Ollama ในเครื่อง ไม่เสีย token ของ Claude ใช้กับงานเล็กที่สั่งได้ชัด แล้วให้ Claude ตรวจแค่ diff
+junior-dev is `qwen2.5-coder:7b` running on Ollama locally. It costs no Claude tokens. Use it for small tasks that can be specified precisely, then have Claude review only the diff.
 
-ไม่ใช่ agent ใน `.claude/agents` เพราะ agent ของ Claude Code ใช้โมเดลอื่นนอกจาก Claude ไม่ได้ session หลักเรียกผ่านสคริปต์แทน
+It is not an agent in `.claude/agents`, because Claude Code agents can't use non-Claude models. The main session calls it through a script instead.
 
-## ติดตั้งครั้งแรก
-
-```bash
-ollama pull qwen2.5-coder:7b   # ต้องเปิดแอป Ollama ไว้ หรือรัน ollama serve
-```
-
-เปลี่ยนโมเดลได้ด้วย `JUNIOR_MODEL=...` และเปลี่ยนที่อยู่ Ollama ด้วย `OLLAMA_HOST=...`
-
-## วิธีสั่ง
+## First-time setup
 
 ```bash
-npm run junior -- "งาน" <ไฟล์หรือช่วงบรรทัด>... [--ref <ไฟล์อ่านอย่างเดียว>] [--retries 2] [--keep]
+ollama pull qwen2.5-coder:7b   # the Ollama app must be open, or run ollama serve
 ```
 
-- ไฟล์ที่ยาวเกิน 150 บรรทัด ต้องระบุช่วงบรรทัด เช่น `src/features/x/Form.tsx:235-245` หาเลขบรรทัดด้วย `grep -n` ก่อน junior จะเห็นช่วงนั้นและบรรทัดรอบ ๆ ข้างละ 12 บรรทัด
-- ไฟล์สั้นหรือไฟล์ใหม่ (เช่นไฟล์เทส) ส่งทั้งไฟล์ได้
-- แก้ได้ไม่เกิน 3 ไฟล์ต่องาน ไฟล์ละ 1 ช่วง
-- สคริปต์ส่งงานทีละไฟล์ ใส่ผลลงไฟล์ แล้วรัน `oxlint`, `tsc` และ `vitest related` ถ้าไม่ผ่านจะส่ง error กลับให้ qwen แก้เองไม่เกิน `--retries` รอบ (ค่าเริ่มต้น 2) ส่วนนี้ไม่เสีย token ของ Claude
-- ถ้ายังไม่ผ่าน สคริปต์จะคืนไฟล์เดิมทั้งหมด (ใส่ `--keep` ถ้าอยากเก็บไว้ดู) แล้วพิมพ์แค่ปัญหาล่าสุดกับที่อยู่ของ log
+Change the model with `JUNIOR_MODEL=...` and the Ollama address with `OLLAMA_HOST=...`.
 
-ผลลัพธ์มีบรรทัดแรกเป็นอย่างใดอย่างหนึ่งต่อไปนี้
-- `JUNIOR: PASS`: รีวิวด้วย `git diff -- <ไฟล์>` อ่านแค่ diff ไม่ต้องเปิดอ่านทั้งไฟล์
-- `JUNIOR: FAIL`: ไฟล์ถูกคืนแล้ว อย่าส่งซ้ำ Claude ทำเอง
-- `JUNIOR: REFUSED`: งานไม่เข้าเกณฑ์ (ไฟล์ต้องห้าม ไฟล์ยาวไม่ระบุช่วง หรือใหญ่เกิน)
+## Usage
 
-## เขียนงานยังไงให้ผ่าน (จากการทดลองจริง)
+```bash
+npm run junior -- "task" <file or line range>... [--ref <read-only file>] [--retries 2] [--keep]
+```
 
-- **บอกให้ชัดว่าเปลี่ยนอะไรเป็นอะไร** เช่น "เปลี่ยน `{c.card_name}` เป็น `<span className="min-w-0 truncate">{c.card_name}</span>`" ถ้าสั่งกว้าง ๆ ว่า "ทำแบบเดียวกับชิปข้างบน" qwen จะแต่ง property ที่ไม่มีจริงขึ้นมาเอง
-- **เขียนว่าห้ามทำอะไร** เช่น "ห้ามเปลี่ยนเงื่อนไข ตัวแปร หรือเพิ่ม property ใหม่"
-- **ระบุช่วงบรรทัดให้แคบ** ถ้าส่งทั้งไฟล์ 250 บรรทัด qwen จะแก้ผิดที่
-- ผลทดลอง (ข้อ 3 ของ JJ-34 ตัดชื่อบัตรยาว 2 ไฟล์ บน MacBook Air M1):
+- Files over 150 lines need a line range, e.g. `src/features/x/Form.tsx:235-245`. Find line numbers with `grep -n` first. junior sees that range plus 12 lines either side.
+- Short or new files (e.g. test files) can be sent whole.
+- At most 3 files per task, one range per file.
+- The script sends one file at a time, writes the result, then runs `oxlint`, `tsc` and `vitest related`. On failure it sends the errors back to qwen for up to `--retries` rounds (default 2). This costs no Claude tokens.
+- If it still fails, the script restores all original files (pass `--keep` to keep them for inspection) and prints only the last problem and the log path.
 
-  | วิธีสั่ง | ผล |
+The first output line is one of
+- `JUNIOR: PASS`: review with `git diff -- <file>`. Read only the diff, not the whole file.
+- `JUNIOR: FAIL`: files restored. Don't resend; Claude does it.
+- `JUNIOR: REFUSED`: task not eligible (forbidden file, long file without range, or too big).
+
+## Writing tasks that pass (from real trials)
+
+- **Say exactly what changes to what**, e.g. "change `{c.card_name}` to `<span className="min-w-0 truncate">{c.card_name}</span>`". A vague "do the same as the chip above" makes qwen invent properties that don't exist.
+- **Say what not to do**, e.g. "don't change conditions or variables, don't add new properties".
+- **Keep the line range narrow.** Sent a whole 250-line file, qwen edits the wrong place.
+- Trial results (JJ-34 item 3, truncating long card names in 2 files, MacBook Air M1):
+
+  | Approach | Result |
   |---|---|
-  | ส่งทั้งไฟล์ ใช้ SEARCH/REPLACE | ไม่ผ่าน 3 รอบ ใช้ 8 นาที (แก้ผิดที่) |
-  | ระบุช่วงบรรทัด แต่สั่งกว้าง ๆ | ไม่ผ่าน (แต่ง property ขึ้นเอง แต่ tsc จับได้) |
-  | ระบุช่วงบรรทัด และสั่งชัดว่าเปลี่ยนอะไรเป็นอะไร | ผ่านในรอบแรก ใช้ 49 วินาที diff ถูก |
+  | Whole file, SEARCH/REPLACE | failed 3 rounds, 8 minutes (wrong place) |
+  | Line range, vague instruction | failed (invented a property, tsc caught it) |
+  | Line range, exact "change X to Y" | passed first round, 49 seconds, correct diff |
 
-## งานแบบไหนส่ง junior ได้
+## What junior can take
 
-ส่งได้เมื่อเข้าทุกข้อ: แตะไม่เกิน 3 ไฟล์, บอกได้ว่าเปลี่ยนอะไรเป็นอะไร, ไม่ต้องตัดสินใจเรื่อง logic
+Eligible only if all hold: at most 3 files, you can say exactly what changes to what, no logic decisions.
 
-**และต้องคุ้ม:** โค้ดที่ได้ควรยาวกว่าคำสั่งราว 3 เท่าขึ้นไป จากการทดลอง คำสั่งที่ทำให้ qwen ผ่านต้องละเอียดเกือบเท่า diff ถ้างานแก้แค่ 1–3 บรรทัด การเขียนคำสั่งเสีย token พอ ๆ กับให้ Claude แก้เอง และยังต้องรอและรีวิวเพิ่ม
+**And it must pay off:** the resulting code should be ~3x longer than the instruction or more. In trials, instructions that made qwen pass were nearly as detailed as the diff. For a 1–3 line edit, writing the instruction costs about as many tokens as Claude editing it, plus waiting and reviewing.
 
-| งานย่อย | คุ้มไหม |
+| Sub-task | Worth it? |
 |---|---|
-| เทสของฟังก์ชันล้วน จากรายการเคสในเกณฑ์รับงาน (ส่งเทสเดิมเป็น `--ref`) | ✅ คุ้มที่สุด คำสั่ง 5 บรรทัดได้เทส 60–100 บรรทัด |
-| ลิสต์คงที่หรือ mapping เช่นชิปธนาคาร (JJ-30) ข้อความหลายรายการ | ✅ |
-| ฟังก์ชันล้วนเล็ก ๆ ที่สเปกชัด พร้อมตัวอย่าง input และ output | ✅ |
-| component หรือแถวที่ซ้ำแบบเดิม โดยส่งตัวอย่างเป็น `--ref` | 🟡 ลองได้ |
-| แก้ข้อความ ป้าย หรือ class ของ Tailwind 1–3 บรรทัด | ❌ Claude แก้เองถูกกว่า |
+| Tests of a pure function from the case list in the acceptance criteria (pass existing tests as `--ref`) | ✅ best: 5-line instruction yields 60–100 lines of tests |
+| Fixed lists or mappings, e.g. bank chips (JJ-30), multiple text entries | ✅ |
+| Small pure functions with a clear spec and input/output examples | ✅ |
+| Repeated components or rows following a pattern, with an example as `--ref` | 🟡 worth a try |
+| Editing 1–3 lines of copy, labels or Tailwind classes | ❌ cheaper for Claude to do |
 
-## แยกงานย่อยตอนรับ ticket
+## Splitting sub-tasks when taking a ticket
 
-- session หลักแยกงานตอนเริ่ม ticket เพราะตอนนั้นอ่าน ticket และ grep โค้ดอยู่แล้ว ไม่ต้องมีขั้นตอนหรือ agent แยกไว้แบ่งงาน เพราะจะต้องอ่านโค้ดซ้ำอีกรอบ
-- ลำดับปกติ: Claude ทำ logic ก่อน → ส่งงานย่อยที่คุ้มให้ junior (เช่นเทสของฟังก์ชันที่เพิ่งเขียน) → รีวิว diff → รัน `npm test` ทั้งชุด
-- ถ้า ticket มีบรรทัด "junior ได้:" จาก BA ให้ใช้เป็นจุดเริ่ม แต่ตัดสินอีกทีตามเกณฑ์ข้างบน
-- ตัวอย่าง JJ-03: Claude เขียน `payoffOrder` เอง แล้วส่งรายการเคสเทส 5 ข้อในเกณฑ์รับงานให้ junior เขียนเป็นไฟล์เทสใหม่ เช่น `src/lib/payoffOrder.test.ts` พร้อม `--ref src/lib/calculators.ts` (สคริปต์ไม่ยอมแก้ไฟล์ที่ชื่อขึ้นต้นด้วย `src/lib/calculators` รวมถึง `calculators.test.ts` จึงต้องแยกไฟล์)
+- The main session splits at the start of a ticket, since it's already reading the ticket and grepping code. No separate step or agent for splitting; it would have to read the code again.
+- Normal order: Claude writes the logic → sends worthwhile sub-tasks to junior (e.g. tests for the function just written) → reviews the diff → runs the full `npm test`.
+- If the ticket has a "junior can do:" line from the BA, start from it but re-judge by the criteria above.
+- Example JJ-03: Claude writes `payoffOrder` itself, then sends the 5 test cases from the acceptance criteria to junior as a new test file, e.g. `src/lib/payoffOrder.test.ts`, with `--ref src/lib/calculators.ts` (the script refuses files starting with `src/lib/calculators`, including `calculators.test.ts`, so use a separate file).
 
-## ห้ามส่ง (สคริปต์ปฏิเสธเองบางส่วน)
+## Never send (the script refuses some itself)
 
-- `supabase/` (migration และ RLS), auth, `src/lib/supabase*`
-- การคำนวณเงิน `src/lib/calculators*`, parser statement หรือสลิป
-- `src/store/data*` และ store ที่หลายหน้าใช้ร่วมกัน
+- `supabase/` (migrations and RLS), auth, `src/lib/supabase*`
+- Money calculations `src/lib/calculators*`, statement or slip parsers
+- `src/store/data*` and stores shared by many screens
 - `package.json`, `.env`, `.claude/`, `.github/`
-- งานที่ต้องเข้าใจหลายไฟล์ งานที่ requirement ยังไม่ชัด และบัคที่ยังไม่รู้ต้นเหตุ
+- Tasks needing understanding of many files, unclear requirements, and bugs with unknown cause
 
-## วิธีรีวิวของ Claude
+## How Claude reviews
 
-1. อ่านแค่บรรทัดแรกของผลและ `git diff -- <ไฟล์>`
-2. เทียบ diff กับงานที่สั่ง ดูว่าไม่มีอะไรเกิน ไม่มีการลบหรือแก้ที่อื่น
-3. lint, tsc และเทสที่เกี่ยวข้องผ่านแล้ว ก่อน commit ให้รัน `npm test` ทั้งชุดอีกครั้ง
-4. ถ้า diff ผิด ให้แก้เองเลย ไม่ต้องส่งกลับไปให้ junior
+1. Read only the first output line and `git diff -- <file>`.
+2. Compare the diff with the task: nothing extra, nothing deleted or changed elsewhere.
+3. lint, tsc and related tests have already passed. Run the full `npm test` again before committing.
+4. If the diff is wrong, fix it yourself; don't send it back to junior.
