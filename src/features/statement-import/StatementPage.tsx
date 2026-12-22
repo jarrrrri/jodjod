@@ -3,13 +3,19 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { CategoryBadge } from '../../components/ui/CategoryBadge'
 import { ErrorNote, Switch } from '../../components/ui/controls'
 import { CardSwatch } from '../../components/ui/Sheet'
-import { round2, type CardView } from '../../lib/calculators'
+import { cardView, round2, type CardView } from '../../lib/calculators'
 import { baht, shortDate } from '../../lib/format'
+import { pairable, planChanges, planChosen, planRows, plansOf, type PlanRow } from '../../lib/statement/installments'
 import { buildRows, FLAG_LABEL, importedBefore, normalFromStatement, type ImportRow } from '../../lib/statement/match'
+import { cardDraftFrom } from '../../lib/statement/newCard'
 import { MAX_STATEMENT_BYTES, readStatement } from '../../lib/statement/read'
 import { BANK_LABEL, StatementError, type Statement } from '../../lib/statement/types'
 import { importStatement, useCardViews, useData } from '../../store/data'
 import { closeSheet, openSheet, useUi } from '../../store/ui'
+import { CardForm } from '../cards-and-debt/CardForm'
+import { NewCardChoice, type CardChoice } from './NewCardChoice'
+import { PlanEditor } from './PlanEditor'
+import { PlansCard } from './PlansCard'
 import { RowEditor } from './RowEditor'
 
 type Step = 'pick' | 'load' | 'review' | 'done'
@@ -27,6 +33,42 @@ const ERRORS: Record<string, string> = {
 }
 
 const dayOf = (iso: string) => new Date(`${iso}T12:00:00`)
+
+interface Saved {
+  count: number
+  total: number
+  cards: string[]
+  /** Cards added from this statement. */
+  added: string[]
+  instAdded: number
+  instUpdated: number
+}
+
+/** What saving works on; passed in when saving right after a card was added, before a render. */
+interface Snapshot {
+  cardIds: (string | null)[]
+  rows: ImportRow[]
+  plans: PlanRow[]
+  added: string[]
+}
+
+/** The app's cards for `ids`, from the store as it is now (a card just added is already there). */
+function viewsOf(ids: (string | null)[]): (CardView | null)[] {
+  const d = useData.getState()
+  const today = useUi.getState().today
+  return ids.map((id) => {
+    const c = id ? d.cards.find((x) => x.id === id) : undefined
+    return c ? cardView(c, d.installments, d.subscriptions, d.transactions, today) : null
+  })
+}
+
+const matchData = () => {
+  const d = useData.getState()
+  return { transactions: d.transactions, subscriptions: d.subscriptions, custom: d.categories }
+}
+
+/** Whether saving adds installments to statement card `i`: then its billed periods leave normal spending. */
+const addsPlans = (plans: PlanRow[], i: number) => plans.some((p) => p.card === i && !p.inst && planChosen(p))
 
 /** "นำเข้า Statement": pick a PDF, read it on this device, check the rows, save them. */
 export function StatementPage() {
@@ -46,7 +88,13 @@ export function StatementPage() {
   const [filter, setFilter] = useState<Filter>('all')
   const [follow, setFollow] = useState(true)
   const [editing, setEditing] = useState<string | null>(null)
-  const [saved, setSaved] = useState<{ count: number; total: number; cards: string[] } | null>(null)
+  const [saved, setSaved] = useState<Saved | null>(null)
+  const [plans, setPlans] = useState<PlanRow[]>([])
+  const [choices, setChoices] = useState<CardChoice[]>([])
+  const [added, setAdded] = useState<string[]>([])
+  const [form, setForm] = useState<{ index: number; thenSave: boolean } | null>(null)
+  const [pickError, setPickError] = useState(false)
+  const [editingPlan, setEditingPlan] = useState<string | null>(null)
   const run = useRef(0)
   useEffect(() => () => void run.current++, [])
 
@@ -76,6 +124,10 @@ export function StatementPage() {
       setStatement(s)
       setCardIds(matched.map((c) => c?.id ?? null))
       setRows(buildRows(s, matched, { transactions, subscriptions, custom }))
+      setPlans(planRows(s, matched))
+      setChoices(s.cards.map(() => 'new'))
+      setAdded([])
+      setPickError(false)
       setShown(Math.max(0, s.cards.findIndex((sc) => sc.lines.length > 0)))
       setFilter('all')
       setStep('review')
@@ -105,26 +157,66 @@ export function StatementPage() {
 
   const viewOf = (i: number) => cards.find((c) => c.id === cardIds[i]) ?? null
 
-  async function save() {
+  /** Chooses the app's cards for the statement's cards, and reads the rows and plans again for them. */
+  function chooseCards(ids: (string | null)[]) {
     if (!statement) return
-    const chosen = rows.filter((r) => r.on && !r.locked && cardIds[r.card])
-    if (!chosen.length) return
+    const views = viewsOf(ids)
+    setCardIds(ids)
+    setRows(buildRows(statement, views, matchData()))
+    setPlans(planRows(statement, views))
+    setPickError(false)
+  }
+
+  /** The card form closed: with the new card's id, or null when the user went back. */
+  function cardAdded(id: string | null) {
+    const f = form
+    setForm(null)
+    if (!id || !f || !statement) return
+    const ids = cardIds.map((x, i) => (i === f.index ? id : x))
+    const nextAdded = [...added, id]
+    setAdded(nextAdded)
+    if (!f.thenSave) return chooseCards(ids)
+    // "เพิ่มบัตรและบันทึก": the rows as ticked; the new card has no installments, so every plan is new.
+    const nextPlans = [...plans.filter((p) => p.card !== f.index), ...planRows(statement, viewsOf(ids)).filter((p) => p.card === f.index)]
+    setCardIds(ids)
+    setPlans(nextPlans)
+    void save({ cardIds: ids, rows, plans: nextPlans, added: nextAdded })
+  }
+
+  async function save(snap: Snapshot = { cardIds, rows, plans, added }) {
+    if (!statement) return
+    const views = viewsOf(snap.cardIds)
+    const chosen = snap.rows.filter((r) => r.on && !r.locked && snap.cardIds[r.card])
+    const changes = planChanges(snap.plans, snap.cardIds)
+    if (!chosen.length && !changes.add.length && !changes.update.length) return
+    const now = useData.getState().transactions
     const normals = new Map<string, number>()
-    if (follow) {
-      statement.cards.forEach((_, i) => {
-        const card = viewOf(i)
-        if (card && rows.some((r) => r.card === i)) normals.set(card.id, normalFromStatement(statement, i, card, transactions))
-      })
-    }
-    const count = await importStatement({ fingerprint: statement.fingerprint, statementDate: statement.statementDate, rows, cardIds, normals })
+    statement.cards.forEach((_, i) => {
+      const card = views[i]
+      // A card added from the statement always follows it, so nothing is counted twice.
+      if (!card || !(follow || snap.added.includes(card.id))) return
+      if (!snap.rows.some((r) => r.card === i) && !snap.plans.some((p) => p.card === i)) return
+      normals.set(card.id, normalFromStatement(statement, i, card, now, addsPlans(snap.plans, i) || undefined))
+    })
+    const count = await importStatement({ fingerprint: statement.fingerprint, statementDate: statement.statementDate, rows: snap.rows, cardIds: snap.cardIds, normals, installments: changes })
     if (count === null) return
-    const names = [...new Set(chosen.map((r) => viewOf(r.card)?.card_name).filter((n): n is string => !!n))]
-    setSaved({ count, total: round2(chosen.filter((r) => !r.payment).reduce((n, r) => n + r.amount, 0)), cards: names })
+    const nameOf = (id: string | null | undefined) => views.find((v) => v?.id === id)?.card_name ?? useData.getState().cards.find((c) => c.id === id)?.card_name
+    const used = [...chosen.map((r) => snap.cardIds[r.card]), ...changes.add.map((a) => a.card_id), ...snap.plans.filter((p) => p.inst && planChosen(p)).map((p) => snap.cardIds[p.card])]
+    const names = (ids: (string | null | undefined)[]) => [...new Set(ids.map(nameOf).filter((n): n is string => !!n))]
+    setSaved({
+      count,
+      total: round2(chosen.filter((r) => !r.payment).reduce((n, r) => n + r.amount, 0)),
+      cards: names(used),
+      added: names(snap.added),
+      instAdded: changes.add.length,
+      instUpdated: changes.update.length,
+    })
     setStep('done')
   }
 
   const stepIndex = { pick: 0, load: 1, review: 2, done: 3 }[step]
   const edited = rows.find((r) => r.id === editing)
+  const editedPlan = plans.find((p) => p.id === editingPlan)
 
   return (
     <div role="dialog" aria-modal="true" aria-label="นำเข้า Statement" className="absolute inset-0 z-30 flex flex-col bg-page">
@@ -152,10 +244,16 @@ export function StatementPage() {
           statement={statement}
           cards={cards}
           cardIds={cardIds}
-          onCardIds={(ids) => {
-            setCardIds(ids)
-            setRows(buildRows(statement, ids.map((id) => cards.find((c) => c.id === id) ?? null), { transactions, subscriptions, custom }))
-          }}
+          onCardIds={chooseCards}
+          plans={plans}
+          onTogglePlan={(id) => setPlans(plans.map((x) => (x.id === id ? { ...x, on: !x.on } : x)))}
+          onEditPlan={setEditingPlan}
+          choice={choices[shown] ?? 'new'}
+          onChoice={(c) => (setChoices(choices.map((x, i) => (i === shown ? c : x))), setPickError(false))}
+          onAddCard={(thenSave) => setForm({ index: shown, thenSave })}
+          added={added}
+          pickError={pickError}
+          onPickError={() => setPickError(true)}
           rows={rows}
           onRows={setRows}
           shown={shown}
@@ -169,11 +267,21 @@ export function StatementPage() {
           before={importedBefore(statement, transactions)}
           normalOf={(i) => {
             const card = viewOf(i)
-            return card ? { now: card.normal, next: Math.max(0, normalFromStatement(statement, i, card, transactions)) } : null
+            return card ? { now: card.normal, next: Math.max(0, normalFromStatement(statement, i, card, transactions, addsPlans(plans, i) || undefined)) } : null
           }}
         />
       )}
       {step === 'done' && saved && <DoneStep saved={saved} follow={follow} />}
+
+      {editedPlan && (
+        <PlanEditor
+          row={editedPlan}
+          choices={pairable(viewOf(editedPlan.card)?.installments ?? [], plans.filter((x) => x.card === editedPlan.card), plans.filter((x) => x.card === editedPlan.card).indexOf(editedPlan))}
+          onClose={() => setEditingPlan(null)}
+          onSave={(next) => (setPlans(plans.map((x) => (x.id === next.id ? next : x))), setEditingPlan(null))}
+        />
+      )}
+      {form && statement && <CardForm draft={cardDraftFrom(statement, form.index, cardIds.map((id) => cards.find((c) => c.id === id) ?? null))} onDone={cardAdded} />}
 
       {edited && (
         <RowEditor
@@ -313,6 +421,18 @@ interface ReviewProps {
   onSave: () => void
   before: boolean
   normalOf: (i: number) => { now: number; next: number } | null
+  plans: PlanRow[]
+  onTogglePlan: (id: string) => void
+  onEditPlan: (id: string) => void
+  /** For the shown card when no app card is chosen: add it as a new card, or pick one. */
+  choice: CardChoice
+  onChoice: (c: CardChoice) => void
+  /** Opens the card form; `thenSave` saves the import as soon as the card is added. */
+  onAddCard: (thenSave: boolean) => void
+  /** Cards added from this statement. */
+  added: string[]
+  pickError: boolean
+  onPickError: () => void
 }
 
 function ReviewStep(p: ReviewProps) {
@@ -325,7 +445,14 @@ function ReviewStep(p: ReviewProps) {
   const chosen = rows.filter((r) => r.on && !r.locked && p.cardIds[r.card])
   const ownChosen = own.filter((r) => r.on && !r.locked)
   const spent = round2(ownChosen.filter((r) => !r.payment).reduce((n, r) => n + r.amount, 0))
-  const balance = p.normalOf(shown)
+  const isNew = !!card && p.added.includes(card.id)
+  const balance = isNew ? null : p.normalOf(shown)
+  const ownPlans = card ? p.plans.filter((x) => x.card === shown) : []
+  const total = chosen.length + p.plans.filter((x) => p.cardIds[x.card] && planChosen(x)).length
+  // No app card for the shown card yet: the button adds it (or asks to pick one) before saving.
+  const pending = card ? null : p.cards.length ? p.choice : 'new'
+  const pendingCount = total + ownChosen.length + plansOf(statement, shown).filter((x) => x.monthly > 0).length
+  const known = p.cards.some((c) => !!sc.last4 && c.last_four_digits === sc.last4)
   const sorted = useMemo(() => [...list].sort((a, b) => a.date.localeCompare(b.date)), [list])
   const toggle = (id: string) => p.onRows(rows.map((r) => (r.id === id && !r.locked ? { ...r, on: !r.on } : r)))
 
@@ -362,9 +489,19 @@ function ReviewStep(p: ReviewProps) {
                 {statement.dueDate && ` · ครบกำหนด ${shortDate(dayOf(statement.dueDate))}`}
               </span>
             </span>
-            <span className={`shrink-0 rounded-full px-2 py-[3px] text-[11px] font-bold ${card ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}>{card ? 'พบบัตรในแอป' : 'ยังไม่ได้เลือกบัตร'}</span>
+            <span className={`shrink-0 rounded-full px-2 py-[3px] text-[11px] font-bold ${card ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}>{card ? 'พบบัตรในแอป' : known ? 'ยังไม่ได้เลือกบัตร' : 'บัตรใหม่'}</span>
           </div>
-          {!card && <CardPicker cards={p.cards} last4={sc.last4} onPick={(id) => p.onCardIds(p.cardIds.map((x, i) => (i === shown ? id : x)))} />}
+          {!card && (
+            <NewCardChoice
+              draft={cardDraftFrom(statement, shown, p.cardIds.map((id) => p.cards.find((c) => c.id === id) ?? null))}
+              cards={p.cards}
+              choice={p.choice}
+              onChoice={p.onChoice}
+              onAdd={() => p.onAddCard(false)}
+              onPick={(id) => p.onCardIds(p.cardIds.map((x, i) => (i === shown ? id : x)))}
+              pickError={p.pickError}
+            />
+          )}
           <div className="flex items-baseline justify-between gap-2.5 border-t border-slate-100 pt-2.5">
             <span className="text-[13px] text-slate-600">
               เลือกไว้ {ownChosen.length} จาก {own.length} รายการ · ยอดใช้จ่าย
@@ -388,9 +525,12 @@ function ReviewStep(p: ReviewProps) {
           )}
         </section>
 
+        {ownPlans.length > 0 && <PlansCard plans={ownPlans} onToggle={p.onTogglePlan} onEdit={p.onEditPlan} />}
+
         {p.before && <Notice>ไฟล์นี้เคยนำเข้าแล้ว รายการที่บันทึกไปแล้วจะไม่ถูกเลือกไว้ให้</Notice>}
         {statement.hasLoanSection && <Notice>ไฟล์นี้มียอดสินเชื่อด้วย แอปนำเข้าเฉพาะรายการบัตร อัปเดตสินเชื่อได้ที่แท็บสินเชื่อ</Notice>}
         {sc.balanceChecks === false && <Notice>ยอดในไฟล์รวมแล้วไม่ตรงกับยอดตาม Statement อาจอ่านรายการได้ไม่ครบ ตรวจก่อนบันทึก</Notice>}
+        {own.some((r) => r.flag === 'plan') && <Notice>งวดผ่อนจัดการในส่วน “รายการผ่อนที่พบ” ด้านบน</Notice>}
         {flagged.length > 0 && <Notice>{flagged.length} รายการน่าจะจดไว้แล้ว หรือไม่ใช่รายจ่าย (ชำระบัตร รายการผ่อน ยอดที่แปลงเป็นผ่อน Subscription) จึงไม่ได้เลือกไว้ให้ กันนับซ้ำ ถ้าต้องการก็ติ๊กเลือกเองได้</Notice>}
 
         <div role="tablist" aria-label="กรองรายการ" className="flex gap-1.5">
@@ -445,28 +585,22 @@ function ReviewStep(p: ReviewProps) {
         <span className="px-1 text-[11px] leading-normal text-muted">แตะช่องสี่เหลี่ยมเพื่อเลือกหรือไม่เลือก แตะที่รายการเพื่อแก้ชื่อ ยอด วันที่ หมวด หรือลบออก</span>
       </div>
       <div className="flex shrink-0 flex-col gap-1.5 border-t border-slate-200 bg-white px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
-        <button aria-disabled={!chosen.length} onClick={() => chosen.length && p.onSave()} className={`h-[52px] rounded-[14px] text-[15px] font-bold ${chosen.length ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-600'}`}>
-          {chosen.length ? `บันทึก ${chosen.length} รายการ` : 'เลือกอย่างน้อย 1 รายการ'}
-        </button>
+        {pending === 'new' ? (
+          <button onClick={() => p.onAddCard(true)} className="h-[52px] rounded-[14px] bg-indigo-600 text-[15px] font-bold text-white">
+            เพิ่มบัตรและบันทึก {pendingCount} รายการ
+          </button>
+        ) : pending === 'existing' ? (
+          <button onClick={p.onPickError} className="h-[52px] rounded-[14px] bg-indigo-600 text-[15px] font-bold text-white">
+            บันทึก {total + ownChosen.length} รายการ
+          </button>
+        ) : (
+          <button aria-disabled={!total} onClick={() => total && p.onSave()} className={`h-[52px] rounded-[14px] text-[15px] font-bold ${total ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-600'}`}>
+            {total ? `บันทึก ${total} รายการ` : 'เลือกอย่างน้อย 1 รายการ'}
+          </button>
+        )}
         <span className="text-center text-[11px] text-muted">บันทึกตามวันที่ในใบแจ้งยอด ดูได้ในปฏิทินหน้าสรุปรายเดือน</span>
       </div>
     </>
-  )
-}
-
-function CardPicker({ cards, last4, onPick }: { cards: CardView[]; last4: string; onPick: (id: string) => void }) {
-  if (!cards.length) return <ErrorNote>ยังไม่มีบัตรในแอป เพิ่มบัตร{last4 && `ที่ลงท้าย ${last4} `}ก่อน แล้วนำเข้าใหม่</ErrorNote>
-  return (
-    <div className="flex flex-col gap-2 rounded-xl bg-amber-50 p-2.5">
-      <span className="text-xs text-amber-900">{last4 ? `ไม่พบบัตรที่ลงท้าย ${last4} ในแอป` : 'ใน Statement ไม่มีเลขท้ายบัตร'} เลือกบัตรที่จะบันทึกรายการเข้าไป</span>
-      <div className="flex flex-wrap gap-1.5">
-        {cards.map((c) => (
-          <button key={c.id} onClick={() => onPick(c.id)} className="flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold">
-            <CardSwatch color={c.card_color} /> {c.card_name} •••• {c.last_four_digits}
-          </button>
-        ))}
-      </div>
-    </div>
   )
 }
 
@@ -477,7 +611,7 @@ const Notice = ({ children }: { children: React.ReactNode }) => (
   </div>
 )
 
-function DoneStep({ saved, follow }: { saved: { count: number; total: number; cards: string[] }; follow: boolean }) {
+function DoneStep({ saved, follow }: { saved: Saved; follow: boolean }) {
   const go = (tab: 'chat' | 'summary') => {
     closeSheet()
     useUi.setState({ tab })
@@ -488,9 +622,12 @@ function DoneStep({ saved, follow }: { saved: { count: number; total: number; ca
         <CircleCheck size={36} />
       </span>
       <div className="flex flex-col gap-1">
-        <h2 className="text-xl font-bold">บันทึกแล้ว {saved.count} รายการ</h2>
+        <h2 className="text-xl font-bold">บันทึกแล้ว {saved.count + saved.instAdded + saved.instUpdated} รายการ</h2>
         <p className="text-[13px] leading-relaxed text-slate-600">
           ยอดใช้จ่าย {baht(saved.total)} ลงบัตร {saved.cards.join(', ')} ตามวันที่ในใบแจ้งยอด{follow ? ' และอัปเดตยอดรูดบัตรแล้ว' : ''}
+          {saved.added.length > 0 && ` · เพิ่มบัตร ${saved.added.join(', ')} แล้ว`}
+          {saved.instAdded > 0 && ` · เพิ่มรายการผ่อน ${saved.instAdded} รายการ`}
+          {saved.instUpdated > 0 && ` · อัปเดตรายการผ่อน ${saved.instUpdated} รายการ`}
         </p>
       </div>
       <div className="flex w-full max-w-[300px] flex-col gap-2">
