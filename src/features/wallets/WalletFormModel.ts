@@ -1,0 +1,117 @@
+// State and rules of the add-wallet form (JJ-17, W6), kept apart from the screen so they can be tested.
+import { toNumber } from '../../lib/format'
+import { WALLET_DEFAULTS } from '../../lib/wallets'
+import { addWallet, type WalletInput } from '../../store/data'
+import { closeSheet, showToast } from '../../store/ui'
+import type { WalletKind } from '../../types/database'
+
+/** Limits of `accounts` in the database (0007_accounts.sql). */
+export const NAME_MAX = 30
+export const INSTITUTION_MAX = 30
+/** `base_amount` is numeric(14,2). */
+const BASE_MAX = 1e12
+
+export interface WalletFormState {
+  kind: WalletKind
+  name: string
+  institution: string
+  /** Balance now, as typed. Empty = 0. */
+  base: string
+  color: number
+  showInChat: boolean
+}
+
+/** What each kind's tile, name and second field say. `second: null` = no second field (cash). */
+export const KIND_COPY: Record<WalletKind, { hint: string; namePlaceholder: string; second: { label: string; placeholder: string } | null }> = {
+  bank: { hint: 'ออมทรัพย์ / กระแสรายวัน', namePlaceholder: 'เช่น KBank เงินเดือน', second: { label: 'ธนาคาร', placeholder: 'เช่น กสิกรไทย, SCB' } },
+  ewallet: { hint: 'TrueMoney, ShopeePay', namePlaceholder: 'เช่น ShopeePay', second: { label: 'ผู้ให้บริการ', placeholder: 'เช่น TrueMoney, ShopeePay' } },
+  cash: { hint: 'เงินในกระเป๋าสตางค์', namePlaceholder: 'เช่น เงินสด, กระปุกในบ้าน', second: null },
+  save: { hint: 'แยกไว้ ไม่ใช้จ่ายประจำ', namePlaceholder: 'เช่น เงินสำรองฉุกเฉิน', second: { label: 'ธนาคาร', placeholder: 'เช่น ไทยพาณิชย์, ออมสิน' } },
+}
+
+export const NAME_ERROR = 'ตั้งชื่อกระเป๋าก่อน เช่น “KBank เงินเดือน”'
+export const BASE_ERROR = 'ใส่ยอดเงินเป็นตัวเลข เช่น 1,500.50'
+
+export const initialWalletForm = (kind: WalletKind = 'bank'): WalletFormState => ({
+  kind,
+  name: '',
+  institution: '',
+  base: '',
+  color: WALLET_DEFAULTS[kind].color,
+  showInChat: WALLET_DEFAULTS[kind].showInChat,
+})
+
+/** Another kind starts over with that kind's colour and chat switch; what was typed stays. */
+export function pickWalletKind(form: WalletFormState, kind: WalletKind): WalletFormState {
+  if (kind === form.kind) return form
+  return { ...form, kind, color: WALLET_DEFAULTS[kind].color, showInChat: WALLET_DEFAULTS[kind].showInChat }
+}
+
+/**
+ * Cuts text to `max` code units, like the input's maxLength, without splitting a character such as an
+ * emoji in half (Postgres refuses half a character). Never longer than char_length allows.
+ */
+function clip(text: string, max: number): string {
+  let out = ''
+  for (const ch of text) {
+    if (out.length + ch.length > max) break
+    out += ch
+  }
+  return out
+}
+
+/** Cuts typed text to the database limits. The name is checked again after trimming. */
+export const clipName = (text: string) => clip(text, NAME_MAX)
+export const clipInstitution = (text: string) => clip(text, INSTITUTION_MAX)
+
+export interface WalletFormErrors {
+  name?: string
+  base?: string
+}
+
+export function walletFormErrors(form: WalletFormState): WalletFormErrors {
+  const errors: WalletFormErrors = {}
+  const name = form.name.trim()
+  if (name.length === 0 || name.length > NAME_MAX) errors.name = NAME_ERROR
+  if (form.base.trim() !== '') {
+    const base = toNumber(form.base)
+    if (!Number.isFinite(base) || base < 0 || base >= BASE_MAX) errors.base = BASE_ERROR
+  }
+  return errors
+}
+
+/** What `addWallet` gets. Cash has no bank or app. The type is left to `addWallet`. */
+export function toWalletInput(form: WalletFormState): WalletInput {
+  const institution = KIND_COPY[form.kind].second ? clipInstitution(form.institution.trim()) : ''
+  return {
+    kind: form.kind,
+    name: form.name.trim(),
+    institution: institution || undefined,
+    base: form.base.trim() === '' ? 0 : toNumber(form.base),
+    color: form.color,
+    showInChat: form.showInChat,
+  }
+}
+
+/**
+ * Saves the form, or says it can't. Closes the page first, like the other forms; the new wallet
+ * shows at once and goes away again (with a toast from the store) if saving fails.
+ * `saved` belongs to one opening of the page: the page only goes away when the browser's back step
+ * lands (popstate), so a second tap before that must not add the same wallet again.
+ */
+export function saveWalletForm(form: WalletFormState, saved: { current: boolean } = { current: false }): boolean {
+  if (saved.current) return true
+  const errors = walletFormErrors(form)
+  if (errors.name || errors.base) return false
+  saved.current = true
+  const input = toWalletInput(form)
+  closeSheet()
+  void addWallet(input).then((ok) => ok && showToast(`เพิ่ม “${input.name}” แล้ว`))
+  return true
+}
+
+/** The X button. Once saved, the page is already on its way back (popstate), so it must not go back again. */
+export function closeWalletForm(saved: { current: boolean }) {
+  if (saved.current) return
+  closeSheet()
+}
