@@ -13,6 +13,8 @@ const ROW = new RegExp(String.raw`^${DATE} \| ${DATE} \| (.+?) \| (${AMOUNT})$`)
 const PLAN_ROW = new RegExp(String.raw`^${DATE} \| ${DATE} \| (.+?) \| (${AMOUNT}) \| (\d{1,3})/(\d{1,3}) \| (${AMOUNT})$`)
 const CARD = /^(\d{4}) \d{2}XX XXXX (\d{4})\s*\(/
 const ENDS_WITH_AMOUNT = new RegExp(String.raw`\| (${AMOUNT})$`)
+/** Where the loans start, or their total. Not just any "Loan": ads in the file use the word too. */
+const LOAN = /Loan \/ Cash Credit Line|Total Payment Due For .*Loan/
 
 const satang = (text: string) => Math.round(Number(text.replace(/,/g, '')) * 100)
 const iso = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
@@ -31,13 +33,18 @@ function readable(text: string): string | null {
   const ascii = t
     .replace(/\(\s*[^()]*?[\d,]+\.\d{2}\s*\)/g, ' ')
     .replace(/[^\x20-\x7E]/g, ' ')
+    .replace(/\(\s*\)/g, ' ')
+    .replace(/\s*\([^()]*$/, '')
     .replace(/\s+/g, ' ')
     .trim()
   return /[A-Za-z]{2}/.test(ascii) ? ascii : null
 }
 
-/** "SHOP CO., BAN (<garbled> 3,000.00)": the shop, without the amount in brackets at the end. */
-const shopOf = (line: string) => readable(line.replace(/\s*\([^()]*[\d,]+\.\d{2}\s*\)\s*$/, ''))
+/**
+ * "SHOP CO., BAN (<garbled> 3,000.00)": the shop, without the bracket at the end, whether it holds
+ * an amount or is cut off before one.
+ */
+const shopOf = (line: string) => readable(line.replace(/\s*\([^()]*[\d,]+\.\d{2}\s*\)\s*$/, '').replace(/\s*\([^()]*$/, ''))
 
 function kindOf(description: string, amount: number): LineKind {
   if (/^REV-FC\b/i.test(description)) return 'credit'
@@ -102,7 +109,14 @@ export function parseKrungsri(lines: string[]): ParsedStatement {
         const m = ENDS_WITH_AMOUNT.exec(line)
         if (m) minimum = satang(m[1]) / 100
       }
-      if (/\bLoan\b/.test(line)) hasLoanSection = true
+      if (LOAN.test(line)) hasLoanSection = true
+      continue
+    }
+
+    // Loans without a card total before them: stop all the same, and say so below.
+    if (LOAN.test(line)) {
+      hasLoanSection = true
+      phase = 'done'
       continue
     }
 
@@ -161,7 +175,8 @@ export function parseKrungsri(lines: string[]): ParsedStatement {
     const plan = PLAN_ROW.exec(line)
     if (plan) {
       const next = lines[i + 1] ?? ''
-      const isText = next && !ROW.test(next) && !PLAN_ROW.test(next) && !CARD.test(next) && !/^SUBTOTAL /.test(next)
+      // The shop: a line of text alone, not another row, a card, a subtotal or the totals.
+      const isText = !!next && !next.includes(' | ') && !CARD.test(next) && !/^SUBTOTAL |Total Payment Due/.test(next)
       const shop = isText ? shopOf(next) : null
       if (isText) i++
       const base = readable(plan[7]) ?? KIND_LABEL.installment
@@ -195,7 +210,9 @@ export function parseKrungsri(lines: string[]): ParsedStatement {
     })
   }
 
-  if (!rows.length) throw new StatementError('no_lines')
+  // Without the card's total there is nothing to check the rows against, and a balance of 0
+  // would be taken as the card's.
+  if (!rows.length || total === null) throw new StatementError('no_lines')
 
   // The month of the header's dates is garbled: the statement closes on the first such day not
   // before the last row booked, and is due on the first such day after that.

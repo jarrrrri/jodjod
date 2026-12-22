@@ -135,6 +135,21 @@ describe('parseLines: Krungsri', () => {
     expect(s4).toMatchObject({ statementDate: '2026-12-31', dueDate: '2027-01-10' })
   })
 
+  it('stops at the loans and imports nothing when the card total is missing', () => {
+    const noTotal = file().filter((l) => !/Total Payment Due For Credit Card/.test(l))
+    expect(() => parseLines(noTotal)).toThrow(expect.objectContaining({ code: 'no_lines' }))
+  })
+
+  it('stops at the total of a loan even without the loan heading', () => {
+    const noHeading = file().filter((l) => !/Total Payment Due For Credit Card|Loan \/ Cash Credit Line/.test(l))
+    expect(() => parseLines(noHeading)).toThrow(expect.objectContaining({ code: 'no_lines' }))
+  })
+
+  it('does not take an ad that says Loan for a loan section', () => {
+    const ad = [...file({ loan: false }), 'Apply now for a Fake Personal Loan at any branch']
+    expect(parseLines(ad).hasLoanSection).toBe(false)
+  })
+
   it('notices a total that does not add up', () => {
     expect(parseLines(file({ total: '13,000.00' })).cards[0].balanceChecks).toBe(false)
   })

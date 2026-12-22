@@ -39,9 +39,7 @@ const HEAD = '5555 55XX XXXX 1111 (MR. FAKE NAME)'
 const PLAN = '15/10/69 | 01/11/69 | FIRST CHOICE PLAN ON DEMAND | 9,000.00 | 001/003 | 3,000.00'
 
 describe('Krungsri: plan rows', () => {
-  // BUG krungsri.ts:~165 (plan row): the line after the plan row is taken as the shop name, so the
-  // "Total Payment Due For Credit Card" line is swallowed and the card total, minimum and phase are lost.
-  it.fails('reads a plan row that is the last line before the totals, with no subtotal or shop line', () => {
+  it('reads a plan row that is the last line before the totals, with no subtotal or shop line', () => {
     const s = parseLines(file({ card: [HEAD, PLAN], total: '4,000.00' }))
     expect(s.cards[0]).toMatchObject({ totalBalance: 4000, minimumPayment: 500, balanceChecks: true })
     expect(s.cards[0].lines.map((l) => [l.kind, l.amount])).toEqual([['installment', 3000]])
@@ -58,8 +56,7 @@ describe('Krungsri: plan rows', () => {
     expect(withAmount.cards[0].lines[0].description).toBe('FIRST CHOICE PLAN ON DEMAND: SOME SHOP CO., BAN')
   })
 
-  // BUG krungsri.ts shopOf: a bracket cut off before its amount leaves a dangling "(" in the name.
-  it.fails('drops a garbled bracket without an amount at the end of the shop line', () => {
+  it('drops a garbled bracket without an amount at the end of the shop line', () => {
     const cutOff = parseLines(file({ card: [HEAD, PLAN, `SOME SHOP CO., BAN (${G}`], total: '4,000.00' }))
     expect(cutOff.cards[0].lines[0].description).toBe('FIRST CHOICE PLAN ON DEMAND: SOME SHOP CO., BAN')
   })
@@ -188,9 +185,9 @@ describe('bank detection', () => {
     }
   })
 
-  it('reads a Krungsri file known only by its service code', () => {
+  it('knows a Krungsri file by its service code, and wants the card total to import it', () => {
     const lines = file({ card: [HEAD, '11/10/69 | 12/10/69 | SOME SHOP IE | 1,000.00'] }).filter((l) => !/Total Payment Due/.test(l))
-    expect(parseLines([...lines, 'Service Code : AYCAP | 5555 55XX XXXX 9999']).bank).toBe('krungsri')
+    expect(() => parseLines([...lines, 'Service Code : AYCAP | 5555 55XX XXXX 9999'])).toThrow(expect.objectContaining({ code: 'no_lines' }))
   })
 
   it('still says unknown_bank for text of no bank', () => {
