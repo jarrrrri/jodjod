@@ -208,7 +208,7 @@ export function logMessage(
   items: ParsedItem[],
   cardId: string | null,
   date = new Date(),
-  source: Pick<TxMetadata, 'ai' | 'voice'> = {},
+  source: Pick<TxMetadata, 'ai' | 'voice' | 'slip'> = {},
   walletId: string | null = null,
 ) {
   const message_id = newId()

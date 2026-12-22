@@ -16,6 +16,7 @@ import { openSheet, showToast, useUi } from '../../store/ui'
 import type { Account, Transaction, TxMetadata } from '../../types/database'
 import { useRecorder } from '../ai/useRecorder'
 import { AccountButton } from '../auth/Account'
+import { sourceLabel } from './sourceLabel'
 import { amountLabel, chatWallet, chatWallets, loadPickedWallet, messageWalletBalances, saveChatMessage, savePickedWallet, signedAmount, walletsOfItems, type ChatTarget } from './payFrom'
 
 interface Group {
@@ -48,17 +49,6 @@ function groupMessages(transactions: Transaction[]): Group[] {
 interface Waiting {
   id: string
   text: string | null
-}
-
-/** Why the items are in these categories, shown next to "บันทึกรายการแล้ว". */
-function sourceLabel(t: Transaction) {
-  if (t.type === 'CARD_BILL_PAYMENT') return 'จากการชำระบิล'
-  if (t.type === 'TRANSFER') return 'ไม่นับเป็นรายจ่าย/รายรับ'
-  if (t.metadata.loan_id) return 'บันทึกค่างวดสินเชื่อ'
-  const { subscription_id, message_id, slip, ai, voice } = t.metadata
-  if (subscription_id) return 'บันทึกอัตโนมัติจากรายการประจำ'
-  if (message_id) return voice ? 'จากเสียงพูด · AI จัดหมวด' : ai ? 'AI จัดหมวดให้' : 'จัดหมวดจากคำที่ระบบรู้จัก'
-  return slip ? 'จากสลิป' : 'เพิ่มเอง'
 }
 
 const PAGE = 40
@@ -779,7 +769,7 @@ function AttachButton() {
   const busy = progress !== null
   return (
     <>
-      <button type="button" aria-label="แนบสลิป หรือ statement" disabled={busy} onClick={() => openSheet({ kind: 'attach' })} className="my-1 flex h-9 min-w-9 shrink-0 items-center justify-center gap-1 self-end rounded-full text-slate-600">
+      <button type="button" aria-label="แนบสลิป ใบเสร็จ หรือ statement" disabled={busy} onClick={() => openSheet({ kind: 'attach' })} className="my-1 flex h-9 min-w-9 shrink-0 items-center justify-center gap-1 self-end rounded-full text-slate-600">
         {busy ? <LoaderCircle size={20} className="animate-spin" /> : <Plus size={21} strokeWidth={2.4} />}
       </button>
       {busy && (
