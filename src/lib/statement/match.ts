@@ -8,7 +8,7 @@ import type { CustomCategory, Subscription, Transaction } from '../../types/data
 import type { Statement, StatementLine } from './types'
 
 /** Why a row starts unticked. */
-export type ImportFlag = 'sub' | 'inst' | 'pay' | 'credit' | 'cash' | 'dup' | 'done'
+export type ImportFlag = 'sub' | 'inst' | 'pay' | 'credit' | 'cash' | 'dup' | 'done' | 'converted'
 
 export interface ImportRow {
   id: string
@@ -39,6 +39,25 @@ export const FLAG_LABEL: Record<ImportFlag, (ref?: string) => string> = {
   cash: () => 'เบิกเงินสด ไม่ใช่รายจ่าย',
   dup: (ref) => `อาจบันทึกไว้แล้ว${ref ? `: ${ref}` : ''}`,
   done: () => 'นำเข้าจากไฟล์นี้ไปแล้ว',
+  converted: () => 'แปลงเป็นผ่อนแล้ว',
+}
+
+/** A purchase the bank turned into an installment plan reverses itself (Krungsri "REV-FC ..."). */
+const isConversion = (l: StatementLine) => l.kind === 'credit' && /^REV-FC\b/i.test(l.description)
+
+/**
+ * Indexes of the purchases turned into installments, and of the lines reversing them: same amount,
+ * same day of use. Each reversal takes one purchase. The plan's periods are counted apart.
+ */
+function conversions(lines: StatementLine[]): Set<number> {
+  const out = new Set<number>()
+  lines.forEach((rev, ri) => {
+    if (!isConversion(rev)) return
+    const pi = lines.findIndex((l, i) => !out.has(i) && l.kind === 'purchase' && l.txDate === rev.txDate && Math.round(l.amount * 100) === -Math.round(rev.amount * 100))
+    if (pi < 0) return
+    out.add(pi).add(ri)
+  })
+  return out
 }
 
 const DAY = 86_400_000
@@ -57,6 +76,7 @@ export function buildRows(statement: Statement, cards: (CardView | null)[], data
   statement.cards.forEach((sc, ci) => {
     const card = cards[ci]
     const own = card ? data.transactions.filter((t) => t.card_id === card.id) : []
+    const converted = conversions(sc.lines)
     sc.lines.forEach((line, li) => {
       const id = `${ci}:${li}`
       const amount = round2(Math.abs(line.amount))
@@ -64,6 +84,7 @@ export function buildRows(statement: Statement, cards: (CardView | null)[], data
       const flag = (f: ImportFlag, ref?: string) => Object.assign(row, { flag: f, flagRef: ref, on: false })
 
       if (own.some((t) => t.metadata.statement?.fp === statement.fingerprint && t.metadata.statement.line === id)) flag('done')
+      else if (converted.has(li)) Object.assign(flag('converted'), { locked: line.kind === 'credit' })
       else if (line.kind === 'credit') Object.assign(flag('credit'), { locked: true })
       else if (line.kind === 'payment') Object.assign(flag('pay'), { payment: true })
       else if (line.kind === 'cash_advance') flag('cash')

@@ -74,7 +74,11 @@ export function RowEditor({ row, statement, onClose, onSave, onRemove }: { row: 
         {row.flag && (
           <div className="rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-normal text-amber-900">
             {FLAG_LABEL[row.flag](row.flagRef)}
-            {row.flag === 'pay' ? ' เพราะเป็นการจ่ายหนี้ ไม่ใช่การใช้จ่ายใหม่' : ' ถ้าบันทึกซ้ำ ยอดจะถูกนับสองครั้ง'}
+            {row.flag === 'pay'
+              ? ' เพราะเป็นการจ่ายหนี้ ไม่ใช่การใช้จ่ายใหม่'
+              : row.flag === 'converted'
+                ? ' ยอดนี้นับเป็นค่างวดในรายการผ่อนแทน ถ้าบันทึกยอดเต็มด้วย ยอดจะถูกนับสองครั้ง'
+                : ' ถ้าบันทึกซ้ำ ยอดจะถูกนับสองครั้ง'}
           </div>
         )}
         {tried && !valid && <ErrorNote>กรุณากรอกชื่อรายการ ยอดเงิน และวันที่</ErrorNote>}

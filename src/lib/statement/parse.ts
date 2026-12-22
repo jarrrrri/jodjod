@@ -1,9 +1,10 @@
 // Reads the lines of a credit card statement (see lines.ts) into a Statement.
 // Thai text in these PDFs is often garbled, so only dates, amounts and English words are relied on.
 import { isCardx, parseCardx } from './cardx'
-import { StatementError, type LineKind, type Statement, type StatementCard, type StatementLine } from './types'
+import { isKrungsri, parseKrungsri } from './krungsri'
+import { StatementError, type ParsedStatement, type StatementCard, type StatementLine } from './types'
 
-export type ParsedStatement = Omit<Statement, 'fingerprint'>
+export { KIND_LABEL, type ParsedStatement } from './types'
 
 const satang = (text: string) => Math.round(Number(text.replace(/,/g, '')) * 100)
 const baht = (s: number) => s / 100
@@ -13,6 +14,7 @@ export function parseLines(lines: string[]): ParsedStatement {
   const text = lines.join('\n')
   // Before ttb, whose test is loose.
   if (isCardx(text)) return parseCardx(lines)
+  if (isKrungsri(text)) return parseKrungsri(lines)
   if (/STATEMENT DATE \|/.test(text) && /UOB/.test(text)) return parseUob(lines)
   if (lines.some((l) => TTB_ROW.test(normalizeThai(l))) || /\d{6}X{6}\d{4}/.test(text) || /ttb/i.test(text)) return parseTtb(lines)
   throw new StatementError('unknown_bank')
@@ -193,15 +195,4 @@ function parseUob(lines: string[]): ParsedStatement {
     creditLimit: limitText && /^[\d,]+(\.\d{2})?$/.test(limitText) ? baht(satang(limitText)) : undefined,
     cards,
   }
-}
-
-/** Plain words for each kind of line, for the review screen. */
-export const KIND_LABEL: Record<LineKind, string> = {
-  purchase: 'รายการใช้จ่าย',
-  interest: 'ดอกเบี้ย',
-  fee: 'ค่าธรรมเนียม',
-  credit: 'เครดิต / เงินคืน',
-  payment: 'ชำระบัตร',
-  installment: 'ค่างวดผ่อน',
-  cash_advance: 'เบิกเงินสด',
 }

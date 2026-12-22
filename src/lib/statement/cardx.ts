@@ -1,7 +1,6 @@
 // CardX (the cards SCB used to issue). Dates are D/M/Y with a two-digit Christian-era year, and
 // rows run post date first. Money coming in carries no minus sign or CR: it is told by its name.
-import { StatementError, type LineKind, type StatementCard, type StatementLine } from './types'
-import type { ParsedStatement } from './parse'
+import { StatementError, type LineKind, type ParsedStatement, type StatementCard, type StatementLine } from './types'
 
 export const isCardx = (text: string) => /CardX CREDIT CARD STATEMENT/i.test(text)
 
