@@ -9,10 +9,12 @@ interface Props {
   avatar?: ReactNode
   /** Extra button next to the close button. */
   action?: ReactNode
+  /** false: no X, for a question answered with its own buttons. */
+  closeButton?: boolean
   children: ReactNode
 }
 
-export function Sheet({ title, subtitle, avatar, action, children }: Props) {
+export function Sheet({ title, subtitle, avatar, action, closeButton = true, children }: Props) {
   return (
     <div className="absolute inset-0 z-20">
       <button aria-label="ปิดหน้าต่าง" tabIndex={-1} className="absolute inset-0 size-full bg-slate-900/45" onClick={() => closeSheet()} />
@@ -30,9 +32,11 @@ export function Sheet({ title, subtitle, avatar, action, children }: Props) {
             {subtitle && <div className="text-xs leading-relaxed text-muted">{subtitle}</div>}
           </div>
           {action}
-          <button aria-label="ปิด" className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700" onClick={() => closeSheet()}>
-            <X size={18} />
-          </button>
+          {closeButton && (
+            <button aria-label="ปิด" className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700" onClick={() => closeSheet()}>
+              <X size={18} />
+            </button>
+          )}
         </div>
         {children}
       </div>

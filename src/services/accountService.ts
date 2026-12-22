@@ -15,5 +15,7 @@ export async function listAccounts(): Promise<Account[]> {
 }
 export const addAccount = (item: NewAccount) => db.insert('accounts', [item])
 export const updateAccount = (id: string, patch: Partial<Account>) => db.update('accounts', id, patch)
-/** The database keeps its transfers, without the account. */
+/** Hides a wallet; its row and everything recorded in it stay. */
+export const archiveAccount = (id: string, archived_at: string) => db.update('accounts', id, { archived_at })
+/** The database keeps its transfers, without the account. For investments: a wallet is archived instead. */
 export const deleteAccount = (id: string) => db.remove('accounts', id)

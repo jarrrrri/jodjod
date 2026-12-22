@@ -5,7 +5,7 @@ import { Chip, ErrorNote, Field, moneyOnly } from '../../components/ui/controls'
 import { Sheet } from '../../components/ui/Sheet'
 import { categoryStyle, customRef, type CategoryRef } from '../../lib/categories'
 import { baht, toNumber } from '../../lib/format'
-import { isWallet, walletBalance, walletColor, walletGroups } from '../../lib/wallets'
+import { activeWallets, findWallet, walletBalance, walletColor, walletGroups } from '../../lib/wallets'
 import { useData } from '../../store/data'
 import { EXPENSE_CATEGORIES, type Account, type CustomCategory } from '../../types/database'
 import { checkFlow, FLOW_MODES, FLOW_TEXT, flowPreview, flowWarning, INCOME_SOURCES, submitFlow, type FlowMode } from './WalletFlowSheet.rules'
@@ -13,6 +13,8 @@ import { checkFlow, FLOW_MODES, FLOW_TEXT, flowPreview, flowWarning, INCOME_SOUR
 export interface WalletFlowProps {
   walletId: string
   mode: 'in' | 'out' | 'xfer'
+  /** Filled in when it opens. */
+  amount?: number
 }
 
 const builtIn = (category: CategoryRef['category']): CategoryRef => ({ category, category_id: null })
@@ -26,13 +28,13 @@ const Dot = ({ wallet }: { wallet: Pick<Account, 'color'> }) => (
   <span aria-hidden="true" className="inline-block size-2.5 shrink-0 rounded-full" style={{ background: walletColor(wallet).fg }} />
 )
 
-export function WalletFlowSheet({ walletId, mode: opened }: WalletFlowProps) {
+export function WalletFlowSheet({ walletId, mode: opened, amount: filledIn }: WalletFlowProps) {
   const accounts = useData((s) => s.accounts)
   const transactions = useData((s) => s.transactions)
   const custom = useData((s) => s.categories)
-  const wallet = accounts.find((a) => a.id === walletId && isWallet(a))
+  const wallet = findWallet(accounts, walletId)
   const [mode, setMode] = useState<FlowMode>(opened)
-  const [amountText, setAmount] = useState('')
+  const [amountText, setAmount] = useState(filledIn === undefined ? '' : String(filledIn))
   const [source, setSource] = useState<string>(INCOME_SOURCES[0])
   const [title, setTitle] = useState('')
   const [picked, setPicked] = useState<CategoryRef>(builtIn('อาหาร'))
@@ -53,7 +55,7 @@ export function WalletFlowSheet({ walletId, mode: opened }: WalletFlowProps) {
   const text = FLOW_TEXT[mode]
   // A category of the user's deleted while the sheet is open falls back to its built-in one.
   const category: CategoryRef = picked.category_id && !custom.some((c) => c.id === picked.category_id) ? builtIn(picked.category) : picked
-  const others = walletGroups(accounts.filter((a) => isWallet(a) && a.id !== wallet.id)).flatMap((g) => g.wallets)
+  const others = walletGroups(activeWallets(accounts).filter((a) => a.id !== wallet.id)).flatMap((g) => g.wallets)
   const to = others.find((w) => w.id === toId) ?? null
   const draft = { mode, amount: toNumber(amountText), source, title, category, toId: to?.id ?? null }
   const { before, after } = flowPreview(wallet, draft, transactions)

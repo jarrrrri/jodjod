@@ -133,3 +133,14 @@ describe('demo db: removing an account', () => {
     expect((await db.list('accounts'))[0]).toMatchObject({ name: 'ใหม่', is_default: true })
   })
 })
+
+describe('demo db: deleted wallets', () => {
+  it('hides a wallet without touching its rows, and never the default one', async () => {
+    save({ accounts: [old({ id: 'main', is_default: true }), old({ id: 'b' })], transactions: [oldTx({ account_id: 'b', to_account_id: 'main' })] })
+    await db.update('accounts', 'b', { archived_at: '2026-12-22T00:00:00Z' })
+    expect(stored().accounts.find((a) => a.id === 'b')?.archived_at).toBe('2026-12-22T00:00:00Z')
+    expect(stored().transactions[0]).toMatchObject({ account_id: 'b', to_account_id: 'main' })
+    await expect(db.update('accounts', 'main', { archived_at: '2026-12-22T00:00:00Z' })).rejects.toThrow()
+    expect(stored().accounts.find((a) => a.id === 'main')?.archived_at).toBeUndefined()
+  })
+})

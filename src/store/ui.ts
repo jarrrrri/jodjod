@@ -37,8 +37,9 @@ export type Sheet =
   /** `kind` is the list it was opened from, for a new account. */
   | { kind: 'accountForm'; id?: string; type?: 'save' | 'invest' }
   | { kind: 'transfer'; accountId: string; direction: 'deposit' | 'withdraw' }
-  /** Money into the wallet, out of it, or moved to another wallet. */
-  | { kind: 'walletFlow'; walletId: string; mode: 'in' | 'out' | 'xfer' }
+  /** Money into the wallet, out of it, or moved to another wallet. `amount` is filled in at first. */
+  | { kind: 'walletFlow'; walletId: string; mode: 'in' | 'out' | 'xfer'; amount?: number }
+  | { kind: 'walletDelete'; walletId: string }
   /** A new wallet, or the one with `id`. */
   | { kind: 'walletForm'; id?: string }
   /** A credit card or a loan? */

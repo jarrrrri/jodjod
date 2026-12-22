@@ -1,7 +1,7 @@
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronDown, ChevronRight, Plus } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { baht } from '../../lib/format'
-import { isWallet, monthFlowAll, WALLET_KIND_LABEL, walletBalance, walletColor, walletGroups, walletMonthFlow, walletsTotal } from '../../lib/wallets'
+import { activeWallets, monthFlowAll, WALLET_KIND_LABEL, walletBalance, walletColor, walletGroups, walletMonthFlow, walletsTotal } from '../../lib/wallets'
 import { useData } from '../../store/data'
 import { openSheet, openWalletDetail, useUi } from '../../store/ui'
 import type { Account, WalletKind } from '../../types/database'
@@ -17,10 +17,11 @@ export function WalletList() {
   const accounts = useData((s) => s.accounts)
   const transactions = useData((s) => s.transactions)
   const today = useUi((s) => s.today)
-  const wallets = accounts.filter(isWallet)
+  const wallets = activeWallets(accounts)
   const groups = walletGroups(wallets).filter((g) => g.wallets.length > 0)
   const total = walletsTotal(wallets, transactions)
-  const flow = monthFlowAll(wallets, transactions, today)
+  // Money in and out of deleted wallets still counts, as in the monthly summary.
+  const flow = monthFlowAll(accounts, transactions, today)
   // undefined: nothing tapped yet, so the first row is open.
   const [picked, setPicked] = useState<string | null | undefined>(undefined)
   const openId = picked === undefined ? (groups[0]?.wallets[0]?.id ?? null) : picked

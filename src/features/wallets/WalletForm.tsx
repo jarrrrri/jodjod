@@ -4,7 +4,7 @@
 import { X } from 'lucide-react'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { Field, moneyOnly, Switch } from '../../components/ui/controls'
-import { WALLET_COLORS, WALLET_KIND_LABEL, WALLET_KINDS } from '../../lib/wallets'
+import { findWallet, WALLET_COLORS, WALLET_KIND_LABEL, WALLET_KINDS } from '../../lib/wallets'
 import { useData } from '../../store/data'
 import { WALLET_ICON } from './walletStyle'
 import {
@@ -30,7 +30,7 @@ import {
 export function WalletForm({ id }: { id?: string }) {
   const [form, setForm] = useState(() => {
     const { accounts, transactions } = useData.getState()
-    const wallet = id === undefined ? undefined : accounts.find((a) => a.id === id)
+    const wallet = findWallet(accounts, id)
     return wallet ? editWalletForm(wallet, transactions) : initialWalletForm()
   })
   // Decided once, so the keyboard does not change while typing.
