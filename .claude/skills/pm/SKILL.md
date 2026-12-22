@@ -15,7 +15,7 @@ skill นี้ทำงานใน session หลัก (ไม่ใช่ su
 
 แหล่งข้อมูล (ดูให้ครบทุกแหล่งก่อนสรุป)
 1. บอร์ดทีม `"$(git rev-parse --path-format=absolute --git-common-dir)/../.claude/team-board.md"`: อ่านรายการของวันนี้และเมื่อวานเป็นหลัก แล้วใช้รายการล่าสุดของแต่ละ branch เป็นสถานะของ branch นั้น
-2. `docs/BACKLOG.md` บน `origin/main` (`git show origin/main:docs/BACKLOG.md`): ตาราง "สถานะรวม" บอกว่า ticket ไหนพร้อมทำ รอ PO หรือเสร็จแล้ว
+2. ตาราง "สถานะรวม" ใน `docs/BACKLOG.md` บน `origin/main` บอกว่า ticket ไหนพร้อมทำ รอ PO หรือเสร็จแล้ว อ่านเฉพาะตารางนี้ ห้ามดึงทั้งไฟล์: `git show origin/main:docs/BACKLOG.md | sed -n '/^## สถานะรวม/,/^---$/p'`
 3. git: `git fetch -q --prune` แล้วดู `git worktree list` และในแต่ละ worktree ดู `git status --short` และ `git log --oneline origin/main..HEAD` และดู `git branch -r --no-merged origin/main`
 4. GitHub: `gh pr list --state open` และ `gh pr list --state merged --limit 10` และ `gh run list --limit 5` เพื่อดูว่า deploy ล่าสุดผ่านไหม
 
