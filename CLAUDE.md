@@ -65,3 +65,4 @@ migration: ไม่มี
 - `docs/BACKLOG.md` ห้ามอ่านทั้งไฟล์ อ่านแค่ตาราง "สถานะรวม" กับ ticket ที่ทำ (`grep -n '^### JJ-'` แล้ว `sed -n` เฉพาะช่วง) ticket ที่เสร็จแล้วอยู่ใน `docs/BACKLOG-DONE.md`
 - agent ทุกตัวใช้ sonnet เป็นค่าเริ่มต้น ส่ง `model: "opus"` ตอนเรียก Agent เฉพาะงาน L, งานที่แตะเงินหรือการคำนวณ (`src/lib/calculators.ts`, parser statement), migration, RLS หรือ auth
 - งาน S ที่แตะไม่เกิน 2 ไฟล์ และไม่ใช่เรื่องในข้อบน: session หลักทำเอง แล้วรัน `npm test` กับ `npm run lint` ไม่ต้องเปิด agent ทีละตัวจนครบสาย
+- junior-dev (qwen ในเครื่อง ไม่เสีย token): ถ้างานบอกได้ว่าเปลี่ยนอะไรเป็นอะไร และไม่แตะไฟล์ต้องห้าม ให้ส่ง `npm run junior -- "งาน" <ไฟล์:บรรทัด-บรรทัด>` ก่อน แล้วรีวิวแค่ `git diff` ถ้าได้ `FAIL` ให้ทำเองทันที ห้ามส่งซ้ำ วิธีสั่งและรายการงานที่ส่งได้อยู่ใน `docs/JUNIOR.md`

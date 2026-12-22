@@ -1,0 +1,159 @@
+// Pure helpers for scripts/junior.mjs: path rules, prompt building, parsing and applying edits.
+
+// Files junior must never touch: money math, parsers, data store, auth, migrations, config.
+export const FORBIDDEN = [
+  /^supabase\//,
+  /^src\/lib\/calculators/,
+  /^src\/lib\/statement\//,
+  /[Pp]arser/,
+  /^src\/store\/data/,
+  /^src\/features\/auth\//,
+  /^src\/lib\/supabase/,
+  /(^|\/)\.env/,
+  /^package(-lock)?\.json$/,
+  /^\.claude\//,
+  /^\.github\//,
+]
+
+export const MAX_EDIT_FILES = 3
+export const MAX_CONTEXT_CHARS = 60_000
+// A 7b model cannot find its place in a long file: above this, the caller must give a line range.
+export const MAX_WHOLE_FILE_LINES = 150
+export const RANGE_CONTEXT_LINES = 12
+
+// "src/a.tsx:120-140" -> { path, start: 120, end: 140 }; "src/a.tsx" -> { path }
+export function parseTarget(arg) {
+  const m = arg.match(/^(.+):(\d+)-(\d+)$/)
+  if (!m) return { path: arg }
+  const start = Number(m[2]), end = Number(m[3])
+  return { path: m[1], start, end }
+}
+
+export function checkPaths(paths) {
+  if (paths.length === 0) return 'ต้องระบุไฟล์ที่ให้แก้อย่างน้อย 1 ไฟล์'
+  if (paths.length > MAX_EDIT_FILES) return `แก้ได้ไม่เกิน ${MAX_EDIT_FILES} ไฟล์ต่องาน งานนี้ใหญ่เกิน junior`
+  for (const t of paths) {
+    const { path: p, start, end } = parseTarget(t)
+    if (start !== undefined && (start < 1 || end < start)) return `ช่วงบรรทัดไม่ถูกต้อง: ${t}`
+    if (p.startsWith('/') || p.includes('..')) return `ใช้ path แบบ relative ในโปรเจกต์เท่านั้น: ${p}`
+    if (FORBIDDEN.some((re) => re.test(p))) return `ไฟล์นี้ห้ามส่ง junior: ${p}`
+  }
+  return null
+}
+
+export const SYSTEM_PROMPT = `You are a careful junior developer on a React + TypeScript + Tailwind + Zustand app (Vite, vitest + @testing-library/react).
+UI text is Thai. Keep the existing code style, imports and naming. Make the smallest change that does the task. Do not refactor, rename or reformat unrelated code. Do not add dependencies.
+
+Reply ONLY with edit blocks, no explanation. Format, repeated as needed:
+
+=== FILE: path/to/file.tsx
+<<<<<<< SEARCH
+exact lines copied from the current file
+=======
+replacement lines
+>>>>>>> REPLACE
+
+Rules:
+- SEARCH must copy the current file exactly, including indentation, and match only one place. Keep it short: just the lines that change plus 1-2 lines around them.
+- To create a new file, use an empty SEARCH section.
+- Only edit the files listed as editable.
+
+For an EDITABLE RANGE, do not use SEARCH/REPLACE. Reply with the whole new text of that range:
+
+=== RANGE: path/to/file.tsx:START-END
+every line of the range, changed where needed
+=== END
+
+Lines shown as CONTEXT are for reading only and must not be repeated in the range.`
+
+export function buildPrompt(task, editFiles, refFiles, feedback) {
+  const parts = [`TASK:\n${task}\n`]
+  for (const f of refFiles) parts.push(`--- REFERENCE (read only): ${f.path}\n${f.content}\n`)
+  for (const f of editFiles) {
+    if (f.start !== undefined) {
+      const lines = f.content.split('\n')
+      const from = Math.max(1, f.start - RANGE_CONTEXT_LINES)
+      const to = Math.min(lines.length, f.end + RANGE_CONTEXT_LINES)
+      parts.push(`--- CONTEXT before (read only): ${f.path}:${from}-${f.start - 1}\n${lines.slice(from - 1, f.start - 1).join('\n')}\n`)
+      parts.push(`--- EDITABLE RANGE: ${f.path}:${f.start}-${f.end}\n${lines.slice(f.start - 1, f.end).join('\n')}\n`)
+      parts.push(`--- CONTEXT after (read only): ${f.path}:${f.end + 1}-${to}\n${lines.slice(f.end, to).join('\n')}\n`)
+      continue
+    }
+    parts.push(f.content === null
+      ? `--- EDITABLE (new file, does not exist yet): ${f.path}\n`
+      : `--- EDITABLE: ${f.path}\n${f.content}\n`)
+  }
+  if (feedback) parts.push(`YOUR LAST ATTEMPT FAILED. The files above are the current state after your last edits. Fix this:\n${feedback}\n`)
+  return parts.join('\n')
+}
+
+// Parse "=== FILE:" sections containing SEARCH/REPLACE blocks.
+export function parseEdits(text) {
+  const clean = text.replace(/^```[a-z]*\s*$/gim, '')
+  const edits = []
+  const fileRe = /^=== FILE:\s*(.+?)\s*$/gm
+  const heads = [...clean.matchAll(fileRe)]
+  heads.forEach((h, i) => {
+    const body = clean.slice(h.index + h[0].length, i + 1 < heads.length ? heads[i + 1].index : undefined)
+    const blockRe = /<<<<<<< SEARCH\n([\s\S]*?)\n?=======\n([\s\S]*?)\n?>>>>>>> REPLACE/g
+    for (const m of body.matchAll(blockRe)) {
+      edits.push({ path: h[1].replace(/^`|`$/g, ''), search: m[1], replace: m[2] })
+    }
+  })
+  return edits
+}
+
+// Parse "=== RANGE: path:a-b" blocks: the whole new text of that line range.
+export function parseRanges(text) {
+  const clean = text.replace(/^```[a-z]*\s*$/gim, '')
+  const out = []
+  for (const m of clean.matchAll(/^=== RANGE:\s*`?(.+?):(\d+)-(\d+)`?\s*\n([\s\S]*?)^=== END\s*$/gm)) {
+    out.push({ path: m[1], start: Number(m[2]), end: Number(m[3]), text: m[4].replace(/\n$/, '') })
+  }
+  return out
+}
+
+// Replace lines start..end (1-based, inclusive) with text. Returns the new content and range end.
+export function applyRange(content, start, end, text) {
+  const lines = content.split('\n')
+  const next = text === '' ? [] : text.split('\n')
+  lines.splice(start - 1, end - start + 1, ...next)
+  return { content: lines.join('\n'), end: start + next.length - 1 }
+}
+
+// Apply one edit to content. Exact match first, then a match that ignores trailing spaces and
+// indentation per line. Returns { content } or { error }.
+export function applyEdit(content, edit) {
+  if (content === null) {
+    if (edit.search.trim() !== '') return { error: `${edit.path}: ไฟล์ยังไม่มี SEARCH ต้องว่าง` }
+    return { content: edit.replace.endsWith('\n') ? edit.replace : edit.replace + '\n' }
+  }
+  if (edit.search.trim() === '') return { error: `${edit.path}: SEARCH ว่าง แต่ไฟล์มีอยู่แล้ว` }
+  const exact = content.split(edit.search).length - 1
+  if (exact === 1) return { content: content.replace(edit.search, () => edit.replace) }
+  if (exact > 1) return { error: `${edit.path}: SEARCH ตรงหลายที่ (${exact}) ใส่บรรทัดรอบ ๆ เพิ่ม:\n${edit.search}` }
+
+  const lines = content.split('\n')
+  const want = edit.search.split('\n').map((l) => l.trim())
+  const hits = []
+  for (let i = 0; i + want.length <= lines.length; i++) {
+    if (want.every((w, j) => lines[i + j].trim() === w)) hits.push(i)
+  }
+  if (hits.length !== 1) {
+    return { error: `${edit.path}: หา SEARCH ไม่เจอ${hits.length > 1 ? 'แบบเดียว' : ''} ต้องคัดลอกจากไฟล์ตรงทุกตัวอักษร:\n${edit.search}` }
+  }
+  const i = hits[0]
+  // Re-indent replacement by the difference between the file's and the model's first line.
+  const fileIndent = lines[i].match(/^\s*/)[0]
+  const modelIndent = edit.search.split('\n')[0].match(/^\s*/)[0]
+  const replaced = edit.replace.split('\n').map((l) =>
+    l.startsWith(modelIndent) ? fileIndent + l.slice(modelIndent.length) : l)
+  lines.splice(i, want.length, ...replaced)
+  return { content: lines.join('\n') }
+}
+
+// Keep the tail of long tool output so feedback and reports stay short.
+export function tail(text, max = 3000) {
+  const t = text.trim()
+  return t.length <= max ? t : '...\n' + t.slice(-max)
+}
