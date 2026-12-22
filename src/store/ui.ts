@@ -91,17 +91,21 @@ export const useUi = create<UiState>(() => ({
   deletedEmail: null,
 }))
 
-/** What a history entry holds: how many sheets are open, over which wallet's details. */
+/** What a history entry holds: how many sheets are open, over which wallet's details, from which page load. */
 interface HistoryState {
   depth?: number
   walletDetailId?: string | null
+  load?: string
 }
+
+// Entries pushed before a reload outlive the store: back must not reopen what they name.
+const load = Math.random().toString(36).slice(2)
 
 // Each open sheet is one browser history entry, so the phone's back gesture closes it.
 export function openSheet(sheet: Sheet) {
   const { sheets: open, walletDetailId } = useUi.getState()
   const sheets = [...open, sheet]
-  history.pushState({ depth: sheets.length, walletDetailId } satisfies HistoryState, '')
+  history.pushState({ depth: sheets.length, walletDetailId, load } satisfies HistoryState, '')
   useUi.setState({ sheets })
 }
 
@@ -112,8 +116,8 @@ export function openSheet(sheet: Sheet) {
 export function openWalletDetail(id: string) {
   const { sheets, walletDetailId } = useUi.getState()
   if (sheets.length) return
-  if (walletDetailId) history.replaceState({ depth: 0, walletDetailId: id } satisfies HistoryState, '')
-  else history.pushState({ depth: 0, walletDetailId: id } satisfies HistoryState, '')
+  if (walletDetailId) history.replaceState({ depth: 0, walletDetailId: id, load } satisfies HistoryState, '')
+  else history.pushState({ depth: 0, walletDetailId: id, load } satisfies HistoryState, '')
   useUi.setState({ tab: 'cards', walletDetailId: id })
 }
 
@@ -148,9 +152,10 @@ export function closeSheet(count = 1) {
 
 export function listenToBack() {
   const onPop = (e: PopStateEvent) => {
-    const state = e.state as HistoryState | null
+    const raw = e.state as HistoryState | null
+    // An entry from before a reload counts as the plain tab, sheets and details closed.
+    const state = raw?.load === load ? raw : null
     const depth = state?.depth ?? 0
-    // An entry left from before a reload may name wallet details: they only show on the accounts tab.
     useUi.setState((s) => ({ sheets: s.sheets.slice(0, depth), walletDetailId: s.tab === 'cards' ? (state?.walletDetailId ?? null) : null }))
   }
   window.addEventListener('popstate', onPop)

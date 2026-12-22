@@ -22,7 +22,7 @@ vi.stubGlobal('history', {
 })
 const tick = () => new Promise((r) => setTimeout(r))
 
-const { listenToBack, openSheet, openWalletDetail, selectTab, useUi } = await import('./ui')
+const { closeWalletDetail, listenToBack, openSheet, openWalletDetail, selectTab, useUi } = await import('./ui')
 listenToBack()
 
 beforeEach(() => {
@@ -70,19 +70,54 @@ describe('selectTab', () => {
 })
 
 describe('back after a reload', () => {
-  it('brings wallet details back only on the accounts tab', async () => {
-    // Entries left from before a reload: the store starts empty but history still names a wallet.
-    history.pushState({ depth: 0, walletDetailId: 'w1' }, '')
-    history.pushState({ depth: 1, walletDetailId: 'w1' }, '')
-    useUi.setState({ tab: 'chat' })
+  // Entries left from before a reload: the store starts empty but history still names wallet C.
+  const reloadOver = (...states: object[]) => {
+    for (const st of states) history.pushState({ ...st, load: 'before-reload' }, '')
+  }
+  const details = () => useUi.getState().walletDetailId
+
+  it('goes back to the list, not C, after opening and closing B', async () => {
+    reloadOver({ depth: 0, walletDetailId: 'C' })
+    openWalletDetail('B')
+    // Deleting B and the in-app back button both close the details this way.
+    closeWalletDetail()
+    await tick()
+    expect(useUi.getState()).toMatchObject({ tab: 'cards', sheets: [], walletDetailId: null })
+  })
+
+  it('goes back to the list, not C, with browser back', async () => {
+    reloadOver({ depth: 0, walletDetailId: 'C' })
+    openWalletDetail('B')
     history.go(-1)
     await tick()
-    expect(useUi.getState()).toMatchObject({ tab: 'chat', walletDetailId: null })
-    useUi.setState({ tab: 'cards' })
+    expect(details()).toBeNull()
+    history.go(-1)
+    await tick()
+    expect(details()).toBeNull()
+  })
+
+  it('never shows C when reloaded with a sheet open over it', async () => {
+    reloadOver({ depth: 0, walletDetailId: 'C' }, { depth: 1, walletDetailId: 'C' })
+    openWalletDetail('B')
+    for (let i = 0; i < 3; i++) {
+      history.go(-1)
+      await tick()
+      expect(useUi.getState()).toMatchObject({ sheets: [], walletDetailId: null })
+    }
+    // Forward again reaches only this load's entry for B.
     history.go(1)
-    history.go(-1)
+    history.go(1)
     await tick()
-    expect(useUi.getState()).toMatchObject({ tab: 'cards', walletDetailId: 'w1' })
+    expect(details()).toBeNull()
+    history.go(1)
+    await tick()
+    expect(details()).toBe('B')
+  })
+
+  it('leaves the old entries and the URL alone', () => {
+    reloadOver({ depth: 0, walletDetailId: 'C' })
+    openWalletDetail('B')
+    expect(entries[1]).toEqual({ depth: 0, walletDetailId: 'C', load: 'before-reload' })
   })
 })
 
