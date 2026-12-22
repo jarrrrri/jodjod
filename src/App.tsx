@@ -190,7 +190,7 @@ function SheetView({ sheet }: { sheet: Sheet }) {
     case 'walletFlow':
       return <WalletFlowSheet walletId={sheet.walletId} mode={sheet.mode} />
     case 'walletForm':
-      return <WalletForm />
+      return <WalletForm id={sheet.id} />
     case 'addDebt':
       return <AddDebtSheet />
     case 'loanForm':

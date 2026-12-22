@@ -604,21 +604,23 @@ export interface AccountInput {
   showInChat?: boolean
 }
 
-const accountFields = (input: AccountInput, base_amount: number) => ({
+/** No `value`: the balance is left as it is. */
+type AccountChange = Omit<AccountInput, 'value'> & { value?: number }
+
+const accountFields = (input: AccountChange) => ({
   kind: input.kind,
   type: input.type,
   name: input.name.trim(),
   institution: input.institution.trim() || null,
-  base_amount,
-  value_updated_at: new Date().toISOString(),
   ...(input.color !== undefined && { color: input.color }),
   ...(input.showInChat !== undefined && { show_in_chat: input.showInChat }),
 })
+const baseFields = (base_amount: number) => ({ base_amount, value_updated_at: new Date().toISOString() })
 
 /** The default wallet is made by the database (or `lib/db` in demo mode), never here. */
 export function addAccount(input: AccountInput) {
   const sort_order = Math.max(0, ...useData.getState().accounts.map((a) => a.sort_order)) + 1
-  const row = { id: newId(), color: 0, show_in_chat: true, ...accountFields(input, input.value), sort_order, is_default: false }
+  const row = { id: newId(), color: 0, show_in_chat: true, ...accountFields(input), ...baseFields(input.value), sort_order, is_default: false }
   return commit(
     (d) => ({ accounts: [...d.accounts, { ...row, ...serverFields() }] }),
     (d) => ({ accounts: without(d.accounts, row.id) }),
@@ -626,12 +628,28 @@ export function addAccount(input: AccountInput) {
   )
 }
 
-/** Typing in a new balance keeps the transfers already recorded; see `baseFor`. */
-export function updateAccount(id: string, input: AccountInput) {
+/** The group a wallet kind is in; see `walletGroups`. */
+const groupOf = (kind: Account['kind']) => (kind === 'save' ? 'savings' : 'spending')
+/** The `sort_order` that puts a wallet at the end of the group of `kind`. */
+const endOfGroup = (accounts: Account[], kind: WalletKind) =>
+  Math.max(0, ...walletGroups(accounts).find((g) => g.id === groupOf(kind))!.wallets.map((w) => w.sort_order)) + 1
+
+/**
+ * Typing in a new balance keeps the transfers already recorded; see `baseFor`. Without one, the
+ * balance is not sent, so it can't undo a change made on another device.
+ * A wallet that moves between spending and savings goes to the end of its new group.
+ */
+export function updateAccount(id: string, input: AccountChange) {
   const { accounts, transactions } = useData.getState()
   const before = find(accounts, id)
   if (!before) return Promise.resolve(false)
-  const patch = accountFields(input, baseFor(input.value, before, transactions))
+  const next = { kind: input.kind }
+  const moved = isWallet(before) && isWallet(next) && groupOf(before.kind) !== groupOf(next.kind)
+  const patch = {
+    ...accountFields(input),
+    ...(input.value !== undefined && baseFields(baseFor(input.value, before, transactions))),
+    ...(moved && { sort_order: endOfGroup(accounts, next.kind) }),
+  }
   return commit(
     (d) => ({ accounts: patched(d.accounts, id, patch) }),
     (d) => ({ accounts: patched(d.accounts, id, before) }),
@@ -706,8 +724,7 @@ export interface WalletInput {
 /** Adds a wallet at the end of its group (spending or savings); see `walletGroups`. */
 export function addWallet(input: WalletInput) {
   const { accounts } = useData.getState()
-  const group = walletGroups(accounts).find((g) => g.id === (input.kind === 'save' ? 'savings' : 'spending'))!
-  const sort_order = Math.max(0, ...group.wallets.map((w) => w.sort_order)) + 1
+  const sort_order = endOfGroup(accounts, input.kind)
   const defaults = WALLET_DEFAULTS[input.kind]
   const row = {
     id: newId(),

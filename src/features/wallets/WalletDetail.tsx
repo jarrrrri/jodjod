@@ -1,6 +1,6 @@
 // JJ-15: a wallet's details (W2). Shown by App in place of the accounts tab while
 // `useUi.walletDetailId` is set; see `openWalletDetail`.
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronLeft } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronLeft, Pencil } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Segmented } from '../../components/ui/controls'
 import { baht, signed } from '../../lib/format'
@@ -46,6 +46,16 @@ function Details({ walletId, initialFilter = 'all' }: Props) {
         <ChevronLeft size={22} />
       </button>
       <h1 className="truncate text-lg font-bold">{wallet?.name ?? 'กระเป๋าเงิน'}</h1>
+      {wallet && (
+        <button
+          type="button"
+          aria-label={`แก้ไขบัญชี ${wallet.name}`}
+          onClick={() => openSheet({ kind: 'walletForm', id: wallet.id })}
+          className="ml-auto flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-[#4338CA]"
+        >
+          <Pencil size={16} aria-hidden /> แก้ไข
+        </button>
+      )}
     </header>
   )
   if (!wallet || !totals) {
