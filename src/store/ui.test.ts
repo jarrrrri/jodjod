@@ -114,6 +114,48 @@ describe('back after a reload', () => {
     expect(details()).toBe('B')
   })
 
+  it('closes a sheet opened after the reload, without a wallet', async () => {
+    reloadOver({ depth: 0, walletDetailId: 'C' })
+    openSheet({ kind: 'walletForm' })
+    expect(useUi.getState().sheets).toHaveLength(1)
+    history.go(-1)
+    await tick()
+    expect(useUi.getState()).toMatchObject({ sheets: [], walletDetailId: null })
+  })
+
+  it('keeps B under its sheet, then drops to the list, not C', async () => {
+    reloadOver({ depth: 0, walletDetailId: 'C' })
+    openWalletDetail('B')
+    openSheet({ kind: 'walletForm' })
+    history.go(-1)
+    await tick()
+    expect(useUi.getState()).toMatchObject({ sheets: [], walletDetailId: 'B' })
+    history.go(-1)
+    await tick()
+    expect(useUi.getState()).toMatchObject({ sheets: [], walletDetailId: null })
+  })
+
+  it('treats entries with no load id (from before this fix) as the plain tab', async () => {
+    history.pushState({ depth: 1, walletDetailId: 'C' }, '')
+    openWalletDetail('B')
+    history.go(-1)
+    await tick()
+    expect(useUi.getState()).toMatchObject({ sheets: [], walletDetailId: null })
+    history.go(-1)
+    await tick()
+    expect(useUi.getState()).toMatchObject({ sheets: [], walletDetailId: null })
+  })
+
+  it('shows no old wallet when reloaded on another tab, then opening accounts and going back', async () => {
+    reloadOver({ depth: 0, walletDetailId: 'C' })
+    useUi.setState({ tab: 'chat' })
+    selectTab('cards')
+    openWalletDetail('B')
+    history.go(-1)
+    await tick()
+    expect(useUi.getState()).toMatchObject({ tab: 'cards', walletDetailId: null })
+  })
+
   it('leaves the old entries and the URL alone', () => {
     reloadOver({ depth: 0, walletDetailId: 'C' })
     openWalletDetail('B')
