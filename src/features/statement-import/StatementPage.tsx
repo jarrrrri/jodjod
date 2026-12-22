@@ -7,7 +7,7 @@ import { round2, type CardView } from '../../lib/calculators'
 import { baht, shortDate } from '../../lib/format'
 import { buildRows, FLAG_LABEL, importedBefore, normalFromStatement, type ImportRow } from '../../lib/statement/match'
 import { MAX_STATEMENT_BYTES, readStatement } from '../../lib/statement/read'
-import { StatementError, type Statement } from '../../lib/statement/types'
+import { BANK_LABEL, StatementError, type Statement } from '../../lib/statement/types'
 import { importStatement, useCardViews, useData } from '../../store/data'
 import { closeSheet, openSheet, useUi } from '../../store/ui'
 import { RowEditor } from './RowEditor'
@@ -20,7 +20,7 @@ const STAGES = ['เปิดไฟล์และอ่านข้อควา
 
 const ERRORS: Record<string, string> = {
   not_pdf: 'ไฟล์นี้ไม่ใช่ PDF หรือเปิดไม่ได้ ลองดาวน์โหลดใหม่จากอีเมลหรือแอปธนาคาร',
-  unknown_bank: 'ยังอ่าน Statement ของธนาคารนี้ไม่ได้ ตอนนี้รองรับ ttb และ UOB',
+  unknown_bank: 'ยังอ่าน Statement ของธนาคารนี้ไม่ได้ ตอนนี้รองรับ ttb, UOB และ CardX',
   no_lines: 'ไม่พบรายการในไฟล์นี้ ลองเลือกใบแจ้งยอดบัตรเครดิตอีกครั้ง',
   locked: 'ไฟล์นี้ล็อกด้วยรหัส กรอกรหัสเปิดไฟล์แล้วลองอีกครั้ง',
   wrong: 'รหัสเปิดไฟล์ไม่ถูกต้อง ลองอีกครั้ง',
@@ -195,7 +195,7 @@ function PickStep({ file, onFile, password, onPassword, error, onStart }: { file
     <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto p-4 *:shrink-0">
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-bold">อัปโหลดใบแจ้งยอดบัตร</h2>
-        <p className="text-[13px] leading-relaxed text-slate-600">รองรับไฟล์ PDF ที่ดาวน์โหลดจากอีเมลหรือแอปธนาคาร (ตอนนี้ ttb และ UOB) ระบบจะหาว่าเป็นบัตรใบไหนและรอบบิลไหนให้เอง</p>
+        <p className="text-[13px] leading-relaxed text-slate-600">รองรับไฟล์ PDF ที่ดาวน์โหลดจากอีเมลหรือแอปธนาคาร (ตอนนี้ ttb, UOB และ CardX) ระบบจะหาว่าเป็นบัตรใบไหนและรอบบิลไหนให้เอง</p>
       </div>
       <input
         ref={input}
@@ -336,7 +336,7 @@ function ReviewStep(p: ReviewProps) {
           <div role="tablist" aria-label="บัตรใน Statement นี้" className="flex gap-1.5 overflow-x-auto">
             {statement.cards.map((c, i) => (
               <button key={c.last4 + i} role="tab" aria-selected={i === shown} onClick={() => p.onShown(i)} className={`h-9 shrink-0 rounded-full border px-3 text-xs font-semibold ${i === shown ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-700'}`}>
-                {c.product ?? 'บัตร'} •••• {c.last4}
+                {c.product ?? 'บัตร'}{c.last4 && ` •••• ${c.last4}`}
               </button>
             ))}
           </div>
@@ -347,11 +347,11 @@ function ReviewStep(p: ReviewProps) {
             <CardSwatch color={card?.card_color ?? '#94A3B8'} className="h-[26px] w-10 rounded-[5px]" />
             <span className="flex min-w-0 flex-1 flex-col gap-px">
               <span className="truncate text-[15px] font-bold">
-                {card ? `${card.card_name} •••• ${card.last_four_digits}` : `${sc.product ?? statement.bank.toUpperCase()} •••• ${sc.last4}`}
+                {card ? `${card.card_name} •••• ${card.last_four_digits}` : `${sc.product ?? BANK_LABEL[statement.bank]}${sc.last4 && ` •••• ${sc.last4}`}`}
               </span>
-              {card && card.last_four_digits !== sc.last4 && (
+              {card && sc.last4 && card.last_four_digits !== sc.last4 && (
                 <span className="text-xs text-amber-800">
-                  ใน Statement คือ {sc.product ?? 'บัตร'} •••• {sc.last4} ·{' '}
+                  ใน Statement คือ {sc.product ?? 'บัตร'}{sc.last4 && ` •••• ${sc.last4}`} ·{' '}
                   <button onClick={() => p.onCardIds(p.cardIds.map((x, i) => (i === shown ? null : x)))} className="font-semibold underline">
                     เปลี่ยนบัตร
                   </button>
@@ -454,10 +454,10 @@ function ReviewStep(p: ReviewProps) {
 }
 
 function CardPicker({ cards, last4, onPick }: { cards: CardView[]; last4: string; onPick: (id: string) => void }) {
-  if (!cards.length) return <ErrorNote>ยังไม่มีบัตรในแอป เพิ่มบัตรที่ลงท้าย {last4} ก่อน แล้วนำเข้าใหม่</ErrorNote>
+  if (!cards.length) return <ErrorNote>ยังไม่มีบัตรในแอป เพิ่มบัตร{last4 && `ที่ลงท้าย ${last4} `}ก่อน แล้วนำเข้าใหม่</ErrorNote>
   return (
     <div className="flex flex-col gap-2 rounded-xl bg-amber-50 p-2.5">
-      <span className="text-xs text-amber-900">ไม่พบบัตรที่ลงท้าย {last4} ในแอป เลือกบัตรที่จะบันทึกรายการเข้าไป</span>
+      <span className="text-xs text-amber-900">{last4 ? `ไม่พบบัตรที่ลงท้าย ${last4} ในแอป` : 'ใน Statement ไม่มีเลขท้ายบัตร'} เลือกบัตรที่จะบันทึกรายการเข้าไป</span>
       <div className="flex flex-wrap gap-1.5">
         {cards.map((c) => (
           <button key={c.id} onClick={() => onPick(c.id)} className="flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold">

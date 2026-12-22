@@ -1,5 +1,6 @@
 // Reads the lines of a credit card statement (see lines.ts) into a Statement.
 // Thai text in these PDFs is often garbled, so only dates, amounts and English words are relied on.
+import { isCardx, parseCardx } from './cardx'
 import { StatementError, type LineKind, type Statement, type StatementCard, type StatementLine } from './types'
 
 export type ParsedStatement = Omit<Statement, 'fingerprint'>
@@ -10,6 +11,8 @@ const iso = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '
 
 export function parseLines(lines: string[]): ParsedStatement {
   const text = lines.join('\n')
+  // Before ttb, whose test is loose.
+  if (isCardx(text)) return parseCardx(lines)
   if (/STATEMENT DATE \|/.test(text) && /UOB/.test(text)) return parseUob(lines)
   if (lines.some((l) => TTB_ROW.test(normalizeThai(l))) || /\d{6}X{6}\d{4}/.test(text) || /ttb/i.test(text)) return parseTtb(lines)
   throw new StatementError('unknown_bank')

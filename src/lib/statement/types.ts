@@ -1,4 +1,7 @@
-export type StatementBank = 'ttb' | 'uob'
+export type StatementBank = 'ttb' | 'uob' | 'cardx'
+
+/** How each bank writes its own name. */
+export const BANK_LABEL: Record<StatementBank, string> = { ttb: 'ttb', uob: 'UOB', cardx: 'CardX' }
 
 export type LineKind = 'purchase' | 'interest' | 'fee' | 'credit' | 'payment' | 'installment' | 'cash_advance'
 
@@ -17,7 +20,7 @@ export interface StatementLine {
 
 export interface StatementCard {
   last4: string
-  /** e.g. UOB PREMIER, UOB CASHPLUS. */
+  /** e.g. UOB PREMIER, UOB CASHPLUS, CardX UP2ME. */
   product?: string
   /** null where the bank doesn't print it (ttb). */
   previousBalance: number | null
