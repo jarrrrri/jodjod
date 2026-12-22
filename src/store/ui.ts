@@ -5,7 +5,7 @@ import type { Transaction } from '../types/database'
 
 export type Tab = 'chat' | 'summary' | 'cards'
 /** Which list the accounts tab shows. */
-export type AccountTab = 'cards' | 'save' | 'invest'
+export type AccountTab = 'wallets' | 'cards' | 'invest'
 /** Which part of "บัตร & สินเชื่อ" shows. */
 export type DebtTab = 'card' | 'loan' | 'debt'
 
@@ -36,6 +36,10 @@ export type Sheet =
   /** `kind` is the list it was opened from, for a new account. */
   | { kind: 'accountForm'; id?: string; type?: 'save' | 'invest' }
   | { kind: 'transfer'; accountId: string; direction: 'deposit' | 'withdraw' }
+  /** Money into the wallet, out of it, or moved to another wallet. */
+  | { kind: 'walletFlow'; walletId: string; mode: 'in' | 'out' | 'xfer' }
+  /** A new wallet. */
+  | { kind: 'walletForm' }
   /** A credit card or a loan? */
   | { kind: 'addDebt' }
   | { kind: 'loanForm'; id?: string }
@@ -55,6 +59,10 @@ interface UiState {
   debtTab: DebtTab
   /** Card shown in the cards tab. */
   cardId: string | null
+  /** Wallet whose details show over the accounts tab; null: none. */
+  walletDetailId: string | null
+  /** Wallet last picked as "จ่ายจาก" in the chat; null: the default wallet. */
+  chatWalletId: string | null
   /** Payment method for the next chat message: null is cash. Never saved, so it starts as cash. */
   payWith: string | null
   sheets: Sheet[]
@@ -66,9 +74,12 @@ interface UiState {
 
 export const useUi = create<UiState>(() => ({
   tab: 'chat',
+  // JJ-14 makes this 'wallets' once the wallet list is on.
   accountTab: 'cards',
   debtTab: 'card',
   cardId: null,
+  walletDetailId: null,
+  chatWalletId: null,
   payWith: null,
   sheets: [],
   toast: null,
@@ -76,11 +87,49 @@ export const useUi = create<UiState>(() => ({
   slipProgress: null,
 }))
 
+/** What a history entry holds: how many sheets are open, over which wallet's details. */
+interface HistoryState {
+  depth?: number
+  walletDetailId?: string | null
+}
+
 // Each open sheet is one browser history entry, so the phone's back gesture closes it.
 export function openSheet(sheet: Sheet) {
-  const sheets = [...useUi.getState().sheets, sheet]
-  history.pushState({ depth: sheets.length }, '')
+  const { sheets: open, walletDetailId } = useUi.getState()
+  const sheets = [...open, sheet]
+  history.pushState({ depth: sheets.length, walletDetailId } satisfies HistoryState, '')
   useUi.setState({ sheets })
+}
+
+/**
+ * Shows the wallet's details in place of the accounts tab, as one history entry under any sheets,
+ * so the back gesture closes it. Opening another wallet replaces it.
+ */
+export function openWalletDetail(id: string) {
+  const { sheets, walletDetailId } = useUi.getState()
+  if (sheets.length) return
+  if (walletDetailId) history.replaceState({ depth: 0, walletDetailId: id } satisfies HistoryState, '')
+  else history.pushState({ depth: 0, walletDetailId: id } satisfies HistoryState, '')
+  useUi.setState({ tab: 'cards', walletDetailId: id })
+}
+
+/** Goes back to the accounts tab, closing any sheets over the details too. */
+export function closeWalletDetail() {
+  const { sheets, walletDetailId } = useUi.getState()
+  if (walletDetailId) history.go(-(sheets.length + 1))
+}
+
+/**
+ * The bottom tab bar. Leaving the wallet's details closes them through history, so their entry
+ * goes too; tapping the accounts tab on the details goes back to the list.
+ */
+export function selectTab(tab: Tab) {
+  if (useUi.getState().walletDetailId) {
+    closeWalletDetail()
+    // Shown at once; the popstate that follows agrees.
+    useUi.setState({ walletDetailId: null })
+  }
+  useUi.setState({ tab })
 }
 
 /** Shows `sheet` in place of the top one, in the same history entry. */
@@ -95,8 +144,10 @@ export function closeSheet(count = 1) {
 
 export function listenToBack() {
   const onPop = (e: PopStateEvent) => {
-    const depth = (e.state as { depth?: number } | null)?.depth ?? 0
-    useUi.setState((s) => ({ sheets: s.sheets.slice(0, depth) }))
+    const state = e.state as HistoryState | null
+    const depth = state?.depth ?? 0
+    // An entry left from before a reload may name wallet details: they only show on the accounts tab.
+    useUi.setState((s) => ({ sheets: s.sheets.slice(0, depth), walletDetailId: s.tab === 'cards' ? (state?.walletDetailId ?? null) : null }))
   }
   window.addEventListener('popstate', onPop)
   return () => window.removeEventListener('popstate', onPop)

@@ -7,7 +7,9 @@ import { switchDirection } from '../lib/direction'
 import { baht } from '../lib/format'
 import type { ParsedItem } from '../lib/multiParser'
 import { dueCharges, editedBilling, incomeToCome, startBilling } from '../lib/subscriptions'
-import { baseFor, transferTitle } from '../lib/accounts'
+import { ACCOUNT_TYPES, baseFor, transferTitle } from '../lib/accounts'
+import type { CategoryRef } from '../lib/categories'
+import { isWallet, WALLET_DEFAULTS, walletGroups, walletTransferTitle } from '../lib/wallets'
 import { loanBaseFor, loanPaymentTitle, loanView, type LoanView } from '../lib/loans'
 import * as accountService from '../services/accountService'
 import type { AuthUser } from '../services/authService'
@@ -41,6 +43,7 @@ import {
   type Subscription,
   type Transaction,
   type TxMetadata,
+  type WalletKind,
 } from '../types/database'
 import { showToast, useUi } from './ui'
 
@@ -81,8 +84,10 @@ async function fetchAll(user: AuthUser): Promise<Data> {
 export async function startSession(user: AuthUser | null) {
   if (user && user.id === useData.getState().user?.id && useData.getState().status !== 'error') return
   useData.setState({ ...EMPTY, user, status: user ? 'loading' : 'idle' })
+  // Another user's wallets must not stay picked, e.g. when switching accounts without logging out.
+  useUi.setState({ walletDetailId: null, chatWalletId: null })
   if (!user) {
-    useUi.setState({ tab: 'chat', accountTab: 'cards', cardId: null, payWith: null, sheets: [] })
+    useUi.setState({ tab: 'chat', accountTab: 'cards', cardId: null, walletDetailId: null, chatWalletId: null, payWith: null, sheets: [] })
     return
   }
   try {
@@ -187,16 +192,27 @@ const txFields = ({ title, amount, category, category_id, date, cardId }: TxInpu
   ...(category === INCOME_CATEGORY ? methodFields(null) : cardId === undefined ? {} : methodFields(cardId)),
 })
 
-export function logMessage(text: string, items: ParsedItem[], cardId: string | null, date = new Date(), source: Pick<TxMetadata, 'ai' | 'voice'> = {}) {
+/** `walletId`: the wallet paid from (or into) when not by card; null or left out: the default wallet. */
+export function logMessage(
+  text: string,
+  items: ParsedItem[],
+  cardId: string | null,
+  date = new Date(),
+  source: Pick<TxMetadata, 'ai' | 'voice'> = {},
+  walletId: string | null = null,
+) {
   const message_id = newId()
   return addTransactions(
-    items.map((item, item_index) => ({
-      id: newId(),
-      ...methodFields(null),
-      ...txFields({ ...item, date, cardId }),
-      is_edited: false,
-      metadata: { message_id, message_text: text, item_index, ...source },
-    })),
+    items.map((item, item_index) => {
+      const fields = { ...methodFields(null), ...txFields({ ...item, date, cardId }) }
+      return {
+        id: newId(),
+        ...fields,
+        account_id: fields.payment_method === 'CASH_TRANSFER' ? walletId : null,
+        is_edited: false,
+        metadata: { message_id, message_text: text, item_index, ...source },
+      }
+    }),
   )
 }
 
@@ -581,6 +597,9 @@ export interface AccountInput {
   institution: string
   /** The balance now, or the value of an investment. */
   value: number
+  /** Wallets only; left as they are when not given. */
+  color?: number
+  showInChat?: boolean
 }
 
 const accountFields = (input: AccountInput, base_amount: number) => ({
@@ -590,11 +609,14 @@ const accountFields = (input: AccountInput, base_amount: number) => ({
   institution: input.institution.trim() || null,
   base_amount,
   value_updated_at: new Date().toISOString(),
+  ...(input.color !== undefined && { color: input.color }),
+  ...(input.showInChat !== undefined && { show_in_chat: input.showInChat }),
 })
 
+/** The default wallet is made by the database (or `lib/db` in demo mode), never here. */
 export function addAccount(input: AccountInput) {
   const sort_order = Math.max(0, ...useData.getState().accounts.map((a) => a.sort_order)) + 1
-  const row = { id: newId(), ...accountFields(input, input.value), sort_order }
+  const row = { id: newId(), color: 0, show_in_chat: true, ...accountFields(input, input.value), sort_order, is_default: false }
   return commit(
     (d) => ({ accounts: [...d.accounts, { ...row, ...serverFields() }] }),
     (d) => ({ accounts: without(d.accounts, row.id) }),
@@ -615,15 +637,30 @@ export function updateAccount(id: string, input: AccountInput) {
   )
 }
 
-/** Its transfers stay in the history and in the cash left, without the account. */
+/** Its rows stay in the history and in the cash left, without the account. The default wallet stays. */
 export function deleteAccount(id: string) {
   const { accounts, transactions } = useData.getState()
   const before = find(accounts, id)
   if (!before) return Promise.resolve(false)
-  const txIds = new Set(transactions.filter((t) => t.account_id === id).map((t) => t.id))
+  if (before.is_default) {
+    showToast('ลบบัญชีหลักไม่ได้')
+    return Promise.resolve(false)
+  }
+  const fromIds = new Set(transactions.filter((t) => t.account_id === id).map((t) => t.id))
+  const toIds = new Set(transactions.filter((t) => t.to_account_id === id).map((t) => t.id))
+  const unlink = (t: Transaction): Transaction => ({
+    ...t,
+    ...(fromIds.has(t.id) && { account_id: null }),
+    ...(toIds.has(t.id) && { to_account_id: null }),
+  })
+  const relink = (t: Transaction): Transaction => ({
+    ...t,
+    ...(fromIds.has(t.id) && { account_id: id }),
+    ...(toIds.has(t.id) && { to_account_id: id }),
+  })
   return commit(
-    (d) => ({ accounts: without(d.accounts, id), transactions: d.transactions.map((t) => (txIds.has(t.id) ? { ...t, account_id: null } : t)) }),
-    (d) => ({ accounts: [...d.accounts, before], transactions: d.transactions.map((t) => (txIds.has(t.id) ? { ...t, account_id: id } : t)) }),
+    (d) => ({ accounts: without(d.accounts, id), transactions: d.transactions.map(unlink) }),
+    (d) => ({ accounts: [...d.accounts, before], transactions: d.transactions.map(relink) }),
     () => accountService.deleteAccount(id),
   )
 }
@@ -647,6 +684,98 @@ export const recordTransfer = (account: Account, transfer: 'deposit' | 'withdraw
       metadata: { transfer },
     },
   ])
+
+// Wallets -------------------------------------------------------------------
+
+export interface WalletInput {
+  kind: WalletKind
+  name: string
+  /** Bank or app, e.g. KBank, TrueMoney. */
+  institution?: string
+  /** Defaults to the first of `ACCOUNT_TYPES[kind]`. */
+  type?: string
+  /** Balance now. */
+  base: number
+  /** Default: `WALLET_DEFAULTS[kind]`. */
+  color?: number
+  showInChat?: boolean
+}
+
+/** Adds a wallet at the end of its group (spending or savings); see `walletGroups`. */
+export function addWallet(input: WalletInput) {
+  const { accounts } = useData.getState()
+  const group = walletGroups(accounts).find((g) => g.id === (input.kind === 'save' ? 'savings' : 'spending'))!
+  const sort_order = Math.max(0, ...group.wallets.map((w) => w.sort_order)) + 1
+  const defaults = WALLET_DEFAULTS[input.kind]
+  const row = {
+    id: newId(),
+    kind: input.kind,
+    type: input.type ?? ACCOUNT_TYPES[input.kind][0],
+    name: input.name.trim(),
+    institution: input.institution?.trim() || null,
+    base_amount: input.base,
+    value_updated_at: null,
+    sort_order,
+    color: input.color ?? defaults.color,
+    show_in_chat: input.showInChat ?? defaults.showInChat,
+    is_default: false,
+  }
+  return commit(
+    (d) => ({ accounts: [...d.accounts, { ...row, ...serverFields() }] }),
+    (d) => ({ accounts: without(d.accounts, row.id) }),
+    () => accountService.addAccount(row),
+  )
+}
+
+const walletRow = (walletId: string, amount: number, title: string, ref: CategoryRef, type: 'INCOME' | 'EXPENSE'): NewTransaction => ({
+  id: newId(),
+  tx_date: new Date().toISOString(),
+  type,
+  ...ref,
+  category_id: ref.category_id ?? null,
+  item_title: title.trim(),
+  amount,
+  payment_method: 'CASH_TRANSFER',
+  card_id: null,
+  card_name_snapshot: null,
+  account_id: walletId,
+  is_edited: false,
+  metadata: {},
+})
+
+/** Money into the wallet today, as income. */
+export const recordWalletIncome = (walletId: string, amount: number, title: string) =>
+  addTransactions([walletRow(walletId, amount, title, { category: INCOME_CATEGORY, category_id: null }, 'INCOME')])
+
+/** Money out of the wallet today, as an expense. Check it first with `checkSpend`. */
+export const recordWalletExpense = (walletId: string, amount: number, title: string, category: CategoryRef) =>
+  addTransactions([walletRow(walletId, amount, title, category, 'EXPENSE')])
+
+/** Money moved from one wallet to another today: neither income nor an expense. Check it first with `checkSpend`. */
+export function recordWalletTransfer(fromId: string, toId: string, amount: number) {
+  const { accounts } = useData.getState()
+  const from = find(accounts, fromId)
+  const to = find(accounts, toId)
+  if (!from || !to || fromId === toId || !isWallet(from) || !isWallet(to)) return Promise.resolve(false)
+  return addTransactions([
+    {
+      id: newId(),
+      tx_date: new Date().toISOString(),
+      type: 'TRANSFER',
+      category: TRANSFER_CATEGORY,
+      category_id: null,
+      item_title: walletTransferTitle(from, to),
+      amount,
+      payment_method: 'CASH_TRANSFER',
+      card_id: null,
+      card_name_snapshot: null,
+      account_id: fromId,
+      to_account_id: toId,
+      is_edited: false,
+      metadata: { transfer: 'wallet' },
+    },
+  ])
+}
 
 // Loans ---------------------------------------------------------------------
 

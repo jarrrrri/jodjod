@@ -83,7 +83,7 @@ export function SummaryTab() {
           </div>
         )}
         {s.transferCount > 0 && (
-          <button onClick={() => useUi.setState({ tab: 'cards', accountTab: 'save' })} className="flex items-center gap-2.5 rounded-xl bg-teal-50 px-3 py-2.5 text-left text-teal-800">
+          <button onClick={() => useUi.setState({ tab: 'cards', accountTab: 'wallets' })} className="flex items-center gap-2.5 rounded-xl bg-teal-50 px-3 py-2.5 text-left text-teal-800">
             <PiggyBank size={16} className="shrink-0" />
             <div className="flex min-w-0 flex-1 flex-col">
               <span className="text-[13px] font-semibold">ออม/ลงทุนสุทธิ {s.transferCount} ครั้ง</span>
