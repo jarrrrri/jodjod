@@ -87,7 +87,7 @@ export async function startSession(user: AuthUser | null) {
   // Another user's wallets must not stay picked, e.g. when switching accounts without logging out.
   useUi.setState({ walletDetailId: null, chatWalletId: null })
   if (!user) {
-    useUi.setState({ tab: 'chat', accountTab: 'cards', cardId: null, walletDetailId: null, chatWalletId: null, payWith: null, sheets: [] })
+    useUi.setState({ tab: 'chat', accountTab: 'wallets', cardId: null, walletDetailId: null, chatWalletId: null, payWith: null, sheets: [] })
     return
   }
   try {

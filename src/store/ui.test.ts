@@ -87,9 +87,9 @@ describe('back after a reload', () => {
 })
 
 describe('defaults', () => {
-  it('opens the accounts tab on cards until JJ-14 turns the wallet list on', async () => {
+  it('opens the accounts tab on the wallet list', async () => {
     vi.resetModules()
     const fresh = await import('./ui')
-    expect(fresh.useUi.getState().accountTab).toBe('cards')
+    expect(fresh.useUi.getState().accountTab).toBe('wallets')
   })
 })

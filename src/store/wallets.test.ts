@@ -214,9 +214,9 @@ describe('startSession', () => {
     await startSession({ id: 'b' } as never)
     expect(useUi.getState()).toMatchObject({ walletDetailId: null, chatWalletId: null, tab: 'cards' })
   })
-  it('resets the accounts tab to cards on logout', async () => {
+  it('resets the accounts tab to the wallet list on logout', async () => {
     useUi.setState({ accountTab: 'invest', walletDetailId: 'ew', chatWalletId: 'ew' })
     await startSession(null)
-    expect(useUi.getState()).toMatchObject({ accountTab: 'cards', walletDetailId: null, chatWalletId: null })
+    expect(useUi.getState()).toMatchObject({ accountTab: 'wallets', walletDetailId: null, chatWalletId: null })
   })
 })

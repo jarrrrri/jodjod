@@ -74,8 +74,7 @@ interface UiState {
 
 export const useUi = create<UiState>(() => ({
   tab: 'chat',
-  // JJ-14 makes this 'wallets' once the wallet list is on.
-  accountTab: 'cards',
+  accountTab: 'wallets',
   debtTab: 'card',
   cardId: null,
   walletDetailId: null,
