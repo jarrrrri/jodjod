@@ -8,6 +8,7 @@ import type {
   Transaction,
 } from '../types/database'
 import type { CategoryRef } from './categories'
+import type { LoanView } from './loans'
 
 /** Money is summed in baht with satang; rounding each result keeps floats from drifting. */
 export const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
@@ -191,13 +192,22 @@ export function allocatePayment(card: CardView, amount: number, payType: PayType
   }
 }
 
-/** Avalanche: highest interest first. Snowball: smallest debt first. */
-export function payoffOrder(cards: CardView[], strategy: PayoffStrategy) {
-  return cards
-    .filter((c) => c.owed > 0)
-    .sort((a, b) =>
-      strategy === 'AVALANCHE' ? b.interest_rate - a.interest_rate || b.owed - a.owed : a.owed - b.owed,
-    )
+/** One debt in the payoff order: a card or a loan. */
+export type PayoffItem =
+  | { kind: 'card'; id: string; name: string; rate: number; balance: number; card: CardView }
+  | { kind: 'loan'; id: string; name: string; rate: number; balance: number; loan: LoanView }
+
+/**
+ * Cards still owing and loans with a balance left, in the order to pay them off.
+ * Avalanche: highest interest first, then the bigger balance. Snowball: smallest balance first.
+ * A loan without a rate counts as 0%, so Avalanche puts it last.
+ */
+export function payoffOrder(cards: CardView[], loans: LoanView[], strategy: PayoffStrategy): PayoffItem[] {
+  const items: PayoffItem[] = [
+    ...cards.filter((c) => c.owed > 0).map((c) => ({ kind: 'card' as const, id: c.id, name: c.card_name, rate: c.interest_rate, balance: c.owed, card: c })),
+    ...loans.filter((l) => l.balance > 0).map((l) => ({ kind: 'loan' as const, id: l.id, name: l.name, rate: l.interest_rate ?? 0, balance: l.balance, loan: l })),
+  ]
+  return items.sort((a, b) => (strategy === 'AVALANCHE' ? b.rate - a.rate || b.balance - a.balance : a.balance - b.balance))
 }
 
 /** Cards that share one credit limit, with what they owe together. */
