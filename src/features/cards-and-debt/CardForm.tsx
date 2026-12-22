@@ -4,6 +4,7 @@ import { Chip, digitsOnly, ErrorNote, Field, moneyOnly, Switch } from '../../com
 import { BANKS } from '../../lib/banks'
 import { initialFromUsed, limitPools, round2, type CardView } from '../../lib/calculators'
 import { baht, toNumber } from '../../lib/format'
+import type { CardDraft } from '../../lib/statement/newCard'
 import { saveCard, useCardViews } from '../../store/data'
 import { closeSheet } from '../../store/ui'
 import { CardSwatch } from '../../components/ui/Sheet'
@@ -15,22 +16,28 @@ const COLORS = [
 ]
 const isDay = (n: number) => n >= 1 && n <= 31
 
-export function CardForm({ card }: { card?: CardView }) {
+/**
+ * Adds or edits a card. `draft` starts a new card with values read from a statement; with `onDone`
+ * the form is a layer of the page that opened it: it gets the new card's id, or null on back.
+ */
+export function CardForm({ card, draft, onDone }: { card?: CardView; draft?: CardDraft; onDone?: (cardId: string | null) => void }) {
   const cards = useCardViews()
   const [f, setF] = useState({
-    bank: card?.bank_name ?? '',
-    name: card?.card_name ?? '',
-    last4: card?.last_four_digits ?? '',
-    limit: card ? String(card.credit_limit) : '',
-    balance: card ? String(round2(card.normal + card.instRemain)) : '',
+    bank: card?.bank_name ?? draft?.bank ?? '',
+    name: card?.card_name ?? draft?.name ?? '',
+    last4: card?.last_four_digits ?? draft?.last4 ?? '',
+    limit: card ? String(card.credit_limit) : draft?.limit ? String(draft.limit) : '',
+    balance: card ? String(round2(card.normal + card.instRemain)) : draft ? String(draft.balance) : '',
     apr: card ? String(card.interest_rate) : '16',
-    statement: card ? String(card.statement_day) : '',
-    due: card ? String(card.due_day) : '',
-    color: card?.card_color ?? '#475569',
+    statement: card ? String(card.statement_day) : draft ? String(draft.statementDay) : '',
+    due: card ? String(card.due_day) : draft?.dueDay ? String(draft.dueDay) : '',
+    color: card?.card_color ?? draft?.color ?? '#475569',
     pinned: card?.is_pinned ?? false,
     /** A card whose credit limit this one uses too; '' for a limit of its own. */
-    shareWith: (card?.limit_group && cards.find((c) => c.id !== card.id && c.limit_group === card.limit_group)?.id) || '',
+    shareWith: (card?.limit_group && cards.find((c) => c.id !== card.id && c.limit_group === card.limit_group)?.id) || draft?.shareWith || '',
   })
+  const [saving, setSaving] = useState(false)
+  const back = () => (onDone ? onDone(null) : closeSheet())
   const [tried, setTried] = useState(false)
   const set = (patch: Partial<typeof f>) => setF((old) => ({ ...old, ...patch }))
 
@@ -58,8 +65,9 @@ export function CardForm({ card }: { card?: CardView }) {
     f.statement !== '' && !isDay(statement) && 'วันสรุปยอด (1–31)',
   ].filter(Boolean)
 
-  function save(e: FormEvent) {
+  async function save(e: FormEvent) {
     e.preventDefault()
+    if (saving) return
     if (missing.length) return setTried(true)
     const row = {
       bank_name: f.bank,
@@ -74,20 +82,29 @@ export function CardForm({ card }: { card?: CardView }) {
       due_day: due,
       is_pinned: f.pinned,
     }
+    if (onDone) {
+      // Stays open until the card exists, so the page that opened it can use it at once.
+      setSaving(true)
+      const id = await saveCard(card?.id ?? null, row, sharing?.id ?? null)
+      setSaving(false)
+      if (id) onDone(id)
+      return
+    }
     closeSheet()
     void saveCard(card?.id ?? null, row, sharing?.id ?? null)
   }
 
   return (
-    <form noValidate onSubmit={save} role="dialog" aria-modal="true" aria-label={card ? 'แก้ไขบัตร' : 'เพิ่มบัตรเครดิต'} className="absolute inset-0 z-30 flex flex-col bg-page">
+    <form noValidate onSubmit={(e) => void save(e)} role="dialog" aria-modal="true" aria-label={card ? 'แก้ไขบัตร' : 'เพิ่มบัตรเครดิต'} className="absolute inset-0 z-30 flex flex-col bg-page">
       <header className="flex h-14 shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-2">
-        <button type="button" aria-label="ย้อนกลับ" onClick={() => closeSheet()} className="grid size-11 place-items-center rounded-xl">
+        <button type="button" aria-label="ย้อนกลับ" onClick={back} className="grid size-11 place-items-center rounded-xl">
           <ChevronLeft size={22} />
         </button>
         <h2 className="text-[17px] font-bold">{card ? 'แก้ไขบัตร' : 'เพิ่มบัตรเครดิต'}</h2>
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+        {draft && !card && <p className="shrink-0 rounded-xl bg-indigo-50 px-3 py-2.5 text-[13px] font-semibold text-indigo-800">กรอกจาก Statement แล้ว ตรวจก่อนบันทึก</p>}
         <div aria-label="ตัวอย่างบัตร" style={{ background: f.color }} className="flex h-[180px] w-[300px] max-w-full shrink-0 flex-col justify-between self-center rounded-[20px] px-5 py-[18px] text-white shadow-xl">
           <div className="flex items-center justify-between">
             <span className="text-[15px] font-bold">{f.bank === 'อื่นๆ' ? 'บัตรเครดิต' : f.bank || 'เลือกธนาคาร'}</span>
@@ -199,7 +216,7 @@ export function CardForm({ card }: { card?: CardView }) {
       </div>
 
       <div className="shrink-0 border-t border-slate-200 bg-white px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
-        <button className={`h-[50px] w-full rounded-[14px] text-[15px] font-semibold ${missing.length ? 'bg-slate-200 text-slate-600' : 'bg-indigo-600 text-white'}`}>{card ? 'บันทึกการแก้ไข' : 'บันทึกบัตร'}</button>
+        <button aria-disabled={saving} className={`h-[50px] w-full rounded-[14px] text-[15px] font-semibold ${missing.length || saving ? 'bg-slate-200 text-slate-600' : 'bg-indigo-600 text-white'}`}>{saving ? 'กำลังบันทึก…' : card ? 'บันทึกการแก้ไข' : 'บันทึกบัตร'}</button>
       </div>
     </form>
   )

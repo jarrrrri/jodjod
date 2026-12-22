@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { InstallmentView } from '../calculators'
-import { matchFor, matchPlans, pairable, planName, plansOf } from './installments'
+import { matchFor, matchPlans, pairable, planChanges, planName, planRows, plansOf } from './installments'
 import type { Statement, StatementBank, StatementLine } from './types'
 
 // Fake lines only.
@@ -129,5 +129,47 @@ describe('matchFor: counting periods', () => {
 
   it('starts a new one at the period before this bill', () => {
     expect(matchFor({ ...plan, period: 1 }, null)).toMatchObject({ status: 'new', target: 0, paidMonths: 0 })
+  })
+})
+
+describe('planRows and planChanges', () => {
+  const s = statement('ttb', [
+    line({ description: 'SC IPP PRINCIPLE 0001 006/010', amount: 3000, installment: { ref: '0001', period: 6, of: 10, part: 'principal' } }),
+    line({ description: 'LOAN INSTALMENT INTEREST', amount: 500, installment: { ref: '0001', period: 6, of: 10, part: 'interest' } }),
+    line({ description: 'SC IPP PRINCIPLE 0002 002/004', amount: 1000, installment: { ref: '0002', period: 2, of: 4, part: 'principal' } }),
+  ])
+
+  it('has no plans for a card not chosen', () => {
+    expect(planRows(s, [null])).toEqual([])
+  })
+
+  it('adds new plans and moves paired ones', () => {
+    const rows = planRows(s, [{ installments: [view({ statement_ref: 'ttb:0001' })] }])
+    expect(rows.map((r) => [r.id, r.status, r.on])).toEqual([['0:p0', 'update', true], ['0:p1', 'new', true]])
+    rows[1].name = '  ชื่อที่ตั้งเอง '
+    expect(planChanges(rows, ['c1'])).toEqual({
+      add: [{ card_id: 'c1', item_name: 'ชื่อที่ตั้งเอง', total_amount: 4000, monthly_amount: 1000, total_months: 4, paid_months: 1, statement_ref: 'ttb:0002' }],
+      update: [{ id: 'i1', patch: { paid_months: 5 } }],
+    })
+  })
+
+  it('gives a paired installment the key when it has none', () => {
+    const rows = planRows(s, [{ installments: [view({ monthly_amount: 3500 })] }])
+    expect(planChanges(rows, ['c1']).update).toEqual([{ id: 'i1', patch: { paid_months: 5, statement_ref: 'ttb:0001' } }])
+  })
+
+  it('leaves out plans switched off, already right, or on a card not chosen', () => {
+    const rows = planRows(s, [{ installments: [view({ statement_ref: 'ttb:0001', paid: 5, paid_months: 5 })] }])
+    rows[1].on = false
+    expect(planChanges(rows, ['c1'])).toEqual({ add: [], update: [] })
+    expect(planChanges(planRows(s, [{ installments: [] }]), [null])).toEqual({ add: [], update: [] })
+  })
+
+  it('saves an "app counts more" plan only when switched on', () => {
+    const rows = planRows(s, [{ installments: [view({ statement_ref: 'ttb:0001', paid: 7, paid_months: 7 })] }])
+    rows[1].on = false
+    expect(planChanges(rows, ['c1']).update).toEqual([])
+    rows[0].on = true
+    expect(planChanges(rows, ['c1']).update).toEqual([{ id: 'i1', patch: { paid_months: 5 } }])
   })
 })

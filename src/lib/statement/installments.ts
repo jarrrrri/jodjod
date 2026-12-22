@@ -1,6 +1,7 @@
 // Installment plans billed on a card statement, and what each one means for the app's installments:
 // a new one to add, one whose periods paid should move, or one already right.
 import { round2, type InstallmentView } from '../calculators'
+import type { Installment, NewInstallment } from '../../types/database'
 import type { Statement, StatementLine } from './types'
 
 /** One plan billed this month: a principal line, and the interest line that goes with it if any. */
@@ -158,3 +159,55 @@ export function matchPlans(plans: Plan[], installments: InstallmentView[]): Plan
 /** Installments the user may pair `plan` with by hand: open ones not paired with another plan. */
 export const pairable = (installments: InstallmentView[], matches: PlanMatch[], self: number) =>
   installments.filter((i) => !i.closed && !matches.some((m, mi) => mi !== self && m.inst?.id === i.id))
+
+/** A plan on the review screen: which statement card it is on, and the name to save a new one under. */
+export interface PlanRow extends PlanMatch {
+  id: string
+  /** Index into the statement's cards. */
+  card: number
+  name: string
+}
+
+/** Plans of every card the user chose an app card for; `views[i]` is that card, or null. */
+export function planRows(statement: Statement, views: ({ installments: InstallmentView[] } | null)[]): PlanRow[] {
+  return statement.cards.flatMap((_, ci) => {
+    const v = views[ci]
+    if (!v) return []
+    return matchPlans(plansOf(statement, ci), v.installments).map((m, i) => ({ ...m, id: `${ci}:p${i}`, card: ci, name: m.plan.name }))
+  })
+}
+
+/** Whether saving changes something for this plan. */
+export const planChosen = (p: PlanRow) => p.on && (p.status === 'new' || p.status === 'update' || p.status === 'over')
+
+export interface PlanChanges {
+  add: Omit<NewInstallment, 'id'>[]
+  update: { id: string; patch: Pick<Installment, 'paid_months'> & Partial<Pick<Installment, 'statement_ref'>> }[]
+}
+
+/**
+ * What to save for the ticked plans. A new one costs principal + interest a period. A paired one
+ * only gets its periods paid, and the plan's key if it has none: name, amount and periods stay.
+ */
+export function planChanges(plans: PlanRow[], cardIds: (string | null)[]): PlanChanges {
+  const out: PlanChanges = { add: [], update: [] }
+  for (const p of plans) {
+    const card_id = cardIds[p.card]
+    if (!card_id || !planChosen(p)) continue
+    if (!p.inst) {
+      if (!(p.plan.monthly > 0)) continue
+      out.add.push({
+        card_id,
+        item_name: p.name.trim() || p.plan.name,
+        total_amount: round2(p.plan.monthly * p.plan.of),
+        monthly_amount: p.plan.monthly,
+        total_months: p.plan.of,
+        paid_months: p.paidMonths,
+        statement_ref: p.plan.key,
+      })
+    } else {
+      out.update.push({ id: p.inst.id, patch: { paid_months: p.paidMonths, ...(p.inst.statement_ref ? {} : { statement_ref: p.plan.key }) } })
+    }
+  }
+  return out
+}
