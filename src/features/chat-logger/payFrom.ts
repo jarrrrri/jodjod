@@ -50,7 +50,7 @@ export interface ChatTarget {
  * Saves a chat message into the card, or into the wallet, with `check` warning when the wallet
  * goes below zero. `saved` false: saving failed.
  */
-export async function saveChatMessage(said: string, items: ParsedItem[], to: ChatTarget, at: Date, source: Pick<TxMetadata, 'ai' | 'voice'>) {
+export async function saveChatMessage(said: string, items: ParsedItem[], to: ChatTarget, at: Date, source: Pick<TxMetadata, 'ai' | 'voice' | 'slip'>) {
   const { accounts, transactions } = useData.getState()
   const wallet = to.cardId ? undefined : chatWallet(accounts, to.walletId)
   const check: ChatSpendCheck = wallet ? checkChatSpend(wallet, items, transactions) : { status: 'ok' }

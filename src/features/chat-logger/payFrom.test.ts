@@ -423,3 +423,33 @@ describe('the balance under each message, worked out once', () => {
     expect(found.get('m5')).toBeUndefined()
   })
 })
+
+describe('saving a slip from the attach sheet', () => {
+  const at = new Date('2026-12-20T08:30:00.000Z')
+  const slip = { ref: 'demo:0001' }
+
+  it('keeps the message, its place and the slip ref on the row, dated at the slip time', async () => {
+    const { saved: ok } = await saveChatMessage('สลิปโอนเงิน', [food(350)], { cardId: null, walletId: 'ew' }, at, { slip })
+    expect(ok).toBe(true)
+    const [row] = useData.getState().transactions
+    expect(row.metadata.message_text).toBe('สลิปโอนเงิน')
+    expect(typeof row.metadata.message_id).toBe('string')
+    expect(row.metadata.message_id).toBeTruthy()
+    expect(row.metadata.item_index).toBe(0)
+    expect(row.metadata.slip?.ref).toBe('demo:0001')
+    expect(new Date(row.tx_date).getTime()).toBe(at.getTime())
+  })
+
+  it('puts the row in the wallet picked', async () => {
+    await saveChatMessage('ข้าว', [food(80)], { cardId: null, walletId: 'ew' }, at, { slip })
+    const [row] = useData.getState().transactions
+    expect([row.payment_method, row.account_id, row.card_id]).toEqual(['CASH_TRANSFER', 'ew', null])
+  })
+
+  it('puts the row on the card, with no wallet', async () => {
+    await saveChatMessage('ข้าว', [food(80)], { cardId: 'c1', walletId: 'ew' }, at, { slip })
+    const [row] = useData.getState().transactions
+    expect([row.payment_method, row.card_id, row.account_id]).toEqual(['CREDIT_CARD', 'c1', null])
+    expect(row.metadata.slip?.ref).toBe('demo:0001')
+  })
+})
