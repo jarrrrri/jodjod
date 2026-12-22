@@ -1,10 +1,10 @@
 // JJ-15: a wallet's details (W2). Shown by App in place of the accounts tab while
 // `useUi.walletDetailId` is set; see `openWalletDetail`.
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronLeft, Pencil } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronLeft, Pencil, Trash2 } from 'lucide-react'
+import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import { Segmented } from '../../components/ui/controls'
 import { baht, signed } from '../../lib/format'
-import { isWallet, walletBalance, walletColor, walletMonthFlow, WALLET_KIND_LABEL } from '../../lib/wallets'
+import { findWallet, isArchived, walletBalance, walletColor, walletMonthFlow, WALLET_KIND_LABEL } from '../../lib/wallets'
 import { useData } from '../../store/data'
 import { closeWalletDetail, openSheet, useUi } from '../../store/ui'
 import type { WalletKind } from '../../types/database'
@@ -32,8 +32,12 @@ function Details({ walletId, initialFilter = 'all' }: Props) {
   const today = useUi((s) => s.today)
   const [filter, setFilter] = useState<WalletFilter>(initialFilter)
   const [shown, setShown] = useState(PAGE_SIZE)
-  const found = accounts.find((a) => a.id === walletId)
-  const wallet = found && isWallet(found) ? found : undefined
+  const wallet = findWallet(accounts, walletId)
+  // Back or forward to a history entry of a deleted wallet shows the list.
+  const deleted = accounts.some((a) => a.id === walletId && isArchived(a))
+  useLayoutEffect(() => {
+    if (deleted) useUi.setState({ walletDetailId: null })
+  }, [deleted])
   const rows = useMemo(() => (wallet ? walletRows(wallet, transactions, accounts, categories, filter) : []), [wallet, transactions, accounts, categories, filter])
   const totals = useMemo(
     () => (wallet ? { balance: walletBalance(wallet, transactions), flow: walletMonthFlow(wallet, transactions, today) } : null),
@@ -47,14 +51,24 @@ function Details({ walletId, initialFilter = 'all' }: Props) {
       </button>
       <h1 className="truncate text-lg font-bold">{wallet?.name ?? 'กระเป๋าเงิน'}</h1>
       {wallet && (
-        <button
-          type="button"
-          aria-label={`แก้ไขบัญชี ${wallet.name}`}
-          onClick={() => openSheet({ kind: 'walletForm', id: wallet.id })}
-          className="ml-auto flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-[#4338CA]"
-        >
-          <Pencil size={16} aria-hidden /> แก้ไข
-        </button>
+        <>
+          <button
+            type="button"
+            aria-label={`แก้ไขบัญชี ${wallet.name}`}
+            onClick={() => openSheet({ kind: 'walletForm', id: wallet.id })}
+            className="ml-auto flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-[#4338CA]"
+          >
+            <Pencil size={16} aria-hidden /> แก้ไข
+          </button>
+          <button
+            type="button"
+            aria-label={`ลบบัญชี ${wallet.name}`}
+            onClick={() => openSheet({ kind: 'walletDelete', walletId: wallet.id })}
+            className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-[#BE123C]"
+          >
+            <Trash2 size={16} aria-hidden /> ลบ
+          </button>
+        </>
       )}
     </header>
   )

@@ -118,6 +118,10 @@ const demoDb: Db = {
     if (table === 'accounts' && (patch as Partial<Account>).is_default === false && readDemo().accounts.some((a) => a.id === id && a.is_default)) {
       throw new Error('บัญชีหลักต้องเป็นบัญชีหลักเสมอ')
     }
+    // Like accounts_default_not_archived_check of 0010.
+    if (table === 'accounts' && (patch as Partial<Account>).archived_at && readDemo().accounts.some((a) => a.id === id && a.is_default)) {
+      throw new Error('ลบบัญชีหลักไม่ได้')
+    }
     changeDemo((s) => {
       s[table] = s[table].map((r) => (r.id === id ? { ...r, ...patch } : r))
     })

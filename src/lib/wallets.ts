@@ -7,6 +7,15 @@ type WalletRow = Pick<Transaction, 'type' | 'amount' | 'payment_method' | 'accou
 
 export const isWallet = (a: Pick<Account, 'kind'>): a is Pick<Account, 'kind'> & { kind: WalletKind } => a.kind !== 'invest'
 
+/** Deleted by the user: hidden, but still there for the history. */
+export const isArchived = (a: Pick<Account, 'archived_at'>) => a.archived_at != null
+
+/** The wallets in use. History, which names deleted ones too, looks in all the accounts instead. */
+export const activeWallets = (accounts: Account[]) => accounts.filter((a) => isWallet(a) && !isArchived(a))
+
+/** The wallet in use with this id. */
+export const findWallet = (accounts: Account[], id: string | null | undefined) => activeWallets(accounts).find((a) => a.id === id)
+
 export const WALLET_KINDS: WalletKind[] = ['bank', 'ewallet', 'cash', 'save']
 const SPENDING: WalletKind[] = ['bank', 'ewallet', 'cash']
 
@@ -88,11 +97,11 @@ export function walletMonthFlow(wallet: Wallet, transactions: Transaction[], tod
   return { in: round2(into), out: round2(out) }
 }
 
-/** All the money in wallets, savings wallets included, investments not. */
+/** All the money in wallets, savings wallets included, investments and deleted wallets not. */
 export const walletsTotal = (wallets: Account[], transactions: Transaction[]) =>
-  round2(wallets.filter(isWallet).reduce((n, w) => n + walletBalance(w, transactions), 0))
+  round2(activeWallets(wallets).reduce((n, w) => n + walletBalance(w, transactions), 0))
 
-/** Money into and out of all wallets in the month of `today`, and what moved between them. */
+/** Money into and out of all wallets in the month of `today`, deleted ones too, and what moved between them. */
 export function monthFlowAll(wallets: Account[], transactions: Transaction[], today: Date) {
   let into = 0
   let out = 0
@@ -110,7 +119,7 @@ export function monthFlowAll(wallets: Account[], transactions: Transaction[], to
 /**
  * The wallet whose money the row spends or receives: `account_id`, or the default wallet when it is
  * null. Deposits and withdrawals are the default wallet's; a wallet transfer is its source's.
- * Card spending has none.
+ * Card spending has none. A deleted wallet is still found.
  */
 export function walletOf(tx: WalletRow, wallets: Account[]): Account | undefined {
   const main = () => wallets.find((w) => w.is_default)

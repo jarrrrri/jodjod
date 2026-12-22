@@ -2,19 +2,19 @@
 import { round2, transferSign } from '../../lib/calculators'
 import { baht, signed } from '../../lib/format'
 import type { ParsedItem } from '../../lib/multiParser'
-import { checkSpend, isWallet, walletBalance, walletEffect, walletGroups, walletOf } from '../../lib/wallets'
+import { activeWallets, checkSpend, isWallet, walletBalance, walletEffect, walletGroups, walletOf } from '../../lib/wallets'
 import { logMessage, useData } from '../../store/data'
 import { INCOME_CATEGORY, type Account, type Transaction, type TxMetadata } from '../../types/database'
 
-/** The wallet picked in the chat: `chatWalletId`, or the default wallet when it is null or gone. */
+/** The wallet picked in the chat: `chatWalletId`, or the default wallet when it is null or deleted. */
 export function chatWallet(accounts: Account[], chatWalletId: string | null): Account | undefined {
-  const wallets = accounts.filter(isWallet)
+  const wallets = activeWallets(accounts)
   return wallets.find((w) => w.id === chatWalletId) ?? wallets.find((w) => w.is_default)
 }
 
 /** Wallets shown as chips: those set to show in the chat, plus the one picked, spending first then savings. */
 export const chatWallets = (accounts: Account[], picked: Account | undefined) =>
-  walletGroups(accounts.filter(isWallet))
+  walletGroups(activeWallets(accounts))
     .flatMap((g) => g.wallets)
     .filter((w) => w.show_in_chat || w.id === picked?.id)
 

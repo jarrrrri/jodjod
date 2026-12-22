@@ -2,7 +2,7 @@
 import { moneyOnly } from '../../components/ui/controls'
 import { ACCOUNT_TYPES } from '../../lib/accounts'
 import { toNumber } from '../../lib/format'
-import { isWallet, walletBalance, WALLET_DEFAULTS } from '../../lib/wallets'
+import { findWallet, isWallet, walletBalance, WALLET_DEFAULTS } from '../../lib/wallets'
 import { addWallet, updateAccount, useData, type WalletInput } from '../../store/data'
 import { closeSheet, showToast } from '../../store/ui'
 import type { Account, Transaction, WalletKind } from '../../types/database'
@@ -154,7 +154,7 @@ export function saveWalletEdit(id: string, form: WalletFormState, saved: { curre
   const errors = walletEditErrors(form)
   if (errors.name || errors.base) return false
   saved.current = true
-  const wallet = useData.getState().accounts.find((a) => a.id === id)
+  const wallet = findWallet(useData.getState().accounts, id)
   closeSheet()
   if (!wallet) {
     // Deleted on another device while the form was open.

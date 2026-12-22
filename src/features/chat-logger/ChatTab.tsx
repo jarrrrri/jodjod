@@ -5,7 +5,7 @@ import { CategoryBadge } from '../../components/ui/CategoryBadge'
 import { accountBalance } from '../../lib/accounts'
 import { round2, type CardView } from '../../lib/calculators'
 import { baht, dateInput, shortDate, signed, timeOf } from '../../lib/format'
-import { walletBalance, walletColor, walletsTotal } from '../../lib/wallets'
+import { isArchived, walletBalance, walletColor, walletsTotal } from '../../lib/wallets'
 import { keywordsAreSure, mayHaveAmount, parseMessage, type ParsedItem } from '../../lib/multiParser'
 import { aiConsent } from '../../lib/consent'
 import { recurringCandidate } from '../../lib/subscriptions'
@@ -342,7 +342,7 @@ function PlainGroup({ group, cards, isLast, balances }: GroupProps) {
                 {transfer.metadata.transfer === 'wallet'
                   ? walletTransferNote(account, toWallet, transactions)
                   : account
-                    ? `${transfer.metadata.transfer === 'withdraw' ? 'บวกกลับเข้าเงินสด' : 'หักจากเงินสดคงเหลือ'} · ${account.name} ตอนนี้ ${baht(accountBalance(account, transactions))}`
+                    ? `${transfer.metadata.transfer === 'withdraw' ? 'บวกกลับเข้าเงินสด' : 'หักจากเงินสดคงเหลือ'} · ${account.name} ${isArchived(account) ? '(ลบแล้ว)' : `ตอนนี้ ${baht(accountBalance(account, transactions))}`}`
                     : 'บัญชีนี้ถูกลบแล้ว ยอดนี้ยังนับในเงินสดคงเหลือ'}
               </Note>
             ) : (
@@ -409,7 +409,7 @@ function PlainGroup({ group, cards, isLast, balances }: GroupProps) {
 
 /** A move between wallets: what each of them holds now. */
 function walletTransferNote(from: Account | undefined, to: Account | undefined, transactions: Transaction[]) {
-  const now = (w: Account | undefined) => (w ? `${w.name} ตอนนี้ ${baht(walletBalance(w, transactions))}` : 'กระเป๋าที่ลบแล้ว')
+  const now = (w: Account | undefined) => (!w ? 'กระเป๋าที่ลบแล้ว' : isArchived(w) ? `${w.name} (ลบแล้ว)` : `${w.name} ตอนนี้ ${baht(walletBalance(w, transactions))}`)
   return `ย้ายเงินระหว่างกระเป๋า · ${now(from)} · ${now(to)}`
 }
 

@@ -195,6 +195,11 @@ export interface Account {
   show_in_chat: boolean
   /** "บัญชีหลัก": one per user, made by the database. Cannot be deleted. */
   is_default: boolean
+  /**
+   * When the user deleted the wallet; null: in use. The row stays so its history keeps its name and
+   * its rows are not counted as the default wallet's. Missing before migration 0010.
+   */
+  archived_at?: string | null
   created_at: string
 }
 

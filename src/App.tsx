@@ -24,6 +24,7 @@ import { DaySheet } from './features/monthly-summary/DaySheet'
 import { SummaryTab } from './features/monthly-summary/SummaryTab'
 import { SubscriptionForm } from './features/subscriptions/SubscriptionForm'
 import { SubscriptionsPage } from './features/subscriptions/SubscriptionsPage'
+import { WalletDeleteSheet } from './features/wallets/WalletDeleteSheet'
 import { WalletDetail } from './features/wallets/WalletDetail'
 import { WalletFlowSheet } from './features/wallets/WalletFlowSheet'
 import { WalletForm } from './features/wallets/WalletForm'
@@ -188,7 +189,9 @@ function SheetView({ sheet }: { sheet: Sheet }) {
       return account && <TransferSheet account={account} direction={sheet.direction} />
     }
     case 'walletFlow':
-      return <WalletFlowSheet walletId={sheet.walletId} mode={sheet.mode} />
+      return <WalletFlowSheet walletId={sheet.walletId} mode={sheet.mode} amount={sheet.amount} />
+    case 'walletDelete':
+      return <WalletDeleteSheet walletId={sheet.walletId} />
     case 'walletForm':
       return <WalletForm id={sheet.id} />
     case 'addDebt':

@@ -10,7 +10,7 @@ import type { ParsedItem } from '../lib/multiParser'
 import { dueCharges, editedBilling, incomeToCome, startBilling } from '../lib/subscriptions'
 import { ACCOUNT_TYPES, baseFor, transferTitle } from '../lib/accounts'
 import type { CategoryRef } from '../lib/categories'
-import { isWallet, WALLET_DEFAULTS, walletGroups, walletTransferTitle } from '../lib/wallets'
+import { findWallet, isWallet, WALLET_DEFAULTS, walletGroups, walletTransferTitle } from '../lib/wallets'
 import { loanBaseFor, loanPaymentTitle, loanView, type LoanView } from '../lib/loans'
 import * as accountService from '../services/accountService'
 import type { AuthUser } from '../services/authService'
@@ -652,12 +652,16 @@ export function updateAccount(id: string, input: AccountChange) {
   }
   return commit(
     (d) => ({ accounts: patched(d.accounts, id, patch) }),
-    (d) => ({ accounts: patched(d.accounts, id, before) }),
+    // A wallet deleted while this was being saved stays deleted.
+    (d) => ({ accounts: d.accounts.map((a) => (a.id === id ? { ...before, archived_at: a.archived_at } : a)) }),
     () => accountService.updateAccount(id, patch),
   )
 }
 
-/** Its rows stay in the history and in the cash left, without the account. The default wallet stays. */
+/**
+ * Its rows stay in the history and in the cash left, without the account. The default wallet stays.
+ * For investments. Not for wallets: their rows would become the default wallet's; see `archiveWallet`.
+ */
 export function deleteAccount(id: string) {
   const { accounts, transactions } = useData.getState()
   const before = find(accounts, id)
@@ -746,6 +750,25 @@ export function addWallet(input: WalletInput) {
   )
 }
 
+/**
+ * Deletes a wallet by hiding it. Nothing recorded in it is touched, so every other balance, the
+ * monthly summary and its name in the history stay as they are. The default wallet stays.
+ */
+export function archiveWallet(id: string) {
+  const wallet = findWallet(useData.getState().accounts, id)
+  if (!wallet) return Promise.resolve(false)
+  if (wallet.is_default) {
+    showToast('ลบบัญชีหลักไม่ได้')
+    return Promise.resolve(false)
+  }
+  const archived_at = new Date().toISOString()
+  return commit(
+    (d) => ({ accounts: patched(d.accounts, id, { archived_at }) }),
+    (d) => ({ accounts: patched(d.accounts, id, { archived_at: null }) }),
+    () => accountService.archiveAccount(id, archived_at),
+  )
+}
+
 const walletRow = (walletId: string, amount: number, title: string, ref: CategoryRef, type: 'INCOME' | 'EXPENSE'): NewTransaction => ({
   id: newId(),
   tx_date: new Date().toISOString(),
@@ -773,9 +796,9 @@ export const recordWalletExpense = (walletId: string, amount: number, title: str
 /** Money moved from one wallet to another today: neither income nor an expense. Check it first with `checkSpend`. */
 export function recordWalletTransfer(fromId: string, toId: string, amount: number) {
   const { accounts } = useData.getState()
-  const from = find(accounts, fromId)
-  const to = find(accounts, toId)
-  if (!from || !to || fromId === toId || !isWallet(from) || !isWallet(to)) return Promise.resolve(false)
+  const from = findWallet(accounts, fromId)
+  const to = findWallet(accounts, toId)
+  if (!from || !to || fromId === toId) return Promise.resolve(false)
   return addTransactions([
     {
       id: newId(),
