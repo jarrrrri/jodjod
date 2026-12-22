@@ -229,15 +229,45 @@ export function logMessage(
 export const addTransaction = (input: TxInput, metadata: TxMetadata = {}) =>
   addTransactions([{ id: newId(), ...methodFields(null), ...txFields(input), is_edited: false, metadata }])
 
+/** Edits of transactions still being saved, oldest first, each with the row as it was before it. */
+const txEdits: { id: string; before: Transaction; patch: Partial<Transaction> }[] = []
+
+/** `row` with `key` as `from` has it, which may be not at all, e.g. account_id. */
+function withKeyOf(row: Transaction, from: Transaction, key: keyof Transaction): Transaction {
+  const next = { ...row, [key]: from[key] }
+  if (!(key in from)) delete next[key]
+  return next
+}
+
+/**
+ * Takes back an edit that was not saved, one field at a time. A field that a later edit also
+ * sets stays on screen, and that edit goes back to the older value if it fails too. A field
+ * changed by anything else, e.g. its card being deleted, is left alone.
+ */
+function undoEdit(list: Transaction[], edit: (typeof txEdits)[number]) {
+  const later = txEdits.slice(txEdits.indexOf(edit) + 1).filter((e) => e.id === edit.id)
+  return list.map((row) => {
+    if (row.id !== edit.id) return row
+    let shown = row
+    for (const key of Object.keys(edit.patch) as (keyof Transaction)[]) {
+      const next = later.find((e) => key in e.patch)
+      if (next) next.before = withKeyOf(next.before, edit.before, key)
+      else if (row[key] === edit.patch[key]) shown = withKeyOf(shown, edit.before, key)
+    }
+    return shown
+  })
+}
+
 function updateTx(id: string, patch: Partial<Transaction>) {
   const before = find(useData.getState().transactions, id)
   if (!before) return Promise.resolve(false)
+  const edit = { id, before, patch }
+  txEdits.push(edit)
   return commit(
     (d) => ({ transactions: patched(d.transactions, id, patch) }),
-    // Replaced, not patched: `before` may not have every key of the patch, e.g. account_id.
-    (d) => ({ transactions: d.transactions.map((t) => (t.id === id ? before : t)) }),
+    (d) => ({ transactions: undoEdit(d.transactions, edit) }),
     () => transactionService.updateTransaction(id, patch),
-  )
+  ).finally(() => txEdits.splice(txEdits.indexOf(edit), 1))
 }
 
 export const editTransaction = (id: string, input: TxInput) => updateTx(id, { ...txFields(input), is_edited: true })
