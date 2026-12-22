@@ -365,7 +365,7 @@ export interface StatementImport {
   /** New normal spending per card, when its balance should follow the statement. */
   normals: Map<string, number>
   /** Installment plans of the statement: new ones to add, and periods paid to move. */
-  installments?: { add: Omit<NewInstallment, 'id'>[]; update: { id: string; patch: Pick<Installment, 'paid_months'> & Partial<Pick<Installment, 'statement_ref'>> }[] }
+  installments?: { add: Omit<NewInstallment, 'id'>[]; update: { id: string; patch: Partial<Pick<Installment, 'paid_months' | 'statement_ref'>> }[] }
 }
 
 /**

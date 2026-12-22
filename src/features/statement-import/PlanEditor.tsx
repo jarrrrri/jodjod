@@ -9,7 +9,14 @@ import { matchFor, type PlanRow } from '../../lib/statement/installments'
  * Changes what happens to one plan before saving: add it as a new installment under a name the
  * user picks (ttb and UOB print codes), or pair it with an open installment of the card.
  */
-export function PlanEditor({ row, choices, onClose, onSave }: { row: PlanRow; choices: InstallmentView[]; onClose: () => void; onSave: (row: PlanRow) => void }) {
+export function PlanEditor({ row, choices, paidAfter, onClose, onSave }: {
+  row: PlanRow
+  choices: InstallmentView[]
+  /** From `paidAfterStatement`: installments whose billed period was paid in the app after the statement date. */
+  paidAfter: ReadonlySet<string>
+  onClose: () => void
+  onSave: (row: PlanRow) => void
+}) {
   const [pair, setPair] = useState<string | null>(row.inst?.id ?? null)
   const [mode, setMode] = useState<'new' | 'pair'>(row.inst ? 'pair' : 'new')
   const [name, setName] = useState(row.name)
@@ -22,7 +29,7 @@ export function PlanEditor({ row, choices, onClose, onSave }: { row: PlanRow; ch
     e.preventDefault()
     if (!valid) return setTried(true)
     const inst = mode === 'pair' ? (list.find((c) => c.id === pair) ?? null) : null
-    onSave({ ...row, ...matchFor(row.plan, inst), name: mode === 'new' ? name.trim() : row.name })
+    onSave({ ...row, ...matchFor(row.plan, inst, paidAfter), name: mode === 'new' ? name.trim() : row.name })
   }
 
   const radio = (on: boolean) => (

@@ -5,7 +5,7 @@ import { ErrorNote, Switch } from '../../components/ui/controls'
 import { CardSwatch } from '../../components/ui/Sheet'
 import { cardView, round2, type CardView } from '../../lib/calculators'
 import { baht, shortDate } from '../../lib/format'
-import { pairable, planChanges, planChosen, planRows, plansOf, type PlanRow } from '../../lib/statement/installments'
+import { movedCount, paidAfterStatement, pairable, planChanges, planChosen, planRows, plansOf, type PlanRow } from '../../lib/statement/installments'
 import { buildRows, FLAG_LABEL, importedBefore, normalFromStatement, type ImportRow } from '../../lib/statement/match'
 import { cardDraftFrom } from '../../lib/statement/newCard'
 import { MAX_STATEMENT_BYTES, readStatement } from '../../lib/statement/read'
@@ -124,7 +124,7 @@ export function StatementPage() {
       setStatement(s)
       setCardIds(matched.map((c) => c?.id ?? null))
       setRows(buildRows(s, matched, { transactions, subscriptions, custom }))
-      setPlans(planRows(s, matched))
+      setPlans(planRows(s, matched, transactions))
       setChoices(s.cards.map(() => 'new'))
       setAdded([])
       setPickError(false)
@@ -163,7 +163,7 @@ export function StatementPage() {
     const views = viewsOf(ids)
     setCardIds(ids)
     setRows(buildRows(statement, views, matchData()))
-    setPlans(planRows(statement, views))
+    setPlans(planRows(statement, views, useData.getState().transactions))
     setPickError(false)
   }
 
@@ -177,7 +177,7 @@ export function StatementPage() {
     setAdded(nextAdded)
     if (!f.thenSave) return chooseCards(ids)
     // "เพิ่มบัตรและบันทึก": the rows as ticked; the new card has no installments, so every plan is new.
-    const nextPlans = [...plans.filter((p) => p.card !== f.index), ...planRows(statement, viewsOf(ids)).filter((p) => p.card === f.index)]
+    const nextPlans = [...plans.filter((p) => p.card !== f.index), ...planRows(statement, viewsOf(ids), useData.getState().transactions).filter((p) => p.card === f.index)]
     setCardIds(ids)
     setPlans(nextPlans)
     void save({ cardIds: ids, rows, plans: nextPlans, added: nextAdded })
@@ -188,7 +188,7 @@ export function StatementPage() {
     const views = viewsOf(snap.cardIds)
     const chosen = snap.rows.filter((r) => r.on && !r.locked && snap.cardIds[r.card])
     const changes = planChanges(snap.plans, snap.cardIds)
-    if (!chosen.length && !changes.add.length && !changes.update.length) return
+    if (!chosen.length && !changes.add.length && !movedCount(changes)) return
     const now = useData.getState().transactions
     const normals = new Map<string, number>()
     statement.cards.forEach((_, i) => {
@@ -209,7 +209,7 @@ export function StatementPage() {
       cards: names(used),
       added: names(snap.added),
       instAdded: changes.add.length,
-      instUpdated: changes.update.length,
+      instUpdated: movedCount(changes),
     })
     setStep('done')
   }
@@ -276,6 +276,7 @@ export function StatementPage() {
       {editedPlan && (
         <PlanEditor
           row={editedPlan}
+          paidAfter={statement ? paidAfterStatement(statement.statementDate, transactions) : new Set()}
           choices={pairable(viewOf(editedPlan.card)?.installments ?? [], plans.filter((x) => x.card === editedPlan.card), plans.filter((x) => x.card === editedPlan.card).indexOf(editedPlan))}
           onClose={() => setEditingPlan(null)}
           onSave={(next) => (setPlans(plans.map((x) => (x.id === next.id ? next : x))), setEditingPlan(null))}

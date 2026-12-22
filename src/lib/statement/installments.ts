@@ -1,7 +1,7 @@
 // Installment plans billed on a card statement, and what each one means for the app's installments:
 // a new one to add, one whose periods paid should move, or one already right.
 import { round2, type InstallmentView } from '../calculators'
-import type { Installment, NewInstallment } from '../../types/database'
+import type { Installment, NewInstallment, Transaction } from '../../types/database'
 import type { Statement, StatementLine } from './types'
 
 /** One plan billed this month: a principal line, and the interest line that goes with it if any. */
@@ -110,18 +110,37 @@ export interface PlanMatch {
   on: boolean
 }
 
+const DAY = 86_400_000
+
+/**
+ * Installments with a period paid in the app after the statement date, i.e. the bill this
+ * statement prints was already paid in the app. A payment on the statement day itself or before
+ * paid an earlier bill. "After" ends the statement day at local midnight, as `normalFromStatement` does.
+ */
+export function paidAfterStatement(statementDate: string, transactions: Transaction[]): Set<string> {
+  const after = new Date(`${statementDate}T12:00:00`).getTime() + DAY / 2
+  const ids = new Set<string>()
+  for (const t of transactions) {
+    const payment = t.type === 'CARD_BILL_PAYMENT' ? t.metadata.payment : undefined
+    if (!payment || new Date(t.tx_date).getTime() <= after) continue
+    for (const i of payment.installments ?? []) if (i.periods > 0) ids.add(i.id)
+  }
+  return ids
+}
+
 /**
  * Period `p` is on this bill and not paid yet: paid is `p - 1`, and paying the bill in the app
- * counts `p`. If this month was already paid in the app, `p` is paid. Periods paid in the app are
- * kept, so only `paid_months` changes.
+ * counts `p`. If the app paid the installment after the statement date (`paidAfter`, from
+ * `paidAfterStatement`), this bill is paid and so is `p`. Periods paid in the app are kept, so only
+ * `paid_months` changes.
  */
-export function matchFor(plan: Plan, inst: InstallmentView | null): PlanMatch {
+export function matchFor(plan: Plan, inst: InstallmentView | null, paidAfter: ReadonlySet<string> = new Set()): PlanMatch {
   if (!inst) {
     const target = Math.max(0, plan.period - 1)
     return { plan, inst, status: 'new', target, paidMonths: target, mismatch: false, on: true }
   }
   const mismatch = plan.of !== inst.total_months
-  const target = Math.min(inst.total_months, inst.paidThisMonth ? plan.period : plan.period - 1)
+  const target = Math.min(inst.total_months, paidAfter.has(inst.id) ? plan.period : plan.period - 1)
   const inApp = inst.paid - inst.paid_months
   const paidMonths = Math.max(0, target - inApp)
   const status: PlanStatus = inst.closed ? 'closed' : inst.paid === target ? 'ok' : inst.paid > target ? 'over' : 'update'
@@ -136,7 +155,7 @@ const sameAmount = (inst: InstallmentView, plan: Plan) => Math.abs(inst.monthly_
  * installment with no ref, the same number of periods and the same amount, when exactly one fits.
  * One installment pairs with one plan only.
  */
-export function matchPlans(plans: Plan[], installments: InstallmentView[]): PlanMatch[] {
+export function matchPlans(plans: Plan[], installments: InstallmentView[], paidAfter: ReadonlySet<string> = new Set()): PlanMatch[] {
   const taken = new Set<string>()
   const byRef = plans.map((p) => {
     const inst = installments.find((i) => i.statement_ref === p.key && !taken.has(i.id)) ?? null
@@ -152,7 +171,7 @@ export function matchPlans(plans: Plan[], installments: InstallmentView[]): Plan
         taken.add(inst.id)
       }
     }
-    return matchFor(p, inst)
+    return matchFor(p, inst, paidAfter)
   })
 }
 
@@ -168,32 +187,48 @@ export interface PlanRow extends PlanMatch {
   name: string
 }
 
-/** Plans of every card the user chose an app card for; `views[i]` is that card, or null. */
-export function planRows(statement: Statement, views: ({ installments: InstallmentView[] } | null)[]): PlanRow[] {
+/**
+ * Plans of every card the user chose an app card for; `views[i]` is that card, or null.
+ * `transactions`: the app's, to tell whether this bill was already paid in the app.
+ */
+export function planRows(statement: Statement, views: ({ installments: InstallmentView[] } | null)[], transactions: Transaction[]): PlanRow[] {
+  const paidAfter = paidAfterStatement(statement.statementDate, transactions)
   return statement.cards.flatMap((_, ci) => {
     const v = views[ci]
     if (!v) return []
-    return matchPlans(plansOf(statement, ci), v.installments).map((m, i) => ({ ...m, id: `${ci}:p${i}`, card: ci, name: m.plan.name }))
+    return matchPlans(plansOf(statement, ci), v.installments, paidAfter).map((m, i) => ({ ...m, id: `${ci}:p${i}`, card: ci, name: m.plan.name }))
   })
 }
 
-/** Whether saving changes something for this plan. */
-export const planChosen = (p: PlanRow) => p.on && (p.status === 'new' || p.status === 'update' || p.status === 'over')
+/** Whether saving changes something for this plan. A new one that costs nothing a period is not saved. */
+export const planChosen = (p: PlanRow) => p.on && (p.status === 'new' ? p.plan.monthly > 0 : p.status === 'update' || p.status === 'over')
 
 export interface PlanChanges {
   add: Omit<NewInstallment, 'id'>[]
-  update: { id: string; patch: Pick<Installment, 'paid_months'> & Partial<Pick<Installment, 'statement_ref'>> }[]
+  /** A patch with no `paid_months` only keeps the plan's key: see `planChanges`. */
+  update: { id: string; patch: Partial<Pick<Installment, 'paid_months' | 'statement_ref'>> }[]
 }
+
+/** Updates that move periods paid; the rest only keep a plan's key and are not worth a save on their own. */
+export const movedCount = (c: PlanChanges) => c.update.filter((u) => u.patch.paid_months !== undefined).length
 
 /**
  * What to save for the ticked plans. A new one costs principal + interest a period. A paired one
- * only gets its periods paid, and the plan's key if it has none: name, amount and periods stay.
+ * only gets its periods paid, and the plan's key when it holds another or none (the user may pair
+ * it by hand): name, amount and periods stay. A plan already right that was paired by amount gets
+ * the key too, so next month it is found by key even when the amount moves (the last period).
  */
 export function planChanges(plans: PlanRow[], cardIds: (string | null)[]): PlanChanges {
   const out: PlanChanges = { add: [], update: [] }
   for (const p of plans) {
     const card_id = cardIds[p.card]
-    if (!card_id || !planChosen(p)) continue
+    if (!card_id) continue
+    const ref = p.inst && p.inst.statement_ref !== p.plan.key ? { statement_ref: p.plan.key } : {}
+    if (p.inst && p.status === 'ok' && ref.statement_ref) {
+      out.update.push({ id: p.inst.id, patch: ref })
+      continue
+    }
+    if (!planChosen(p)) continue
     if (!p.inst) {
       if (!(p.plan.monthly > 0)) continue
       out.add.push({
@@ -206,7 +241,7 @@ export function planChanges(plans: PlanRow[], cardIds: (string | null)[]): PlanC
         statement_ref: p.plan.key,
       })
     } else {
-      out.update.push({ id: p.inst.id, patch: { paid_months: p.paidMonths, ...(p.inst.statement_ref ? {} : { statement_ref: p.plan.key }) } })
+      out.update.push({ id: p.inst.id, patch: { paid_months: p.paidMonths, ...ref } })
     }
   }
   return out
