@@ -89,11 +89,21 @@ describe('AttachSheet layout and unchanged parts', () => {
     expect(grid.indexOf('<input')).toBeLessThan(grid.indexOf('aria-disabled="true"'))
   })
 
-  it('keeps the statement import button before the grid', () => {
-    const at = html.indexOf('นำเข้า Statement บัตรเครดิต')
-    expect(at).toBeGreaterThanOrEqual(0)
-    expect(at).toBeLessThan(html.indexOf('grid-cols-2'))
-    expect(html).toContain('หรือแนบรูปจากเครื่อง')
-    expect(html).toMatch(/<button[^>]*>(?:(?!<\/button>).)*นำเข้า Statement บัตรเครดิต/s)
+  it('orders the sheet: picture heading, slip and receipt, statement heading, statement button', () => {
+    const order = ['>แนบรูปจากเครื่อง<', '<input', 'aria-disabled="true"', '>หรือนำเข้าทั้งรอบบิล<', 'นำเข้า Statement บัตรเครดิต'].map((s) => html.indexOf(s))
+    expect(order.every((at) => at >= 0)).toBe(true)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    expect(html).not.toContain('หรือแนบรูปจากเครื่อง')
+  })
+
+  it('keeps the statement import as a full-width button with its description', () => {
+    const button = html.match(/<button([^>]*)>((?:(?!<\/button>).)*นำเข้า Statement บัตรเครดิต.*?)<\/button>/s)
+    expect(button).not.toBeNull()
+    expect(button![1]).toMatch(/\bw-full\b/)
+    expect(button![2]).toContain('อัปโหลด PDF ระบบอ่านทุกรายการให้ ไม่ต้องพิมพ์ทีละรายการ')
+  })
+
+  it('has no tabindex that would change the keyboard order', () => {
+    expect(html.slice(html.indexOf('>แนบรูปจากเครื่อง<'))).not.toMatch(/tabindex/i)
   })
 })
