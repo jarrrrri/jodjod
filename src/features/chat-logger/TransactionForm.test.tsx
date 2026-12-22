@@ -396,6 +396,19 @@ describe('QA: saving fails while other things happen', () => {
     expect(rows().map((t) => t.account_id)).toEqual(['main', 'save'])
   })
 
+  it('is not overwritten by a refresh while it waits, then comes back whole', async () => {
+    const { refresh } = await import('../../store/data')
+    useData.setState({ transactions: [tx({ account_id: 'main' })] })
+    vi.mocked(transactionService.listTransactions).mockClear()
+    fail()
+    const saving = edit({}, pickWallet('b'))
+    await refresh()
+    expect(transactionService.listTransactions).not.toHaveBeenCalled()
+    expect(rows()[0].account_id).toBe('b')
+    expect(await saving).toBe(false)
+    expect(rows()[0]).toEqual(tx({ account_id: 'main' }))
+  })
+
   // Known, also on main: the undo puts back the row as it was before the failed edit, over a later edit
   // that was saved. The screen is wrong until the next refresh.
   it.fails('keeps a later edit of the same row that was saved', async () => {
