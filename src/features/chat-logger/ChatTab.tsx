@@ -532,7 +532,7 @@ function Composer({ cards, onUnread, onWait }: ComposerProps) {
 
   async function save(said: string, items: ParsedItem[], to: ChatTarget, at: Date, source: Pick<TxMetadata, 'ai' | 'voice'>) {
     const { saved, check } = await saveChatMessage(said, items, to, at, source)
-    setNotice(check.status === 'ok' ? null : check)
+    setNotice(saved && check.status !== 'ok' ? check : null)
     return saved
   }
 

@@ -27,14 +27,16 @@ export type ChatSpendCheck = { status: 'ok' } | { status: 'short' | 'negative'; 
 /**
  * Does saving the message leave the wallet below zero? `short`: it did not hold enough.
  * `negative`: it was below zero already. Either way the message is saved, with a warning
- * giving the balance after it. A message of income only is always fine.
+ * giving the balance after it, the message's income counted. A message of income only is always fine.
  */
 export function checkChatSpend(wallet: Account, items: Pick<ParsedItem, 'amount' | 'category'>[], transactions: Transaction[]): ChatSpendCheck {
   const spent = cashSpent(items)
   if (spent <= 0) return { status: 'ok' }
   const check = checkSpend(wallet, spent, transactions)
   if (check.status === 'ok') return check
-  const after = round2(check.balance - spent)
+  const income = items.filter((i) => i.category === INCOME_CATEGORY).reduce((n, i) => n + i.amount, 0)
+  const after = round2(check.balance + income - spent)
+  if (after >= 0) return { status: 'ok' }
   return { status: check.status, message: `ยอดใน ${wallet.name} ติดลบ ${baht(-after)} ลองแก้ยอดยกมาให้ตรงกับยอดจริง` }
 }
 

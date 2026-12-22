@@ -157,14 +157,18 @@ describe('showing a message', () => {
 })
 
 describe('edge cases: checking the wallet', () => {
-  it('counts only expenses of a message with both expenses and income', () => {
-    // 300 held: the expenses 250 fit, even though adding the income to them (1250) would not.
-    expect(checkChatSpend(ew, [food(100), pay(1000), food(150)], [])).toEqual({ status: 'ok' })
-    expect(checkChatSpend(ew, [food(150), pay(1000), food(151)], [])).toMatchObject({ status: 'short' })
+  it('counts the income of the same message: no warning while the wallet ends at or above zero', () => {
+    // 300 held: 300 + 1000 − 600 = 700 left.
+    expect(checkChatSpend(ew, [food(100), pay(1000), food(500)], [])).toEqual({ status: 'ok' })
+    expect(checkChatSpend(ew, [pay(1000), food(301)], [])).toEqual({ status: 'ok' })
+    expect(checkChatSpend(ew, [pay(10), food(310)], [])).toEqual({ status: 'ok' })
+    expect(checkChatSpend(ew, [pay(10), food(310.01)], [])).toEqual({ status: 'short', message: 'ยอดใน วอลเล็ต ติดลบ ฿0.01 ลองแก้ยอดยกมาให้ตรงกับยอดจริง' })
   })
 
-  it('does not count income towards what the wallet holds', () => {
-    expect(checkChatSpend(ew, [pay(1000), food(301)], [])).toMatchObject({ status: 'short' })
+  it('does not warn a wallet below zero whose message brings it back above zero', () => {
+    const below = wallet({ id: 'n', name: 'ติดลบ', base_amount: -50 })
+    expect(checkChatSpend(below, [pay(1000), food(40)], [])).toEqual({ status: 'ok' })
+    expect(checkChatSpend(below, [pay(30), food(40)], [])).toEqual({ status: 'negative', message: 'ยอดใน ติดลบ ติดลบ ฿60 ลองแก้ยอดยกมาให้ตรงกับยอดจริง' })
   })
 
   it('allows spending exactly what the wallet holds, and warns 0.01 over', () => {
@@ -225,11 +229,20 @@ describe('edge cases: saving', () => {
     expect(walletBalance(ew, rows)).toBe(1050)
   })
 
-  it('saves every row of a message when the wallet is short, income included', async () => {
+  it('saves every row of a message whose expenses exceed the wallet, without a warning when its income covers them', async () => {
     const { saved: ok, check } = await saveChatMessage('ข้าว 100 เงินเดือน 1000 ทีวี 500', [food(100), pay(1000), food(500)], { cardId: null, walletId: 'ew' }, new Date(), {})
     expect(ok).toBe(true)
-    expect(check).toMatchObject({ status: 'short', message: 'ยอดใน วอลเล็ต ติดลบ ฿300 ลองแก้ยอดยกมาให้ตรงกับยอดจริง' })
-    expect(useData.getState().transactions.map((t) => t.account_id)).toEqual(['ew', 'ew', 'ew'])
+    expect(check).toEqual({ status: 'ok' })
+    const rows = useData.getState().transactions
+    expect(rows.map((t) => t.account_id)).toEqual(['ew', 'ew', 'ew'])
+    expect(walletBalance(ew, rows)).toBe(700)
+  })
+
+  it('saves into a wallet below zero without a warning when the message brings it back above zero', async () => {
+    useData.setState({ accounts: [main, wallet({ id: 'neg', name: 'ติดลบ', base_amount: -50 })] })
+    const { saved: ok, check } = await saveChatMessage('เงินเดือน 1000 ข้าว 40', [pay(1000), food(40)], { cardId: null, walletId: 'neg' }, new Date(), {})
+    expect(ok).toBe(true)
+    expect(check).toEqual({ status: 'ok' })
   })
 
   it('does not stop a card message, even for more than any wallet holds, and puts no account on any row', async () => {
