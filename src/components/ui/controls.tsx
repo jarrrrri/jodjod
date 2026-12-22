@@ -35,7 +35,7 @@ export function Chip({ active, onClick, children, colors }: { active: boolean; o
       aria-pressed={active}
       onClick={onClick}
       style={active && colors ? { color: colors.fg, background: colors.bg, borderColor: colors.fg } : undefined}
-      className={`flex h-[38px] items-center gap-1.5 rounded-full border-[1.5px] px-3 text-[13px] font-semibold whitespace-nowrap ${
+      className={`flex h-[38px] max-w-full items-center gap-1.5 rounded-full border-[1.5px] px-3 text-[13px] font-semibold whitespace-nowrap ${
         active ? 'border-indigo-500 bg-indigo-50 text-indigo-800' : 'border-slate-200 bg-white text-slate-700'
       }`}
     >

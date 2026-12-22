@@ -309,16 +309,16 @@ describe('old rows of a deleted wallet', () => {
     expect([balance('main'), balance('b'), balance('c'), total()]).toEqual([1000, 200, 50, 1050])
   })
 
-  it('stay in it when moved to a card and back to cash', async () => {
+  it('leave it when moved to a card, then go into the wallet picked', async () => {
     set(useData, { cards: [{ id: 'card', card_name: 'บัตรสมมติ' } as never] })
     await deleteWallet('b')
     const input = { title: 'ข้าว', amount: 300, category: 'อาหาร' as const, date: today }
     await editTransaction('food', { ...input, cardId: 'card' })
-    expect(rows()[0]).toMatchObject({ payment_method: 'CREDIT_CARD', account_id: 'b' })
-    expect([balance('main'), balance('c'), total()]).toEqual([1000, 50, 1050])
-    await editTransaction('food', { ...input, cardId: null })
-    expect(rows()[0]).toMatchObject({ payment_method: 'CASH_TRANSFER', account_id: 'b' })
-    expect([balance('main'), balance('b'), balance('c'), total()]).toEqual([1000, 200, 50, 1050])
+    expect(rows()[0]).toMatchObject({ payment_method: 'CREDIT_CARD', account_id: null })
+    expect([balance('main'), balance('b'), balance('c'), total()]).toEqual([1000, 500, 50, 1050])
+    await editTransaction('food', { ...input, cardId: null, walletId: 'c' })
+    expect(rows()[0]).toMatchObject({ payment_method: 'CASH_TRANSFER', account_id: 'c' })
+    expect([balance('main'), balance('b'), balance('c'), total()]).toEqual([1000, 500, -250, 750])
   })
 })
 

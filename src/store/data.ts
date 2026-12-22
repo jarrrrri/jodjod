@@ -182,17 +182,25 @@ export interface TxInput extends ParsedItem {
   date: Date
   /** null is cash. undefined keeps the current method (e.g. a deleted card). */
   cardId: string | null | undefined
+  /** The wallet when not by card; null is the default wallet. undefined keeps the current one. A card has none. */
+  walletId?: string | null
 }
 
-const txFields = ({ title, amount, category, category_id, date, cardId }: TxInput) => ({
-  item_title: title,
-  amount,
-  category,
-  category_id: category_id ?? null,
-  type: category === INCOME_CATEGORY ? ('INCOME' as const) : ('EXPENSE' as const),
-  tx_date: date.toISOString(),
-  ...(category === INCOME_CATEGORY ? methodFields(null) : cardId === undefined ? {} : methodFields(cardId)),
-})
+function txFields({ title, amount, category, category_id, date, cardId, walletId }: TxInput) {
+  const income = category === INCOME_CATEGORY
+  const method = income ? methodFields(null) : cardId === undefined ? undefined : methodFields(cardId)
+  const account_id = method?.payment_method === 'CREDIT_CARD' ? null : method && walletId
+  return {
+    item_title: title,
+    amount,
+    category,
+    category_id: category_id ?? null,
+    type: income ? ('INCOME' as const) : ('EXPENSE' as const),
+    tx_date: date.toISOString(),
+    ...method,
+    ...(account_id !== undefined && { account_id }),
+  }
+}
 
 /** `walletId`: the wallet paid from (or into) when not by card; null or left out: the default wallet. */
 export function logMessage(
@@ -226,7 +234,8 @@ function updateTx(id: string, patch: Partial<Transaction>) {
   if (!before) return Promise.resolve(false)
   return commit(
     (d) => ({ transactions: patched(d.transactions, id, patch) }),
-    (d) => ({ transactions: patched(d.transactions, id, before) }),
+    // Replaced, not patched: `before` may not have every key of the patch, e.g. account_id.
+    (d) => ({ transactions: d.transactions.map((t) => (t.id === id ? before : t)) }),
     () => transactionService.updateTransaction(id, patch),
   )
 }
