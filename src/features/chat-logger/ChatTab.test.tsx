@@ -90,10 +90,21 @@ describe('ChatTab edge cases', () => {
   it('lists the wallets first and then the pinned cards, then the add chips', () => {
     useData.setState({ cards: [card({})] })
     const row = payRow(render())
-    expect(chipNames(row)).toEqual(['บัญชีหลัก ฿1,000', 'วอลเล็ต ฿300', 'บัตรทดสอบ'])
+    expect(chipNames(row)).toEqual(['บัญชีหลัก', 'วอลเล็ต', 'บัตรทดสอบ'])
     expect(row.indexOf('วอลเล็ต')).toBeLessThan(row.indexOf('บัตรทดสอบ'))
     expect(row.indexOf('บัตรทดสอบ')).toBeLessThan(row.indexOf('บัตรอื่น'))
     expect(row.indexOf('บัตรอื่น')).toBeLessThan(row.indexOf('กระเป๋าใหม่'))
+  })
+
+  it('shows only the name on each wallet chip, whether its balance is above, at or below zero', () => {
+    const empty = wallet({ id: 'empty', name: 'กระเป๋าว่าง', sort_order: 5 })
+    useData.setState({ accounts: [main, ew, empty], transactions: [tx({ account_id: 'main', amount: 1250 })] })
+    for (const picked of [null, 'ew', 'empty']) {
+      useUi.setState({ chatWalletId: picked })
+      const row = payRow(render())
+      expect(chipNames(row)).toEqual(['บัญชีหลัก', 'วอลเล็ต', 'กระเป๋าว่าง'])
+      expect(row).not.toContain('฿')
+    }
   })
 
   it('does not list an unpinned card', () => {

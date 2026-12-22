@@ -509,11 +509,9 @@ function Composer({ cards, onUnread, onWait }: ComposerProps) {
   const pressedAt = useRef<number | null>(null)
   const card = cards.find((c) => c.id === payWith)
   const accounts = useData((s) => s.accounts)
-  const transactions = useData((s) => s.transactions)
   const chatWalletId = useUi((s) => s.chatWalletId)
   const wallet = chatWallet(accounts, chatWalletId)
   const wallets = useMemo(() => chatWallets(accounts, wallet), [accounts, wallet])
-  const chipBalances = useMemo(() => new Map(wallets.map((w) => [w.id, walletBalance(w, transactions)])), [wallets, transactions])
   /** A warning about the wallet the last message was saved into. */
   const [notice, setNotice] = useState<{ status: 'short' | 'negative'; message: string } | null>(null)
   const payingFrom = card ? `บัตร ${card.card_name}` : (wallet?.name ?? 'โอน/เงินสด')
@@ -629,7 +627,6 @@ function Composer({ cards, onUnread, onWait }: ComposerProps) {
               <PayChip key={w.id} active={!card && w.id === wallet?.id} wallet onClick={() => pickWallet(w)}>
                 <span className="size-[9px] shrink-0 rounded-full" style={{ backgroundColor: walletColor(w).fg }} />
                 {w.name}
-                <span className="text-xs font-medium text-muted">{baht(chipBalances.get(w.id) ?? 0)}</span>
               </PayChip>
             ))
           ) : (
