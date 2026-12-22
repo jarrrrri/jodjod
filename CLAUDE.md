@@ -56,5 +56,6 @@ migration: ไม่มี
 ## ทีม agent (.claude/agents)
 
 - `ba` เขียน requirement และ ticket ใน `docs/BACKLOG.md` ไม่แก้โค้ด · `bug-fixer` แก้บัค · `feature-dev` ฟีเจอร์ใหม่ · `tester` เขียนและรันเทส · `reviewer` รีวิว อ่านอย่างเดียว
+- ถามสถานะงานทั้งหมด: พิมพ์ `/pm` (skill ใน `.claude/skills/pm` ทำงานใน session หลัก ไล่ถาม session ที่ไม่ได้อัปเดตบอร์ดได้ อ่านอย่างเดียว)
 - ลำดับปกติ: (ba ถ้างานยังไม่มี ticket หรือยังไม่ชัด) → bug-fixer หรือ feature-dev → tester → reviewer → เปิด PR
 - ทุกตัวต้องอัปเดตบอร์ดทีมตอนเริ่ม ตอนเสร็จหรือส่งต่อ และตอนติดปัญหา
