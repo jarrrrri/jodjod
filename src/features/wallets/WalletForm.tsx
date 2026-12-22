@@ -1,40 +1,52 @@
 // JJ-17: add a wallet (W6), a full-screen page over the tab bar. Opened with
 // openSheet({ kind: 'walletForm' }) from the wallets tab or the chat; closing goes back to either.
+// JJ-23: with an `id`, from the wallet's details (W2), it edits that wallet.
 import { X } from 'lucide-react'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { Field, moneyOnly, Switch } from '../../components/ui/controls'
 import { WALLET_COLORS, WALLET_KIND_LABEL, WALLET_KINDS } from '../../lib/wallets'
+import { useData } from '../../store/data'
 import { WALLET_ICON } from './walletStyle'
 import {
+  changeWalletKind,
   clipInstitution,
   clipName,
   closeWalletForm,
+  editWalletForm,
   initialWalletForm,
   INSTITUTION_MAX,
   KIND_COPY,
   NAME_MAX,
   pickWalletKind,
+  saveWalletEdit,
   saveWalletForm,
+  walletEditErrors,
   walletFormErrors,
   type WalletFormState,
 } from './WalletFormModel'
 
-export function WalletForm() {
-  const [form, setForm] = useState(initialWalletForm)
+/** Adds a wallet, or edits the one with `id`. */
+export function WalletForm({ id }: { id?: string }) {
+  const [form, setForm] = useState(() => {
+    const { accounts, transactions } = useData.getState()
+    const wallet = id === undefined ? undefined : accounts.find((a) => a.id === id)
+    return wallet ? editWalletForm(wallet, transactions) : initialWalletForm()
+  })
   const [tried, setTried] = useState(false)
   const saved = useRef(false)
   const set = (patch: Partial<WalletFormState>) => setForm((old) => ({ ...old, ...patch }))
 
   function save(e: FormEvent) {
     e.preventDefault()
-    if (!saveWalletForm(form, saved)) setTried(true)
+    if (!(id === undefined ? saveWalletForm(form, saved) : saveWalletEdit(id, form, saved))) setTried(true)
   }
 
   return (
     <WalletFormView
       form={form}
+      editing={id !== undefined}
       tried={tried}
-      onKind={(kind) => setForm((old) => pickWalletKind(old, kind))}
+      onKind={(kind) => setForm((old) => (id === undefined ? pickWalletKind : changeWalletKind)(old, kind))}
       onChange={set}
       onSubmit={save}
       onClose={() => closeWalletForm(saved)}
@@ -44,6 +56,8 @@ export function WalletForm() {
 
 interface ViewProps {
   form: WalletFormState
+  /** The wallet is there already. */
+  editing?: boolean
   /** The save button was pressed with something wrong: show what. */
   tried: boolean
   onKind: (kind: WalletFormState['kind']) => void
@@ -53,9 +67,10 @@ interface ViewProps {
 }
 
 /** The page itself, without state. Exported for tests. */
-export function WalletFormView({ form, tried, onKind, onChange, onSubmit, onClose }: ViewProps) {
+export function WalletFormView({ form, editing = false, tried, onKind, onChange, onSubmit, onClose }: ViewProps) {
   const copy = KIND_COPY[form.kind]
-  const errors = tried ? walletFormErrors(form) : {}
+  const title = editing ? 'แก้ไขบัญชี' : 'เพิ่มบัญชี / วอลเล็ต'
+  const errors = tried ? (editing ? walletEditErrors : walletFormErrors)(form) : {}
   const nameId = useId()
   const nameErrorId = useId()
   const baseId = useId()
@@ -65,12 +80,12 @@ export function WalletFormView({ form, tried, onKind, onChange, onSubmit, onClos
   const colorTitleId = useId()
 
   return (
-    <form noValidate onSubmit={onSubmit} role="dialog" aria-modal="true" aria-label="เพิ่มบัญชี / วอลเล็ต" className="absolute inset-0 z-30 flex flex-col bg-page">
+    <form noValidate onSubmit={onSubmit} role="dialog" aria-modal="true" aria-label={title} className="absolute inset-0 z-30 flex flex-col bg-page">
       <header className="flex h-14 shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-2">
-        <button type="button" aria-label="ปิด กลับไปหน้ากระเป๋าเงิน" onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-xl">
+        <button type="button" aria-label={editing ? 'ยกเลิกการแก้ไข' : 'ปิด กลับไปหน้ากระเป๋าเงิน'} onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-xl">
           <X size={22} />
         </button>
-        <h2 className="text-[17px] font-bold">เพิ่มบัญชี / วอลเล็ต</h2>
+        <h2 className="text-[17px] font-bold">{title}</h2>
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
@@ -145,11 +160,11 @@ export function WalletFormView({ form, tried, onKind, onChange, onSubmit, onClos
               id={baseId}
               autoComplete="off"
               inputMode="decimal"
-              placeholder="0"
+              placeholder={editing ? 'ไม่เปลี่ยนยอด' : '0'}
               value={form.base}
               aria-invalid={errors.base ? true : undefined}
               aria-describedby={errors.base ? `${baseErrorId} ${baseHintId}` : baseHintId}
-              onChange={(e) => onChange({ base: moneyOnly(e.target.value) })}
+              onChange={(e) => onChange({ base: moneyOnly(e.target.value), baseTouched: true })}
               className={`h-[46px] w-full min-w-0 rounded-xl border bg-white px-3.5 text-base placeholder:text-slate-400 ${
                 errors.base ? 'border-2 border-rose-500' : 'border-slate-300'
               }`}
@@ -160,7 +175,9 @@ export function WalletFormView({ form, tried, onKind, onChange, onSubmit, onClos
               </span>
             )}
             <span id={baseHintId} className="text-xs leading-relaxed text-muted">
-              ใส่ยอดที่มีอยู่จริงตอนนี้ เป็นยอดยกมา ไม่นับเป็นรายรับ จากนั้นกด “เงินเข้า / จ่ายออก” ในกระเป๋านี้
+              {editing
+                ? 'แก้ให้ตรงกับยอดจริงได้ ส่วนต่างจะปรับที่ยอดยกมา ไม่นับเป็นรายรับหรือรายจ่าย'
+                : 'ใส่ยอดที่มีอยู่จริงตอนนี้ เป็นยอดยกมา ไม่นับเป็นรายรับ จากนั้นกด “เงินเข้า / จ่ายออก” ในกระเป๋านี้'}
             </span>
           </div>
         </div>
@@ -194,7 +211,7 @@ export function WalletFormView({ form, tried, onKind, onChange, onSubmit, onClos
       </div>
 
       <div className="shrink-0 border-t border-slate-200 bg-white px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
-        <button className="h-[50px] w-full rounded-[14px] bg-indigo-600 text-[15px] font-semibold text-white">เพิ่มกระเป๋า</button>
+        <button className="h-[50px] w-full rounded-[14px] bg-indigo-600 text-[15px] font-semibold text-white">{editing ? 'บันทึกการแก้ไข' : 'เพิ่มกระเป๋า'}</button>
       </div>
     </form>
   )

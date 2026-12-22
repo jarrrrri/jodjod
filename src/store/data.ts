@@ -626,12 +626,26 @@ export function addAccount(input: AccountInput) {
   )
 }
 
-/** Typing in a new balance keeps the transfers already recorded; see `baseFor`. */
+/** The group a wallet kind is in; see `walletGroups`. */
+const groupOf = (kind: Account['kind']) => (kind === 'save' ? 'savings' : 'spending')
+/** The `sort_order` that puts a wallet at the end of the group of `kind`. */
+const endOfGroup = (accounts: Account[], kind: WalletKind) =>
+  Math.max(0, ...walletGroups(accounts).find((g) => g.id === groupOf(kind))!.wallets.map((w) => w.sort_order)) + 1
+
+/**
+ * Typing in a new balance keeps the transfers already recorded; see `baseFor`.
+ * A wallet that moves between spending and savings goes to the end of its new group.
+ */
 export function updateAccount(id: string, input: AccountInput) {
   const { accounts, transactions } = useData.getState()
   const before = find(accounts, id)
   if (!before) return Promise.resolve(false)
-  const patch = accountFields(input, baseFor(input.value, before, transactions))
+  const next = { kind: input.kind }
+  const moved = isWallet(before) && isWallet(next) && groupOf(before.kind) !== groupOf(next.kind)
+  const patch = {
+    ...accountFields(input, baseFor(input.value, before, transactions)),
+    ...(moved && { sort_order: endOfGroup(accounts, next.kind) }),
+  }
   return commit(
     (d) => ({ accounts: patched(d.accounts, id, patch) }),
     (d) => ({ accounts: patched(d.accounts, id, before) }),
@@ -706,8 +720,7 @@ export interface WalletInput {
 /** Adds a wallet at the end of its group (spending or savings); see `walletGroups`. */
 export function addWallet(input: WalletInput) {
   const { accounts } = useData.getState()
-  const group = walletGroups(accounts).find((g) => g.id === (input.kind === 'save' ? 'savings' : 'spending'))!
-  const sort_order = Math.max(0, ...group.wallets.map((w) => w.sort_order)) + 1
+  const sort_order = endOfGroup(accounts, input.kind)
   const defaults = WALLET_DEFAULTS[input.kind]
   const row = {
     id: newId(),

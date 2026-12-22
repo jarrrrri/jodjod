@@ -1,9 +1,10 @@
-// State and rules of the add-wallet form (JJ-17, W6), kept apart from the screen so they can be tested.
+// State and rules of the form that adds (JJ-17, W6) or edits (JJ-23) a wallet, kept apart from the screen so they can be tested.
+import { ACCOUNT_TYPES } from '../../lib/accounts'
 import { toNumber } from '../../lib/format'
-import { WALLET_DEFAULTS } from '../../lib/wallets'
-import { addWallet, type WalletInput } from '../../store/data'
+import { isWallet, walletBalance, WALLET_DEFAULTS } from '../../lib/wallets'
+import { addWallet, updateAccount, useData, type WalletInput } from '../../store/data'
 import { closeSheet, showToast } from '../../store/ui'
-import type { WalletKind } from '../../types/database'
+import type { Account, Transaction, WalletKind } from '../../types/database'
 
 /** Limits of `accounts` in the database (0007_accounts.sql). */
 export const NAME_MAX = 30
@@ -15,8 +16,10 @@ export interface WalletFormState {
   kind: WalletKind
   name: string
   institution: string
-  /** Balance now, as typed. Empty = 0. */
+  /** Balance now, as typed. Empty = 0 for a new wallet, no change for an existing one. */
   base: string
+  /** The balance was typed in. Until then an existing wallet keeps its own, which may be below zero. */
+  baseTouched?: boolean
   color: number
   showInChat: boolean
 }
@@ -41,11 +44,25 @@ export const initialWalletForm = (kind: WalletKind = 'bank'): WalletFormState =>
   showInChat: WALLET_DEFAULTS[kind].showInChat,
 })
 
+/** The form filled in with a wallet that is there already. */
+export const editWalletForm = (wallet: Account, transactions: Transaction[]): WalletFormState => ({
+  kind: isWallet(wallet) ? wallet.kind : 'bank',
+  name: wallet.name,
+  institution: wallet.institution ?? '',
+  base: String(walletBalance(wallet, transactions)),
+  baseTouched: false,
+  color: wallet.color,
+  showInChat: wallet.show_in_chat,
+})
+
 /** Another kind starts over with that kind's colour and chat switch; what was typed stays. */
 export function pickWalletKind(form: WalletFormState, kind: WalletKind): WalletFormState {
   if (kind === form.kind) return form
   return { ...form, kind, color: WALLET_DEFAULTS[kind].color, showInChat: WALLET_DEFAULTS[kind].showInChat }
 }
+
+/** Editing: another kind keeps the wallet's colour and chat switch. */
+export const changeWalletKind = (form: WalletFormState, kind: WalletKind): WalletFormState => (kind === form.kind ? form : { ...form, kind })
 
 /**
  * Cuts text to `max` code units, like the input's maxLength, without splitting a character such as an
@@ -68,6 +85,12 @@ export interface WalletFormErrors {
   name?: string
   base?: string
 }
+
+/** Editing: is there a new balance to save? Not touched, or cleared: no. */
+const hasNewBase = (form: WalletFormState) => form.baseTouched === true && form.base.trim() !== ''
+
+/** Editing: as `walletFormErrors`, but a balance that stays as it is is not checked. */
+export const walletEditErrors = (form: WalletFormState) => walletFormErrors(hasNewBase(form) ? form : { ...form, base: '' })
 
 export function walletFormErrors(form: WalletFormState): WalletFormErrors {
   const errors: WalletFormErrors = {}
@@ -107,6 +130,36 @@ export function saveWalletForm(form: WalletFormState, saved: { current: boolean 
   const input = toWalletInput(form)
   closeSheet()
   void addWallet(input).then((ok) => ok && showToast(`เพิ่ม “${input.name}” แล้ว`))
+  return true
+}
+
+/**
+ * As `saveWalletForm`, for the wallet with `id`. A balance not typed in stays what it is at this
+ * moment, and a kind not changed keeps the wallet's `type`, such as "ฝากประจำ".
+ */
+export function saveWalletEdit(id: string, form: WalletFormState, saved: { current: boolean } = { current: false }): boolean {
+  if (saved.current) return true
+  const errors = walletEditErrors(form)
+  if (errors.name || errors.base) return false
+  saved.current = true
+  const { accounts, transactions } = useData.getState()
+  const wallet = accounts.find((a) => a.id === id)
+  closeSheet()
+  if (!wallet) {
+    // Deleted on another device while the form was open.
+    showToast('ไม่พบกระเป๋านี้ อาจถูกลบไปแล้ว')
+    return true
+  }
+  const input = toWalletInput(form)
+  void updateAccount(id, {
+    kind: input.kind,
+    type: input.kind === wallet.kind ? wallet.type : ACCOUNT_TYPES[input.kind][0],
+    name: input.name,
+    institution: input.institution ?? '',
+    value: hasNewBase(form) ? input.base : walletBalance(wallet, transactions),
+    color: input.color,
+    showInChat: input.showInChat,
+  }).then((ok) => ok && showToast(`บันทึกการแก้ไข “${input.name}” แล้ว`))
   return true
 }
 

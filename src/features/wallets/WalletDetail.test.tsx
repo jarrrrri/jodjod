@@ -64,6 +64,17 @@ describe('WalletDetail', () => {
     for (const label of ['เงินเข้า', 'จ่ายออก', 'โอน']) expect(html).toMatch(new RegExp(`</svg> ${label}</button>`))
   })
 
+  it('has an edit button named after the wallet, which a long name does not push out', () => {
+    const name = 'ชื่อยาวมาก'.repeat(3)
+    set(useData, { accounts: [{ ...main, name }, ew] })
+    const header = render('main').match(/<header.*?<\/header>/s)![0]
+    expect(header).toContain(`<h1 class="truncate text-lg font-bold">${name}</h1>`)
+    const button = header.match(new RegExp(`<button[^>]*aria-label="แก้ไขบัญชี ${name}"[^>]*>.*?</button>`, 's'))![0]
+    expect(button).toMatch(/class="[^"]*h-11 shrink-0[^"]*text-\[#4338CA\]"/)
+    expect(button).toMatch(/<\/svg> แก้ไข<\/button>$/)
+    expect(render('nope')).not.toContain('แก้ไข')
+  })
+
   it('groups rows by day with signed amounts, and ends with the opening balance', () => {
     const html = render('main')
     expect(html.indexOf('วันนี้ · 20 ธ.ค.')).toBeLessThan(html.indexOf('18 ธ.ค.'))
