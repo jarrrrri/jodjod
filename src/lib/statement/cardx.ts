@@ -47,13 +47,17 @@ export function parseCardx(lines: string[]): ParsedStatement {
     const line = lines[i]
     if (!last4 && /CARD NUMBER \| CARD TYPE \| TOTAL CREDIT LIMIT/.test(line)) {
       // Only the card in the header: the payment slip has a reference number that looks the same.
-      const cells = (lines[i + 1] ?? '').split(' | ')
-      const card = CARD.exec(cells[0] ?? '')
-      if (card) {
+      // A few lines of other text can sit between the header and the card's row.
+      for (const next of lines.slice(i + 1, i + 6)) {
+        if (/CLOSING DATE/.test(next)) break
+        const cells = next.split(' | ')
+        const card = CARD.exec(cells[0] ?? '')
+        if (!card) continue
         last4 = card[2]
         product = cells[1]?.trim() || undefined
         const limit = cells.at(-1)
         if (cells.length > 2 && limit && /^[\d,]+(\.\d{2})?$/.test(limit)) creditLimit = Math.round(Number(limit.replace(/,/g, '')) * 100) / 100
+        break
       }
       continue
     }

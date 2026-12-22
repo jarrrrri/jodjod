@@ -130,6 +130,21 @@ describe('parseLines: CardX', () => {
     expect(marked.cards[0].balanceChecks).toBe(true)
   })
 
+  it('finds the card row a few lines below its header', () => {
+    const spaced = parseLines(
+      ONE_PAGE.flatMap((l) =>
+        l.startsWith('CENTER 10 DAYS') ? ['FAKE NOTE 10 DAYS BEFORE PAYMENT DUE DATE | CARD NUMBER | CARD TYPE | TOTAL CREDIT LIMIT', 'FAKE CARD', 'ข้อความ ภาษาไทย'] : [l],
+      ),
+    )
+    expect(spaced).toMatchObject({ creditLimit: 60000 })
+    expect(spaced.cards[0]).toMatchObject({ last4: '1111', product: 'CardX FAKE CARD', balanceChecks: true })
+  })
+
+  it('does not take the card from the payment slip when the header has none', () => {
+    const none = parseLines(ONE_PAGE.filter((l) => !l.startsWith('5555')).concat('REFERENCE NUMBER | 5555 55XX XXXX 9999', '5555 55XX XXXX 9999'))
+    expect(none.cards[0].last4).toBe('')
+  })
+
   it('is read as CardX, not ttb', () => {
     expect(parseLines([...ONE_PAGE, 'Payment via ttb touch']).bank).toBe('cardx')
   })
