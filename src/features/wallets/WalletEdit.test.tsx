@@ -185,6 +185,16 @@ describe('saving an edit', () => {
     expect(balance('ew')).toBe(-500.25)
   })
 
+  it.each([{}, typed('')])('does not send a balance that was not typed in, so another device\'s stays: %o', async (over) => {
+    saveWalletEdit('ew', { ...open('ew'), ...over, name: 'ใหม่' })
+    await settle()
+    const [, patch] = vi.mocked(accountService.updateAccount).mock.calls[0]
+    expect(patch).toMatchObject({ name: 'ใหม่' })
+    expect(patch).not.toHaveProperty('base_amount')
+    expect(patch).not.toHaveProperty('value_updated_at')
+    expect(balance('ew')).toBe(700)
+  })
+
   it('keeps the type when the kind stays, even after trying another', async () => {
     const form = open('fixed')
     saveWalletEdit('fixed', { ...changeWalletKind(changeWalletKind(form, 'bank'), 'save'), name: 'ใหม่' })

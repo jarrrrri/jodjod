@@ -146,16 +146,15 @@ export function saveWalletForm(form: WalletFormState, saved: { current: boolean 
 }
 
 /**
- * As `saveWalletForm`, for the wallet with `id`. A balance not typed in stays what it is at this
- * moment, and a kind not changed keeps the wallet's `type`, such as "ฝากประจำ".
+ * As `saveWalletForm`, for the wallet with `id`. A balance not typed in is not saved, so it stays
+ * what it is, and a kind not changed keeps the wallet's `type`, such as "ฝากประจำ".
  */
 export function saveWalletEdit(id: string, form: WalletFormState, saved: { current: boolean } = { current: false }): boolean {
   if (saved.current) return true
   const errors = walletEditErrors(form)
   if (errors.name || errors.base) return false
   saved.current = true
-  const { accounts, transactions } = useData.getState()
-  const wallet = accounts.find((a) => a.id === id)
+  const wallet = useData.getState().accounts.find((a) => a.id === id)
   closeSheet()
   if (!wallet) {
     // Deleted on another device while the form was open.
@@ -168,7 +167,7 @@ export function saveWalletEdit(id: string, form: WalletFormState, saved: { curre
     type: input.kind === wallet.kind ? wallet.type : ACCOUNT_TYPES[input.kind][0],
     name: input.name,
     institution: input.institution ?? '',
-    value: hasNewBase(form) ? signedNumber(form.base) : walletBalance(wallet, transactions),
+    value: hasNewBase(form) ? signedNumber(form.base) : undefined,
     color: input.color,
     showInChat: input.showInChat,
   }).then((ok) => ok && showToast(`บันทึกการแก้ไข “${input.name}” แล้ว`))
