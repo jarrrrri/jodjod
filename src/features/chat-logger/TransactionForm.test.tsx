@@ -7,6 +7,7 @@ import type { StateCreator } from 'zustand/vanilla'
 import type { Account, Transaction } from '../../types/database'
 
 vi.mock('../../lib/supabase', () => ({ supabase: null, isDemo: true }))
+vi.mock('../../services/cardService', async (original) => ({ ...(await original<object>()), deleteCard: vi.fn() }))
 vi.mock('../../services/transactionService', () => ({ addTransactions: vi.fn(), updateTransaction: vi.fn(), deleteTransaction: vi.fn(), listTransactions: vi.fn(async () => []) }))
 vi.stubGlobal('window', globalThis)
 vi.stubGlobal('history', { pushState: () => {}, replaceState: () => {}, go: () => {} })
@@ -35,7 +36,7 @@ vi.mock('../../components/ui/Sheet', async (original) => {
   return { ...real, Sheet: (props: Parameters<typeof real.Sheet>[0]) => ((submit = (props.children as ReactElement<{ onSubmit: typeof submit }>).props.onSubmit), real.Sheet(props)) }
 })
 
-const { addTransaction, deleteTransaction, editPayment, editTransaction, useData, whenSaved } = await import('../../store/data')
+const { addTransaction, deleteCard, deleteTransaction, editPayment, editTransaction, useData, whenSaved } = await import('../../store/data')
 const { useUi } = await import('../../store/ui')
 const { monthFlowAll, walletBalance, walletsTotal } = await import('../../lib/wallets')
 const { TransactionForm } = await import('./TransactionForm')
@@ -409,14 +410,124 @@ describe('QA: saving fails while other things happen', () => {
     expect(rows()[0]).toEqual(tx({ account_id: 'main' }))
   })
 
-  // Known, also on main: the undo puts back the row as it was before the failed edit, over a later edit
-  // that was saved. The screen is wrong until the next refresh.
-  it.fails('keeps a later edit of the same row that was saved', async () => {
-    useData.setState({ transactions: [tx({ account_id: 'main' })] })
+  it('keeps a later edit of the same row that was saved', async () => {
+    useData.setState({ cards: [myCard], transactions: [tx({ account_id: 'main' })] })
     fail()
     const first = edit({ amount: 400 })
     const second = edit({ amount: 500 }, pickWallet('b'))
     expect([await first, await second]).toEqual([false, true])
     expect(rows()[0]).toMatchObject({ amount: 500, account_id: 'b' })
+    expect([balance('main'), balance('b'), owed()]).toEqual([1000, 0, 0])
+  })
+})
+
+describe('JJ-33: two edits of the same row, one after the other', () => {
+  const offline = () => new Error('offline')
+  /** What each save does, in the order they are made. */
+  const saves = (...ok: boolean[]) =>
+    ok.forEach((o) => void (o ? vi.mocked(transactionService.updateTransaction).mockResolvedValueOnce(undefined as never) : vi.mocked(transactionService.updateTransaction).mockRejectedValueOnce(offline())))
+  const original = tx({ account_id: 'main' })
+  /** The row as the database has it: the original plus each patch that was saved. */
+  const stored = (from: Transaction, ...ok: boolean[]) =>
+    vi.mocked(transactionService.updateTransaction).mock.calls.reduce((row, [, patch], i) => (ok[i] ? { ...row, ...patch } : row), from)
+  const balances = () => [balance('main'), balance('b'), owed()]
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    useData.setState({ cards: [myCard], transactions: [original] })
+  })
+
+  it.each([
+    ['the first fails', [false, true]],
+    ['the second fails', [true, false]],
+    ['both fail', [false, false]],
+    ['both are saved', [true, true]],
+  ])('shows what is stored when %s: row, wallets and card', async (_, ok) => {
+    saves(...ok)
+    const first = edit({ amount: 400 }, pickWallet('b'))
+    const second = edit({ amount: 500 }, pickCard('c1'))
+    expect([await first, await second]).toEqual(ok)
+    const row = stored(original, ...ok)
+    expect(rows()).toStrictEqual([row])
+    const shown = balances()
+    useData.setState({ transactions: [row] })
+    expect(shown).toEqual(balances())
+  })
+
+  it.each([
+    [false, false, false],
+    [false, false, true],
+    [false, true, false],
+    [true, false, false],
+    [false, true, true],
+    [true, false, true],
+    [true, true, false],
+  ])('shows what is stored after three edits saved as %s, %s, %s', async (...ok) => {
+    saves(...ok)
+    const all = [edit({ amount: 400 }, pickWallet('b')), edit({ title: 'ข้าวกล่อง' }), edit({ amount: 600 }, pickWallet('save'))]
+    expect(await Promise.all(all)).toEqual(ok)
+    expect(rows()).toStrictEqual([stored(original, ...ok)])
+  })
+
+  it.each([
+    [false, true],
+    [true, false],
+    [false, false],
+  ])('keeps a value both edits set, saved as %s, %s', async (...ok) => {
+    saves(...ok)
+    const first = edit({ amount: 400 }, pickWallet('b'))
+    const second = edit({ amount: 400, title: 'ข้าวกล่อง' })
+    await Promise.all([first, second])
+    expect(rows()).toStrictEqual([stored(original, ...ok)])
+  })
+
+  it.each([
+    [false, true],
+    [true, false],
+    [false, false],
+  ])('matches the database when the second edit sends other fields, saved as %s, %s', async (...ok) => {
+    saves(...ok)
+    const first = edit({ category: 'เดินทาง' }, pickWallet('b'))
+    const second = editPayment('t', { title: 'ชำระ', amount: 250, date })
+    await Promise.all([first, second])
+    expect(rows()).toStrictEqual([stored(original, ...ok)])
+  })
+
+  it.each([
+    [[false]],
+    [[false, false]],
+    [[false, true]],
+    [[true, false]],
+  ])('keeps a row without account_id as it is stored, saved as %s', async (ok) => {
+    const { account_id: _, ...old } = tx({})
+    useData.setState({ transactions: [old as Transaction] })
+    saves(...ok)
+    await Promise.all([pickWallet('b'), pickWallet('save')].slice(0, ok.length).map((to) => edit({}, to)))
+    expect(rows()).toStrictEqual([stored(old as Transaction, ...ok)])
+  })
+
+  it('does not bring back a row deleted after both edits, and leaves other rows alone', async () => {
+    const other = tx({ id: 'u2', account_id: 'b' })
+    useData.setState({ transactions: [original, other] })
+    saves(false, false)
+    await Promise.all([edit({ amount: 400 }), edit({ amount: 500 }), deleteTransaction('t')])
+    expect(rows()).toStrictEqual([other])
+  })
+
+  it('leaves a row off the card that was deleted while its edit was waiting', async () => {
+    const onCard = tx({ payment_method: 'CREDIT_CARD', card_id: 'c1', card_name_snapshot: 'บัตรสมมติ' })
+    useData.setState({ cards: [myCard, { ...card, id: 'c2' } as never], transactions: [onCard] })
+    saves(false)
+    const saving = edit({ amount: 400 })
+    const deleting = deleteCard('c1')
+    expect([await saving, await deleting]).toEqual([false, true])
+    expect(rows()).toStrictEqual([{ ...onCard, card_id: null }])
+  })
+
+  it('leaves nothing behind for the next user', async () => {
+    saves(false)
+    const saving = edit({ amount: 400 })
+    useData.setState({ user: { id: 'other' } as never, transactions: [] })
+    expect(await saving).toBe(false)
+    expect(rows()).toEqual([])
   })
 })
