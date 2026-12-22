@@ -22,6 +22,7 @@ export interface SubscriptionDraft {
 
 export type Sheet =
   | { kind: 'account' }
+  | { kind: 'deleteAccount' }
   | { kind: 'pins' }
   | { kind: 'cardForm'; cardId?: string }
   | { kind: 'day'; date: Date }
@@ -70,6 +71,8 @@ interface UiState {
   today: Date
   /** 0–100 while a slip is being read. */
   slipProgress: number | null
+  /** Email of an account just deleted, while the page that says so shows. */
+  deletedEmail: string | null
 }
 
 export const useUi = create<UiState>(() => ({
@@ -84,6 +87,7 @@ export const useUi = create<UiState>(() => ({
   toast: null,
   today: new Date(),
   slipProgress: null,
+  deletedEmail: null,
 }))
 
 /** What a history entry holds: how many sheets are open, over which wallet's details. */

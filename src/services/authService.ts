@@ -1,3 +1,5 @@
+import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js'
+import { clearDemo } from '../lib/db'
 import { supabase } from '../lib/supabase'
 
 export interface AuthUser {
@@ -79,6 +81,34 @@ export async function signOut() {
   // Only this device; works offline too.
   const { error } = await supabase.auth.signOut({ scope: 'local' })
   if (error) throw error
+}
+
+/** `login`: sign in again first. `unknown`: no answer came, so it may or may not be deleted. */
+export type DeleteResult = 'deleted' | 'login' | 'failed' | 'unknown'
+
+/** Deletes the signed-in user and all their data for good. Signing out is left to the caller. */
+export async function deleteAccount(userId: string): Promise<DeleteResult> {
+  if (supabase) {
+    const { error } = await supabase.functions.invoke('delete-account', { method: 'POST', timeout: 30_000 })
+    if (error) {
+      console.error('delete account failed', error)
+      if (error instanceof FunctionsHttpError) return (error.context as Response).status === 401 ? 'login' : 'failed'
+      return error instanceof FunctionsFetchError ? 'unknown' : 'failed'
+    }
+  } else {
+    try {
+      clearDemo()
+    } catch {
+      return 'failed'
+    }
+  }
+  try {
+    // What the chat keeps on this device.
+    for (const key of [`jodjai:chat-wallet:${userId}`, 'jodjai:chat-wallet', 'jodjai:recurring-declined']) localStorage.removeItem(key)
+  } catch {
+    // Storage is blocked, so nothing was kept.
+  }
+  return 'deleted'
 }
 
 const MESSAGES: Record<string, string> = {
