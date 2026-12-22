@@ -297,3 +297,113 @@ describe('saving', () => {
     }
   })
 })
+
+// Added by QA ----------------------------------------------------------------
+
+const { cardView, monthSummary } = await import('../../lib/calculators')
+
+const myCard = { ...card, initial_balance: 0 } as never
+const owed = () => cardView(myCard, [], [], rows(), date).normalSigned
+const net = () => Math.round((total() - owed()) * 100) / 100
+const edit = (over = {}, method = startMethod(rows()[0])) => editTransaction(rows()[0].id, { ...input(rows()[0]), ...methodInput(method, rows()[0], accounts()), ...over })
+const sent = () => vi.mocked(transactionService.updateTransaction).mock.calls.at(-1)![1]
+
+describe('QA: balances when a row moves', () => {
+  beforeEach(() => useData.setState({ cards: [myCard] }))
+
+  it('keeps net money and the month summary through wallet, card and wallet, with satang', async () => {
+    useData.setState({ transactions: [tx({ account_id: 'b', amount: 0.1 + 0.2 })] })
+    const month = () => {
+      const { income, expense, net, categories } = monthSummary(rows(), date.getFullYear(), date.getMonth(), date)
+      return { income, expense, net, categories }
+    }
+    const [netBefore, monthBefore] = [net(), month()]
+    await edit({}, pickCard('c1'))
+    expect([balance('b'), owed(), net()]).toEqual([500, 0.3, netBefore])
+    expect(month()).toEqual(monthBefore)
+    await edit({}, pickWallet('main'))
+    expect([balance('main'), balance('b'), owed(), net()]).toEqual([999.7, 500, 0, netBefore])
+    expect(month()).toEqual(monthBefore)
+  })
+})
+
+describe('QA: a row without account_id when the default wallet is another one', () => {
+  const swapped = [{ ...main, is_default: false }, { ...b, is_default: true }, save]
+
+  it.each([
+    ['name', { title: 'ข้าวกล่อง' }],
+    ['amount', { amount: 120.5 }],
+    ['time', { date: new Date('2026-12-20T18:45:00') }],
+  ])('stays without one when only its %s changes', async (_, over) => {
+    useData.setState({ accounts: swapped, transactions: [tx({})] })
+    expect(editing(rows()[0])).toEqual(['จ่ายด้วย', 'บัญชีหลัก', '*ใบบี', 'ใบออม'])
+    await edit(over)
+    expect(sent()).not.toHaveProperty('account_id')
+    expect(rows()[0].account_id).toBeNull()
+  })
+
+  it('can be moved to the wallet that used to be the default', async () => {
+    useData.setState({ accounts: swapped, transactions: [tx({})] })
+    await edit({}, pickWallet('main'))
+    expect(rows()[0].account_id).toBe('main')
+  })
+})
+
+describe('QA: metadata of rows on a card', () => {
+  const statement = { fp: 'fp-test', line: '1', at: '2026-12-19T00:00:00Z', period: '2026-12-01' }
+  const onCard = tx({ payment_method: 'CREDIT_CARD', card_id: 'c1', card_name_snapshot: 'บัตรสมมติ', metadata: { message_id: 'm', item_index: 0, statement } })
+
+  it('keeps the statement import mark when saved as it is and when moved to a wallet', async () => {
+    useData.setState({ cards: [myCard], transactions: [onCard] })
+    await press(<TransactionForm tx={onCard} date={date} />)
+    expect(rows()[0]).toMatchObject({ card_id: 'c1', account_id: null, metadata: onCard.metadata })
+    await edit({}, pickWallet('b'))
+    expect(sent()).not.toHaveProperty('metadata')
+    expect(rows()[0]).toMatchObject({ account_id: 'b', metadata: onCard.metadata })
+    expect(owed()).toBe(0)
+  })
+
+  it('leaves an instalment or statement payment with no picker and its metadata', async () => {
+    const paid = tx({ type: 'CARD_BILL_PAYMENT', card_id: 'c1', metadata: { statement, payment: { pay_type: 'installment', installment_amount: 300, installments: [{ id: 'i', periods: 1 }] } } })
+    useData.setState({ cards: [myCard], transactions: [paid] })
+    expect(editing(paid)).toBeUndefined()
+    await press(<TransactionForm tx={paid} date={date} />)
+    expect(sent()).not.toHaveProperty('account_id')
+    expect(sent()).not.toHaveProperty('metadata')
+    expect(rows()[0].metadata).toEqual(paid.metadata)
+  })
+})
+
+describe('QA: saving fails while other things happen', () => {
+  const fail = () => vi.mocked(transactionService.updateTransaction).mockRejectedValueOnce(new Error('offline'))
+  beforeEach(() => void vi.spyOn(console, 'error').mockImplementation(() => {}))
+
+  it('does not bring back a row deleted while the save was waiting', async () => {
+    useData.setState({ transactions: [tx({ account_id: 'main' })] })
+    fail()
+    const saving = edit({}, pickWallet('b'))
+    const deleting = deleteTransaction('t')
+    await Promise.all([saving, deleting])
+    expect(rows()).toEqual([])
+  })
+
+  it('leaves other rows changed meanwhile alone', async () => {
+    useData.setState({ transactions: [tx({ account_id: 'main' }), tx({ id: 'u2', account_id: 'main' })] })
+    fail()
+    const first = edit({}, pickWallet('b'))
+    const second = editTransaction('u2', { ...input(rows()[1]), cardId: null, walletId: 'save' })
+    expect([await first, await second]).toEqual([false, true])
+    expect(rows().map((t) => t.account_id)).toEqual(['main', 'save'])
+  })
+
+  // Known, also on main: the undo puts back the row as it was before the failed edit, over a later edit
+  // that was saved. The screen is wrong until the next refresh.
+  it.fails('keeps a later edit of the same row that was saved', async () => {
+    useData.setState({ transactions: [tx({ account_id: 'main' })] })
+    fail()
+    const first = edit({ amount: 400 })
+    const second = edit({ amount: 500 }, pickWallet('b'))
+    expect([await first, await second]).toEqual([false, true])
+    expect(rows()[0]).toMatchObject({ amount: 500, account_id: 'b' })
+  })
+})
