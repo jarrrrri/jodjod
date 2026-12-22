@@ -13,7 +13,7 @@ const go = vi.fn((n: number) => useUi.setState((s) => ({ sheets: s.sheets.slice(
 vi.stubGlobal('history', { pushState: () => {}, replaceState: () => {}, go })
 
 const { WalletForm, WalletFormView } = await import('./WalletForm')
-const { BASE_ERROR, changeWalletKind, closeWalletForm, editWalletForm, NAME_ERROR, saveWalletEdit, walletEditErrors } = await import('./WalletFormModel')
+const { BASE_ERROR, changeWalletKind, closeWalletForm, editWalletForm, NAME_ERROR, saveWalletEdit, saveWalletForm, initialWalletForm, signedMoneyOnly, walletEditErrors } = await import('./WalletFormModel')
 const { recordWalletExpense, useData, whenSaved } = await import('../../store/data')
 const { useUi, openSheet } = await import('../../store/ui')
 const { monthFlowAll, walletBalance, walletMonthFlow, walletsTotal } = await import('../../lib/wallets')
@@ -98,6 +98,46 @@ describe('the form in edit mode', () => {
     const view = (over: object) => renderToStaticMarkup(<WalletFormView form={{ ...form, ...over }} editing tried onKind={() => {}} onChange={() => {}} onSubmit={() => {}} onClose={() => {}} />)
     expect(view({})).not.toContain('aria-invalid')
     expect(view(typed('1.2.3'))).toContain(BASE_ERROR)
+  })
+})
+
+describe('a balance below zero in edit mode', () => {
+  it.each([
+    ['-30', '-30'], ['−300', '-300'], [' -1,500.50', '-1,500.50'], ['-฿300', '-300'], ['--5', '-5'], ['−-5', '-5'],
+    ['5-3', '53'], ['300-', '300'], ['-3-0', '-30'], ['-', '-'], ['', ''], ['300', '300'], ['abc', ''],
+  ])('reads %j in the field as %j', (text, field) => {
+    expect(signedMoneyOnly(text)).toBe(field)
+  })
+
+  it.each([['-300', -300], ['-1,500.50', -1500.5], ['-.01', -0.01], ['-999999999999.99', -999999999999.99], ['-0', 0]])('saves %s as the balance', async (base, value) => {
+    expect(saveWalletEdit('ew', { ...open('ew'), ...typed(base) })).toBe(true)
+    await settle()
+    expect(balance('ew')).toBe(value)
+    // 300 went out, so the opening balance is 300 more.
+    expect(get('ew').base_amount).toBeCloseTo(value + 300, 2)
+    expect(accountService.updateAccount).toHaveBeenCalledWith('ew', expect.objectContaining({ base_amount: get('ew').base_amount }))
+  })
+
+  it.each(['-', '-.', '-,', '-1.2.3', '-1000000000000', '1000000000000', '-999999999999.999'])('refuses %s and stays open', async (base) => {
+    const form = { ...open('ew'), ...typed(base) }
+    expect(walletEditErrors(form)).toEqual({ base: BASE_ERROR })
+    expect(saveWalletEdit('ew', form)).toBe(false)
+    await settle()
+    expect(accountService.updateAccount).not.toHaveBeenCalled()
+    expect(get('ew')).toBe(ew)
+    expect(useUi.getState().sheets).toHaveLength(1)
+  })
+
+  it('asks for a keyboard with a minus only for a wallet that is below zero', () => {
+    const mode = (id?: string) => renderToStaticMarkup(<WalletForm id={id} />).match(/inputMode="(\w+)"/)![1]
+    expect([mode(), mode('ew')]).toEqual(['decimal', 'decimal'])
+    useData.setState({ transactions: [tx({ amount: 1500 })] })
+    expect([mode(), mode('ew')]).toEqual(['decimal', 'text'])
+  })
+
+  it('is still refused when adding', () => {
+    for (const base of ['-5', '-']) expect(saveWalletForm({ ...initialWalletForm(), name: 'ก', ...typed(base) })).toBe(false)
+    expect(useData.getState().accounts).toHaveLength(3)
   })
 })
 

@@ -20,6 +20,7 @@ import {
   pickWalletKind,
   saveWalletEdit,
   saveWalletForm,
+  signedMoneyOnly,
   walletEditErrors,
   walletFormErrors,
   type WalletFormState,
@@ -32,6 +33,8 @@ export function WalletForm({ id }: { id?: string }) {
     const wallet = id === undefined ? undefined : accounts.find((a) => a.id === id)
     return wallet ? editWalletForm(wallet, transactions) : initialWalletForm()
   })
+  // Decided once, so the keyboard does not change while typing.
+  const [startedNegative] = useState(() => form.base.startsWith('-'))
   const [tried, setTried] = useState(false)
   const saved = useRef(false)
   const set = (patch: Partial<WalletFormState>) => setForm((old) => ({ ...old, ...patch }))
@@ -45,6 +48,7 @@ export function WalletForm({ id }: { id?: string }) {
     <WalletFormView
       form={form}
       editing={id !== undefined}
+      minusKey={startedNegative}
       tried={tried}
       onKind={(kind) => setForm((old) => (id === undefined ? pickWalletKind : changeWalletKind)(old, kind))}
       onChange={set}
@@ -58,6 +62,8 @@ interface ViewProps {
   form: WalletFormState
   /** The wallet is there already. */
   editing?: boolean
+  /** Ask for a keyboard with a minus: the decimal one of iOS has none. */
+  minusKey?: boolean
   /** The save button was pressed with something wrong: show what. */
   tried: boolean
   onKind: (kind: WalletFormState['kind']) => void
@@ -67,7 +73,7 @@ interface ViewProps {
 }
 
 /** The page itself, without state. Exported for tests. */
-export function WalletFormView({ form, editing = false, tried, onKind, onChange, onSubmit, onClose }: ViewProps) {
+export function WalletFormView({ form, editing = false, minusKey = false, tried, onKind, onChange, onSubmit, onClose }: ViewProps) {
   const copy = KIND_COPY[form.kind]
   const title = editing ? 'แก้ไขบัญชี' : 'เพิ่มบัญชี / วอลเล็ต'
   const errors = tried ? (editing ? walletEditErrors : walletFormErrors)(form) : {}
@@ -159,12 +165,12 @@ export function WalletFormView({ form, editing = false, tried, onKind, onChange,
             <input
               id={baseId}
               autoComplete="off"
-              inputMode="decimal"
+              inputMode={minusKey ? 'text' : 'decimal'}
               placeholder={editing ? 'ไม่เปลี่ยนยอด' : '0'}
               value={form.base}
               aria-invalid={errors.base ? true : undefined}
               aria-describedby={errors.base ? `${baseErrorId} ${baseHintId}` : baseHintId}
-              onChange={(e) => onChange({ base: moneyOnly(e.target.value), baseTouched: true })}
+              onChange={(e) => onChange({ base: (editing ? signedMoneyOnly : moneyOnly)(e.target.value), baseTouched: true })}
               className={`h-[46px] w-full min-w-0 rounded-xl border bg-white px-3.5 text-base placeholder:text-slate-400 ${
                 errors.base ? 'border-2 border-rose-500' : 'border-slate-300'
               }`}

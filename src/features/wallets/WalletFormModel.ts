@@ -1,4 +1,5 @@
 // State and rules of the form that adds (JJ-17, W6) or edits (JJ-23) a wallet, kept apart from the screen so they can be tested.
+import { moneyOnly } from '../../components/ui/controls'
 import { ACCOUNT_TYPES } from '../../lib/accounts'
 import { toNumber } from '../../lib/format'
 import { isWallet, walletBalance, WALLET_DEFAULTS } from '../../lib/wallets'
@@ -89,8 +90,19 @@ export interface WalletFormErrors {
 /** Editing: is there a new balance to save? Not touched, or cleared: no. */
 const hasNewBase = (form: WalletFormState) => form.baseTouched === true && form.base.trim() !== ''
 
-/** Editing: as `walletFormErrors`, but a balance that stays as it is is not checked. */
-export const walletEditErrors = (form: WalletFormState) => walletFormErrors(hasNewBase(form) ? form : { ...form, base: '' })
+/** Editing: `moneyOnly` that keeps one minus in front, "-" or "−" (U+2212, as the app shows it). */
+export const signedMoneyOnly = (text: string) => (/^\s*[-−]/.test(text) ? '-' : '') + moneyOnly(text)
+
+/** What `signedMoneyOnly` leaves → number, or NaN, also for a minus alone. */
+const signedNumber = (text: string) => (text.startsWith('-') ? 0 - toNumber(text.slice(1)) : toNumber(text))
+
+/** Editing: as `walletFormErrors`, but the balance may be below zero, and is not checked when it stays as it is. */
+export function walletEditErrors(form: WalletFormState): WalletFormErrors {
+  const errors = walletFormErrors({ ...form, base: '' })
+  // NaN fails the comparison too.
+  if (hasNewBase(form) && !(Math.abs(signedNumber(form.base)) < BASE_MAX)) errors.base = BASE_ERROR
+  return errors
+}
 
 export function walletFormErrors(form: WalletFormState): WalletFormErrors {
   const errors: WalletFormErrors = {}
@@ -156,7 +168,7 @@ export function saveWalletEdit(id: string, form: WalletFormState, saved: { curre
     type: input.kind === wallet.kind ? wallet.type : ACCOUNT_TYPES[input.kind][0],
     name: input.name,
     institution: input.institution ?? '',
-    value: hasNewBase(form) ? input.base : walletBalance(wallet, transactions),
+    value: hasNewBase(form) ? signedNumber(form.base) : walletBalance(wallet, transactions),
     color: input.color,
     showInChat: input.showInChat,
   }).then((ok) => ok && showToast(`บันทึกการแก้ไข “${input.name}” แล้ว`))
