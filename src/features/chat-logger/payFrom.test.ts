@@ -56,9 +56,9 @@ describe('checking the wallet holds enough', () => {
     expect(cashSpent([pay(1000)])).toBe(0)
   })
 
-  it('stops a message that spends more than the wallet holds', () => {
+  it('warns about a message that spends more than the wallet holds, with the balance after it', () => {
     expect(checkChatSpend(ew, [food(200), food(100)], [])).toEqual({ status: 'ok' })
-    expect(checkChatSpend(ew, [food(200), food(101)], [])).toEqual({ status: 'short', message: 'ยอดใน วอลเล็ต มีแค่ ฿300 เลือกกระเป๋าอื่น หรือเติมเงินก่อน' })
+    expect(checkChatSpend(ew, [food(200), food(101)], [])).toEqual({ status: 'short', message: 'ยอดใน วอลเล็ต ติดลบ ฿1 ลองแก้ยอดยกมาให้ตรงกับยอดจริง' })
   })
 
   it('lets a wallet already below zero spend, with a warning, and never stops income', () => {
@@ -66,7 +66,7 @@ describe('checking the wallet holds enough', () => {
     const rows = [tx({ amount: 50 })]
     const check = checkChatSpend(below, [food(10)], rows)
     expect(check.status).toBe('negative')
-    expect(check).toMatchObject({ message: expect.stringContaining('ติดลบอยู่ ฿50') })
+    expect(check).toMatchObject({ message: 'ยอดใน บัญชีหลัก ติดลบ ฿60 ลองแก้ยอดยกมาให้ตรงกับยอดจริง' })
     expect(checkChatSpend(below, [pay(10)], rows)).toEqual({ status: 'ok' })
     expect(checkChatSpend(wallet({ id: 'z', base_amount: 0 }), [pay(10)], [])).toEqual({ status: 'ok' })
   })
@@ -99,11 +99,25 @@ describe('saving a chat message', () => {
     expect(walletBalance(main, transactions)).toBe(960)
   })
 
-  it('does not save when the wallet is short, and says how much it holds', async () => {
+  it('saves when the wallet is short, and warns how far below zero it went', async () => {
     const { saved: ok, check } = await saveChatMessage('ข้าว 301', [food(301)], { cardId: null, walletId: 'ew' }, new Date(), {})
-    expect(ok).toBe(false)
-    expect(check).toEqual({ status: 'short', message: 'ยอดใน วอลเล็ต มีแค่ ฿300 เลือกกระเป๋าอื่น หรือเติมเงินก่อน' })
-    expect(useData.getState().transactions).toEqual([])
+    expect(ok).toBe(true)
+    expect(check).toEqual({ status: 'short', message: 'ยอดใน วอลเล็ต ติดลบ ฿1 ลองแก้ยอดยกมาให้ตรงกับยอดจริง' })
+    expect(useData.getState().transactions.map((t) => t.account_id)).toEqual(['ew'])
+  })
+
+  it('saves the first message of a new user whose main account holds 0, with a warning', async () => {
+    useData.setState({ accounts: [wallet({ id: 'new-main', name: 'บัญชีหลัก', is_default: true, base_amount: 0 })] })
+    const { saved: ok, check } = await saveChatMessage('ข้าว 50', [food(50)], { cardId: null, walletId: null }, new Date(), {})
+    expect(ok).toBe(true)
+    expect(check).toEqual({ status: 'short', message: 'ยอดใน บัญชีหลัก ติดลบ ฿50 ลองแก้ยอดยกมาให้ตรงกับยอดจริง' })
+    expect(useData.getState().transactions.map((t) => t.account_id)).toEqual(['new-main'])
+  })
+
+  it('does not warn when the wallet holds enough', async () => {
+    const { saved: ok, check } = await saveChatMessage('ข้าว 300', [food(300)], { cardId: null, walletId: 'ew' }, new Date(), {})
+    expect(ok).toBe(true)
+    expect(check).toEqual({ status: 'ok' })
   })
 
   it('charges a card as before, whatever wallet was picked, without checking the wallet', async () => {
@@ -153,9 +167,9 @@ describe('edge cases: checking the wallet', () => {
     expect(checkChatSpend(ew, [pay(1000), food(301)], [])).toMatchObject({ status: 'short' })
   })
 
-  it('allows spending exactly what the wallet holds, and stops 0.01 over', () => {
+  it('allows spending exactly what the wallet holds, and warns 0.01 over', () => {
     expect(checkChatSpend(ew, [food(300)], [])).toEqual({ status: 'ok' })
-    expect(checkChatSpend(ew, [food(300.01)], [])).toMatchObject({ status: 'short', message: 'ยอดใน วอลเล็ต มีแค่ ฿300 เลือกกระเป๋าอื่น หรือเติมเงินก่อน' })
+    expect(checkChatSpend(ew, [food(300.01)], [])).toMatchObject({ status: 'short', message: 'ยอดใน วอลเล็ต ติดลบ ฿0.01 ลองแก้ยอดยกมาให้ตรงกับยอดจริง' })
   })
 
   it('does not drift on decimals', () => {
@@ -165,9 +179,9 @@ describe('edge cases: checking the wallet', () => {
     expect(checkChatSpend(wallet({ id: 'e', base_amount: 10.1 }), [food(10.1)], [tx({ account_id: 'e', amount: 0 })])).toEqual({ status: 'ok' })
   })
 
-  it('stops any spending from an empty wallet, and a zero amount is fine', () => {
+  it('warns about any spending from an empty wallet, and a zero amount is fine', () => {
     const empty = wallet({ id: 'z', name: 'ว่าง', base_amount: 0 })
-    expect(checkChatSpend(empty, [food(0.01)], [])).toEqual({ status: 'short', message: 'ยอดใน ว่าง มีแค่ ฿0 เลือกกระเป๋าอื่น หรือเติมเงินก่อน' })
+    expect(checkChatSpend(empty, [food(0.01)], [])).toEqual({ status: 'short', message: 'ยอดใน ว่าง ติดลบ ฿0.01 ลองแก้ยอดยกมาให้ตรงกับยอดจริง' })
     expect(checkChatSpend(empty, [food(0)], [])).toEqual({ status: 'ok' })
     expect(checkChatSpend(empty, [], [])).toEqual({ status: 'ok' })
   })
@@ -176,7 +190,7 @@ describe('edge cases: checking the wallet', () => {
     const below = wallet({ id: 'n', name: 'ติดลบ', base_amount: -100.5 })
     const check = checkChatSpend(below, [food(99999)], [])
     expect(check.status).toBe('negative')
-    expect(check).toMatchObject({ message: 'ยอดใน ติดลบ ติดลบอยู่ ฿100.50 ลองแก้ยอดยกมาให้ตรงกับยอดจริง' })
+    expect(check).toMatchObject({ message: 'ยอดใน ติดลบ ติดลบ ฿100,099.50 ลองแก้ยอดยกมาให้ตรงกับยอดจริง' })
   })
 
   it('does not warn about a wallet that is back at exactly zero', () => {
@@ -199,7 +213,7 @@ describe('edge cases: saving', () => {
     useData.setState({ accounts: [main, wallet({ id: 'neg', name: 'ติดลบ', base_amount: -50 })] })
     const { saved: ok, check } = await saveChatMessage('ข้าว 40', [food(40)], { cardId: null, walletId: 'neg' }, new Date(), {})
     expect(ok).toBe(true)
-    expect(check.status).toBe('negative')
+    expect(check).toEqual({ status: 'negative', message: 'ยอดใน ติดลบ ติดลบ ฿90 ลองแก้ยอดยกมาให้ตรงกับยอดจริง' })
     expect(useData.getState().transactions[0].account_id).toBe('neg')
   })
 
@@ -211,10 +225,11 @@ describe('edge cases: saving', () => {
     expect(walletBalance(ew, rows)).toBe(1050)
   })
 
-  it('does not save any row of a message when the wallet is short', async () => {
-    const { saved: ok } = await saveChatMessage('ข้าว 100 เงินเดือน 1000 ทีวี 500', [food(100), pay(1000), food(500)], { cardId: null, walletId: 'ew' }, new Date(), {})
-    expect(ok).toBe(false)
-    expect(useData.getState().transactions).toEqual([])
+  it('saves every row of a message when the wallet is short, income included', async () => {
+    const { saved: ok, check } = await saveChatMessage('ข้าว 100 เงินเดือน 1000 ทีวี 500', [food(100), pay(1000), food(500)], { cardId: null, walletId: 'ew' }, new Date(), {})
+    expect(ok).toBe(true)
+    expect(check).toMatchObject({ status: 'short', message: 'ยอดใน วอลเล็ต ติดลบ ฿300 ลองแก้ยอดยกมาให้ตรงกับยอดจริง' })
+    expect(useData.getState().transactions.map((t) => t.account_id)).toEqual(['ew', 'ew', 'ew'])
   })
 
   it('does not stop a card message, even for more than any wallet holds, and puts no account on any row', async () => {
@@ -237,16 +252,17 @@ describe('edge cases: saving', () => {
 
   it('checks the default wallet, not the missing one, when the remembered wallet is gone', async () => {
     const { saved: ok, check } = await saveChatMessage('ข้าว 1001', [food(1001)], { cardId: null, walletId: 'deleted-wallet' }, new Date(), {})
-    expect(ok).toBe(false)
+    expect(ok).toBe(true)
     expect(check).toMatchObject({ status: 'short', message: expect.stringContaining('บัญชีหลัก') })
   })
 
   it('counts rows saved earlier when checking the next message', async () => {
     await saveChatMessage('ข้าว 200', [food(200)], { cardId: null, walletId: 'ew' }, new Date(), {})
-    const { saved: ok } = await saveChatMessage('ข้าว 101', [food(101)], { cardId: null, walletId: 'ew' }, new Date(), {})
-    expect(ok).toBe(false)
-    expect((await saveChatMessage('ข้าว 100', [food(100)], { cardId: null, walletId: 'ew' }, new Date(), {})).saved).toBe(true)
-    expect(walletBalance(ew, useData.getState().transactions)).toBe(0)
+    expect((await saveChatMessage('ข้าว 100', [food(100)], { cardId: null, walletId: 'ew' }, new Date(), {})).check).toEqual({ status: 'ok' })
+    const { saved: ok, check } = await saveChatMessage('ข้าว 1', [food(1)], { cardId: null, walletId: 'ew' }, new Date(), {})
+    expect(ok).toBe(true)
+    expect(check).toMatchObject({ status: 'short', message: 'ยอดใน วอลเล็ต ติดลบ ฿1 ลองแก้ยอดยกมาให้ตรงกับยอดจริง' })
+    expect(walletBalance(ew, useData.getState().transactions)).toBe(-1)
   })
 
   it('does not save when there is no default wallet and none picked (wallets not loaded)', async () => {

@@ -514,7 +514,7 @@ function Composer({ cards, onUnread, onWait }: ComposerProps) {
   const wallet = chatWallet(accounts, chatWalletId)
   const wallets = useMemo(() => chatWallets(accounts, wallet), [accounts, wallet])
   const chipBalances = useMemo(() => new Map(wallets.map((w) => [w.id, walletBalance(w, transactions)])), [wallets, transactions])
-  /** Why the last message was not saved (`short`), or a warning about the wallet it was saved into. */
+  /** A warning about the wallet the last message was saved into. */
   const [notice, setNotice] = useState<{ status: 'short' | 'negative'; message: string } | null>(null)
   const payingFrom = card ? `บัตร ${card.card_name}` : (wallet?.name ?? 'โอน/เงินสด')
 
@@ -668,7 +668,7 @@ function Composer({ cards, onUnread, onWait }: ComposerProps) {
           </div>
         )}
         {notice && !recording && (
-          <div role={notice.status === 'short' ? 'alert' : 'status'} className={`flex items-start gap-2 rounded-xl py-2 pr-1 pl-3 text-xs leading-snug font-semibold ${notice.status === 'short' ? 'bg-rose-50 text-rose-800' : 'bg-amber-50 text-amber-800'}`}>
+          <div role="status" className="flex items-start gap-2 rounded-xl bg-amber-50 py-2 pr-1 pl-3 text-xs leading-snug font-semibold text-amber-800">
             <CircleAlert size={15} className="mt-px shrink-0" />
             <span className="min-w-0 flex-1">{notice.message}</span>
             <button aria-label="ปิดข้อความ" onClick={() => setNotice(null)} className="-my-1.5 grid size-8 shrink-0 place-items-center rounded-lg">

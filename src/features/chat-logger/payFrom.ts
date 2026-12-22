@@ -25,15 +25,17 @@ export const cashSpent = (items: Pick<ParsedItem, 'amount' | 'category'>[]) =>
 export type ChatSpendCheck = { status: 'ok' } | { status: 'short' | 'negative'; message: string }
 
 /**
- * May the message be saved into the wallet? `short`: no, the wallet does not hold enough.
- * `negative`: yes, with a warning (the wallet was below zero already). A message of income only is always fine.
+ * Does saving the message leave the wallet below zero? `short`: it did not hold enough.
+ * `negative`: it was below zero already. Either way the message is saved, with a warning
+ * giving the balance after it. A message of income only is always fine.
  */
 export function checkChatSpend(wallet: Account, items: Pick<ParsedItem, 'amount' | 'category'>[], transactions: Transaction[]): ChatSpendCheck {
   const spent = cashSpent(items)
   if (spent <= 0) return { status: 'ok' }
   const check = checkSpend(wallet, spent, transactions)
-  if (check.status === 'short') return { status: 'short', message: `${check.message} เลือกกระเป๋าอื่น หรือเติมเงินก่อน` }
-  return check.status === 'negative' ? { status: 'negative', message: check.message } : check
+  if (check.status === 'ok') return check
+  const after = round2(check.balance - spent)
+  return { status: check.status, message: `ยอดใน ${wallet.name} ติดลบ ${baht(-after)} ลองแก้ยอดยกมาให้ตรงกับยอดจริง` }
 }
 
 /** Where a chat message goes: a card, or else the wallet (`chatWalletId`, null: the default wallet). */
@@ -43,14 +45,13 @@ export interface ChatTarget {
 }
 
 /**
- * Saves a chat message into the card, or into the wallet after checking it holds enough.
- * `saved` false: not saved, because the wallet is short (`check`) or saving failed.
+ * Saves a chat message into the card, or into the wallet, with `check` warning when the wallet
+ * goes below zero. `saved` false: saving failed.
  */
 export async function saveChatMessage(said: string, items: ParsedItem[], to: ChatTarget, at: Date, source: Pick<TxMetadata, 'ai' | 'voice'>) {
   const { accounts, transactions } = useData.getState()
   const wallet = to.cardId ? undefined : chatWallet(accounts, to.walletId)
   const check: ChatSpendCheck = wallet ? checkChatSpend(wallet, items, transactions) : { status: 'ok' }
-  if (check.status === 'short') return { saved: false, check }
   return { saved: await logMessage(said, items, to.cardId, at, source, wallet?.id ?? null), check }
 }
 
