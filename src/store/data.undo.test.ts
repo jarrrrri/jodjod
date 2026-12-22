@@ -318,10 +318,9 @@ describe('after every save has settled', () => {
     expect(rows()).toStrictEqual([theirs])
   })
 
-  // Needs: two edits waiting, another account signed in while the first fails, then back to the
-  // first account before the second answers. The second still holds the first one's unsaved value
-  // and hands it to an edit made after signing back in. main ends with 300 here.
-  it.fails('switching away and back while edits wait does not revive an unsaved value', async () => {
+  // The first edit fails while another account is signed in, so the second still holds its unsaved
+  // value. It must not hand that to an edit made on the freshly loaded row.
+  it('switching away and back while edits wait does not revive an unsaved value', async () => {
     start([tx()])
     void form({ amount: 400 }, true)('t')
     void form({ amount: 500 }, true)('t')
@@ -379,9 +378,8 @@ describe('deleting while edits wait', () => {
     expect(rows()).toStrictEqual(db)
   })
 
-  // New with JJ-33, same cause as the deleted card below: the first edit hands its type to the second
-  // one, over the switch to income saved in between. main shows income here.
-  it.fails('keeps a saved switch to income made between two lost edits', async () => {
+  // The first edit must not hand its type to the second one, over the switch saved in between.
+  it('keeps a saved switch to income made between two lost edits', async () => {
     start([tx()])
     void form({ amount: 400 }, true)('t')
     void setDirection(rows(), true)
@@ -417,9 +415,8 @@ describe('deleting while edits wait', () => {
     [false, false, true],
   ])('a lost card delete leaves a row moved to cash off the card: %s, delete %s, %s', cardBetween)
 
-  // New with JJ-33: the first edit hands its card to the third one, over the deletion in between,
-  // and the third one's undo puts the deleted card back on the row. main keeps card_id null.
-  it.fails('does not put a deleted card back when both edits around the deletion are lost', async () => {
+  // The first edit must not hand its card to the third one, over the deletion in between.
+  it('does not put a deleted card back when both edits around the deletion are lost', async () => {
     start([onCard()])
     void form({ amount: 400 }, true)('t')
     void deleteCard('c1')

@@ -241,8 +241,9 @@ function withKeyOf(row: Transaction, from: Transaction, key: keyof Transaction):
 
 /**
  * Takes back an edit that was not saved, one field at a time. A field that a later edit also
- * sets stays on screen, and that edit goes back to the older value if it fails too. A field
- * changed by anything else, e.g. its card being deleted, is left alone.
+ * sets stays on screen. If that edit took its old value from this one, it goes back to the
+ * older value when it fails too; if something came in between, e.g. a switch to income or a
+ * fresh load, it keeps what it saw. A field changed by anything else is left alone.
  */
 function undoEdit(list: Transaction[], edit: (typeof txEdits)[number]) {
   const later = txEdits.slice(txEdits.indexOf(edit) + 1).filter((e) => e.id === edit.id)
@@ -251,8 +252,9 @@ function undoEdit(list: Transaction[], edit: (typeof txEdits)[number]) {
     let shown = row
     for (const key of Object.keys(edit.patch) as (keyof Transaction)[]) {
       const next = later.find((e) => key in e.patch)
-      if (next) next.before = withKeyOf(next.before, edit.before, key)
-      else if (row[key] === edit.patch[key]) shown = withKeyOf(shown, edit.before, key)
+      if (!next) {
+        if (row[key] === edit.patch[key]) shown = withKeyOf(shown, edit.before, key)
+      } else if (next.before[key] === edit.patch[key]) next.before = withKeyOf(next.before, edit.before, key)
     }
     return shown
   })
