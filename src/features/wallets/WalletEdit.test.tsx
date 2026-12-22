@@ -14,9 +14,10 @@ vi.stubGlobal('history', { pushState: () => {}, replaceState: () => {}, go })
 
 const { WalletForm, WalletFormView } = await import('./WalletForm')
 const { BASE_ERROR, changeWalletKind, closeWalletForm, editWalletForm, NAME_ERROR, saveWalletEdit, saveWalletForm, initialWalletForm, signedMoneyOnly, walletEditErrors } = await import('./WalletFormModel')
-const { recordWalletExpense, useData, whenSaved } = await import('../../store/data')
+const { recordWalletExpense, updateAccount, useData, whenSaved } = await import('../../store/data')
 const { useUi, openSheet } = await import('../../store/ui')
-const { monthFlowAll, walletBalance, walletMonthFlow, walletsTotal } = await import('../../lib/wallets')
+const { monthFlowAll, walletBalance, walletGroups, walletMonthFlow, walletsTotal } = await import('../../lib/wallets')
+const { chatWallet, chatWallets } = await import('../chat-logger/payFrom')
 const accountService = await import('../../services/accountService')
 
 // Made-up wallets and rows.
@@ -261,5 +262,85 @@ describe('saving an edit', () => {
     expect(accountService.updateAccount).not.toHaveBeenCalled()
     expect(useData.getState().accounts).toEqual([main])
     expect(useUi.getState().toast).toBe('ไม่พบกระเป๋านี้ อาจถูกลบไปแล้ว')
+  })
+})
+
+describe('a balance typed in, against what is recorded', () => {
+  it('wins over a row that came in while the form was open', async () => {
+    const form = { ...open('ew'), ...typed('900') }
+    await recordWalletExpense('ew', 50, 'น้ำ', { category: 'อาหาร', category_id: null })
+    saveWalletEdit('ew', form)
+    await settle()
+    expect(balance('ew')).toBe(900)
+    expect(get('ew').base_amount).toBe(1250)
+  })
+
+  it('is the balance of the default wallet with every sort of row, across months and years', async () => {
+    const rows = [
+      tx({ id: 'a', account_id: null, amount: 99.99, tx_date: '2025-12-31T23:59:00' }),
+      tx({ id: 'b', account_id: null, type: 'INCOME', amount: 0.1, tx_date: '2026-11-30T10:00:00' }),
+      tx({ id: 'c', account_id: null, type: 'CARD_BILL_PAYMENT', amount: 200.2 }),
+      tx({ id: 'd', account_id: 'fixed', type: 'TRANSFER', amount: 300, metadata: { transfer: 'deposit' } }),
+      tx({ id: 'e', account_id: 'ew', to_account_id: 'main', type: 'TRANSFER', amount: 45.45, metadata: { transfer: 'wallet' } }),
+      tx({ id: 'f', account_id: 'main', to_account_id: 'ew', type: 'TRANSFER', amount: 0.01, metadata: { transfer: 'wallet' } }),
+    ]
+    useData.setState({ transactions: rows })
+    const others = () => [balance('ew'), balance('fixed'), monthFlowAll(useData.getState().accounts, rows, today)]
+    const before = others()
+    saveWalletEdit('main', { ...open('main'), ...typed('0.30') })
+    await settle()
+    expect(balance('main')).toBe(0.3)
+    expect(others()).toEqual(before)
+  })
+
+  it('is the opening balance of a wallet with no rows', async () => {
+    useData.setState({ transactions: [] })
+    saveWalletEdit('ew', { ...open('ew'), ...typed('-12.34') })
+    await settle()
+    expect(get('ew').base_amount).toBe(-12.34)
+    expect(balance('ew')).toBe(-12.34)
+  })
+})
+
+describe('the default wallet moved to savings', () => {
+  it('stays the default, goes last in savings, and keeps its place as the chat choice', async () => {
+    saveWalletEdit('main', changeWalletKind(open('main'), 'save'))
+    await settle()
+    const { accounts } = useData.getState()
+    expect(get('main')).toMatchObject({ kind: 'save', is_default: true, show_in_chat: true, sort_order: 10 })
+    expect(balance('main')).toBe(1000)
+    expect(walletGroups(accounts).map((g) => g.wallets.map((w) => w.id))).toEqual([['ew'], ['fixed', 'main']])
+    const picked = chatWallet(accounts, null)
+    expect(picked?.id).toBe('main')
+    expect(chatWallets(accounts, picked).map((w) => w.id)).toEqual(['main'])
+    // Another wallet shown in the chat comes first, as spending is before savings.
+    useData.setState({ accounts: accounts.map((a) => (a.id === 'ew' ? { ...a, show_in_chat: true } : a)) })
+    expect(chatWallets(useData.getState().accounts, picked).map((w) => w.id)).toEqual(['ew', 'main'])
+  })
+})
+
+describe('after a save that failed', () => {
+  it('can be saved again, with the same result as a first save', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(accountService.updateAccount).mockRejectedValueOnce(new Error('offline'))
+    const change = () => saveWalletEdit('ew', { ...changeWalletKind(open('ew'), 'save'), ...typed('-5') })
+    change()
+    await settle()
+    expect(get('ew')).toEqual(ew)
+    expect(balance('ew')).toBe(700)
+    change()
+    await settle()
+    expect(get('ew')).toMatchObject({ kind: 'save', sort_order: 10, base_amount: 295 })
+    expect(useUi.getState().toast).toBe('บันทึกการแก้ไข “วอลเล็ต” แล้ว')
+    error.mockRestore()
+  })
+})
+
+describe('an investment, saved by its own form through updateAccount', () => {
+  it('keeps its place, colour and chat switch', async () => {
+    const port = wallet({ id: 'port', kind: 'invest', type: 'หุ้น', name: 'พอร์ตทดลอง', base_amount: 2000, color: 4, show_in_chat: false, sort_order: 2 })
+    useData.setState({ accounts: [main, ew, fixed, port] })
+    await updateAccount('port', { kind: 'invest', type: 'คริปโต', name: 'พอร์ตทดลอง', institution: '', value: 2500 })
+    expect(get('port')).toMatchObject({ type: 'คริปโต', base_amount: 2500, sort_order: 2, color: 4, show_in_chat: false })
   })
 })
