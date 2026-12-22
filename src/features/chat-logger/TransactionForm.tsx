@@ -4,11 +4,12 @@ import { Chip, ErrorNote, Field, FormButtons, moneyOnly } from '../../components
 import { CardSwatch, Sheet } from '../../components/ui/Sheet'
 import { categoryStyle, customRef, type CategoryRef } from '../../lib/categories'
 import { baht, dateInput, longDate, shortDate, timeOf, toNumber } from '../../lib/format'
-import { walletLabel, walletOf } from '../../lib/wallets'
+import { walletColor, walletLabel, walletOf } from '../../lib/wallets'
 import { addTransaction, deleteTransaction, editPayment, editTransaction, payBillFromSlip, useCardViews, useData } from '../../store/data'
 import { closeSheet, openSheet, showToast } from '../../store/ui'
 import { EXPENSE_CATEGORIES, INCOME_CATEGORY, type CustomCategory, type Transaction } from '../../types/database'
 import type { Slip } from '../qr-slip-scanner/readSlip'
+import { deletedWallet, methodInput, pickCard, pickedWalletId, pickWallet, startMethod, walletChoices } from './payMethod'
 
 const builtIn = (category: CategoryRef['category']): CategoryRef => ({ category, category_id: null })
 const choices = (custom: CustomCategory[]): CategoryRef[] => [
@@ -51,9 +52,13 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
   // Paying one's own card bill moves debt, it isn't spending.
   const [asPayment, setAsPayment] = useState(!!billCard)
   const paying = asPayment && billCard
-  // undefined: keep paying with a card that was deleted.
-  const [cardId, setCardId] = useState<string | null | undefined>(deletedCard ? undefined : (tx?.card_id ?? payerCard?.id ?? null))
+  const [method, setMethod] = useState(() => startMethod(tx, payerCard?.id))
   const [tried, setTried] = useState(false)
+
+  const income = category?.category === INCOME_CATEGORY
+  const wallets = walletChoices(accounts)
+  const goneWallet = deletedWallet(tx, accounts)
+  const walletId = income || method.cardId === null ? pickedWalletId(method, tx, accounts) : undefined
 
   const value = toNumber(amount)
   const valid = (title.trim() !== '' || !!(asPayment && billCard)) && value > 0 && day !== ''
@@ -77,7 +82,7 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
       return
     }
     if (!category) return
-    const input = { title: title.trim(), amount: value, ...category, date: when, cardId }
+    const input = { title: title.trim(), amount: value, ...category, date: when, ...methodInput(method, tx, accounts) }
     if (slip) {
       void addTransaction(input, { slip: { ref: slip.ref } }).then((saved) => {
         // An older slip lands further up the chat, out of view.
@@ -189,7 +194,7 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
                 <button
                   type="button"
                   onClick={() => {
-                    const type = category?.category === INCOME_CATEGORY ? 'in' : 'out'
+                    const type = income ? 'in' : 'out'
                     openSheet({
                       kind: 'categoryForm',
                       type,
@@ -205,26 +210,41 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
                 </button>
               </div>
             </div>
-            {category?.category !== INCOME_CATEGORY && (
-              <div className="flex flex-col gap-2">
-                <span className="text-[13px] font-semibold text-slate-700">จ่ายด้วย</span>
-                <div className="flex flex-wrap gap-2">
-                  <Chip active={cardId === null} onClick={() => setCardId(null)}>
-                    <CardSwatch color="#10B981" /> โอน/เงินสด
+            <div role="group" aria-label={income ? 'เข้ากระเป๋า' : 'จ่ายด้วย'} className="flex flex-col gap-2">
+              <span className="text-[13px] font-semibold text-slate-700">{income ? 'เข้ากระเป๋า' : 'จ่ายด้วย'}</span>
+              <div className="flex flex-wrap gap-2">
+                {wallets.map((w) => (
+                  <Chip key={w.id} active={walletId === w.id} onClick={() => setMethod(pickWallet(w.id))}>
+                    <WalletDot color={walletColor(w).fg} />
+                    <span className="min-w-0 truncate">{w.name}</span>
                   </Chip>
-                  {cards.map((c) => (
-                    <Chip key={c.id} active={cardId === c.id} onClick={() => setCardId(c.id)}>
+                ))}
+                {!wallets.length && (
+                  // Wallets not loaded: the default wallet, as in the chat.
+                  <Chip active={walletId === null} onClick={() => setMethod(pickCard(null))}>
+                    <WalletDot color="#10B981" /> โอน/เงินสด
+                  </Chip>
+                )}
+                {goneWallet && (
+                  <Chip active={walletId === goneWallet.id} onClick={() => setMethod(pickWallet(goneWallet.id))}>
+                    <WalletDot color="#94A3B8" />
+                    <span className="min-w-0 truncate">{goneWallet.account?.name ?? walletLabel(undefined)}</span>
+                    {goneWallet.account && <span className="shrink-0"> (ลบแล้ว)</span>}
+                  </Chip>
+                )}
+                {!income &&
+                  cards.map((c) => (
+                    <Chip key={c.id} active={method.cardId === c.id} onClick={() => setMethod(pickCard(c.id))}>
                       <CardSwatch color={c.card_color} /> {c.card_name}
                     </Chip>
                   ))}
-                  {deletedCard && (
-                    <Chip active={cardId === undefined} onClick={() => setCardId(undefined)}>
-                      <CardSwatch color="#94A3B8" /> {tx.card_name_snapshot} (ลบแล้ว)
-                    </Chip>
-                  )}
-                </div>
+                {!income && deletedCard && (
+                  <Chip active={method.cardId === undefined} onClick={() => setMethod(pickCard(undefined))}>
+                    <CardSwatch color="#94A3B8" /> {tx.card_name_snapshot} (ลบแล้ว)
+                  </Chip>
+                )}
               </div>
-            )}
+            </div>
           </>
         )}
         {tried && !valid && <ErrorNote>กรุณากรอกชื่อรายการ{slip ? ' จำนวนเงิน และวันที่' : 'และจำนวนเงิน'}</ErrorNote>}
@@ -234,3 +254,5 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
     </Sheet>
   )
 }
+
+const WalletDot = ({ color }: { color: string }) => <span className="size-[9px] shrink-0 rounded-full" style={{ backgroundColor: color }} />

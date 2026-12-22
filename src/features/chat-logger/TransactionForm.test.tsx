@@ -1,4 +1,5 @@
 // JJ-28: what the form says about a move between wallets, and about old deposits and withdrawals.
+// JJ-26: picking the wallet of an expense or income, from the chips to what is saved.
 import type { ReactElement, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -27,11 +28,19 @@ vi.mock('../../components/ui/controls', async (original) => {
   const real = await original<typeof import('../../components/ui/controls')>()
   return { ...real, FormButtons: (props: Parameters<typeof real.FormButtons>[0]) => ((buttons = props), real.FormButtons(props)) }
 })
+// Likewise the form itself, so a test can submit it as it first opens.
+let submit: (e: { preventDefault: () => void }) => void
+vi.mock('../../components/ui/Sheet', async (original) => {
+  const real = await original<typeof import('../../components/ui/Sheet')>()
+  return { ...real, Sheet: (props: Parameters<typeof real.Sheet>[0]) => ((submit = (props.children as ReactElement<{ onSubmit: typeof submit }>).props.onSubmit), real.Sheet(props)) }
+})
 
-const { deleteTransaction, editPayment, useData } = await import('../../store/data')
+const { addTransaction, deleteTransaction, editPayment, editTransaction, useData, whenSaved } = await import('../../store/data')
 const { useUi } = await import('../../store/ui')
-const { walletBalance } = await import('../../lib/wallets')
+const { monthFlowAll, walletBalance, walletsTotal } = await import('../../lib/wallets')
 const { TransactionForm } = await import('./TransactionForm')
+const { methodInput, pickCard, pickedWalletId, pickWallet, startMethod } = await import('./payMethod')
+const transactionService = await import('../../services/transactionService')
 
 // Made-up wallets and rows.
 const wallet = (over: Partial<Account>): Account => ({
@@ -63,6 +72,8 @@ function deleteBody(t: Transaction) {
 }
 
 beforeEach(() => {
+  vi.mocked(transactionService.updateTransaction).mockReset()
+  vi.mocked(transactionService.addTransactions).mockReset()
   useData.setState({ accounts: [main, b, save, fund], transactions: [], cards: [], loans: [], categories: [], user: { id: 'u' } as never, status: 'ready' })
   useUi.setState({ sheets: [], today: date })
 })
@@ -109,5 +120,180 @@ describe('deposits and withdrawals', () => {
     const t = move({ account_id, to_account_id: null, metadata: { transfer } })
     expect(form(t)).toContain(`${says} · ไม่นับเป็นรายจ่าย/รายรับ แก้ยอดแล้วยอดในบัญชีและเงินสดคงเหลือจะคำนวณใหม่ให้`)
     expect(deleteBody(t)).toBe(`ยอดในบัญชีและเงินสดคงเหลือจะกลับไปเหมือนก่อน${word} ลบแล้วกู้คืนไม่ได้`)
+  })
+})
+
+// JJ-26 -----------------------------------------------------------------------
+
+const card = { id: 'c1', user_id: 'u', card_name: 'บัตรสมมติ', card_color: '#123456', credit_limit: 10000, statement_day: 1, due_day: 20, last_four_digits: '0000', is_pinned: true, base_balance: 0, limit_group: null, created_at: '' }
+/** The chips of "จ่ายด้วย" or "เข้ากระเป๋า"; the one picked has a * before it. */
+function chips(node: ReactNode) {
+  const html = renderToStaticMarkup(node as ReactElement)
+  const group = html.match(/<div role="group" aria-label="([^"]*)".*?<\/div><\/div>/s)
+  if (!group) return undefined
+  const names = [...group[0].matchAll(/aria-pressed="(true|false)"[^>]*>(.*?)<\/button>/gs)].map((m) => (m[1] === 'true' ? '*' : '') + m[2].replace(/<[^>]+>/g, '').trim())
+  return [group[1], ...names]
+}
+const editing = (t: Transaction) => chips(<TransactionForm tx={t} date={date} />)
+const rows = () => useData.getState().transactions
+const accounts = () => useData.getState().accounts
+const balance = (id: string) => walletBalance(accounts().find((a) => a.id === id)!, rows())
+const total = () => walletsTotal(accounts(), rows())
+const flow = () => monthFlowAll(accounts(), rows(), date)
+const income = { type: 'INCOME', category: 'รายรับ' } as const
+const input = (t: Transaction) => ({ title: t.item_title, amount: t.amount, category: t.category, date })
+const press = async (node: ReactNode) => {
+  renderToStaticMarkup(node as ReactElement)
+  submit({ preventDefault: () => {} })
+  await whenSaved()
+}
+
+describe('the wallets to pick from', () => {
+  beforeEach(() => useData.setState({ cards: [card as never] }))
+
+  it('are all those in use, then the cards, for an expense; only wallets for income', () => {
+    expect(editing(tx({ account_id: 'b' }))).toEqual(['จ่ายด้วย', 'บัญชีหลัก', '*ใบบี', 'ใบออม', 'บัตรสมมติ'])
+    expect(editing(tx({ ...income, account_id: 'b' }))).toEqual(['เข้ากระเป๋า', 'บัญชีหลัก', '*ใบบี', 'ใบออม'])
+  })
+
+  it('start with the default wallet for an old row, and the card for a card row', () => {
+    expect(editing(tx({}))).toEqual(['จ่ายด้วย', '*บัญชีหลัก', 'ใบบี', 'ใบออม', 'บัตรสมมติ'])
+    expect(editing(tx({ payment_method: 'CREDIT_CARD', card_id: 'c1' }))).toEqual(['จ่ายด้วย', 'บัญชีหลัก', 'ใบบี', 'ใบออม', '*บัตรสมมติ'])
+    expect(editing(tx({ payment_method: 'CREDIT_CARD', card_name_snapshot: 'บัตรเก่า' }))).toEqual(['จ่ายด้วย', 'บัญชีหลัก', 'ใบบี', 'ใบออม', 'บัตรสมมติ', '*บัตรเก่า (ลบแล้ว)'])
+  })
+
+  it('start with the default wallet from the calendar and from a slip, or the card the slip names', () => {
+    const slip = { payee: 'ร้านสมมติ', amount: 50, date }
+    const fresh = ['จ่ายด้วย', '*บัญชีหลัก', 'ใบบี', 'ใบออม', 'บัตรสมมติ']
+    expect(chips(<TransactionForm date={date} />)).toEqual(fresh)
+    expect(chips(<TransactionForm slip={slip as never} date={date} />)).toEqual(fresh)
+    expect(chips(<TransactionForm slip={{ ...slip, payerCard: '0000' } as never} date={date} />)?.at(-1)).toBe('*บัตรสมมติ')
+  })
+
+  it('include a deleted wallet only for its own rows', () => {
+    useData.setState({ accounts: [main, { ...b, archived_at }] })
+    expect(editing(tx({ account_id: 'b' }))).toEqual(['จ่ายด้วย', 'บัญชีหลัก', '*ใบบี (ลบแล้ว)', 'บัตรสมมติ'])
+    expect(editing(tx({}))).toEqual(['จ่ายด้วย', '*บัญชีหลัก', 'บัตรสมมติ'])
+  })
+
+  it('are not shown for a bill payment, a loan instalment or a transfer', () => {
+    expect(editing(tx({ type: 'CARD_BILL_PAYMENT', card_id: 'c1' }))).toBeUndefined()
+    expect(editing(tx({ metadata: { loan_id: 'l' } }))).toBeUndefined()
+    for (const transfer of ['wallet', 'deposit', 'withdraw'] as const) expect(editing(move({ metadata: { transfer } }))).toBeUndefined()
+  })
+})
+
+describe('switching what is picked', () => {
+  const picked = (m: ReturnType<typeof pickCard>) => pickedWalletId(m, undefined, accounts())
+
+  it('is one wallet or one card, and money in after a card is the default wallet', () => {
+    expect(pickWallet('b')).toEqual({ cardId: null, walletId: 'b' })
+    expect(picked(pickWallet('b'))).toBe('b')
+    expect(picked(pickCard('c1'))).toBe('main')
+  })
+
+  it('falls back to the default wallet when the one picked is deleted meanwhile', () => {
+    useData.setState({ accounts: [main, { ...b, archived_at }] })
+    expect(picked(pickWallet('b'))).toBe('main')
+    expect(methodInput(pickWallet('b'), undefined, accounts())).toEqual({ cardId: null, walletId: 'main' })
+  })
+})
+
+describe('saving', () => {
+  const change = (t: Transaction, method: ReturnType<typeof pickCard>, over = {}) => editTransaction(t.id, { ...input(t), ...methodInput(method, t, accounts()), ...over })
+
+  it.each([
+    ['an expense', {}, [700, 500], [1000, 200]],
+    ['income', income, [1300, 500], [1000, 800]],
+  ])('moves %s from A to B without changing the totals', async (_, over, before, after) => {
+    const t = tx({ ...over, account_id: 'main' })
+    useData.setState({ transactions: [t] })
+    const totals = [total(), flow()]
+    expect([balance('main'), balance('b')]).toEqual(before)
+    await change(t, pickWallet('b'))
+    expect([balance('main'), balance('b')]).toEqual(after)
+    expect([total(), flow()]).toEqual(totals)
+  })
+
+  it('moves from a wallet to a card and back', async () => {
+    useData.setState({ cards: [card as never], transactions: [tx({ account_id: 'b' })] })
+    await change(rows()[0], pickCard('c1'))
+    expect(rows()[0]).toMatchObject({ payment_method: 'CREDIT_CARD', card_id: 'c1', card_name_snapshot: 'บัตรสมมติ', account_id: null })
+    expect(balance('b')).toBe(500)
+    await change(rows()[0], pickWallet('b'))
+    expect(rows()[0]).toMatchObject({ payment_method: 'CASH_TRANSFER', card_id: null, card_name_snapshot: null, account_id: 'b' })
+    expect(balance('b')).toBe(200)
+  })
+
+  it('puts a card row turned into income in the default wallet, and keeps the wallet of others', async () => {
+    useData.setState({ cards: [card as never] })
+    const byCard = tx({ payment_method: 'CREDIT_CARD', card_id: 'c1' })
+    useData.setState({ transactions: [byCard] })
+    await change(byCard, startMethod(byCard), { category: 'รายรับ' })
+    expect(rows()[0]).toMatchObject({ type: 'INCOME', payment_method: 'CASH_TRANSFER', card_id: null, account_id: 'main' })
+    const inB = tx({ account_id: 'b' })
+    useData.setState({ transactions: [inB] })
+    await change(inB, startMethod(inB), { category: 'รายรับ' })
+    expect(rows()[0]).toMatchObject({ type: 'INCOME', account_id: 'b' })
+    // B, then a card, then income: the default wallet.
+    useData.setState({ transactions: [inB] })
+    await change(inB, pickCard('c1'), { category: 'รายรับ' })
+    expect(rows()[0].account_id).toBe('main')
+  })
+
+  it.each([
+    ['no wallet', { account_id: null }],
+    ['B', { account_id: 'b' }],
+    ['a deleted wallet', { account_id: 'gone' }],
+    ['a deleted card', { payment_method: 'CREDIT_CARD', card_name_snapshot: 'บัตรเก่า' }],
+  ] as const)('does not touch the wallet when the form of a row of %s is saved as it is', async (_, over) => {
+    useData.setState({ accounts: [main, b, wallet({ id: 'gone', archived_at })], transactions: [tx(over)] })
+    await press(<TransactionForm tx={rows()[0]} date={date} />)
+    expect(rows()[0]).toMatchObject({ ...over, is_edited: true })
+    expect(vi.mocked(transactionService.updateTransaction).mock.calls[0][1]).not.toHaveProperty('account_id')
+  })
+
+  it('moves a row out of a deleted wallet', async () => {
+    useData.setState({ accounts: [main, { ...b, archived_at }], transactions: [tx({ account_id: 'b' })] })
+    await change(rows()[0], pickWallet('main'))
+    expect(rows()[0].account_id).toBe('main')
+    expect([balance('main'), balance('b')]).toEqual([700, 500])
+  })
+
+  it('keeps the wallet of bill payments, loan instalments and transfers', async () => {
+    const list = [tx({ id: '1', type: 'CARD_BILL_PAYMENT', card_id: 'c1', account_id: 'b' }), tx({ id: '2', account_id: 'b', metadata: { loan_id: 'l' } }), move({ id: '3' })]
+    useData.setState({ transactions: list })
+    for (const t of list) await press(<TransactionForm tx={t} date={date} />)
+    expect(rows()).toEqual(list.map((t) => ({ ...t, is_edited: true })))
+    for (const [, patch] of vi.mocked(transactionService.updateTransaction).mock.calls) expect(patch).not.toHaveProperty('account_id')
+  })
+
+  it('adds a row from the calendar and from a slip', async () => {
+    useData.setState({ cards: [card as never] })
+    await addTransaction({ title: 'ข้าว', amount: 40, category: 'อาหาร', date, ...methodInput(startMethod(undefined), undefined, accounts()) })
+    await addTransaction({ title: 'ข้าว', amount: 40, category: 'อาหาร', date, ...methodInput(pickWallet('b'), undefined, accounts()) }, { slip: { ref: 'r1' } })
+    await addTransaction({ title: 'ข้าว', amount: 40, category: 'อาหาร', date, ...methodInput(startMethod(undefined, 'c1'), undefined, accounts()) }, { slip: { ref: 'r2' } })
+    expect(rows().map((t) => [t.payment_method, t.account_id, t.card_id])).toEqual([
+      ['CASH_TRANSFER', 'main', null],
+      ['CASH_TRANSFER', 'b', null],
+      ['CREDIT_CARD', null, 'c1'],
+    ])
+    expect([balance('main'), balance('b')]).toEqual([960, 460])
+  })
+
+  it('brings back the wallet, card and balances when saving fails, for a row without account_id too', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    useData.setState({ cards: [card as never] })
+    const { account_id: _none, ...bare } = tx({})
+    for (const t of [tx({ account_id: 'main' }), bare, tx({ payment_method: 'CREDIT_CARD', card_id: 'c1', card_name_snapshot: 'บัตรสมมติ' })]) {
+      useData.setState({ transactions: [t] })
+      const before = [balance('main'), balance('b'), total()]
+      vi.mocked(transactionService.updateTransaction).mockRejectedValueOnce(new Error('offline'))
+      const saving = change(t, pickWallet('b'))
+      expect(balance('b')).toBe(200)
+      expect(await saving).toBe(false)
+      expect(rows()).toStrictEqual([t])
+      expect([balance('main'), balance('b'), total()]).toEqual(before)
+    }
   })
 })
