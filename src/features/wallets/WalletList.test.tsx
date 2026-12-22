@@ -39,6 +39,8 @@ const tx = (over: Partial<Transaction>): Transaction =>
 
 const render = () => renderToStaticMarkup(<WalletList />)
 const expanded = (html: string) => [...html.matchAll(/aria-expanded="(true|false)"/g)].map((m) => m[1])
+/** Everything in a group section before its first row. */
+const groupHeader = (html: string, label: string) => html.match(new RegExp(`aria-label="${label}"[^>]*>(.*?)<button`))?.[1] ?? ''
 
 beforeEach(() => {
   useUi.setState({ today, accountTab: 'wallets', sheets: [], walletDetailId: null })
@@ -197,13 +199,27 @@ describe('WalletList edge cases', () => {
     expect(html).not.toContain('เพิ่มบัญชีธนาคาร / วอลเล็ต / เงินสด')
   })
 
-  it('shows a negative balance with a minus sign, in red, in the row, group and total', () => {
+  it('shows a negative balance with a minus sign, in red, in the row and total but not the group header', () => {
     useData.setState({ accounts: [main], transactions: [tx({ type: 'EXPENSE', amount: 1500, account_id: 'main' })] })
     const html = render()
     expect(html).toContain('−฿500')
     expect(html).not.toContain('฿-')
     expect(html).toContain('text-rose-700')
-    expect(html.match(/−฿500/g)!.length).toBeGreaterThanOrEqual(3)
+    expect(html.match(/−฿500/g)).toHaveLength(2) // the row and the total
+    expect(groupHeader(html, 'กระเป๋าใช้จ่าย')).toContain('กระเป๋าใช้จ่าย')
+    expect(groupHeader(html, 'กระเป๋าใช้จ่าย')).not.toContain('฿')
+  })
+
+  it('shows only the name in both group headers, with a positive, zero or negative group total', () => {
+    for (const transactions of [[], [tx({ type: 'EXPENSE', amount: 1000, account_id: 'main' })], [tx({ type: 'EXPENSE', amount: 1500, account_id: 'main' })]]) {
+      useData.setState({ accounts: [saved, ew, main, fund], transactions })
+      const html = render()
+      for (const label of ['กระเป๋าใช้จ่าย', 'เงินเก็บ']) {
+        const header = groupHeader(html, label)
+        expect(header).toMatch(new RegExp(`<h2[^>]*>${label}</h2>`))
+        expect(header).not.toContain('฿')
+      }
+    }
   })
 
   it('shows a wallet without a bank as just the kind, with no trailing separator', () => {
@@ -220,11 +236,12 @@ describe('WalletList edge cases', () => {
     expect(html).toContain('สีลบ')
   })
 
-  it('lists the wallets of a group by sort_order and totals the group', () => {
+  it('lists the wallets of a group by sort_order, with no group total in the header', () => {
     useData.setState({ accounts: [wallet({ id: 'z', name: 'ท้าย', sort_order: 9, base_amount: 10 }), wallet({ id: 'y', name: 'หน้า', sort_order: 1, base_amount: 20 })] })
     const html = render()
     expect(html.indexOf('หน้า')).toBeLessThan(html.indexOf('ท้าย'))
-    expect(html).toContain('฿30')
+    expect(html.match(/฿30/g)).toHaveLength(1) // the summary total only
+    expect(groupHeader(html, 'กระเป๋าใช้จ่าย')).not.toContain('฿')
   })
 
   it('rounds cents without float noise', () => {
