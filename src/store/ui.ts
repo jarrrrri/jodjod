@@ -39,8 +39,8 @@ export type Sheet =
   | { kind: 'transfer'; accountId: string; direction: 'deposit' | 'withdraw' }
   /** Money into the wallet, out of it, or moved to another wallet. */
   | { kind: 'walletFlow'; walletId: string; mode: 'in' | 'out' | 'xfer' }
-  /** A new wallet. */
-  | { kind: 'walletForm' }
+  /** A new wallet, or the one with `id`. */
+  | { kind: 'walletForm'; id?: string }
   /** A credit card or a loan? */
   | { kind: 'addDebt' }
   | { kind: 'loanForm'; id?: string }
