@@ -2,16 +2,18 @@ import { ChevronRight, LogOut } from 'lucide-react'
 import { useState } from 'react'
 import { ErrorNote } from '../../components/ui/controls'
 import { Sheet } from '../../components/ui/Sheet'
+import { cleanName, initialOf, shownName } from '../../lib/displayName'
 import { isDemo } from '../../lib/supabase'
 import { signOut } from '../../services/authService'
 import { useData } from '../../store/data'
 import { openSheet, type Sheet as SheetState } from '../../store/ui'
+import { DisplayName } from './DisplayName'
 
 export function AccountButton() {
-  const name = useData((s) => s.profile?.display_name || s.user?.email || '')
+  const name = useData((s) => shownName(s.profile?.display_name, s.user?.email))
   return (
-    <button aria-label="บัญชีและออกจากระบบ" onClick={() => openSheet({ kind: 'account' })} className="grid size-10 shrink-0 place-items-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-800 uppercase">
-      {[...name][0] ?? '?'}
+    <button aria-label={`บัญชีผู้ใช้ ${name}`.trim()} onClick={() => openSheet({ kind: 'account' })} className="grid size-10 shrink-0 place-items-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-800">
+      {initialOf(name)}
     </button>
   )
 }
@@ -26,8 +28,18 @@ const LINKS: { label: string; sheet: SheetState }[] = [
 export function AccountSheet() {
   const { user, profile } = useData()
   const [error, setError] = useState(false)
+  const name = shownName(profile?.display_name, user?.email)
   return (
-    <Sheet title={profile?.display_name || 'บัญชี'} subtitle={user?.email}>
+    <Sheet
+      title={name || 'บัญชี'}
+      subtitle={user?.email}
+      avatar={
+        <span aria-hidden="true" className="mr-1 grid size-[52px] shrink-0 place-items-center rounded-full bg-indigo-100 text-xl font-bold text-indigo-800">
+          {initialOf(name)}
+        </span>
+      }
+    >
+      <DisplayName name={cleanName(profile?.display_name)} />
       <p className="text-[13px] leading-relaxed text-slate-600">
         {isDemo ? 'ข้อมูลทดลองเก็บในเครื่องนี้ ออกจากระบบแล้วข้อมูลยังอยู่' : 'ข้อมูลซิงก์กับบัญชีนี้ ใช้ได้ทุกเครื่องที่เข้าสู่ระบบ'}
       </p>

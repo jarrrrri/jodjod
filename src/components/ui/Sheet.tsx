@@ -5,12 +5,14 @@ import { closeSheet } from '../../store/ui'
 interface Props {
   title: string
   subtitle?: ReactNode
+  /** Picture before the title. */
+  avatar?: ReactNode
   /** Extra button next to the close button. */
   action?: ReactNode
   children: ReactNode
 }
 
-export function Sheet({ title, subtitle, action, children }: Props) {
+export function Sheet({ title, subtitle, avatar, action, children }: Props) {
   return (
     <div className="absolute inset-0 z-20">
       <button aria-label="ปิดหน้าต่าง" tabIndex={-1} className="absolute inset-0 size-full bg-slate-900/45" onClick={() => closeSheet()} />
@@ -22,6 +24,7 @@ export function Sheet({ title, subtitle, action, children }: Props) {
       >
         <span className="h-1 w-10 shrink-0 self-center rounded-full bg-slate-300" />
         <div className="flex items-start gap-2">
+          {avatar}
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <h2 className="text-lg font-bold break-words">{title}</h2>
             {subtitle && <div className="text-xs leading-relaxed text-muted">{subtitle}</div>}

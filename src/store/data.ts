@@ -4,6 +4,7 @@ import { CONSENT_VERSION } from '../lib/consent'
 import type { ImportRow } from '../lib/statement/match'
 import { allocatePayment, cardView, monthIncome, round2, type CardView, type InstallmentView } from '../lib/calculators'
 import { switchDirection } from '../lib/direction'
+import { cleanName } from '../lib/displayName'
 import { baht } from '../lib/format'
 import type { ParsedItem } from '../lib/multiParser'
 import { dueCharges, editedBilling, incomeToCome, startBilling } from '../lib/subscriptions'
@@ -17,7 +18,7 @@ import * as categoryService from '../services/categoryService'
 import * as cardService from '../services/cardService'
 import * as installmentService from '../services/installmentService'
 import * as loanService from '../services/loanService'
-import { loadProfile, setAiConsent, setPayoffStrategy } from '../services/profileService'
+import { loadProfile, setAiConsent, setDisplayName, setPayoffStrategy } from '../services/profileService'
 import * as subscriptionService from '../services/subscriptionService'
 import * as transactionService from '../services/transactionService'
 import {
@@ -127,8 +128,9 @@ export const whenSaved = () => lastSave
  * Shows a change at once, then saves it. If saving fails the change is taken back
  * by `undo`, so other edits made meanwhile are kept. Saves run one at a time, so an
  * item changed right after it was added is never updated before it exists.
+ * `quiet`: no toast when saving fails, for forms that show the error themselves.
  */
-async function commit(apply: (d: Data) => Partial<Data>, undo: (d: Data) => Partial<Data>, save: () => Promise<void>) {
+async function commit(apply: (d: Data) => Partial<Data>, undo: (d: Data) => Partial<Data>, save: () => Promise<void>, quiet = false) {
   const userId = useData.getState().user?.id
   pending++
   version++
@@ -141,7 +143,7 @@ async function commit(apply: (d: Data) => Partial<Data>, undo: (d: Data) => Part
   } catch (err) {
     console.error('save failed', err)
     if (useData.getState().user?.id === userId) useData.setState(undo)
-    showToast('บันทึกไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่')
+    if (!quiet) showToast('บันทึกไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่')
     return false
   } finally {
     pending--
@@ -864,6 +866,19 @@ export function changeStrategy(payoff_strategy: PayoffStrategy) {
     (d) => ({ profile: d.profile && { ...d.profile, payoff_strategy } }),
     () => ({ profile }),
     () => setPayoffStrategy(profile.id, payoff_strategy),
+  )
+}
+
+/** Saves the name the app calls the user. False when it was not saved. */
+export function saveDisplayName(name: string) {
+  const profile = useData.getState().profile
+  const display_name = cleanName(name)
+  if (!profile || !display_name) return Promise.resolve(false)
+  return commit(
+    (d) => ({ profile: d.profile && { ...d.profile, display_name } }),
+    (d) => ({ profile: d.profile && { ...d.profile, display_name: profile.display_name } }),
+    () => setDisplayName(profile.id, display_name),
+    true,
   )
 }
 
