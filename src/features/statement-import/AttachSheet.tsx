@@ -93,6 +93,8 @@ function SlipSave({ slip, caption, onCaption }: { slip: Slip; caption: string; o
   const payWith = useUi((s) => s.payWith)
   const chatWalletId = useUi((s) => s.chatWalletId)
   const ref = useRef<HTMLDivElement>(null)
+  // The sheet closes on the next popstate; a second tap before then must not save the slip twice.
+  const saving = useRef(false)
   useEffect(() => ref.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), [slip])
 
   const amount = slip.amount!
@@ -102,6 +104,8 @@ function SlipSave({ slip, caption, onCaption }: { slip: Slip; caption: string; o
   const pay = slipPayMethod(slip, cards, payWith, chatWalletId, accounts)
 
   function save() {
+    if (saving.current) return
+    saving.current = true
     closeSheet()
     void saveChatMessage(slipMessage(caption), [{ title, amount, ...category }], pay.to, date, { slip: { ref: slip.ref } }).then(({ saved, check }) => {
       // An older slip lands further up the chat, out of view.
