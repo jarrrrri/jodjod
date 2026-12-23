@@ -381,9 +381,14 @@ export interface StatementImport {
   cardIds: (string | null)[]
   /** New normal spending per card, when its balance should follow the statement. */
   normals: Map<string, number>
+  /** Installment plans of the statement: new ones to add, and periods paid to move. */
+  installments?: { add: Omit<NewInstallment, 'id'>[]; update: { id: string; patch: Partial<Pick<Installment, 'paid_months' | 'statement_ref'>> }[] }
 }
 
-/** Saves the ticked rows on the statement's dates, as one chat message. */
+/**
+ * Saves the ticked rows on the statement's dates, as one chat message, with the installments to
+ * add or move. All of it is taken back if saving fails.
+ */
 export function importStatement(input: StatementImport) {
   const { cards } = useData.getState()
   const message_id = newId()
@@ -428,11 +433,27 @@ export function importStatement(input: StatementImport) {
   const rows = items.map((i) => ({ ...i, ...serverFields() }))
   const ids = new Set(items.map((i) => i.id))
   const before = cards.filter((c) => patches.has(c.id))
+  const known = new Set(cards.map((c) => c.id))
+  const newInst: NewInstallment[] = (input.installments?.add ?? []).filter((i) => known.has(i.card_id)).map((i) => ({ id: newId(), ...i }))
+  const instIds = new Set(newInst.map((i) => i.id))
+  const instPatches = new Map((input.installments?.update ?? []).map((u) => [u.id, u.patch]))
+  const oldInst = useData.getState().installments.filter((i) => instPatches.has(i.id))
+  for (const id of instPatches.keys()) if (!oldInst.some((i) => i.id === id)) instPatches.delete(id)
   return commit(
-    (d) => ({ transactions: [...d.transactions, ...rows], cards: d.cards.map((c) => (patches.has(c.id) ? { ...c, ...patches.get(c.id) } : c)) }),
-    (d) => ({ transactions: d.transactions.filter((t) => !ids.has(t.id)), cards: before.reduce((list, c) => patched(list, c.id, c), d.cards) }),
+    (d) => ({
+      transactions: [...d.transactions, ...rows],
+      cards: d.cards.map((c) => (patches.has(c.id) ? { ...c, ...patches.get(c.id) } : c)),
+      installments: [...d.installments.map((i) => (instPatches.has(i.id) ? { ...i, ...instPatches.get(i.id) } : i)), ...newInst.map((i) => ({ ...i, ...serverFields() }))],
+    }),
+    (d) => ({
+      transactions: d.transactions.filter((t) => !ids.has(t.id)),
+      cards: before.reduce((list, c) => patched(list, c.id, c), d.cards),
+      installments: oldInst.reduce((list, i) => patched(list, i.id, i), d.installments.filter((i) => !instIds.has(i.id))),
+    }),
     async () => {
       if (items.length) await transactionService.addTransactions(items)
+      if (newInst.length) await installmentService.addInstallments(newInst)
+      await Promise.all([...instPatches].map(([id, p]) => installmentService.updateInstallment(id, p)))
       await Promise.all([...patches].map(([id, p]) => cardService.updateCard(id, p)))
     },
   ).then((ok) => (ok ? items.length : null))
@@ -455,11 +476,12 @@ export type CardInput = Omit<NewCard, 'id' | 'sort_order' | 'limit_group'>
 /**
  * Adds a card, or saves the one with `id`. `shareWith` is a card whose credit limit this one uses
  * too, or null for a limit of its own. Every card of the shared group gets the limit typed in.
+ * Resolves to the card's id once saved, or null when saving failed.
  */
-export async function saveCard(id: string | null, input: CardInput, shareWith: string | null) {
+export async function saveCard(id: string | null, input: CardInput, shareWith: string | null): Promise<string | null> {
   const { cards } = useData.getState()
   const before = id ? find(cards, id) : undefined
-  if (id && !before) return false
+  if (id && !before) return null
   const target = shareWith ? find(cards, shareWith) : undefined
   const limit_group = target ? (target.limit_group ?? newId()) : null
   const others = new Map<string, Partial<CreditCard>>()
@@ -486,7 +508,7 @@ export async function saveCard(id: string | null, input: CardInput, shareWith: s
       await (before ? cardService.updateCard(cardId, patch) : cardService.addCard(row as NewCard))
       await Promise.all([...others].map(([otherId, p]) => cardService.updateCard(otherId, p)))
     },
-  )
+  ).then((ok) => (ok ? cardId : null))
 }
 
 /** Saves the order of `ids` as the order cards are shown in everywhere. */

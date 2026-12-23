@@ -70,10 +70,11 @@ describe('buildRows', () => {
     expect(rows.map((r) => [r.flag, r.on, r.locked])).toEqual([
       ['converted', false, false],
       ['converted', false, true],
-      ['inst', false, false],
+      ['plan', false, false],
       [undefined, true, false],
     ])
     expect(FLAG_LABEL.converted()).toBe('แปลงเป็นผ่อนแล้ว')
+    expect(FLAG_LABEL.plan()).toBe('งวดผ่อน ดูด้านบน')
   })
 
   it('pairs each reversal with one purchase only', () => {
@@ -105,5 +106,47 @@ describe('normalFromStatement', () => {
   it('keeps installments in when the card has none in the app', () => {
     const s = statement([line({ kind: 'installment', amount: 1500 })], 12000)
     expect(normalFromStatement(s, 0, cardView(card, [], [], [], today), [])).toBe(12000)
+  })
+
+  it('takes installments out when the import adds the card\'s first installments', () => {
+    const s = statement([line({ kind: 'installment', amount: 1500 })], 12000)
+    expect(normalFromStatement(s, 0, cardView(card, [], [], [], today), [], true)).toBe(10500)
+  })
+})
+
+describe('buildRows: installment plans', () => {
+  const plan = [
+    line({ description: 'SC IPP PRINCIPLE 0001 006/010', amount: 3000, kind: 'installment', installment: { ref: '0001', period: 6, of: 10, part: 'principal' } }),
+    line({ description: 'LOAN INSTALMENT INTEREST', amount: 500, kind: 'installment', installment: { ref: '0001', period: 6, of: 10, part: 'interest' } }),
+  ]
+  it('points plan lines to the plans section once the card is chosen', () => {
+    const rows = buildRows(statement(plan), [cardView(card, [], [], [], today)], { transactions: [], subscriptions: [], custom: [] })
+    expect(rows.map((r) => [r.flag, r.on])).toEqual([['plan', false], ['plan', false]])
+  })
+  it('keeps the old label while no card is chosen', () => {
+    expect(buildRows(statement(plan), [null], { transactions: [], subscriptions: [], custom: [] }).map((r) => r.flag)).toEqual(['inst', 'inst'])
+  })
+})
+
+describe('JJ-21 edge cases: buildRows with plans', () => {
+  const data = { transactions: [], subscriptions: [], custom: [] }
+  const principal = line({ description: 'PLAN ONE 002/006', amount: 800, kind: 'installment', installment: { ref: 'P1', period: 2, of: 6, part: 'principal' } })
+
+  it('flags an interest line with no principal as an old-style installment row, and a principal-only plan as plan', () => {
+    const orphan = line({ description: 'PLAN ONE INT', amount: 40, kind: 'installment', installment: { ref: 'P1', period: 3, of: 6, part: 'interest' } })
+    const rows = buildRows(statement([principal, orphan]), [cardView(card, [], [], [], today)], data)
+    expect(rows.map((r) => [r.flag, r.on])).toEqual([['plan', false], ['inst', false]])
+  })
+
+  it('still ticks ordinary purchases next to plan rows', () => {
+    const rows = buildRows(statement([principal, line({ description: 'FAKE CAFE', amount: 90 })]), [cardView(card, [], [], [], today)], data)
+    expect(rows.map((r) => [r.flag, r.on])).toEqual([['plan', false], [undefined, true]])
+  })
+
+  it('tracksInstallments false keeps the installment lines in the card balance, true takes them out', () => {
+    const s = statement([principal], 5000)
+    const v = cardView(card, [], [], [], today)
+    expect(normalFromStatement(s, 0, v, [], false)).toBe(5000)
+    expect(normalFromStatement(s, 0, v, [], true)).toBe(4200)
   })
 })

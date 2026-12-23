@@ -70,6 +70,8 @@ export interface Installment {
   total_months: number
   /** Periods paid outside the app; see `installmentView` for the real progress. */
   paid_months: number
+  /** Which plan of a card statement this is (see `src/lib/statement/installments.ts`); null when added by hand. */
+  statement_ref?: string | null
   created_at: string
 }
 
