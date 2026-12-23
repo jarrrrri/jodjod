@@ -16,7 +16,8 @@ Steps
 1. Read the code of a similar feature first and follow its pattern.
 2. If the schema must change, create a new migration per CLAUDE.md (begin/commit, if not exists, RLS and policies on every new table).
 3. Make `npm test`, `npm run lint`, `npm run build` pass.
-4. Report back: what you added, which files, any migration, and what's not done yet.
+4. Add or update the feature's flow rows in `docs/REGRESSION.md` (steps + expected result), and its e2e spec per `e2e/specs/_template.spec.ts` if quick; otherwise say so in the report so `ba` can open a ticket. Never run `/regression` yourself.
+5. Report back: what you added, which files, any migration, and what's not done yet.
 
 Rules
 - Never edit `docs/BACKLOG.md` or `docs/BACKLOG-DONE.md`, and never merge a PR. `/merge` does both.
