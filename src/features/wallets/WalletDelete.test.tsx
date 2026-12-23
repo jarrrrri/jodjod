@@ -5,7 +5,7 @@ import type { Account, Transaction } from '../../types/database'
 
 // Nothing is saved anywhere: the services only record what they were given.
 vi.mock('../../lib/supabase', () => ({ supabase: null, isDemo: true }))
-vi.mock('../../services/accountService', () => ({ addAccount: vi.fn(), deleteAccount: vi.fn(), updateAccount: vi.fn(), archiveAccount: vi.fn(), archiveWallet: vi.fn(), setDefaultWallet: vi.fn(), listAccounts: vi.fn(async () => []) }))
+vi.mock('../../services/accountService', () => ({ addAccount: vi.fn(), deleteAccount: vi.fn(), updateAccount: vi.fn(), archiveWallet: vi.fn(), setDefaultWallet: vi.fn(), listAccounts: vi.fn(async () => []) }))
 vi.mock('../../services/transactionService', () => ({ addTransactions: vi.fn(), updateTransaction: vi.fn(), deleteTransaction: vi.fn(), listTransactions: vi.fn(async () => []) }))
 
 // A browser history of our own: go() fires popstate on the next tick, like a browser.
@@ -87,7 +87,6 @@ const settle = async () => {
 }
 
 beforeEach(() => {
-  vi.mocked(accountService.archiveAccount).mockReset()
   vi.mocked(accountService.updateAccount).mockReset()
   vi.mocked(accountService.deleteAccount).mockReset()
   vi.mocked(accountService.archiveWallet).mockReset()
@@ -300,7 +299,6 @@ describe('deleteWallet', () => {
       expect(await archiveWallet(id)).toBe(false)
       expect(await deleteWallet(id)).toBe(false)
     }
-    expect(accountService.archiveAccount).not.toHaveBeenCalled()
     expect(accountService.archiveWallet).not.toHaveBeenCalled()
     expect(useData.getState().accounts.some((a) => a.archived_at)).toBe(false)
   })

@@ -5,7 +5,7 @@ import type { Account, Transaction } from '../../types/database'
 // Nothing is saved anywhere: the services only record what they were given.
 vi.mock('../../lib/supabase', () => ({ supabase: null, isDemo: true }))
 vi.mock('../../services/accountService', () => ({
-  addAccount: vi.fn(), deleteAccount: vi.fn(), updateAccount: vi.fn(), archiveAccount: vi.fn(), archiveWallet: vi.fn(), setDefaultWallet: vi.fn(), listAccounts: vi.fn(async () => []),
+  addAccount: vi.fn(), deleteAccount: vi.fn(), updateAccount: vi.fn(), archiveWallet: vi.fn(), setDefaultWallet: vi.fn(), listAccounts: vi.fn(async () => []),
 }))
 vi.mock('../../services/transactionService', () => ({ addTransactions: vi.fn(), updateTransaction: vi.fn(), deleteTransaction: vi.fn(), listTransactions: vi.fn(async () => []) }))
 
@@ -53,7 +53,6 @@ const balance = (id: string) => walletBalance(get(id), rows())
 const total = () => walletsTotal(useData.getState().accounts, rows())
 
 beforeEach(() => {
-  vi.mocked(accountService.archiveAccount).mockReset()
   vi.mocked(accountService.archiveWallet).mockReset()
   vi.mocked(accountService.setDefaultWallet).mockReset()
   memory.clear()
@@ -70,7 +69,6 @@ describe('deleting the default wallet', () => {
     expect(get('b')).toMatchObject({ is_default: true, show_in_chat: true })
     expect(get('main')).toMatchObject({ is_default: false, archived_at: expect.any(String) })
     expect(accountService.archiveWallet).toHaveBeenCalledWith('main', expect.any(String))
-    expect(accountService.archiveAccount).not.toHaveBeenCalled()
     expect(useUi.getState().toast).toBe('ลบ “บัญชีหลัก” แล้ว · “ใบบี” เป็นบัญชีหลักแทน')
   })
 
@@ -274,7 +272,6 @@ describe('JJ-38 through the store: nothing the user sees moves', () => {
     expect(await deleteWallet('main')).toBe(true)
     // main was not the default any more: nothing moves, but archive_wallet still decides (JJ-47).
     expect(accountService.archiveWallet).toHaveBeenCalledWith('main', expect.any(String))
-    expect(accountService.archiveAccount).not.toHaveBeenCalled()
     expect(useUi.getState().toast).toBe('ลบ “บัญชีหลัก” แล้ว')
     const after = await seen()
     expect(after.balances).toEqual(before.balances)
@@ -486,7 +483,6 @@ describe('JJ-47 queued switch edges', () => {
     const before = { b: balance('b'), c: balance('c') }
     const switched = setDefaultWallet('b')
     const removed = archiveWallet('main')
-    expect(accountService.archiveAccount).not.toHaveBeenCalled()
     switching.fail(new Error('offline'))
     expect(await switched).toBe(false)
     // Replayed as the server will run it: main was the default there, so deleting it moves the default.
@@ -497,7 +493,6 @@ describe('JJ-47 queued switch edges', () => {
     expect(await removed).toBe(true)
     await flush()
     expect(accountService.archiveWallet).toHaveBeenCalledWith('main', expect.any(String))
-    expect(accountService.archiveAccount).not.toHaveBeenCalled()
     expect(defaults()).toEqual(['b'])
     expect(get('b').show_in_chat).toBe(true)
     expect({ b: balance('b'), c: balance('c') }).toEqual(before)

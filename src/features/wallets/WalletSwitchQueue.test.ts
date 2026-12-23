@@ -6,7 +6,7 @@ import type { Account, NewTransaction, Transaction } from '../../types/database'
 
 vi.mock('../../lib/supabase', () => ({ supabase: null, isDemo: true }))
 vi.mock('../../services/accountService', () => ({
-  addAccount: vi.fn(), deleteAccount: vi.fn(), updateAccount: vi.fn(), archiveAccount: vi.fn(), archiveWallet: vi.fn(), setDefaultWallet: vi.fn(), listAccounts: vi.fn(async () => []),
+  addAccount: vi.fn(), deleteAccount: vi.fn(), updateAccount: vi.fn(), archiveWallet: vi.fn(), setDefaultWallet: vi.fn(), listAccounts: vi.fn(async () => []),
 }))
 vi.mock('../../services/transactionService', () => ({ addTransactions: vi.fn(), updateTransaction: vi.fn(), deleteTransaction: vi.fn(), listTransactions: vi.fn(async () => []) }))
 
@@ -157,7 +157,7 @@ function defaultShown(where: string) {
   expect(d?.show_in_chat, `${where}: default ${d?.id} shown in the chat`).toBe(true)
 }
 
-/** `show`: also checks show_in_chat (JJ-47 bug, see the it.fails below). */
+/** `show`: also checks show_in_chat. */
 async function run(ops: Op[], saves: boolean[], show = false) {
   const name = `${ops.map(label).join(' ')} saves ${saves.map((s) => (s ? 'ok' : 'fail')).join(',')}`
   outcomes = [...saves]
@@ -207,7 +207,6 @@ beforeEach(() => {
   server = { accounts: clone(WALLETS), transactions: clone(ROWS) }
   outcomes = []
   checks = []
-  vi.mocked(accountService.archiveAccount).mockReset()
   vi.mocked(accountService.setDefaultWallet).mockReset().mockImplementation(async (id: string) => {
     gate()
     serverSetDefault(id)
@@ -226,21 +225,21 @@ beforeEach(() => {
 
 const bits = (n: number) => Array.from({ length: 2 ** n }, (_, k) => Array.from({ length: n }, (_, i) => !((k >> i) & 1)))
 
+// Every ordering of three of: switch to b / c, delete main / b / c, each save ok or not.
+const three: Op[] = [
+  { kind: 'switch', id: 'b' },
+  { kind: 'switch', id: 'c' },
+  { kind: 'switch', id: 'main' },
+  { kind: 'delete', id: 'main' },
+  { kind: 'delete', id: 'b' },
+  { kind: 'delete', id: 'c' },
+]
 describe('JJ-47 queued switches and deletes against the server model', () => {
   it('the setup: one default, balances as expected', () => {
     oneDefault(client().accounts, 'start')
     expect(initial).toMatchObject({ main: 1000 - 300 + 1234.5 - 250 - 60 - 100 + 30.75, b: 500 + 60 - 40, c: 75.25, s: 2000 })
   })
 
-  // Every ordering of three of: switch to b / c, delete main / b / c, each save ok or not.
-  const three: Op[] = [
-    { kind: 'switch', id: 'b' },
-    { kind: 'switch', id: 'c' },
-    { kind: 'switch', id: 'main' },
-    { kind: 'delete', id: 'main' },
-    { kind: 'delete', id: 'b' },
-    { kind: 'delete', id: 'c' },
-  ]
   it('every ordering of 3 queued operations, every save outcome: one default, balances kept, the store ends as the server', async () => {
     let runs = 0
     for (const x of three) for (const y of three) for (const z of three) {
@@ -270,9 +269,9 @@ const get = (id: string) => client().accounts.find((a) => a.id === id)!
 const balance = (id: string) => walletBalance(get(id), client().transactions)
 const serverBalance = (id: string) => walletBalance(server.accounts.find((a) => a.id === id)!, server.transactions)
 
-// Bugs found by the generator above (tester, JJ-47). Each passes once the store is fixed: then turn it.fails into it.
+// Bugs found by the generator above (tester, JJ-47), fixed in the store.
 describe('JJ-47 bugs: show_in_chat after a replay', () => {
-  it.fails('switch to c fails, delete main saved (server moves the default to b): b is the default and shown in the chat', async () => {
+  it('switch to c fails, delete main saved (server moves the default to b): b is the default and shown in the chat', async () => {
     // Server: main stays, archive_wallet(main) makes b the default and set_default_wallet shows it.
     // Store: the replay makes b the default but leaves b.show_in_chat false, so the default is not a "จ่ายจาก" chip.
     outcomes = [false, true]
@@ -282,7 +281,7 @@ describe('JJ-47 bugs: show_in_chat after a replay', () => {
     expect(get('b').show_in_chat).toBe(true)
   })
 
-  it.fails('delete main fails, switch to c saved, delete b fails: c is the default and still shown in the chat', async () => {
+  it('delete main fails, switch to c saved, delete b fails: c is the default and still shown in the chat', async () => {
     // The failed delete of b (a non-default delete, which shows nothing) puts back c's show_in_chat from before c was the default.
     outcomes = [false, true, false]
     expect(await Promise.all([archiveWallet('main'), setDefaultWallet('c'), archiveWallet('b')])).toEqual([false, true, false])
@@ -291,7 +290,7 @@ describe('JJ-47 bugs: show_in_chat after a replay', () => {
     expect(get('c').show_in_chat).toBe(true)
   })
 
-  it.fails('every ordering of 3 queued operations: show_in_chat as the server has it, the default always shown', async () => {
+  it('every ordering of 3 queued operations: show_in_chat as the server has it, the default always shown', async () => {
     const ops: Op[] = [
       { kind: 'switch', id: 'b' },
       { kind: 'switch', id: 'c' },
@@ -307,10 +306,35 @@ describe('JJ-47 bugs: show_in_chat after a replay', () => {
       }
     }
   })
+
+  it('switches to c, b, d, b fail, ok, ok, fail: b stays shown, as the first switch to b showed it on the server', async () => {
+    // The second switch to b keeps b's value from before the first one only while the first one moves nothing.
+    const d = wallet({ id: 'd', kind: 'cash', type: 'เงินสด', name: 'ดี', sort_order: 3 })
+    server.accounts.push(clone(d))
+    useData.setState({ accounts: [...clone(WALLETS), d] })
+    outcomes = [false, true, true, false]
+    expect(await Promise.all([setDefaultWallet('c'), setDefaultWallet('b'), setDefaultWallet('d'), setDefaultWallet('b')])).toEqual([false, true, true, false])
+    expect(server.accounts.find((a) => a.id === 'b')).toMatchObject({ is_default: false, show_in_chat: true })
+    expect(get('d').is_default).toBe(true)
+    expect(get('b').show_in_chat).toBe(true)
+    expect(get('c').show_in_chat).toBe(false)
+    matchesServer('c b d b', true)
+  })
+
+  it('400 random sequences of 4 operations: show_in_chat as the server has it, the default always shown', async () => {
+    const pick = random(4747)
+    const kinds: Op[] = [...three, { kind: 'switch', id: 's' }, { kind: 'delete', id: 's' }, { kind: 'add' }, { kind: 'gap' }]
+    for (let r = 0; r < 400; r++) {
+      await reset()
+      const ops = Array.from({ length: 4 }, () => kinds[Math.floor(pick() * kinds.length)])
+      const saves = Array.from({ length: 4 }, () => pick() < 0.5)
+      await run(ops, saves, true)
+    }
+  })
 })
 
 describe('JJ-47 bug: a row added before a delete that the replay makes move the default', () => {
-  it.fails('switch to b fails, a row is added (saved), delete main saved: the row is pinned to main as on the server', async () => {
+  it('switch to b fails, a row is added (saved), delete main saved: the row is pinned to main as on the server', async () => {
     // Server: main is still the default when the row comes, so archive_wallet(main) -> set_default_wallet(b) pins it to main.
     // Store: delete main moved nothing when it was shown (b was the default), so it holds no rows; the replay makes it
     // move the default but the new row stays with no wallet and counts to b.
@@ -324,6 +348,20 @@ describe('JJ-47 bug: a row added before a delete that the replay makes move the 
     expect(get('b').is_default).toBe(true)
     expect(balance('b')).toBe(serverBalance('b'))
     expect(tea.account_id).toBe('main')
+  })
+  it('switch to b fails, a row is added, delete main and switch to c saved: the row is pinned to main, not to b', async () => {
+    // Switch to c pins the row to b when shown; the replay has delete main move the default first, and it pins it to main.
+    outcomes = [false, true, true, true]
+    const switched = setDefaultWallet('b')
+    const added = addTransaction({ title: 'ชา', amount: 12.5, category: 'อาหาร', category_id: null, date: new Date('2026-12-20T12:00:00'), cardId: null, walletId: null })
+    const removed = archiveWallet('main')
+    const toC = setDefaultWallet('c')
+    expect(await Promise.all([switched, added, removed, toC])).toEqual([false, true, true, true])
+    const tea = client().transactions.find((t) => t.item_title === 'ชา')!
+    expect(server.transactions.find((t) => t.id === tea.id)!.account_id).toBe('main')
+    expect(tea.account_id).toBe('main')
+    expect(get('c').is_default).toBe(true)
+    matchesServer('>b +row xmain >c', true)
   })
 })
 
@@ -339,6 +377,8 @@ describe('JJ-47 sign-out mid-queue', () => {
     const switched = setDefaultWallet('v2')
     fail(new Error('offline'))
     expect([await removed, await switched]).toEqual([false, true])
+    // The old user's failure is not shown to the new user.
+    expect(useUi.getState().toast).toBeNull()
     expect(client().accounts.map((a) => [a.id, a.is_default, a.show_in_chat, a.archived_at ?? null])).toEqual([
       ['v1', false, true, null],
       ['v2', true, true, null],
@@ -353,14 +393,13 @@ describe('JJ-47 sign-out mid-queue', () => {
 })
 
 describe('JJ-47 deletes go through archive_wallet only', () => {
-  it('a non-default delete, a default delete and a refused last delete never call archiveAccount', async () => {
+  it('a non-default delete, a default delete and a refused last delete all go through archive_wallet', async () => {
     expect(await archiveWallet('c')).toBe(true)
     expect(await archiveWallet('main')).toBe(true)
     expect(await archiveWallet('s')).toBe(true)
     expect(await archiveWallet('b')).toBe(false)
     expect(useUi.getState().toast).toBe('ต้องมีอย่างน้อยหนึ่งบัญชี')
     expect(vi.mocked(accountService.archiveWallet).mock.calls.map((c) => c[0])).toEqual(['c', 'main', 's'])
-    expect(accountService.archiveAccount).not.toHaveBeenCalled()
     expect(client().accounts.filter(isActiveWallet).map((a) => [a.id, a.is_default])).toEqual([['b', true]])
     matchesServer('after three deletes', true)
   })

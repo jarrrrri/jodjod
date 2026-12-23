@@ -142,7 +142,9 @@ async function commit(apply: (d: Data) => Partial<Data>, undo: (d: Data) => Part
     return true
   } catch (err) {
     console.error('save failed', err)
-    if (useData.getState().user?.id === userId) useData.setState(undo)
+    // Signed out meanwhile: the store and the screen are the next user's, so neither is touched.
+    if (useData.getState().user?.id !== userId) return false
+    useData.setState(undo)
     if (!quiet) showToast('บันทึกไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่')
     return false
   } finally {
@@ -850,12 +852,15 @@ interface Switch {
   /** The default before and after it, as the server will have them; the same if it moves nothing. */
   oldId: string | undefined
   newId: string | undefined
-  /** `target`'s show_in_chat before, put back if it does not become the default after all. */
+  /**
+   * `target`'s show_in_chat before it, put back if it showed it and does not become the default after
+   * all. One that moves nothing shows nothing, so it puts nothing back.
+   */
   shown: boolean
   /**
    * Rows with no wallet it pinned to `oldId`, as `set_default_wallet` pins them. One that moves
-   * nothing keeps the rows still waiting when it runs (JJ-47), so a later replay that has it move
-   * the default pins them again.
+   * nothing keeps the rows it would pin, with no wallet, and the rows still waiting when it runs
+   * (JJ-47), so a later replay that has it move the default pins them; the first to move wins.
    */
   pins: Pins
 }
@@ -863,14 +868,31 @@ let switches: Switch[] = []
 
 /** Shows the switch: pins the old default's rows that name no wallet to it (`pinDefaultRows`), so no balance moves. */
 function applySwitch(s: Switch, d: Data): Partial<Data> {
-  switches.push(s)
-  if (s.newId === s.oldId) return {}
+  if (s.newId === s.oldId) {
+    // Moves nothing now, but a replay may have it move the default (JJ-47): it keeps the rows it
+    // would pin then, still with no wallet, so that replay can pin them.
+    if (s.oldId) {
+      pinDefaultRows(d.transactions, s.oldId).forEach((t, i) => {
+        const was = d.transactions[i]
+        if (t.account_id !== was.account_id) s.pins.from.set(t.id, null)
+        if (t.to_account_id !== was.to_account_id) s.pins.to.set(t.id, null)
+      })
+    }
+    switches.push(s)
+    return {}
+  }
   const pinned = s.oldId ? pinDefaultRows(d.transactions, s.oldId) : d.transactions
   pinned.forEach((t, i) => {
     const was = d.transactions[i]
     if (t.account_id !== was.account_id) s.pins.from.set(t.id, t.account_id!)
     if (t.to_account_id !== was.to_account_id) s.pins.to.set(t.id, t.to_account_id!)
   })
+  // A switch before it that keeps one of these rows sees it pinned now.
+  for (const o of switches) {
+    for (const [id, wallet] of s.pins.from) if (o.pins.from.has(id)) o.pins.from.set(id, wallet)
+    for (const [id, wallet] of s.pins.to) if (o.pins.to.has(id)) o.pins.to.set(id, wallet)
+  }
+  switches.push(s)
   const flags = (a: Account): Account =>
     a.id === s.newId ? { ...a, is_default: true, show_in_chat: true } : a.id === s.oldId ? { ...a, is_default: false } : a
   return { accounts: d.accounts.map(flags), transactions: pinned }
@@ -903,9 +925,10 @@ function resettle(s: Switch, serverDefault: string | undefined, waiting: Pins, d
     for (const [id, was] of pins.to) to.set(id, [was, wallet])
     return { from: new Map([...pins.from.keys()].map((id) => [id, wallet])), to: new Map([...pins.to.keys()].map((id) => [id, wallet])) }
   }
+  // The switches whose wallet the store shows in the chat now, before the replay.
+  const showing = new Set([s, ...later].filter((o) => o.newId !== o.oldId))
   let current = serverDefault
   let pending = unclaimed(waiting)
-  const unmoved = [s]
   const held: Switch[] = []
   for (const o of later) {
     pending = merged(pending, unclaimed(o.pins))
@@ -918,7 +941,6 @@ function resettle(s: Switch, serverDefault: string | undefined, waiting: Pins, d
     } else {
       o.pins = pending
       held.push(o)
-      unmoved.push(o)
     }
     o.oldId = current
     if (moves) current = o.target
@@ -932,17 +954,22 @@ function resettle(s: Switch, serverDefault: string | undefined, waiting: Pins, d
       to: new Map([...o.pins.to.keys()].map((id) => [id, to.get(id)![1]])),
     }
   }
-  // A switch made while an earlier one had shown its wallet keeps the value from before that one,
-  // so it can still put it back once the earlier one is gone (JJ-47).
-  const first = new Map<string, boolean>()
-  for (const o of [s, ...later]) {
-    if (first.has(o.target)) o.shown = first.get(o.target)!
-    else first.set(o.target, o.shown)
-  }
-  // Earliest first wins: it is the value from before any of them.
+  // show_in_chat (JJ-47). Each switch keeps its wallet's value from before it, as the server will
+  // have it: the value from before the first of them for that wallet, or true once one of them
+  // moves the default there (set_default_wallet shows it). A wallet that becomes the default in the
+  // replay is shown; one shown by a switch that no longer moves it gets its value back. A wallet no
+  // switch has shown keeps whatever the store has, e.g. after a delete that moved nothing.
+  const before = new Map<string, boolean>()
+  if (shownId) before.set(shownId, true)
   const shown = new Map<string, boolean>()
-  for (const o of unmoved) if (!shown.has(o.target)) shown.set(o.target, o.shown)
-  for (const o of later) if (o.newId !== o.oldId) shown.delete(o.target)
+  for (const o of [s, ...later]) {
+    if (before.has(o.target)) o.shown = before.get(o.target)!
+    else before.set(o.target, o.shown)
+    const moves = o !== s && o.newId !== o.oldId
+    if (moves) before.set(o.target, true)
+    if (moves || showing.has(o)) shown.set(o.target, true)
+  }
+  for (const id of shown.keys()) shown.set(id, before.get(id)!)
   if (shownId) shown.set(shownId, true)
   const pinnedTo = <V extends string | null | undefined>(map: Map<string, [string | null, string | null]>, id: string, value: V) => {
     const p = map.get(id)
