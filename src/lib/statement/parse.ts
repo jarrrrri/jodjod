@@ -13,12 +13,12 @@ const iso = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '
 
 export function parseLines(lines: string[]): ParsedStatement {
   const text = lines.join('\n')
-  // A bank account statement can name other banks ("from TTB"): never read it as a card statement.
-  if (isBankStatement(text)) throw new StatementError('unknown_bank')
   // Before ttb, whose test is loose.
   if (isCardx(text)) return parseCardx(lines)
   if (isKrungsri(text)) return parseKrungsri(lines)
   if (/STATEMENT DATE \|/.test(text) && /UOB/.test(text)) return parseUob(lines)
+  // A bank account statement can name other banks ("from TTB"): never let the loose ttb test take it.
+  if (isBankStatement(text)) throw new StatementError('unknown_bank')
   if (lines.some((l) => TTB_ROW.test(normalizeThai(l))) || /\d{6}X{6}\d{4}/.test(text) || /ttb/i.test(text)) return parseTtb(lines)
   throw new StatementError('unknown_bank')
 }
