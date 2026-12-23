@@ -377,7 +377,7 @@ function CardDetail({ card, pool, canDelete }: { card: CardView; pool?: LimitPoo
               <span>{Math.min(100, paidPercent).toFixed(0)}%</span>
             </div>
             <ProgressBar percent={paidPercent} className="h-1.5 bg-emerald-100 text-emerald-500" />
-            <PaymentHistory key={card.id} payments={card.payments} />
+            <PaymentHistory cardId={card.id} payments={card.payments} />
           </div>
         )}
         {unpaid && (

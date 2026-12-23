@@ -1,18 +1,35 @@
 // JJ-49: card payment history shows the 2 newest rows, the rest behind a toggle.
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
+import type { StateCreator } from 'zustand/vanilla'
 import type { Transaction } from '../../types/database'
 
 vi.mock('../../lib/supabase', () => ({ supabase: null, isDemo: true }))
 vi.stubGlobal('window', globalThis)
 vi.stubGlobal('history', { pushState: () => {}, replaceState: () => {}, go: () => {} })
+// Server rendering reads a store's initial state: make the stores read the state set by each test.
+vi.mock('zustand', async () => {
+  const { useSyncExternalStore } = await import('react')
+  const { createStore } = await import('zustand/vanilla')
+  return {
+    create: (init: StateCreator<unknown>) => {
+      const api = createStore(init)
+      const useStore = (select = (s: unknown) => s) => useSyncExternalStore(api.subscribe, () => select(api.getState()), () => select(api.getState()))
+      return Object.assign(useStore, api)
+    },
+  }
+})
 
 const { PaymentHistory } = await import('./PaymentHistory')
 
 // Made-up payments; day d gives title "จ<d>".
 const pay = (d: number, id = `t${d}`, created_at = ''): Transaction =>
   ({ id, item_title: `จ${d}`, amount: 100 * d, tx_date: `2026-12-${String(d).padStart(2, '0')}T10:00:00`, created_at, metadata: {} }) as unknown as Transaction
-const html = (payments: Transaction[], initialExpanded = false) => renderToStaticMarkup(<PaymentHistory payments={payments} initialExpanded={initialExpanded} />)
+const { usePayHistoryOpen } = await import('../../store/paymentHistory')
+const html = (payments: Transaction[], expanded = false) => {
+  usePayHistoryOpen.setState({ open: new Set(expanded ? ['c1'] : []) })
+  return renderToStaticMarkup(<PaymentHistory cardId="c1" payments={payments} />)
+}
 const rowTitles = (h: string) => [...h.matchAll(/aria-label="แก้ไขหรือยกเลิก ([^"]+)"/g)].map((m) => m[1])
 const days = (n: number) => Array.from({ length: n }, (_, i) => pay(i + 1)) // oldest first
 

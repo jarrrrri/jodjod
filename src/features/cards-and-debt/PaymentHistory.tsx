@@ -1,16 +1,16 @@
 import { ChevronDown } from 'lucide-react'
-import { useState } from 'react'
 import { baht, dayMonth, timeOf } from '../../lib/format'
 import { sortPayments } from '../../lib/paymentHistory'
 import { PAY_LABEL } from '../../store/data'
+import { togglePayHistory, usePayHistoryOpen } from '../../store/paymentHistory'
 import { openSheet } from '../../store/ui'
 import type { Transaction } from '../../types/database'
 
 const SHOWN = 2
 
-/** JJ-49: this month's card payments, newest first; only the latest 2 until expanded. State is per card. */
-export function PaymentHistory({ payments, initialExpanded = false }: { payments: Transaction[]; initialExpanded?: boolean }) {
-  const [expanded, setExpanded] = useState(initialExpanded)
+/** JJ-49: this month's card payments, newest first; only the latest 2 until expanded. Expanded state is per card, session only. */
+export function PaymentHistory({ cardId, payments }: { cardId: string; payments: Transaction[] }) {
+  const expanded = usePayHistoryOpen((s) => s.open.has(cardId))
   const sorted = sortPayments(payments)
   const more = sorted.length - SHOWN
   const rows = expanded ? sorted : sorted.slice(0, SHOWN)
@@ -26,7 +26,7 @@ export function PaymentHistory({ payments, initialExpanded = false }: { payments
         </button>
       ))}
       {more > 0 && (
-        <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="flex min-h-9 items-center justify-center gap-1 border-t border-dashed border-emerald-200 pt-1.5 text-center font-bold text-emerald-800">
+        <button aria-expanded={expanded} onClick={() => togglePayHistory(cardId)} className="flex min-h-9 items-center justify-center gap-1 border-t border-dashed border-emerald-200 pt-1.5 text-center font-bold text-emerald-800">
           {expanded ? 'ซ่อนรายการเก่า' : `ดูประวัติการชำระทั้งหมด (อีก ${more} รายการ)`}
           <ChevronDown size={14} className={expanded ? 'rotate-180' : ''} />
         </button>
