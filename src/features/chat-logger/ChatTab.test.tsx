@@ -141,11 +141,30 @@ describe('ChatTab edge cases', () => {
     expect(payRow(html).match(/aria-pressed="true"[^>]*>(.*?)<\/button>/s)?.[1]).toContain('บัญชีหลัก')
   })
 
-  it('keeps showing a wallet that is picked even when it is set to not show in the chat', () => {
+  it('JJ-40: a picked wallet set to not show in the chat is dropped; the default wallet is selected and in the header', () => {
     useUi.setState({ chatWalletId: 'save' })
+    const html = render()
+    expect(payRow(html)).not.toContain('เงินเก็บ')
+    expect(payRow(html).match(/aria-pressed="true"[^>]*>(.*?)<\/button>/s)?.[1]).toContain('บัญชีหลัก')
+    expect(html).toContain('คงเหลือใน บัญชีหลัก')
+    expect(html).not.toContain('คงเหลือใน เงินเก็บ')
+  })
+
+  it('JJ-40: the default wallet set to not show in the chat keeps its chip, selected, while it is in use', () => {
+    useData.setState({ accounts: [{ ...main, show_in_chat: false }, ew, hidden] })
+    const html = render()
+    expect(payRow(html)).toContain('บัญชีหลัก')
+    expect(payRow(html).match(/aria-pressed="true"[^>]*>(.*?)<\/button>/s)?.[1]).toContain('บัญชีหลัก')
+    expect(html).toContain('คงเหลือใน บัญชีหลัก')
+  })
+
+  it('JJ-40: a hidden wallet remembered while a card is picked: the card stays the only one picked', () => {
+    useData.setState({ cards: [{ id: 'c1', card_name: 'บัตรทดสอบ', is_pinned: true } as never] })
+    useUi.setState({ chatWalletId: 'save', payWith: 'c1' })
     const row = payRow(render())
-    expect(row).toContain('เงินเก็บ')
-    expect(row.match(/aria-pressed="true"[^>]*>(.*?)<\/button>/s)?.[1]).toContain('เงินเก็บ')
+    const pressed = [...row.matchAll(/aria-pressed="true"[^>]*>(.*?)<\/button>/gs)].map((m) => m[1])
+    expect(pressed).toHaveLength(1)
+    expect(row).not.toContain('เงินเก็บ')
   })
 
   it('does not show a wallet set to not show in the chat when another is picked', () => {

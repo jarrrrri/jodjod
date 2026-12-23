@@ -6,10 +6,13 @@ import { activeWallets, checkSpend, isWallet, walletBalance, walletEffect, walle
 import { logMessage, useData } from '../../store/data'
 import { INCOME_CATEGORY, type Account, type Transaction, type TxMetadata } from '../../types/database'
 
-/** The wallet picked in the chat: `chatWalletId`, or the default wallet when it is null or deleted. */
+/**
+ * The wallet picked in the chat: `chatWalletId`, or the default wallet when it is null, deleted, or
+ * set to not show in the chat (JJ-40). The default wallet stays even when hidden: it is the fallback.
+ */
 export function chatWallet(accounts: Account[], chatWalletId: string | null): Account | undefined {
   const wallets = activeWallets(accounts)
-  return wallets.find((w) => w.id === chatWalletId) ?? wallets.find((w) => w.is_default)
+  return wallets.find((w) => w.id === chatWalletId && (w.show_in_chat || w.is_default)) ?? wallets.find((w) => w.is_default)
 }
 
 /** Wallets shown as chips: those set to show in the chat, plus the one picked, spending first then savings. */

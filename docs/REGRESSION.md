@@ -107,6 +107,7 @@ Tab "บัญชีของฉัน" > "กระเป๋าเงิน". R
 | WA-3 | Open a wallet's details, "แก้ไข", rename | Details title shows the new name | |
 | WA-4 | Main ฿1,000 + cash ฿200. Row "บัญชีหลัก" > "โอน" to cash, ฿300 | Main ฿700, cash ฿500 | smoke |
 | WA-5 | Cash wallet shows in chat chips; edit it, switch off "แสดงในปุ่ม จ่ายจาก" | Chip gone from the chat | |
+| WA-5b | Main + e-Wallet. Pick e-Wallet in the chat, edit it, switch off "แสดงในปุ่ม จ่ายจาก", save, back to chat (also after reload). Then send "กาแฟ 65" (JJ-40) | No e-Wallet chip; header "คงเหลือใน บัญชีหลัก"; message paid from main. Switching on again: chip back, not selected | |
 | WA-6 | Main ฿1,000 + cash. Details of cash > "ลบ" > "ลบบัญชี" | Cash leaves the list; main still ฿1,000 | |
 | WA-7 | Only one wallet. Open its details | "ลบ" is disabled and "ต้องมีอย่างน้อยหนึ่งบัญชี" shows (JJ-37) | smoke |
 | WA-8 | Main ฿1,000 + e-Wallet B ฿500. Details of B > "แก้ไข" > tick "ตั้งเป็นบัญชีหลัก" (chat switch turns on) > save | Toast "ตั้ง “B” เป็นบัญชีหลักแทน “…” แล้ว"; badge "บัญชีหลัก" moves to B, B is first in the list and the chat chip row ("· หลัก"); both balances unchanged (JJ-39) | smoke |
