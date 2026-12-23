@@ -324,7 +324,7 @@ const isLoanRow = (t: Pick<Transaction, 'type' | 'metadata'>) => t.type === 'EXP
 /**
  * `income` is the month's INCOME rows only; income still to come is never added in (JJ-53).
  * Loan payments are paid debt, like card bill payments: they are left out of `expense`, the days,
- * the categories and `net`, and counted in `loanPaid` instead (JJ-53).
+ * and the categories, and counted in `loanPaid` instead (JJ-53).
  */
 export function monthSummary(transactions: Transaction[], year: number, month: number, today: Date) {
   const list = transactions.filter((t) => isSameMonth(new Date(t.tx_date), new Date(year, month, 1)))
@@ -362,20 +362,13 @@ export function monthSummary(transactions: Transaction[], year: number, month: n
     byCategory.set(key, { key, category: t.category, category_id: t.category_id, amount: round2(entry.amount + t.amount), count: entry.count + 1 })
   }
 
-  const elapsed = isSameMonth(today, new Date(year, month, 1)) ? today.getDate() : total
   return {
     income,
     expense,
-    net: round2(income - expense),
-    dailyAverage: expense / elapsed,
-    count: list.length,
     cardPaid: sumBy(payments, (t) => t.amount),
-    cardPaidCount: payments.length,
     loanPaid: sumBy(loanPayments, (t) => t.amount),
-    loanPaidCount: loanPayments.length,
     /** Net amount moved into savings and investments. */
     transferred: netTransfers(transfers),
-    transferCount: transfers.length,
     days,
     categories: [...byCategory.values()]
       .map((entry) => ({ ...entry, percent: (entry.amount / expense) * 100 }))

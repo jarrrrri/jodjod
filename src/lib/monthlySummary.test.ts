@@ -233,13 +233,15 @@ describe('installment periods in ใช้ไป', () => {
 describe('money rule 8: ยังไม่ตัดรอบบิล = sum of every card\'s spending this cycle', () => {
   // Card B cuts on the 24th; on 20 Dec its cycle started 25 Nov. Charges of 25-30 Nov are in the
   // cycle but in November's summary, so December's "ยังไม่ตัดรอบบิล" misses them.
-  // Spec question for PO/ba: is rule 8 meant per calendar month (then this is expected) or strict?
+  // PO (JJ-53): the summary counts this calendar month only, so this difference is expected.
   const rows = [...example, charge('B', 600, at(10, 27))]
   const v = views([A, B, C], rows)
   it('the cycle of B holds the 27 Nov charge', () => expect(v.find((x) => x.card.id === 'B')!.cycleSpend).toBe(3100))
-  it.fails('strict rule 8 holds when a card\'s cycle started last month', () => {
+  it('a cycle that started last month: ยังไม่ตัดรอบบิล leaves out last month\'s charges (documented difference)', () => {
     const top = summaryTop(rows, v, [], 2026, 11, TODAY)
-    expect(top.split.unbilled).toBe(round2(v.reduce((n, x) => n + x.cycleSpend, 0)))
+    const cycles = round2(v.reduce((n, x) => n + x.cycleSpend, 0))
+    expect([top.split.unbilled, cycles]).toEqual([4700, 5300])
+    expect(round2(cycles - top.split.unbilled)).toBe(600)
   })
   it('today: Dec charges only (4,700), November shows the 27 Nov charge as รูดบัตร', () => {
     expect(summaryTop(rows, v, [], 2026, 11, TODAY).split.unbilled).toBe(4700)

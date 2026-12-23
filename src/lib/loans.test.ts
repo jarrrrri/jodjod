@@ -65,7 +65,7 @@ describe('loanView', () => {
     const t = pay(8900, today)
     expect(isLoanPayment(t)).toBe(true)
     const m = monthSummary([t], 2026, 11, today)
-    expect(m).toMatchObject({ expense: 0, net: 0, loanPaid: 8900, loanPaidCount: 1, count: 1, categories: [] })
+    expect(m).toMatchObject({ expense: 0, loanPaid: 8900, categories: [] })
     expect(m.days[today.getDate() - 1]).toMatchObject({ expense: 0, heat: 0 })
     expect(m.days[today.getDate() - 1].transactions).toEqual([t])
   })

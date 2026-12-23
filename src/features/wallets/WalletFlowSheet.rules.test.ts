@@ -283,7 +283,6 @@ describe('month summary', () => {
     const s = monthSummary(txs(), now.getFullYear(), now.getMonth(), now)
     expect(s.income).toBe(1000)
     expect(s.expense).toBe(250.5)
-    expect(s.net).toBe(749.5)
     expect(s.days.flatMap((d) => d.transactions)).toHaveLength(3)
   })
 
@@ -291,7 +290,7 @@ describe('month summary', () => {
     const now = new Date()
     await saveFlow(main, draft({ mode: 'xfer', amount: 700, toId: 'save' }))
     const s = monthSummary(txs(), now.getFullYear(), now.getMonth(), now)
-    expect([s.income, s.expense, s.net]).toEqual([0, 0, 0])
+    expect([s.income, s.expense]).toEqual([0, 0])
   })
 })
 

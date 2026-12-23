@@ -328,8 +328,8 @@ describe('QA: balances when a row moves', () => {
   it('keeps net money and the month summary through wallet, card and wallet, with satang', async () => {
     useData.setState({ transactions: [tx({ account_id: 'b', amount: 0.1 + 0.2 })] })
     const month = () => {
-      const { income, expense, net, categories } = monthSummary(rows(), date.getFullYear(), date.getMonth(), date)
-      return { income, expense, net, categories }
+      const { income, expense, categories } = monthSummary(rows(), date.getFullYear(), date.getMonth(), date)
+      return { income, expense, categories }
     }
     const [netBefore, monthBefore] = [net(), month()]
     await edit({}, pickCard('c1'))

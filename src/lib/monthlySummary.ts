@@ -59,7 +59,9 @@ export function summaryTop(
     { key: 'cash', label: 'จ่ายสด/โอน', value: split.cash, approx: false, percent: share(split.cash) },
     { key: 'card', label: 'รูดบัตร', value: round2(split.billed + split.installments), approx: false, percent: share(split.billed + split.installments) },
   ]
-  // PO answer c: past months have no "ยังไม่ตัดรอบบิล".
+  // PO answer c: past months have no "ยังไม่ตัดรอบบิล". It counts this calendar month's charges only,
+  // so it is less than the sum of the cards' 🛒 ยอดรูดรอบนี้ when a cycle started last month (rule 8
+  // holds per calendar month; PO decision on JJ-53).
   if (current) parts.push({ key: 'unbilled', label: 'ยังไม่ตัดรอบบิล', value: split.unbilled, approx: true, percent: share(split.unbilled) })
 
   return {
