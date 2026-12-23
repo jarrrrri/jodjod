@@ -112,6 +112,28 @@ describe('cash and month', () => {
     expect(s.days[4].transactions).toHaveLength(1)
     expect(s.dailyAverage).toBeCloseTo(1500.25 / 20)
   })
+  it('cashSummary still takes a cash loan payment off cash left (unchanged by JJ-53)', () => {
+    const loanRow = tx({ category: 'ผ่อนสินเชื่อ', amount: 6200, metadata: { loan_id: 'l' } })
+    const list = [tx({ type: 'INCOME', category: 'รายรับ', amount: 30000 }), tx({ amount: 1000 }), loanRow]
+    expect(cashSummary(list, [], today)).toMatchObject({ income: 30000, cashLeft: 22800, afterCards: 22800 })
+  })
+  it('day sheet "จ่ายวันนี้": a day with only a loan payment shows ฿0 but lists the row; heat ignores it', () => {
+    const loanRow = tx({ category: 'ผ่อนสินเชื่อ', amount: 6200, tx_date: new Date(2026, 11, 10, 9).toISOString(), metadata: { loan_id: 'l' } })
+    const billPay = tx({ type: 'CARD_BILL_PAYMENT', category: 'ชำระบัตรเครดิต', amount: 3000, tx_date: new Date(2026, 11, 11, 9).toISOString(), card_id: 'ktc' })
+    const small = tx({ amount: 100, tx_date: new Date(2026, 11, 12, 9).toISOString() })
+    const { days, net, toCome, income } = monthSummary([loanRow, billPay, small], 2026, 11, today, 500)
+    expect(days[9]).toMatchObject({ expense: 0, heat: 0 })
+    expect(days[9].transactions).toEqual([loanRow])
+    expect(days[10]).toMatchObject({ expense: 0, heat: 0 })
+    expect(days[11]).toMatchObject({ expense: 100, heat: 4 })
+    expect({ income, toCome, net }).toEqual({ income: 500, toCome: 500, net: 400 })
+  })
+  it('loan payments on 31 Dec and 1 Jan fall in their own month', () => {
+    const dec31 = tx({ amount: 6200, tx_date: new Date(2026, 11, 31, 23, 30).toISOString(), metadata: { loan_id: 'l' } })
+    const jan1 = tx({ amount: 6200.5, tx_date: new Date(2027, 0, 1, 0, 10).toISOString(), metadata: { loan_id: 'l' } })
+    expect(monthSummary([dec31, jan1], 2026, 11, nextMonth)).toMatchObject({ loanPaid: 6200, loanPaidCount: 1, expense: 0 })
+    expect(monthSummary([dec31, jan1], 2027, 0, nextMonth)).toMatchObject({ loanPaid: 6200.5, loanPaidCount: 1, expense: 0 })
+  })
   it('a loan payment in another month is not counted', () => {
     const other = tx({ amount: 6200, tx_date: new Date(2026, 10, 28, 9).toISOString(), metadata: { loan_id: 'l' } })
     expect(monthSummary([other], 2026, 11, today)).toMatchObject({ loanPaid: 0, loanPaidCount: 0, count: 0 })

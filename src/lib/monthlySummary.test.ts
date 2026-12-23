@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { CreditCard, Loan, Transaction } from '../types/database'
+import type { CreditCard, Installment, Loan, Transaction } from '../types/database'
 import { cycleView, stillToPay } from './billingCycle'
-import { cardView } from './calculators'
+import { cardView, round2 } from './calculators'
 import { loanView } from './loans'
 import { cardsButtonSubtitle, splitText, summaryCase, summaryTop } from './monthlySummary'
 
@@ -181,5 +181,143 @@ describe('cardsButtonSubtitle', () => {
     expect(cardsButtonSubtitle({ total: 1234.5, count: 2, nextDue: new Date(2027, 0, 10), lastDue: new Date(2027, 0, 25) })).toBe(
       'บิลที่ยังต้องจ่าย ฿1,234.50 · ครบถัดไป 10 ม.ค.',
     )
+  })
+})
+
+// Tester edge cases (JJ-53) --------------------------------------------------
+
+const inst = (over: Partial<Installment> = {}): Installment => ({
+  id: 'i', user_id: 'u', card_id: 'A', item_name: 'Fake TV', total_amount: 12000, monthly_amount: 1000, total_months: 12, paid_months: 2, created_at: '', ...over,
+})
+const viewsWith = (cards: CreditCard[], plans: Installment[], rows: Transaction[], today: Date) =>
+  cards.map((c) => cycleView(cardView(c, plans.filter((p) => p.card_id === c.id), [], rows, today), rows, today))
+
+describe('nothing counted twice between ใช้ไป, จ่ายสด/โอน and box 3', () => {
+  const rows = [
+    ...example,
+    loanPay(6200, at(11, 15)),
+    save(1500, 'deposit', at(11, 6)),
+    tx({ type: 'TRANSFER', category: 'ออม/ลงทุน', amount: 700, metadata: { transfer: 'wallet' } }),
+    income(30000, at(11, 1)),
+  ]
+  const top = summaryTop(rows, exViews, exLoans, 2026, 11, TODAY)
+
+  it('ใช้ไป = sum of the parts, and = EXPENSE rows (no loan) + installment periods billed this month', () => {
+    expect(top.spent).toBe(top.split.cash + top.split.billed + top.split.installments + top.split.unbilled)
+    expect(top.spent).toBe(top.summary.expense + top.split.installments)
+  })
+  it('box 3 = bill payments + loan payments + net savings, none of them in ใช้ไป', () => {
+    expect(top.box3).toMatchObject({ cardPaid: 3000, loanPaid: 6200, saved: 1500, value: 10700 })
+    expect(top.spent).toBe(10400)
+  })
+  it('income is not touched by loans, payments or transfers', () => expect(top.income).toBe(30000))
+  it('a negative "to come" shows nothing', () => expect(summaryTop([], [], [], 2026, 11, TODAY, -500).toCome).toBe(0))
+})
+
+describe('installment periods in ใช้ไป', () => {
+  const plan = inst()
+  it('a period billed on this month\'s statement is in รูดบัตร once', () => {
+    const v = viewsWith([A, B, C], [plan], example, TODAY)
+    const top = summaryTop(example, v, [], 2026, 11, TODAY)
+    expect(top.split.installments).toBe(1000)
+    expect(top.parts.find((p) => p.key === 'card')!.value).toBe(1700)
+    expect(top.spent).toBe(top.summary.expense + 1000)
+  })
+  it('statement day not reached yet: no period this month', () => {
+    const early = new Date(2026, 11, 2, 12)
+    const v = viewsWith([A, B, C], [plan], example, early)
+    expect(summaryTop(example, v, [], 2026, 11, early).split.installments).toBe(0)
+  })
+})
+
+describe('money rule 8: ยังไม่ตัดรอบบิล = sum of every card\'s spending this cycle', () => {
+  // Card B cuts on the 24th; on 20 Dec its cycle started 25 Nov. Charges of 25-30 Nov are in the
+  // cycle but in November's summary, so December's "ยังไม่ตัดรอบบิล" misses them.
+  // Spec question for PO/ba: is rule 8 meant per calendar month (then this is expected) or strict?
+  const rows = [...example, charge('B', 600, at(10, 27))]
+  const v = views([A, B, C], rows)
+  it('the cycle of B holds the 27 Nov charge', () => expect(v.find((x) => x.card.id === 'B')!.cycleSpend).toBe(3100))
+  it.fails('strict rule 8 holds when a card\'s cycle started last month', () => {
+    const top = summaryTop(rows, v, [], 2026, 11, TODAY)
+    expect(top.split.unbilled).toBe(round2(v.reduce((n, x) => n + x.cycleSpend, 0)))
+  })
+  it('today: Dec charges only (4,700), November shows the 27 Nov charge as รูดบัตร', () => {
+    expect(summaryTop(rows, v, [], 2026, 11, TODAY).split.unbilled).toBe(4700)
+    expect(summaryTop(rows, v, [], 2026, 10, TODAY).split).toMatchObject({ billed: 3600, unbilled: 0 })
+  })
+
+  it('overpaid card: cycleSpend is lowered, ยังไม่ตัดรอบบิล is not (spending stays spending)', () => {
+    const over = [charge('A', 1000, at(11, 10)), pay('A', 3000, at(11, 5))]
+    const card1 = card({ id: 'A', statement_day: 3, due_day: 23, initial_balance: 2000 })
+    const v1 = views([card1], over)
+    expect(v1[0]).toMatchObject({ overpaid: 1000, cycleSpend: 0, cycleCharges: 1000 })
+    const top = summaryTop(over, v1, [], 2026, 11, TODAY)
+    expect(top.split.unbilled).toBe(1000)
+    expect(top.box3.cardPaid).toBe(3000)
+  })
+})
+
+describe('dates', () => {
+  it('year rollover: January shows only January charges as unbilled, December becomes a past month', () => {
+    const jan5 = new Date(2027, 0, 5, 12)
+    const rows = [charge('B', 800, at(11, 26)), charge('B', 200, at(0, 3, 2027)), loanPay(6200, at(11, 31)), tx({ amount: 50, tx_date: at(0, 1, 2027) })]
+    const v = views([B], rows, jan5)
+    expect(v[0].statementDate).toEqual(new Date(2026, 11, 24))
+    const jan = summaryTop(rows, v, [], 2027, 0, jan5)
+    expect(jan.split).toMatchObject({ cash: 50, billed: 0, unbilled: 200, total: 250 })
+    expect(jan.box3.loanPaid).toBe(0)
+    const dec = summaryTop(rows, v, [], 2026, 11, jan5)
+    expect(dec.parts.map((p) => p.key)).toEqual(['cash', 'card'])
+    expect(dec.split).toMatchObject({ billed: 800, unbilled: 0 })
+    expect(dec.box3.loanPaid).toBe(6200)
+    expect(dec.kind).toBe('debt')
+  })
+
+  it('statement day 31 in February: cuts on the 28th', () => {
+    const D = card({ id: 'D', statement_day: 31, due_day: 15 })
+    const rows = [charge('D', 300, at(1, 10, 2027)), charge('D', 200, at(1, 28, 2027))]
+    const feb27 = new Date(2027, 1, 27, 12)
+    expect(summaryTop(rows, views([D], rows, feb27), [], 2027, 1, feb27).split).toMatchObject({ billed: 0, unbilled: 500 })
+    const feb28 = new Date(2027, 1, 28, 12)
+    expect(summaryTop(rows, views([D], rows, feb28), [], 2027, 1, feb28).split).toMatchObject({ billed: 500, unbilled: 0 })
+  })
+})
+
+describe('satang and odd rows', () => {
+  it('sums with satang come out exact', () => {
+    const rows = [tx({ amount: 0.1 }), tx({ amount: 0.2 }), charge('C', 0.7, at(11, 19)), loanPay(0.1, at(11, 3)), save(0.2, 'deposit', at(11, 4))]
+    const top = summaryTop(rows, views([C], rows), exLoans, 2026, 11, TODAY)
+    expect(top.split).toMatchObject({ cash: 0.3, unbilled: 0.7, total: 1 })
+    expect(top.box3.value).toBe(0.3)
+  })
+
+  it('zero-amount rows change nothing and shares stay finite', () => {
+    const top = summaryTop([tx({ amount: 0 }), loanPay(0, at(11, 3))], [], [], 2026, 11, TODAY)
+    expect(top.spent).toBe(0)
+    expect(top.parts.every((p) => Number.isFinite(p.percent))).toBe(true)
+    // A zero loan payment does not make it case 3.
+    expect(top.kind).toBe('save')
+  })
+
+  it('a deleted loan\'s payment this month still makes it case 3 (row kept in history)', () => {
+    expect(summaryTop([loanPay(6200, at(11, 3))], [], [], 2026, 11, TODAY)).toMatchObject({ kind: 'debt', showCards: false, box3: { value: 6200 } })
+  })
+
+  it('all cards deleted mid-month: case 1, no split bar', () => {
+    const rows = [tx({ amount: 500 })]
+    expect(summaryTop(rows, [], [], 2026, 11, TODAY)).toMatchObject({ kind: 'save', showCards: false, spent: 500 })
+  })
+
+  // Not reachable from the app today: payLoan always records cash, and editing a loan row
+  // (editPayment) never changes its payment method. If a loan row ever lands on a card, it is in
+  // box 3 (loanPaid) AND in รูดบัตร / ยังไม่ตัดรอบบิล: counted twice.
+  it('a loan payment put on a card (unreachable) is counted in box 3 and in ใช้ไป', () => {
+    const onCard = tx({ category: 'ผ่อนสินเชื่อ', amount: 6200, tx_date: at(11, 15), payment_method: 'CREDIT_CARD', card_id: 'A', metadata: { loan_id: 'l' } })
+    const rows = [...example, onCard]
+    const top = summaryTop(rows, views([A, B, C], rows), exLoans, 2026, 11, TODAY)
+    expect(top.box3.loanPaid).toBe(6200)
+    expect(top.summary.expense).toBe(10400)
+    expect(top.split.unbilled).toBe(10900)
+    expect(top.spent).toBe(16600)
   })
 })
