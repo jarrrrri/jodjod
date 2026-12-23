@@ -18,6 +18,15 @@ const pad = (n: number) => String(n).padStart(2, '0')
 export const timeOf = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`
 /** 2026-12-20, the value of a date input. */
 export const dateInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+/** `date` moved to `day` (a date input's value) and `time` (a time input's). Keeps the seconds of an unchanged time, so chat order stays the same. */
+export function atDayTime(date: Date, day: string, time: string) {
+  const [year, month, dayOfMonth] = day.split('-').map(Number)
+  const [h, m] = (time || '12:00').split(':').map(Number)
+  const when = new Date(date)
+  when.setFullYear(year, month - 1, dayOfMonth)
+  if (h !== date.getHours() || m !== date.getMinutes()) when.setHours(h, m, 0, 0)
+  return when
+}
 /** 20 ธ.ค. */
 export const dayMonth = (d: Date) => `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`
 /** 20 ธ.ค. 69 */
