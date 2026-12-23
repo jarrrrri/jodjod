@@ -61,7 +61,7 @@
 | JJ-30 | ฟอร์มบัตร: เพิ่ม CardX เป็นผู้ออกบัตรแยกจาก SCB | รอ enhance · ยังไม่ต้องทำ |
 | JJ-31 | หน้าแนบไฟล์ตามดีไซน์ใหม่: อ่านและบันทึกสลิปในชีต + เมนูใบเสร็จ / Statement บัญชีธนาคาร (ปิดไว้ก่อน) | เสร็จ (PR #56) ขึ้น prod แล้ว · ส่วนผลอ่านสลิปสะอาดยังไม่ได้ลองในเบราว์เซอร์ |
 | JJ-35 | หน้ากระเป๋าเงิน: ไม่กางแถวแรกให้เอง | เสร็จ (PR #69) ขึ้น prod แล้ว · change request ของ JJ-14 |
-| JJ-40 | บัค: ปิด "แสดงในปุ่มจ่ายจาก" แล้ว กระเป๋ายังแสดงในแชท | เปิดไว้ ยังไม่ต้องทำ · รอ PO สั่งเริ่ม · ขนาด S |
+| JJ-40 | บัค: ปิด "แสดงในปุ่มจ่ายจาก" แล้ว กระเป๋ายังแสดงในแชท | เสร็จ (PR #87) ขึ้น prod แล้ว · ข้อสังเกตจาก reviewer (ยังไม่แก้): กระเป๋าที่เลือกค้างไว้ในเครื่องอื่นจะกลับมาถูกเลือกหลังเปิดสวิตช์คืนแล้วรีโหลด |
 | JJ-41 | ชำระบิลบัตร: เลือกได้ว่าจ่ายจากกระเป๋าไหน หรือเงินสด | เสร็จ (PR #63) ขึ้น prod แล้ว |
 | JJ-42 | นำเข้า Statement บัญชีธนาคาร 1/3: ตัวอ่าน SCB, KBank (ไทย/อังกฤษ) | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ขนาด M · `feature-dev` opus · ไม่ขึ้นกับตั๋วอื่น |
 | JJ-43 | นำเข้า Statement บัญชีธนาคาร 2/3: จับคู่กระเป๋า เช็กซ้ำ บันทึก + migration `0013` | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ทำหลัง JJ-38 และ JJ-42 · ขนาด L · `feature-dev` opus |
@@ -69,7 +69,7 @@
 | JJ-45 | Regression e2e (Playwright) ทั้งแอป + /regression · แยก 45a (เครื่องมือ, skill, กฎ, R1–R5) และ 45b (R6–R12) | 45a เสร็จ (PR #78) ขึ้น prod แล้ว · 45b (R6–R12 + WA-8–WA-10 ของ JJ-39) พร้อมทำ · **รอ PO สั่งเริ่ม** · `tester` sonnet · รันเฉพาะเมื่อผู้ใช้พิมพ์ `/regression` · ฟีเจอร์ใหม่ทุกตัวต้องเพิ่มโฟลว์ใน `docs/REGRESSION.md` |
 | JJ-46 | ช่องกรอกจำนวนเงินทุกช่อง: ใส่ `,` ระหว่างพิมพ์ และเติม `.00` เมื่อออกจากช่อง | เปิดไว้ ยังไม่ต้องทำ · รอ PO สั่งเริ่ม · enhancement · ขนาด M · `feature-dev` opus |
 | JJ-48 | JJ-47 reviewer follow-ups: toast ลบหลังเปลี่ยนผู้ใช้, P0002 บนบัญชีหลัก, test sweep ไม่เริ่มจากบัญชีที่แสดงในแชท | **เปิดไว้ ยังไม่ต้องทำ · รอ PO สั่งเริ่ม** · priority ต่ำ · ขนาด S · `bug-fixer` opus (แตะ `data.ts`) |
-| JJ-49 | ประวัติการชำระบัตรในรายละเอียดบัตร: แสดง 2 รายการล่าสุด ที่เหลือซ่อน (enhancement) | **เปิดไว้ ยังไม่ต้องทำ · รอ PO สั่งเริ่ม** · ดีไซน์ E1/E2 พร้อม · ขนาด S · แตะ `CardsTab.tsx` |
+| JJ-49 | ประวัติการชำระบัตรในรายละเอียดบัตร: แสดง 2 รายการล่าสุด ที่เหลือซ่อน (enhancement) | เสร็จ (PR #88) ขึ้น prod แล้ว · regression CD-1–CD-4 ยังไม่มี e2e spec · ยังไม่ได้ดูในเบราว์เซอร์เทียบ E1/E2 |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -152,46 +152,6 @@ JJ-13 เพิ่ม sheet/screen ทุกตัวใน `store/ui.ts` ไว
 - เงินจากการโอนระหว่างกระเป๋าไม่นับเป็นรายรับหรือรายจ่ายในสรุปรายเดือนและปฏิทิน (เหมือน `TRANSFER` วันนี้)
 - แถบเมนูล่างคง 3 ปุ่มเหมือนเดิม ดีไซน์ W มีปุ่ม "สุขภาพการเงิน" แต่เป็นเฟส 3 (JJ-06)
 - ตัวเลขทุกตัวในดีไซน์เป็นข้อมูลตัวอย่าง ห้ามนำมา hard-code
-
----
-
-### JJ-40 · Bug: wallet hidden from the chat still shows as a "จ่ายจาก" chip
-| | |
-|---|---|
-| สถานะ | **เปิดไว้ ยังไม่ต้องทำ** · waiting for the PO to start it |
-| Type / size | Bug (JJ-18, JJ-23) · S |
-| Branch | `fix/hidden-wallet-chip` |
-| Likely files | `src/features/chat-logger/payFrom.ts`, `src/features/wallets/WalletFormModel.ts` (`saveWalletEdit`), tests: `payFrom.test.ts`, `ChatTab.test.tsx`, `WalletEdit.test.tsx` |
-| Migration | none |
-| Depends on | nothing. JJ-38 and JJ-39 touch the same area (default wallet, wallet form): don't run in parallel |
-
-**Reported (PO, 23 Dec 2026, iPhone):** the switch "แสดงในปุ่ม “จ่ายจาก” ตอนจดในแชท" is off for a savings wallet, but the wallet is still in the chat's "จ่ายจาก" row, selected, and the header shows "คงเหลือใน {that wallet}".
-
-**Steps** (from reading the code, not reproduced in a running app)
-1. Pick a non-default wallet in the chat's "จ่ายจาก" row.
-2. Edit that wallet, turn the switch off, save.
-3. Back to the chat: its chip is still there and still selected. Same after a reload.
-
-**Expected:** the chip is gone and the chat pays from the default wallet.
-
-**Cause:** `chatWallets` (`payFrom.ts:16-19`) keeps a wallet when `show_in_chat || w.id === picked?.id`, and `chatWallet` (`payFrom.ts:10-13`) accepts a picked wallet without looking at `show_in_chat`. The pick (`chatWalletId`, plus `localStorage` `jodjai:chat-wallet:{userId}`) is not cleared when the switch is turned off; only `deleteWallet` clears it. This was deliberate: `ChatTab.test.tsx` "keeps showing a wallet that is picked even when it is set to not show in the chat" asserts it and must be changed.
-
-**Impact:** new messages and slips keep being paid from a wallet the user meant to keep out of spending. The chip disappears only after another wallet is picked.
-
-**Suggested fix**
-- `chatWallet`: a picked wallet that is not `show_in_chat` counts as not picked, so it falls back to the default wallet. The header, saving and the slip sheet all use this function, so they stay in step.
-- Clear the pick (store and `localStorage`) once the switch-off is saved, so turning the switch on later does not silently select the wallet again.
-- Keep the exception for the **default wallet**: hidden but in use, its chip still shows (see JJ-39, the switch is not locked for it).
-
-**Acceptance criteria**
-- [ ] Picked non-default wallet, switch turned off and saved: no chip in the chat, the default wallet is selected, the header shows the default wallet's name and balance
-- [ ] Still so after a reload, and when the switch was turned off on another device
-- [ ] The next chat message and the next slip are saved to the default wallet, not the hidden one
-- [ ] Turning the switch on again brings the chip back, not selected
-- [ ] Saving the switch-off fails (offline): the wallet and its chip come back as before
-- [ ] Default wallet with the switch off: its chip still shows while it is the one in use
-- [ ] A card picked as the payer stays picked
-- [ ] Earlier transactions and wallet balances do not change; the hidden wallet stays on the wallet page and in "ทุกกระเป๋ารวม"
 
 ---
 
@@ -917,59 +877,6 @@ Source: the three minor, non-blocking notes in the reviewer's re-review of PR #8
 **junior can do:** the second fixture and the sweep loop re-run for item 3 (tests only, `--ref` the existing sweep in `WalletSwitchQueue.test.ts`).
 
 **Out of scope (noted):** any UI change, JJ-39, other JJ-38 / JJ-47 behaviour, syncing the store with other devices in real time.
-
----
-
-### JJ-49 · Card payment history: show the 2 latest entries, hide the rest behind a toggle (enhancement)
-
-| | |
-|---|---|
-| Status | **รอ PO สั่งเริ่ม** (enhancement, not in a sprint yet) |
-| Phase / priority | Polish · low |
-| Size | S |
-| Owner | `feature-dev` (sonnet) → `tester` → `reviewer`. Small enough for the main session to do alone |
-| Branch | `feat/pay-history-collapse` |
-| Design | canvas "จดจ่าย", row "รอ enhance": E1 `PayHistCollapsed` (default), E2 `PayHistExpanded`. Both open on the Cards tab; scroll to the card detail card, section "ชำระแล้ว ฿x จาก ฿y" |
-| Migration | none |
-| Depends on | none |
-| Likely files | `src/features/cards-and-debt/CardsTab.tsx` (+ a CardsTab test file), `docs/REGRESSION.md` (flow row). Do not touch `src/lib/calculators.ts` |
-
-**User story:** As a card user I want the payment list in the card detail to show only the latest 2 payments, so that the card stays short when I have paid many times this cycle, and I can still open the full list.
-
-**Now:**
-- `CardsTab.tsx` (~lines 370-389): when `card.payments.length > 0`, the green box (`border-emerald-100 bg-emerald-50/70`) shows the "ชำระแล้ว {paidThisMonth} จาก {statement}" line, the percentage, the progress bar, then `card.payments.map(...)`: one `<button>` per payment (`aria-label` "แก้ไขหรือยกเลิก ...", `border-t border-dashed border-emerald-200`) that calls `openSheet({ kind: 'tx', ... })`. All rows always show.
-- Scope: `cardView` in `src/lib/calculators.ts` (~lines 123-124) sets `payments` = the card's `CARD_BILL_PAYMENT` transactions filtered by `isSameMonth(tx_date, today)`. `paidThisMonth` (line 135) sums the same array. So "entries" = this calendar month's payments, the same set as the paid bar, not all-time.
-- Order: there is no sort. `card.payments` keeps the order of the store's `transactions` (insertion/load order). The real app shows oldest first, the wrong way round for this design.
-
-**Findings / suggested fix:**
-- Sort a copy by `tx_date` descending (newest on top), e.g. `[...card.payments].sort(...)`. Never mutate `card.payments`. Tie-break on equal `tx_date` so the order is stable: `created_at` descending, then `id`.
-- Keep the paid line, percentage and bar on all of `card.payments` (`paidThisMonth`, `paidPercent` unchanged).
-- Collapsed: render the first 2 of the sorted copy. Show the toggle only when `sorted.length > 2`, with N = `sorted.length - 2`.
-- State: per-card expanded flag (e.g. a small `PaymentHistory` component per card, or a `Set` of card ids). Plain component state; do not persist.
-- Keep the exact row markup, so edit/cancel works as today.
-
-**Acceptance criteria:**
-- [ ] Rows are sorted newest first by `tx_date`, with a stable tie-break (`created_at` desc, then `id`), on a copy; `card.payments` is not mutated.
-- [ ] **E1 (default):** with more than 2 payments only the 2 newest rows show, and below them a button "ดูประวัติการชำระทั้งหมด (อีก N รายการ) ⌄", where N = payments - 2.
-- [ ] With 0, 1 or 2 payments the button is not rendered (with 0 payments the whole box stays hidden as today).
-- [ ] "ชำระแล้ว ฿x จาก ฿y" and the percentage still count all of this month's payments, collapsed or expanded.
-- [ ] **E2:** tapping the button shows all rows (newest on top) and the text becomes "ซ่อนรายการเก่า ⌃"; tapping again returns to E1 (2 rows).
-- [ ] The button is inside the same green box as the list, separated by a dashed top border identical to the row separators (`border-t border-dashed border-emerald-200`); text dark green, bold, centered; the chevron rotates 180° when expanded (one icon with a rotate class).
-- [ ] The button has `aria-expanded` = `false` when collapsed and `true` when expanded.
-- [ ] Every row stays tappable and opens the edit/cancel sheet exactly as today, collapsed and expanded.
-- [ ] State is per card: expanding card A does not expand card B.
-- [ ] No change to paid, remaining or minimum amounts (existing `calculators` tests pass untouched).
-- [ ] Tests (CardsTab component test, fake data): 0, 1, 2, 3 and 6 entries (button only when more than 2; "อีก 1 รายการ" for 3, "อีก 4 รายการ" for 6), expand shows all, collapse leaves 2, newest on top (feed payments oldest first to prove the sort), stable order on equal `tx_date`, `aria-expanded` flips, paid line unchanged.
-- [ ] The implementer adds the flow to `docs/REGRESSION.md` (cards-and-debt). The e2e spec is optional; if skipped, `ba` opens a follow-up ticket.
-- [ ] `npm test`, `npm run lint` and `npm run build` pass.
-
-**junior can do:** the tests in the last test item (render cases from fixed fake data).
-
-**Out of scope (noted) / assumptions:**
-- Open/closed state is remembered per card while the app is open, not across restarts: reopening the app starts collapsed.
-- No change to how paid, remaining or minimum amounts are calculated.
-- Only this calendar month's payments are listed (as today); older months stay out.
-- At the time of writing (23 Dec 2569) no other open PR or branch touches `CardsTab.tsx`; re-check `gh pr list` before starting.
 
 ---
 
