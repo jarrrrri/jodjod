@@ -1777,7 +1777,7 @@ const openId = picked === undefined ? (groups[0]?.wallets[0]?.id ?? null) : pick
 1. `latestStatementDate(card, today)` = `lastDate(card.statement_day, today)` (on the statement day itself, today's date is the statement date). `nextStatementDate`, `billDueDate` (the `due_day` after the latest statement date), `nextDueDate`.
 2. `isUnbilled(tx, card, today)`: money rule 3, current month only (answer c: past months show no "ยังไม่ตัดรอบบิล").
 3. `cycleView(card: CardView, transactions, today)` →
-   - `bill`: owed on the latest statement date = `initial_balance` + card `EXPENSE` up to and including that date − normal part of `CARD_BILL_PAYMENT` up to that date + installment periods billed on that statement. Carry-over needs no extra code: an unpaid part is still in the running balance on the next statement date.
+   - `bill`: owed on the latest statement date = `initial_balance` + card `EXPENSE` up to and including that date − normal part of `CARD_BILL_PAYMENT` before that date (a payment dated ON the statement day pays the bill issued that day and is not subtracted here; PO 23 Dec 2569, see JJ-58) + installment periods billed on that statement. Carry-over needs no extra code: an unpaid part is still in the running balance on the next statement date.
    - `paid`: `CARD_BILL_PAYMENT` after the latest statement date (allocated with the existing `installmentPart`). `due` = max(0, bill − paid). `overpaid` = max(0, paid − bill): lowers spending this cycle (and so the next bill), shown as text only.
    - `minimum`: same formula as today (8% of the normal part, at least ฿500, plus installment periods), minus `paid`, never below 0.
    - `cycleSpend` = card `EXPENSE` after the latest statement date − `overpaid`, floor 0.
