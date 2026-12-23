@@ -64,7 +64,7 @@
 | JJ-41 | ชำระบิลบัตร: เลือกได้ว่าจ่ายจากกระเป๋าไหน หรือเงินสด | เสร็จ (PR #63) ขึ้น prod แล้ว |
 | JJ-42 | นำเข้า Statement บัญชีธนาคาร 1/3: ตัวอ่าน SCB, KBank (ไทย/อังกฤษ) | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ขนาด M · `feature-dev` opus · ไม่ขึ้นกับตั๋วอื่น |
 | JJ-43 | นำเข้า Statement บัญชีธนาคาร 2/3: จับคู่กระเป๋า เช็กซ้ำ บันทึก + migration `0013` | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ทำหลัง JJ-38 และ JJ-42 · ขนาด L · `feature-dev` opus |
-| JJ-44 | นำเข้า Statement บัญชีธนาคาร 3/3: หน้าจอจากแชท (B1–B4) และหน้ากระเป๋า (B5) | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ทำหลัง JJ-43, JJ-39, JJ-37 · ขนาด L · `feature-dev` sonnet · รอ PO ตอบ 4 ข้อ (a–d) · ดีไซน์ B1–B5 |
+| JJ-44 | นำเข้า Statement บัญชีธนาคาร 3/3: หน้าจอจากแชท (B1–B4) และหน้ากระเป๋า (B5) | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ทำหลัง JJ-43, JJ-39, JJ-37 · ขนาด L · `feature-dev` sonnet · PO ตอบ a–d แล้ว (ตามที่แนะนำ) · ดีไซน์ B1–B5 |
 | JJ-45 | Regression e2e (Playwright) ทั้งแอป + /regression · แยก 45a (เครื่องมือ, skill, กฎ, R1–R5) และ 45b (R6–R12) | พร้อมทำ · รวมขนาด L (45a M, 45b M ทำหลัง 45a) · `feature-dev` sonnet · รันเฉพาะเมื่อผู้ใช้พิมพ์ `/regression` · ฟีเจอร์ใหม่ทุกตัวต้องเพิ่มโฟลว์ใน `docs/REGRESSION.md` |
 
 **เรื่อง Statement ถึงไหนแล้ว**
@@ -801,7 +801,7 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 
 | | |
 |---|---|
-| Status | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · after JJ-43, JJ-39 and JJ-37 merge · **Waiting on PO** (questions a–d) |
+| Status | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · after JJ-43, JJ-39 and JJ-37 merge · PO answered a–d (23 Dec) |
 | Phase / Priority | Phase 1 · medium |
 | Size | L |
 | Owner | `feature-dev` sonnet (UI; money logic is in JJ-43) then `tester` |
@@ -840,11 +840,11 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 
 **Out of scope (noted):** phase 1 stays as is until this ships (menu disabled, no wallet-detail button) · more banks (JJ-42 follow-ups) · bulk-moving rows between wallets · receipts (JJ-04).
 
-**Questions to answer first:**
-- a. After saving from the chat path, go to the wallet detail (as designed) or back to the chat? **Recommended:** wallet detail for both paths, as designed: the user sees the rows and the new balance; the chat still gets the "นำเข้า Statement แล้ว" line.
-- b. The "นำเข้า Statement บัญชี" button on wallet detail (W2) is enabled in the design. Must phase 1 hide or disable it like the chat menu? **Finding:** the button doesn't exist on `main`, so nothing to hide now. **Recommended:** JJ-44 adds it, so it appears only when the feature ships; no disabled state needed.
-- c. A row that looks like a transfer between the user's own accounts (counterparty = account holder): what happens? **Recommended:** unticked with a flag like "อาจเป็นการโอนระหว่างบัญชีตัวเอง"; if the user ticks it, the row editor lets them pick the other wallet and it is saved as a wallet transfer (not income/expense). Copy needs PO/design.
-- d. Statement closing balance ≠ app balance of that wallet at the period end: show it, fix it, or ignore? **Recommended:** show the difference on the review/done step only, no automatic change this round; exception: a wallet just added in this flow (B3) with no rows yet gets `base_amount` = statement opening balance on save, so it ends exactly at the closing balance. Copy needs PO/design.
+**Questions (PO answered 23 Dec 2026: all four as recommended):**
+- a. After saving from the chat path, go to the wallet detail (as designed) or back to the chat? **PO answer (= recommended):** wallet detail for both paths, as designed: the user sees the rows and the new balance; the chat still gets the "นำเข้า Statement แล้ว" line.
+- b. The "นำเข้า Statement บัญชี" button on wallet detail (W2) is enabled in the design. Must phase 1 hide or disable it like the chat menu? **Finding:** the button doesn't exist on `main`, so nothing to hide now. **PO answer (= recommended):** JJ-44 adds it, so it appears only when the feature ships; no disabled state needed.
+- c. A row that looks like a transfer between the user's own accounts (counterparty = account holder): what happens? **PO answer (= recommended):** unticked with a flag like "อาจเป็นการโอนระหว่างบัญชีตัวเอง"; if the user ticks it, the row editor lets them pick the other wallet and it is saved as a wallet transfer (not income/expense). Copy needs PO/design.
+- d. Statement closing balance ≠ app balance of that wallet at the period end: show it, fix it, or ignore? **PO answer (= recommended):** show the difference on the review/done step only, no automatic change this round; exception: a wallet just added in this flow (B3) with no rows yet gets `base_amount` = statement opening balance on save, so it ends exactly at the closing balance. Copy needs PO/design.
 
 ### JJ-45 · On-demand regression: whole-app Playwright e2e suite + `/regression` skill (tooling)
 
