@@ -32,6 +32,7 @@ const { editPayment, payBill, payBillFromSlip, useData, whenSaved } = await impo
 const { cardView } = await import('../../lib/calculators')
 const { payWallets, walletBalance } = await import('../../lib/wallets')
 const { PaySheet } = await import('./PaySheet')
+const { PayFromChips } = await import('../wallets/PayFromChips')
 const transactionService = await import('../../services/transactionService')
 
 // Made-up wallets and card.
@@ -65,6 +66,13 @@ describe('payWallets', () => {
     expect(ids([main, gone])).toEqual(['main'])
     expect(ids([main, gone], 'cash')).toEqual(['main', 'cash'])
     expect(ids([])).toEqual([])
+  })
+})
+
+describe('PayFromChips', () => {
+  it('shows a hidden wallet as picked when it is the saved one', () => {
+    const html = renderToStaticMarkup(<PayFromChips accounts={[main, cash, save]} walletId="save" onPick={() => {}} savedId="save" />)
+    expect(html.match(/aria-pressed="true"[^>]*>(.*?)<\/button>/s)?.[1]).toContain('ใบออม')
   })
 })
 
