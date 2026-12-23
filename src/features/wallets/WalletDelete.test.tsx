@@ -380,3 +380,53 @@ describe('deleting with satang, below zero, or one after another', () => {
     expect(chatWallets(useData.getState().accounts, undefined).map((w) => w.id)).toEqual(['main'])
   })
 })
+
+describe('the last wallet in use (JJ-37)', () => {
+  const fund = wallet({ id: 'fund', kind: 'invest', type: 'หุ้น', name: 'พอร์ต' })
+  const fund2 = wallet({ id: 'fund2', kind: 'invest', type: 'หุ้น', name: 'พอร์ตสอง' })
+  const header = (id: string) => render(<WalletDetail walletId={id} />).match(/<header.*?<\/header>\s*(<p[^>]*>[^<]*<\/p>)?/s)![0]
+
+  it('disables delete, with the reason in sight, and keeps edit', () => {
+    set(useData, { accounts: [main, fund, fund2, { ...b, archived_at: '2026-12-01T00:00:00Z' }] })
+    const html = header('main')
+    expect(html).toMatch(/aria-label="ลบบัญชี บัญชีหลัก"[^>]*disabled=""[^>]*aria-disabled="true"[^>]*aria-describedby="last-wallet-note"/)
+    expect(html).toContain('id="last-wallet-note"')
+    expect(html).toContain('ต้องมีอย่างน้อยหนึ่งบัญชี')
+    expect(html).toMatch(/aria-label="แก้ไขบัญชี บัญชีหลัก"(?![^>]*disabled)/)
+  })
+
+  it('leaves delete as it was with two wallets', () => {
+    for (const id of ['main', 'b']) {
+      const html = header(id)
+      expect(html).not.toMatch(/ disabled=""|aria-disabled/)
+      expect(html).not.toContain('ต้องมีอย่างน้อยหนึ่งบัญชี')
+    }
+  })
+
+  it('disables it as soon as the other wallet is deleted', async () => {
+    set(useData, { accounts: [main, b] })
+    expect(await deleteWallet('b')).toBe(true)
+    expect(header('main')).toContain('ต้องมีอย่างน้อยหนึ่งบัญชี')
+  })
+
+  it('is refused by the store with a toast, without the button, even when it is not the default', async () => {
+    set(useData, { accounts: [main] })
+    expect(await archiveWallet('main')).toBe(false)
+    expect(useUi.getState().toast).toBe('ต้องมีอย่างน้อยหนึ่งบัญชี')
+    set(useData, { accounts: [{ ...main, archived_at: '2026-12-01T00:00:00Z' }, b, fund] })
+    const before = useData.getState().accounts
+    expect(await archiveWallet('b')).toBe(false)
+    expect(useUi.getState().toast).toBe('ต้องมีอย่างน้อยหนึ่งบัญชี')
+    expect(useData.getState().accounts).toBe(before)
+    expect(accountService.archiveAccount).not.toHaveBeenCalled()
+  })
+
+  it('keeps the user on its details when deleteWallet is refused', async () => {
+    set(useData, { accounts: [{ ...main, archived_at: '2026-12-01T00:00:00Z' }, b] })
+    openWalletDetail('b')
+    openSheet({ kind: 'walletDelete', walletId: 'b' })
+    expect(await deleteWallet('b')).toBe(false)
+    expect(useUi.getState()).toMatchObject({ walletDetailId: 'b', sheets: [{ kind: 'walletDelete', walletId: 'b' }], toast: 'ต้องมีอย่างน้อยหนึ่งบัญชี' })
+    expect(get('b').archived_at).toBeUndefined()
+  })
+})

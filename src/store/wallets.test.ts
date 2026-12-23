@@ -67,6 +67,12 @@ describe('wallet actions', () => {
     expect(useData.getState().transactions).toEqual([])
   })
 
+  it('still deletes the last investment: the one-wallet rule (JJ-37) is for wallets only', async () => {
+    useData.setState({ accounts: [main, wallet({ id: 'fund', kind: 'invest', type: 'หุ้น', name: 'พอร์ต' })] })
+    expect(await deleteAccount('fund')).toBe(true)
+    expect(useData.getState().accounts).toEqual([main])
+  })
+
   it('never deletes the default wallet', async () => {
     expect(await deleteAccount('main')).toBe(false)
     expect(useData.getState().accounts).toContain(main)
