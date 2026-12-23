@@ -56,7 +56,8 @@
 | JJ-36 | ลบบัตรได้ แม้เป็นบัตรใบสุดท้าย | **รอ PO สั่งเริ่ม** · change request ของ MVP v1 · ขนาด S |
 | JJ-37 | กระเป๋าเงินต้องเหลืออย่างน้อยหนึ่งใบ: ปุ่มลบ disable พร้อมคำอธิบาย (enhancement ของ JJ-24) | เสร็จ (PR #71) ขึ้น prod แล้ว · enhancement ของ JJ-24 |
 | JJ-38 | สลับบัญชีหลักโดยยอดไม่เพี้ยน + ลบบัญชีหลักได้ (change request ของ JJ-24) | เสร็จ (PR #75) ขึ้น prod แล้ว · `0012_switch_default_wallet.sql` รันแล้ว · ฝาก/ถอนคงชนิดเดิม ผูก `to_account_id` (PO ยืนยัน) · follow-up เล็ก 3 ข้อจาก reviewer ยังไม่มีตั๋ว |
-| JJ-39 | ตั้งเป็นบัญชีหลักในฟอร์มกระเป๋า + ป้าย + บัญชีหลักขึ้นก่อน | **รอ PO สั่งเริ่ม** · ทำหลัง JJ-38 · ขนาด M · `feature-dev` sonnet · ดีไซน์ W6, W14 |
+| JJ-47 | JJ-38 follow-ups: pins ตกตอน replay, sign-out ระหว่างบันทึก, ลบกระเป๋าไม่ผ่าน `archive_wallet` | เสร็จ (PR #81) ขึ้น prod แล้ว · แก้บัคที่ tester/reviewer เจอเพิ่ม (show_in_chat หลัง replay, แถวเพิ่มระหว่างรอ) · follow-up เล็ก 3 ข้อจาก reviewer ยังไม่มีตั๋ว |
+| JJ-39 | ตั้งเป็นบัญชีหลักในฟอร์มกระเป๋า + ป้าย + บัญชีหลักขึ้นก่อน | **PO สั่งเริ่มแล้ว** · JJ-38, JJ-47 เสร็จแล้ว · ทำหลัง JJ-38 · ขนาด M · `feature-dev` sonnet · ดีไซน์ W6, W14 |
 | JJ-30 | ฟอร์มบัตร: เพิ่ม CardX เป็นผู้ออกบัตรแยกจาก SCB | รอ enhance · ยังไม่ต้องทำ |
 | JJ-31 | หน้าแนบไฟล์ตามดีไซน์ใหม่: อ่านและบันทึกสลิปในชีต + เมนูใบเสร็จ / Statement บัญชีธนาคาร (ปิดไว้ก่อน) | เสร็จ (PR #56) ขึ้น prod แล้ว · ส่วนผลอ่านสลิปสะอาดยังไม่ได้ลองในเบราว์เซอร์ |
 | JJ-35 | หน้ากระเป๋าเงิน: ไม่กางแถวแรกให้เอง | เสร็จ (PR #69) ขึ้น prod แล้ว · change request ของ JJ-14 |
@@ -65,7 +66,7 @@
 | JJ-42 | นำเข้า Statement บัญชีธนาคาร 1/3: ตัวอ่าน SCB, KBank (ไทย/อังกฤษ) | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ขนาด M · `feature-dev` opus · ไม่ขึ้นกับตั๋วอื่น |
 | JJ-43 | นำเข้า Statement บัญชีธนาคาร 2/3: จับคู่กระเป๋า เช็กซ้ำ บันทึก + migration `0013` | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ทำหลัง JJ-38 และ JJ-42 · ขนาด L · `feature-dev` opus |
 | JJ-44 | นำเข้า Statement บัญชีธนาคาร 3/3: หน้าจอจากแชท (B1–B4) และหน้ากระเป๋า (B5) | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ทำหลัง JJ-43, JJ-39, JJ-37 · ขนาด L · `feature-dev` sonnet · PO ตอบ a–d แล้ว (ตามที่แนะนำ) · ดีไซน์ B1–B5 |
-| JJ-45 | Regression e2e (Playwright) ทั้งแอป + /regression · แยก 45a (เครื่องมือ, skill, กฎ, R1–R5) และ 45b (R6–R12) | พร้อมทำ · รวมขนาด L (45a M, 45b M ทำหลัง 45a) · `feature-dev` sonnet · รันเฉพาะเมื่อผู้ใช้พิมพ์ `/regression` · ฟีเจอร์ใหม่ทุกตัวต้องเพิ่มโฟลว์ใน `docs/REGRESSION.md` |
+| JJ-45 | Regression e2e (Playwright) ทั้งแอป + /regression · แยก 45a (เครื่องมือ, skill, กฎ, R1–R5) และ 45b (R6–R12) | 45a เสร็จ (PR #78) ขึ้น prod แล้ว · 45b (R6–R12) พร้อมทำ · `tester` sonnet · รันเฉพาะเมื่อผู้ใช้พิมพ์ `/regression` · ฟีเจอร์ใหม่ทุกตัวต้องเพิ่มโฟลว์ใน `docs/REGRESSION.md` |
 | JJ-46 | ช่องกรอกจำนวนเงินทุกช่อง: ใส่ `,` ระหว่างพิมพ์ และเติม `.00` เมื่อออกจากช่อง | เปิดไว้ ยังไม่ต้องทำ · รอ PO สั่งเริ่ม · enhancement · ขนาด M · `feature-dev` opus |
 
 **เรื่อง Statement ถึงไหนแล้ว**
@@ -859,7 +860,7 @@ Split in two so one session never carries the whole app: **JJ-45a** builds the t
 
 | | |
 |---|---|
-| Status | Ready · PO approved Playwright (23 Dec 69), scope widened to whole app (23 Dec 69) |
+| Status | Done (PR #78, 23 Dec 69): 27 tests R1–R5, `/regression`, run history, standing rule |
 | Phase / priority | Tooling · medium |
 | Size | M |
 | Owner | `feature-dev` sonnet (no money logic, migration, RLS or auth changes; tests only drive the UI) |
@@ -896,7 +897,7 @@ Split in two so one session never carries the whole app: **JJ-45a** builds the t
 
 | | |
 |---|---|
-| Status | Ready after JJ-45a merges |
+| Status | Ready (JJ-45a merged in PR #78) · owner `tester` |
 | Phase / priority | Tooling · medium |
 | Size | M |
 | Owner | `feature-dev` sonnet · fixed-flow specs can go to junior |
@@ -978,3 +979,4 @@ Split in two so one session never carries the whole app: **JJ-45a** builds the t
 | 23 ธ.ค. 69 | JJ-45 | PO approved Playwright for an on-demand regression suite (R1–R8 in demo mode) + user-typed `/regression` skill. Never run by agents, hooks or CI. Ready |
 | 23 ธ.ค. 69 | JJ-45 | PO ขยายขอบเขตเป็นทั้งแอป (กระเป๋า/บัญชี, หมวดหมู่, สแกนสลิป, auth, AI แบบ mock) แยกเป็น 45a (เครื่องมือ + R1–R5) และ 45b (R6–R12) รวมขนาด L · กฎถาวร: ฟีเจอร์ใหม่ทุกตัวต้องเพิ่มโฟลว์ใน `docs/REGRESSION.md` |
 | 23 ธ.ค. 69 | JJ-46 | PO asked for thousands commas while typing in every money input, and `.00` once the keyboard is hidden. Opened as an enhancement, size M (13 inputs), not to be started yet |
+| 23 ธ.ค. 69 | JJ-47 | PO ordered a fix for three minor edge cases the reviewer found in JJ-38 (pins in replay, sign-out mid-save, wallet delete via `archive_wallet`), before JJ-39 starts. Status: in progress, no migration |

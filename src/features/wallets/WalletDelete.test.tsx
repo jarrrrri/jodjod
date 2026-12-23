@@ -5,7 +5,7 @@ import type { Account, Transaction } from '../../types/database'
 
 // Nothing is saved anywhere: the services only record what they were given.
 vi.mock('../../lib/supabase', () => ({ supabase: null, isDemo: true }))
-vi.mock('../../services/accountService', () => ({ addAccount: vi.fn(), deleteAccount: vi.fn(), updateAccount: vi.fn(), archiveAccount: vi.fn(), archiveWallet: vi.fn(), setDefaultWallet: vi.fn(), listAccounts: vi.fn(async () => []) }))
+vi.mock('../../services/accountService', () => ({ addAccount: vi.fn(), deleteAccount: vi.fn(), updateAccount: vi.fn(), archiveWallet: vi.fn(), setDefaultWallet: vi.fn(), listAccounts: vi.fn(async () => []) }))
 vi.mock('../../services/transactionService', () => ({ addTransactions: vi.fn(), updateTransaction: vi.fn(), deleteTransaction: vi.fn(), listTransactions: vi.fn(async () => []) }))
 
 // A browser history of our own: go() fires popstate on the next tick, like a browser.
@@ -87,7 +87,6 @@ const settle = async () => {
 }
 
 beforeEach(() => {
-  vi.mocked(accountService.archiveAccount).mockReset()
   vi.mocked(accountService.updateAccount).mockReset()
   vi.mocked(accountService.deleteAccount).mockReset()
   vi.mocked(accountService.archiveWallet).mockReset()
@@ -106,7 +105,7 @@ describe('the balances after deleting a wallet', () => {
     expect(balance('main')).toBe(1000)
     expect(total()).toBe(1050)
     expect(rows()[0].account_id).toBe('b')
-    expect(accountService.archiveAccount).toHaveBeenCalledWith('b', expect.any(String))
+    expect(accountService.archiveWallet).toHaveBeenCalledWith('b', expect.any(String))
     expect(accountService.deleteAccount).not.toHaveBeenCalled()
   })
 
@@ -231,7 +230,7 @@ describe('the sheet', () => {
     history.go(-1)
     await settle()
     expect(useUi.getState()).toMatchObject({ sheets: [], walletDetailId: 'b' })
-    expect(accountService.archiveAccount).not.toHaveBeenCalled()
+    expect(accountService.archiveWallet).not.toHaveBeenCalled()
   })
 })
 
@@ -252,7 +251,7 @@ describe('deleteWallet', () => {
     openSheet({ kind: 'walletDelete', walletId: 'b' })
     expect(await Promise.all([deleteWallet('b'), deleteWallet('b')])).toEqual([true, false])
     await settle()
-    expect(accountService.archiveAccount).toHaveBeenCalledTimes(1)
+    expect(accountService.archiveWallet).toHaveBeenCalledTimes(1)
   })
 
   it('puts the chat back on the default wallet, on this device too', async () => {
@@ -273,7 +272,7 @@ describe('deleteWallet', () => {
 
   it('brings everything back when saving fails, without the success toast', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    vi.mocked(accountService.archiveAccount).mockRejectedValueOnce(new Error('offline'))
+    vi.mocked(accountService.archiveWallet).mockRejectedValueOnce(new Error('offline'))
     useUi.setState({ chatWalletId: 'b' })
     savePickedWallet('b')
     expect(await deleteWallet('b')).toBe(false)
@@ -300,7 +299,6 @@ describe('deleteWallet', () => {
       expect(await archiveWallet(id)).toBe(false)
       expect(await deleteWallet(id)).toBe(false)
     }
-    expect(accountService.archiveAccount).not.toHaveBeenCalled()
     expect(accountService.archiveWallet).not.toHaveBeenCalled()
     expect(useData.getState().accounts.some((a) => a.archived_at)).toBe(false)
   })
@@ -367,7 +365,7 @@ describe('deleting with satang, below zero, or one after another', () => {
     expect(render(<WalletFlowSheet walletId="b" mode="xfer" amount={200.55} />)).toContain('value="200.55"')
     expect(await recordWalletTransfer('b', 'main', 200.55)).toBe(true)
     expect([balance('main'), balance('b')]).toEqual([1200.55, 0])
-    expect(accountService.archiveAccount).not.toHaveBeenCalled()
+    expect(accountService.archiveWallet).not.toHaveBeenCalled()
     const before = total()
     await deleteWallet('b')
     expect([balance('main'), total()]).toEqual([1200.55, before])
@@ -426,7 +424,7 @@ describe('the last wallet in use (JJ-37)', () => {
     expect(await archiveWallet('b')).toBe(false)
     expect(useUi.getState().toast).toBe('ต้องมีอย่างน้อยหนึ่งบัญชี')
     expect(useData.getState().accounts).toBe(before)
-    expect(accountService.archiveAccount).not.toHaveBeenCalled()
+    expect(accountService.archiveWallet).not.toHaveBeenCalled()
   })
 
   it('keeps the user on its details when deleteWallet is refused', async () => {
