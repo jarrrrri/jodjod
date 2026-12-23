@@ -1,6 +1,6 @@
 # junior-dev: hand small tasks to a local model
 
-junior-dev is a cheap non-Claude model: Groq's free tier (`openai/gpt-oss-120b`) when a key is set, otherwise `qwen2.5-coder:7b` on local Ollama. It costs no Claude tokens. Use it for small tasks that can be specified precisely, then have Claude review only the diff.
+junior-dev is a cheap non-Claude model: Groq's free tier (`openai/gpt-oss-120b`) when a key is set, otherwise local Ollama (default `qwen2.5-coder:7b` on localhost; the main checkout's `.env.local` points it at `qwen35-cpu:latest`, qwen3.5 9B, on the home PC). It costs no Claude tokens. Use it for small tasks that can be specified precisely, then have Claude review only the diff.
 
 It is not an agent in `.claude/agents`, because Claude Code agents can't use non-Claude models. The main session and the `tester` agent call it through a script instead.
 
@@ -17,7 +17,7 @@ Ollama (fallback, and the only option without a key):
 ollama pull qwen2.5-coder:7b   # the Ollama app must be open, or run ollama serve
 ```
 
-Settings (env var or `.env.local`): `GROQ_MODEL=...` changes the Groq model (list yours: `GET https://api.groq.com/openai/v1/models`; `llama-3.3-70b-versatile` is gone); `JUNIOR_PROVIDER=ollama` forces local; `JUNIOR_MODEL=...` and `OLLAMA_HOST=...` set the local model and address.
+Settings (env var or `.env.local`): `GROQ_MODEL=...` changes the Groq model (list yours: `GET https://api.groq.com/openai/v1/models`; `llama-3.3-70b-versatile` is gone); `JUNIOR_PROVIDER=ollama` forces local; `JUNIOR_MODEL=...` and `OLLAMA_HOST=...` set the local model and address (also read from `.env.local`); thinking is off by default (`JUNIOR_THINK=1` turns it on: a trivial task took 90 s with thinking vs 3 s without on the PC's CPU, same answer).
 
 How the switch works:
 - A 429 with `retry-after` of 90 s or less: wait and retry Groq, up to 180 s of waiting per run.
