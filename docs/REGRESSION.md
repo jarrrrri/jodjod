@@ -144,6 +144,15 @@ Opened from the avatar at the top of the chat > "หมวดหมู่".
 | AU-4 | Account sheet > "ตั้งชื่อ", save a name, then "แก้ไข" and change it | The new name shows each time | |
 | AU-5 | Account sheet > "ยกเลิกบัญชีและลบข้อมูลทั้งหมด" | Red button is inert until the tick is set; then "ลบบัญชีถาวร" shows "ลบบัญชีเรียบร้อยแล้ว" and demo data is cleared; no network (any outbound request fails the test) | smoke |
 
+### cards-and-debt (JJ-49, no spec yet)
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| CD-1 | Card with 3 payments this month. Open the card detail | Paid line counts all 3; 2 newest rows show (newest on top); button "ดูประวัติการชำระทั้งหมด (อีก 1 รายการ)" with `aria-expanded=false` | |
+| CD-2 | CD-1, tap the button | All 3 rows show; text "ซ่อนรายการเก่า"; `aria-expanded=true`; tap again returns to 2 rows | |
+| CD-3 | Card with 1 or 2 payments | No history button | |
+| CD-4 | Tap a payment row, collapsed or expanded | Edit/cancel sheet opens for that payment | |
+
 ### Other features
 
 Not covered yet (JJ-45b: R6-R12). Add a section here (table: Id, Steps, Expected, Tags) when the spec is written.
