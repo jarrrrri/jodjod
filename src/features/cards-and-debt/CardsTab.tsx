@@ -4,16 +4,17 @@ import { ProgressBar } from '../../components/ui/controls'
 import { CardSwatch } from '../../components/ui/Sheet'
 import { debtParts, limitPools, limitUse, payoffOrder, poolKey, round2, type CardView, type LimitPool, type LimitUse } from '../../lib/calculators'
 import { cycleLabel, monthlyCost, nextBilling, perCycle } from '../../lib/subscriptions'
-import { baht, dayMonth, monthShort, shortDate, timeOf } from '../../lib/format'
+import { baht, dayMonth, monthShort, shortDate } from '../../lib/format'
 import { accountBalance } from '../../lib/accounts'
 import { loanStyle, type LoanView } from '../../lib/loans'
 import { walletsTotal } from '../../lib/wallets'
-import { changeStrategy, deleteCard, deleteTransaction, PAY_LABEL, payLoan, useCardViews, useData, useLoanViews } from '../../store/data'
+import { changeStrategy, deleteCard, deleteTransaction, payLoan, useCardViews, useData, useLoanViews } from '../../store/data'
 import { openSheet, useUi, type AccountTab, type DebtTab, type Sheet } from '../../store/ui'
 import { AccountList } from '../accounts/AccountList'
 import { WalletList } from '../wallets/WalletList'
 import { AccountButton } from '../auth/Account'
 import { CardCarousel } from './CardCarousel'
+import { PaymentHistory } from './PaymentHistory'
 
 const total = (cards: CardView[], pick: (c: CardView) => number) => round2(cards.reduce((sum, c) => sum + pick(c), 0))
 
@@ -376,15 +377,7 @@ function CardDetail({ card, pool, canDelete }: { card: CardView; pool?: LimitPoo
               <span>{Math.min(100, paidPercent).toFixed(0)}%</span>
             </div>
             <ProgressBar percent={paidPercent} className="h-1.5 bg-emerald-100 text-emerald-500" />
-            {card.payments.map((t) => (
-              <button key={t.id} aria-label={`แก้ไขหรือยกเลิก ${t.item_title}`} onClick={() => openSheet({ kind: 'tx', tx: t, date: new Date(t.tx_date) })} className="flex min-h-9 items-center gap-2 border-t border-dashed border-emerald-200 pt-1.5 text-left">
-                <span className="min-w-0 flex-1">
-                  {t.metadata.payment ? PAY_LABEL[t.metadata.payment.pay_type] : t.item_title} · {dayMonth(new Date(t.tx_date))} {timeOf(new Date(t.tx_date))} น.
-                </span>
-                <span className="font-bold">{baht(t.amount)}</span>
-                <span className="font-semibold underline">แก้ไข/ยกเลิก</span>
-              </button>
-            ))}
+            <PaymentHistory cardId={card.id} payments={card.payments} />
           </div>
         )}
         {unpaid && (
