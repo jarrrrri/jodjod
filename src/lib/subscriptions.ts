@@ -23,7 +23,7 @@ export const monthIndex = (d: Date) => d.getFullYear() * 12 + d.getMonth()
 export const monthFromIndex = (index: number) => new Date(Math.floor(index / 12), index % 12, 1)
 const anchorIndex = (anchor: string) => Number(anchor.slice(0, 4)) * 12 + Number(anchor.slice(5, 7)) - 1
 
-function isBillingMonth(sub: Pick<Subscription, 'cycle_months' | 'anchor_month' | 'skip_month'>, index: number) {
+export function isBillingMonth(sub: Pick<Subscription, 'cycle_months' | 'anchor_month' | 'skip_month'>, index: number) {
   if (sub.skip_month && anchorIndex(sub.skip_month) === index) return false
   if (sub.cycle_months <= 1 || !sub.anchor_month) return true
   const passed = index - anchorIndex(sub.anchor_month)
@@ -42,7 +42,7 @@ export function billingDate(sub: Pick<Subscription, 'billing_day' | 'weekend_shi
   return back < date.getDate() ? new Date(date.getFullYear(), date.getMonth(), date.getDate() - back) : date
 }
 
-const isHandled = (sub: Subscription, today: Date) => sub.billed_through.slice(0, 7) >= monthKey(today)
+export const isHandled = (sub: Subscription, today: Date) => sub.billed_through.slice(0, 7) >= monthKey(today)
 
 /** The earliest month (as an index) a subscription could still be billed in. */
 export function earliestMonth(billingDay: number, today: Date, sub?: Subscription) {

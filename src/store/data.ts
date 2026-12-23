@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { create } from 'zustand'
 import { CONSENT_VERSION } from '../lib/consent'
 import type { ImportRow } from '../lib/statement/match'
+import { cycleView, type CycleView } from '../lib/billingCycle'
 import { allocatePayment, cardView, monthIncome, round2, type CardView, type InstallmentView } from '../lib/calculators'
 import { switchDirection } from '../lib/direction'
 import { cleanName } from '../lib/displayName'
@@ -1357,4 +1358,12 @@ export function useCardViews(): CardView[] {
     () => cards.map((c) => cardView(c, installments, subscriptions, transactions, today)),
     [cards, installments, subscriptions, transactions, today],
   )
+}
+
+/** Every card's real billing cycle (latest bill, paid, spending this cycle), worked out once for all screens. */
+export function useCycleViews(): CycleView[] {
+  const cards = useCardViews()
+  const transactions = useData((s) => s.transactions)
+  const today = useUi((s) => s.today)
+  return useMemo(() => cards.map((c) => cycleView(c, transactions, today)), [cards, transactions, today])
 }

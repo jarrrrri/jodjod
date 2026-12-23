@@ -1,0 +1,280 @@
+import type { Account, CreditCard, Subscription, Transaction } from '../types/database'
+import { dayInMonth, daysUntil, installmentPart, isSameMonth, lastDate, nextDate, round2, type CardView, type LimitPool } from './calculators'
+import { dateInput } from './format'
+import { isLoanPayment, type LoanView } from './loans'
+import { isBillingMonth, isHandled, monthIndex } from './subscriptions'
+import { walletsTotal } from './wallets'
+
+/**
+ * The card's real billing cycle (JJ-50): the latest bill, what was paid on it and what was charged
+ * since. `cardView` stays calendar-month based for the screens that still use it.
+ */
+
+const sumBy = <T>(items: T[], pick: (item: T) => number) => round2(items.reduce((total, item) => total + pick(item), 0))
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
+const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
+/** The local day a row falls on, without its time. */
+const txDay = (t: Pick<Transaction, 'tx_date'>) => startOfDay(new Date(t.tx_date))
+
+type CycleCard = Pick<CreditCard, 'statement_day' | 'due_day'>
+
+// Dates -------------------------------------------------------------------
+
+/** The latest statement date; on the statement day itself, today. */
+export const latestStatementDate = (card: Pick<CreditCard, 'statement_day'>, today: Date) => lastDate(card.statement_day, today)
+
+/** The statement date after the latest one, never today. */
+export function nextStatementDate(card: Pick<CreditCard, 'statement_day'>, today: Date) {
+  const latest = latestStatementDate(card, today)
+  return dayInMonth(latest.getFullYear(), latest.getMonth() + 1, card.statement_day)
+}
+
+/** The statement date before the latest one: where the billed cycle starts (exclusive). */
+export function previousStatementDate(card: Pick<CreditCard, 'statement_day'>, today: Date) {
+  const latest = latestStatementDate(card, today)
+  return dayInMonth(latest.getFullYear(), latest.getMonth() - 1, card.statement_day)
+}
+
+/** Due date of the latest bill: the first `due_day` after the latest statement date (next month when it is earlier in the month). */
+export const billDueDate = (card: CycleCard, today: Date) => nextDate(card.due_day, addDays(latestStatementDate(card, today), 1))
+
+/** Due date of the next bill, the one spending this cycle goes into. */
+export const nextDueDate = (card: CycleCard, today: Date) => nextDate(card.due_day, addDays(nextStatementDate(card, today), 1))
+
+/**
+ * Money rule 3: a charge on this card dated after its latest statement date is not billed yet.
+ * Current month only: a row of a past month is always billed (PO answer c).
+ */
+export function isUnbilled(tx: Pick<Transaction, 'tx_date' | 'type' | 'card_id'>, card: Pick<CreditCard, 'id' | 'statement_day'>, today: Date) {
+  if (tx.type !== 'EXPENSE' || tx.card_id !== card.id) return false
+  const day = txDay(tx)
+  return isSameMonth(day, today) && day > latestStatementDate(card, today)
+}
+
+// One card ----------------------------------------------------------------
+
+export type CycleState = 'noBill' | 'unpaid' | 'partial' | 'paid' | 'overdue'
+
+/** What the latest bill is made of: `typed + carried + spending + subscriptions + installments - payments = bill` (before the floor at 0). */
+export interface BillBreakdown {
+  /** `initial_balance`, counted entirely as the latest bill. */
+  typed: number
+  /** Normal spending still owed from before the previous statement date (negative: credit). */
+  carried: number
+  /** Charges of the billed cycle, recurring ones left out. */
+  spending: number
+  /** Recurring charges of the billed cycle. */
+  subscriptions: number
+  installments: number
+  /** Normal part of the payments of the billed cycle, i.e. paid on the bill before. */
+  payments: number
+}
+
+export interface CycleView {
+  card: CardView
+  statementDate: Date
+  /** The cycle billed on `statementDate` started the day after this. */
+  previousStatementDate: Date
+  /** Also when a card with no bill gets its first one. */
+  nextStatementDate: Date
+  dueDate: Date
+  dueIn: number
+  nextDueDate: Date
+  /** Owed on the latest statement date, an unpaid earlier bill included. */
+  bill: number
+  /** Installment periods inside `bill`. */
+  billedInstallments: number
+  /** Bill payments after the latest statement date that count against this bill (normal part + billed periods). */
+  paid: number
+  /** Part of `paid` that went to installment periods of this bill (future periods paid early not included). */
+  paidToInstallments: number
+  due: number
+  /** Paid over the bill: comes off spending this cycle. */
+  overpaid: number
+  minimum: number
+  /** Card charges after the latest statement date. */
+  cycleCharges: number
+  /** "ยอดรูดรอบนี้": `cycleCharges` less `overpaid`, at least 0. */
+  cycleSpend: number
+  state: CycleState
+  /** The bill is exact (no `~`): from an imported statement, or exactly what the user typed. */
+  exact: boolean
+  exactSource: 'statement' | 'typed' | null
+  /** When that statement was imported (ISO), for "ตรงกับใบแจ้งยอดที่นำเข้าเมื่อ …". */
+  importedAt: string | null
+  /** Whole baht, if `due` is left unpaid for a month. Never part of any debt total. */
+  interestEstimate: number
+  breakdown: BillBreakdown
+  /** How much of the credit limit the card holds; see `freeLimit`. */
+  limitUsed: number
+}
+
+/** Installment periods billed on the statement of `date`: one for every plan still open then. */
+export function billedInstallmentsAt(card: CardView, transactions: Transaction[], date: Date) {
+  const own = transactions.filter((t) => t.card_id === card.id && t.type === 'CARD_BILL_PAYMENT' && txDay(t) <= date)
+  return sumBy(card.installments, (inst) => {
+    const periods = sumBy(own, (t) => t.metadata.payment?.installments.find((i) => i.id === inst.id)?.periods ?? 0)
+    return Math.min(inst.total_months, inst.paid_months + periods) < inst.total_months ? inst.monthly_amount : 0
+  })
+}
+
+export function cycleView(card: CardView, transactions: Transaction[], today: Date): CycleView {
+  const statementDate = latestStatementDate(card, today)
+  const previous = previousStatementDate(card, today)
+  const own = transactions.filter((t) => t.card_id === card.id)
+  const charges = own.filter((t) => t.type === 'EXPENSE')
+  const payments = own.filter((t) => t.type === 'CARD_BILL_PAYMENT')
+  const upTo = (list: Transaction[], date: Date) => list.filter((t) => txDay(t) <= date)
+  const between = (list: Transaction[]) => list.filter((t) => txDay(t) > previous && txDay(t) <= statementDate)
+  const after = (list: Transaction[]) => list.filter((t) => txDay(t) > statementDate)
+  const normalPart = (t: Transaction) => t.amount - installmentPart(t)
+
+  const billedInstallments = billedInstallmentsAt(card, transactions, statementDate)
+  const billedCharges = between(charges)
+  const subscriptions = sumBy(billedCharges.filter((t) => t.metadata.subscription_id), (t) => t.amount)
+  const breakdown: BillBreakdown = {
+    typed: card.initial_balance,
+    carried: round2(sumBy(upTo(charges, previous), (t) => t.amount) - sumBy(upTo(payments, previous), normalPart)),
+    spending: round2(sumBy(billedCharges, (t) => t.amount) - subscriptions),
+    subscriptions,
+    installments: billedInstallments,
+    payments: sumBy(between(payments), normalPart),
+  }
+  // Negative when an earlier overpayment is still a credit; it then comes off spending this cycle.
+  const rawBill = round2(
+    breakdown.typed + breakdown.carried + breakdown.spending + breakdown.subscriptions + breakdown.installments - breakdown.payments,
+  )
+  const bill = Math.max(0, rawBill)
+
+  const cyclePayments = after(payments)
+  // Only the installment periods inside this bill count against it: closing a plan early pays
+  // future periods, which are not part of the bill and are no credit on normal spending either.
+  const paidToInstallments = Math.min(billedInstallments, sumBy(cyclePayments, installmentPart))
+  const paid = round2(sumBy(cyclePayments, normalPart) + paidToInstallments)
+  const due = Math.max(0, round2(bill - paid))
+  const overpaid = Math.max(0, round2(paid - rawBill))
+  const cycleCharges = sumBy(after(charges), (t) => t.amount)
+  const cycleSpend = Math.max(0, round2(cycleCharges - overpaid))
+
+  // Same estimate as `cardView`: 8% of normal spending, at least ฿500, plus installments in full.
+  const billNormal = Math.max(0, round2(bill - billedInstallments))
+  const minimumNormal = billNormal > 0 ? Math.max(Math.min(billNormal, 500), Math.round(billNormal * 0.08)) : 0
+  const minimum = Math.max(0, round2(Math.min(bill, minimumNormal + billedInstallments) - paid))
+
+  const dueDate = billDueDate(card, today)
+  const state: CycleState =
+    bill === 0 ? (paid > 0 ? 'paid' : 'noBill') : due === 0 ? 'paid' : startOfDay(today) > dueDate ? 'overdue' : paid > 0 ? 'partial' : 'unpaid'
+
+  const imported = own.find((t) => t.metadata.statement?.period === dateInput(statementDate))
+  const chatInBill = upTo(charges, statementDate).some((t) => !t.metadata.statement)
+  const exactSource = imported ? 'statement' : chatInBill ? null : 'typed'
+
+  return {
+    card,
+    statementDate,
+    previousStatementDate: previous,
+    nextStatementDate: nextStatementDate(card, today),
+    dueDate,
+    dueIn: daysUntil(dueDate, today),
+    nextDueDate: nextDueDate(card, today),
+    bill,
+    billedInstallments,
+    paid,
+    paidToInstallments,
+    due,
+    overpaid,
+    minimum,
+    cycleCharges,
+    cycleSpend,
+    state,
+    exact: exactSource !== null,
+    exactSource,
+    importedAt: imported?.metadata.statement?.at ?? null,
+    interestEstimate: due > 0 ? Math.round((due * card.interest_rate) / 100 / 12) : 0,
+    breakdown,
+    // = unpaid normal part of the bill + spending this cycle + installment periods left. `instRemain`
+    // already holds the period inside the bill, so it is counted once (from `normalSigned`, which is
+    // the bill's normal part less normal payments plus this cycle's charges).
+    limitUsed: round2(Math.max(0, card.normalSigned) + card.instRemain),
+  }
+}
+
+// All cards ---------------------------------------------------------------
+
+/**
+ * Money rule 6, "วงเงินว่าง": the limit less what every card of the pool holds. Negative `free` is
+ * "เกินวงเงิน ฿X". Cards of one `limit_group` get the same answer.
+ */
+export function freeLimit(pool: LimitPool, cycleViews: CycleView[]) {
+  const ids = new Set(pool.cards.map((c) => c.id))
+  const used = sumBy(cycleViews.filter((v) => ids.has(v.card.id)), (v) => v.limitUsed)
+  return { limit: pool.limit, used, free: round2(pool.limit - used) }
+}
+
+/** Card bills still to pay and loan installments not paid this month. */
+export function stillToPay(cycleViews: CycleView[], loans: LoanView[]) {
+  const owing = cycleViews.filter((v) => v.due > 0)
+  const dates = owing.map((v) => v.dueDate.getTime())
+  return {
+    cards: {
+      total: sumBy(owing, (v) => v.due),
+      count: owing.length,
+      nextDue: dates.length ? new Date(Math.min(...dates)) : null,
+      lastDue: dates.length ? new Date(Math.max(...dates)) : null,
+    },
+    loans: { total: sumBy(loans, (l) => l.due) },
+  }
+}
+
+/** Recurring payments not on a card, billed this month and not recorded or handled yet. */
+export const recurringUnpaid = (subs: Subscription[], today: Date) =>
+  sumBy(
+    subs.filter((s) => s.kind === 'out' && s.is_active && !s.card_id && isBillingMonth(s, monthIndex(today)) && !isHandled(s, today)),
+    (s) => s.monthly_amount,
+  )
+
+/**
+ * Money rule 7, "เหลือใช้ได้": all money in wallets (savings included) less every unpaid card bill,
+ * recurring payments not on a card and loan installments still unpaid this month. Spending this cycle
+ * is not taken off.
+ */
+export function leftToSpend(wallets: Account[], transactions: Transaction[], cycleViews: CycleView[], subs: Subscription[], loans: LoanView[], today: Date) {
+  const total = walletsTotal(wallets, transactions)
+  const toPay = stillToPay(cycleViews, loans)
+  const subscriptions = recurringUnpaid(subs, today)
+  const recurring = round2(subscriptions + toPay.loans.total)
+  return {
+    value: round2(total - toPay.cards.total - recurring),
+    walletsTotal: total,
+    cards: toPay.cards.total,
+    recurring,
+    /** The two parts of `recurring`. */
+    subscriptions,
+    loans: toPay.loans.total,
+  }
+}
+
+/**
+ * Where the month's spending went (monthly summary): cash and transfers (loan payments left out),
+ * card charges already billed, installment periods billed on a statement of this month, and card
+ * charges not billed yet (current month only). `total` ("ใช้ไป") is the sum of the four.
+ */
+export function monthSpendSplit(transactions: Transaction[], cycleViews: CycleView[], year: number, month: number, today: Date) {
+  const first = new Date(year, month, 1)
+  const expenses = transactions.filter((t) => t.type === 'EXPENSE' && isSameMonth(new Date(t.tx_date), first))
+  const cards = new Map(cycleViews.map((v) => [v.card.id, v.card]))
+  const cash = sumBy(expenses.filter((t) => t.payment_method === 'CASH_TRANSFER' && !isLoanPayment(t)), (t) => t.amount)
+  const onCard = expenses.filter((t) => t.payment_method === 'CREDIT_CARD')
+  const unbilledRows = onCard.filter((t) => {
+    const card = t.card_id ? cards.get(t.card_id) : undefined
+    return !!card && isUnbilled(t, card, today)
+  })
+  const unbilled = sumBy(unbilledRows, (t) => t.amount)
+  const billed = round2(sumBy(onCard, (t) => t.amount) - unbilled)
+  const todayStart = startOfDay(today)
+  const installments = sumBy(cycleViews, (v) => {
+    const date = dayInMonth(year, month, v.card.statement_day)
+    return date <= todayStart ? billedInstallmentsAt(v.card, transactions, date) : 0
+  })
+  return { cash, billed, installments, unbilled, total: round2(cash + billed + installments + unbilled) }
+}
