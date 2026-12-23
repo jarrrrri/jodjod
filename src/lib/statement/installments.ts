@@ -129,7 +129,7 @@ export function paidAfterStatement(statementDate: string, transactions: Transact
 
 /**
  * Period `p` is on this bill and not paid yet: paid is `p - 1`, and paying the bill in the app
- * counts `p`. If the app paid the installment after the statement date (`paidAfter`, from
+ * counts `p`. If the app paid the installment from the statement day on (`paidAfter`, from
  * `paidAfterStatement`), this bill is paid and so is `p`. Periods paid in the app are kept, so only
  * `paid_months` changes.
  */

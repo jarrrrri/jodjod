@@ -122,6 +122,34 @@ describe('normalFromStatement', () => {
     expect(normalFromStatement(s, 0, v, [pay(at(9, 23))])).toBe(12000)
     expect(normalFromStatement(s, 0, v, [tx({ amount: 300, tx_date: at(10, 22) })])).toBe(12000)
   })
+
+  describe('a statement-day payment the statement already prints', () => {
+    // Fake: 12,000 owed, 1,000 paid on statement day 10 Dec, posted that day: printed, total 11,000.
+    const printedLine = line({ txDate: '2026-12-10', postDate: '2026-12-10', description: 'PAYMENT', amount: -1000, kind: 'payment' })
+    const s = statement([printedLine], 11000)
+    const pay = (date: string, over: Partial<Transaction> = {}) =>
+      tx({ type: 'CARD_BILL_PAYMENT', amount: 1000, tx_date: date, payment_method: 'CASH_TRANSFER', metadata: { payment: { pay_type: 'custom', installment_amount: 0, installments: [] } }, ...over })
+    const v = cardView(card, [], [], [], today)
+
+    it('A: logged in the app that day too: not subtracted again', () => {
+      expect(normalFromStatement(s, 0, v, [pay(new Date(2026, 11, 10, 9).toISOString())])).toBe(11000)
+    })
+
+    it('B: re-import, the row saved from this file is skipped', () => {
+      const saved = pay(new Date('2026-12-10T12:00:00').toISOString())
+      saved.metadata = { ...saved.metadata, statement: { fp: s.fingerprint, line: '0:0', at: '', period: '2026-12-10' } }
+      expect(normalFromStatement(s, 0, v, [saved])).toBe(11000)
+    })
+
+    it('each printed line matches one app payment; a second one that day and a different amount still count', () => {
+      const nine = new Date(2026, 11, 10, 9).toISOString()
+      expect(normalFromStatement(s, 0, v, [pay(nine), pay(nine)])).toBe(10000)
+      expect(normalFromStatement(s, 0, v, [pay(nine, { amount: 700 })])).toBe(10300)
+      // Not printed (posted the next day): still subtracted.
+      const nextDay = statement([{ ...printedLine, postDate: '2026-12-11' }], 12000)
+      expect(normalFromStatement(nextDay, 0, v, [pay(nine)])).toBe(11000)
+    })
+  })
 })
 
 describe('buildRows: installment plans', () => {
