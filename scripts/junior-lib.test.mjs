@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   applyEdit, buildPrompt, checkPaths, checkRefs, exportsOf, findWarnings, lostTests, parseEdits, parseEnv, parseWholeFile, retryAfterSecs,
-  reviewText, sliceLines, stripThink, tail,
+  reviewText, sliceLines, stripThink, tail, tscErrorsFor,
   wantsWholeFile,
 } from './junior-lib.mjs'
 
@@ -247,5 +247,27 @@ describe('stripThink', () => {
   })
   it('leaves plain answers alone', () => {
     expect(stripThink('=== FILE: a')).toBe('=== FILE: a')
+  })
+})
+
+describe('tscErrorsFor', () => {
+  const out = [
+    "src/features/x/CardsTab.tsx(7,49): error TS6133: 'timeOf' is declared but its value is never read.",
+    'src/features/x/Pay.test.tsx(3,1): error TS2322: Type A is not assignable to type B.',
+    "  Property 'id' is missing.",
+    './src/lib/y.ts(1,1): error TS2304: Cannot find name z.',
+    'Found 3 errors.',
+  ].join('\n')
+  it('keeps only errors in the target files, with continuation lines', () => {
+    expect(tscErrorsFor(out, ['src/features/x/Pay.test.tsx'])).toBe(
+      "src/features/x/Pay.test.tsx(3,1): error TS2322: Type A is not assignable to type B.\n  Property 'id' is missing.",
+    )
+  })
+  it('matches paths with or without ./', () => {
+    expect(tscErrorsFor(out, ['./src/lib/y.ts'])).toBe('./src/lib/y.ts(1,1): error TS2304: Cannot find name z.')
+  })
+  it('returns null when every error is in another file', () => {
+    expect(tscErrorsFor(out, ['src/features/x/Other.tsx'])).toBeNull()
+    expect(tscErrorsFor('', ['a.ts'])).toBeNull()
   })
 })
