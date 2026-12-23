@@ -338,7 +338,7 @@ describe('Net worth and the other tabs', () => {
     useUi.setState({ accountTab: 'cards', debtTab: 'card' })
     useData.setState({ cards: [aCard], loans: [aLoan] } as never)
     const html = renderToStaticMarkup(<CardsTab />)
-    for (const label of ['บัตรเครดิต', 'สินเชื่อ', 'หนี้ &amp; แผน', 'ต้องจ่ายบัตรและสินเชื่อเดือนนี้']) expect(html).toContain(label)
+    for (const label of ['บัตรเครดิต', 'สินเชื่อ', 'หนี้ &amp; แผน', 'บิลที่ยังต้องจ่าย']) expect(html).toContain(label)
     expect(html).not.toContain('เงินในทุกกระเป๋ารวมกัน')
     expect(html).not.toContain('พอร์ตลงทุน')
   })

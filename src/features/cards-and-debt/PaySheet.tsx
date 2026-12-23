@@ -1,12 +1,13 @@
 import { Info } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { moneyOnly } from '../../components/ui/controls'
 import { OnCard, Sheet } from '../../components/ui/Sheet'
+import { cycleView } from '../../lib/billingCycle'
 import { round2, type CardView } from '../../lib/calculators'
 import { baht, shortDate, toNumber } from '../../lib/format'
 import { checkSpend, findWallet } from '../../lib/wallets'
 import { payBill, useData } from '../../store/data'
-import { closeSheet, showToast } from '../../store/ui'
+import { closeSheet, showToast, useUi } from '../../store/ui'
 import { pickedWalletId } from '../chat-logger/payMethod'
 import { PayFromChips } from '../wallets/PayFromChips'
 
@@ -17,21 +18,24 @@ export function PaySheet({ card }: { card: CardView }) {
   const [custom, setCustom] = useState('')
   const accounts = useData((s) => s.accounts)
   const transactions = useData((s) => s.transactions)
+  const today = useUi((s) => s.today)
+  // JJ-51: "เต็มบิล" is what is left of the latest bill, "ขั้นต่ำ" that bill's minimum (JJ-50).
+  const { due, minimum, dueDate } = useMemo(() => cycleView(card, transactions, today), [card, transactions, today])
   const [pickedWallet, setPickedWallet] = useState<string | null>(null)
   // The default wallet until one is picked, and again if the one picked is deleted from another device.
   const walletId = pickedWalletId({ cardId: null, walletId: pickedWallet }, undefined, accounts)
   const wallet = findWallet(accounts, walletId)
   const typed = toNumber(custom)
-  const amount = type === 'full' ? card.remaining : type === 'min' ? card.minimumDue : typed > 0 ? typed : 0
-  const tooMuch = amount > card.remaining
+  const amount = type === 'full' ? due : type === 'min' ? minimum : typed > 0 ? typed : 0
+  const tooMuch = amount > due
   const valid = amount > 0 && !tooMuch
 
   const warning = tooMuch
-    ? `ยอดที่ระบุเกินยอดที่ต้องชำระ (${baht(card.remaining)})`
-    : type === 'custom' && amount > 0 && amount < card.minimumDue
-      ? `ต่ำกว่ายอดขั้นต่ำ ${baht(card.minimumDue)} อาจมีค่าปรับและดอกเบี้ยผิดนัดชำระ`
-      : amount > 0 && amount < card.remaining
-        ? `ส่วนที่เหลือ ${baht(round2(card.remaining - amount))} อาจถูกคิดดอกเบี้ย ${card.interest_rate}% ต่อปี`
+    ? `ยอดที่ระบุเกินยอดที่ต้องชำระ (${baht(due)})`
+    : type === 'custom' && amount > 0 && amount < minimum
+      ? `ต่ำกว่ายอดขั้นต่ำ ${baht(minimum)} อาจมีค่าปรับและดอกเบี้ยผิดนัดชำระ`
+      : amount > 0 && amount < due
+        ? `ส่วนที่เหลือ ${baht(round2(due - amount))} อาจถูกคิดดอกเบี้ย ${card.interest_rate}% ต่อปี`
         : ''
 
   // Only a warning, as in the chat: the balance in the app may be behind the real one.
@@ -50,16 +54,16 @@ export function PaySheet({ card }: { card: CardView }) {
     {
       type: 'min',
       label: 'ขั้นต่ำ',
-      sub: card.minimumDue > 0 ? 'ประมาณ 8% รวมงวดผ่อน · ดูยอดจริงในใบแจ้งหนี้' : 'จ่ายขั้นต่ำครบแล้ว',
-      amount: baht(card.minimumDue),
-      disabled: card.minimumDue <= 0,
+      sub: minimum > 0 ? 'ประมาณ 8% รวมงวดผ่อน · ดูยอดจริงในใบแจ้งหนี้' : 'จ่ายขั้นต่ำครบแล้ว',
+      amount: baht(minimum),
+      disabled: minimum <= 0,
     },
     { type: 'custom', label: 'ระบุเอง', sub: type === 'custom' ? 'พิมพ์ยอดในช่องทางขวา' : 'ใส่ยอดที่ต้องการชำระ', amount: typed > 0 ? baht(typed) : '฿—' },
-    { type: 'full', label: 'ตามยอด (เต็มจำนวน)', sub: 'ไม่เสียดอกเบี้ย', amount: baht(card.remaining) },
+    { type: 'full', label: 'ตามยอด (เต็มจำนวน)', sub: 'ไม่เสียดอกเบี้ย', amount: baht(due) },
   ]
 
   return (
-    <Sheet title="ชำระบิลบัตร" subtitle={<span className="flex flex-wrap gap-x-1.5"><OnCard label="" card={card} />· ครบกำหนด {shortDate(card.dueDate)}</span>}>
+    <Sheet title="ชำระบิลบัตร" subtitle={<span className="flex flex-wrap gap-x-1.5"><OnCard label="" card={card} />· ครบกำหนด {shortDate(dueDate)}</span>}>
       <form noValidate onSubmit={confirm} className="flex flex-col gap-3.5">
         <div role="radiogroup" aria-label="เลือกยอดที่จะชำระ" className="flex flex-col gap-2">
           {options.map((o) => {

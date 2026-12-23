@@ -85,14 +85,22 @@ All flows start from a seeded store; main wallet "บัญชีหลัก" u
 
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
-| CL-1 | Open the app (demo, no data) | Bottom tabs show; chat header shows "คงเหลือใน บัญชีหลัก ฿0"; no console errors | smoke |
+| CL-1 | Open the app (demo, no data) | Bottom tabs show; chat header shows "เหลือใช้ได้ ~฿0" and, at the right, "คงเหลือใน บัญชีหลัก ฿0"; no console errors | smoke |
 | CL-2 | Main wallet ฿1,000. Send "ข้าว 40" | Bubble item "ข้าว −฿40"; line "จ่ายจาก บัญชีหลัก เหลือ ฿960"; header ฿960 | smoke |
 | CL-3 | Main wallet ฿1,000. Send "เงินเดือน 30000" | Bubble item "เงินเดือน +฿30,000"; line "เข้า บัญชีหลัก เหลือ ฿31,000"; header ฿31,000 | smoke |
-| CL-4 | Main ฿1,000 + e-wallet ฿300. Pick e-wallet in "จ่ายจาก", send "กาแฟ 65" | Line "จ่ายจาก <e-wallet> เหลือ ฿235"; header shows that wallet ฿235; all-wallets total ฿1,235 | |
+| CL-4 | Main ฿1,000 + e-wallet ฿300. Pick e-wallet in "จ่ายจาก", send "กาแฟ 65" | Line "จ่ายจาก <e-wallet> เหลือ ฿235"; header shows that wallet ฿235; "เหลือใช้ได้" sheet: "เงินในกระเป๋าทั้งหมด" ฿1,235 | |
 | CL-5 | Send "ข้าว 40, กาแฟ 65" | Two items in one bubble; header ฿895 | |
 | CL-6 | Send "ข้าว 40", tap the item, "ลบ", confirm "ลบเลย" | Item gone; header back to ฿1,000 | |
 | CL-7 | Send "ซื้อของ 200", tap "+ รับ", then "− จ่าย" | Header ฿800, then ฿1,200, then ฿800 | |
 | CL-8 | Seed one expense "ส้มตำ" ฿55 | Item shown in the chat; header -฿55 | |
+| CL-9 | Main ฿20,000; card "บัตรเอ" statement day 1, due day 17, balance ฿5,000; recurring rent ฿3,000 on the 24th (not on a card). Today 15 Dec. Tap "เหลือใช้ได้ ⓘ" (JJ-52) | Header "เหลือใช้ได้ ~฿12,000" (no date). Sheet "เหลือใช้ได้ ~฿12,000": เงินในกระเป๋าทั้งหมด ฿20,000 · − บิลบัตรที่ยังไม่จ่าย −฿5,000 · − สินเชื่อและจ่ายประจำที่ยังไม่จ่ายเดือนนี้ −฿3,000 · ~฿12,000; footnote "ไม่หักยอดรูดรอบนี้ …". Lines that are 0 are hidden | smoke |
+| CL-10 | CL-9 without rent | Grey row above today's messages: "บิล บัตรเอ ฿5,000 ครบ 17 ธ.ค. (อีก 2 วัน) จ่ายแล้วหรือยัง?" (no `~`: typed balance). No row 4+ days before the due date, for a card with no bill, or once paid | |
+| CL-11 | CL-10, tap [จ่ายเต็มบิลแล้ว], then [ยกเลิก] on the toast | Toast "บันทึกจ่ายเต็มบิล ฿5,000 จากบัญชีหลักแล้ว" + [ยกเลิก]; row gone; header stays ~฿15,000; "คงเหลือใน บัญชีหลัก" ฿15,000; payment bubble with green line "บิล ธ.ค. จ่ายครบแล้ว · ยอดรูดรอบนี้ ~฿0 ยังไม่ต้องจ่าย". After [ยกเลิก]: payment gone, row back, main ฿20,000, header ~฿15,000 | smoke |
+| CL-12 | CL-10, tap [จ่ายไม่เต็ม / ดูบิล ›] | บัญชีของฉัน opens on tab บัตร with บัตรเอ selected | |
+| CL-13 | Bill part-paid ฿2,000 (PaySheet "ระบุเอง") | Row asks about ฿3,000; [จ่ายเต็มบิลแล้ว] saves ฿3,000; green line only under that last payment | |
+| CL-14 | Bill unpaid, today 4 days after the due date, then after the next statement date | Row "บิล … (ครบไปเมื่อ 17 ธ.ค.) จ่ายแล้วหรือยัง?" in grey, no red; after the next statement date the row is gone (amount carried into the new bill) | |
+| CL-15 | Two cards due within 3 days | Row shows the nearest due date first; after paying it, the other one shows | |
+| CL-16 | Pay the whole bill in PaySheet (cards tab), back to chat | No row; payment bubble shows the green "จ่ายครบแล้ว" line | |
 
 R2 asks "undo works". The app has no user-facing undo button, so R2 is covered by delete (CL-6) and the direction switch (CL-7). `src/store/data.undo.test.ts` covers the internal rollback of a failed save, which cannot be reached from the UI in demo mode.
 
@@ -145,16 +153,31 @@ Opened from the avatar at the top of the chat > "หมวดหมู่".
 | AU-4 | Account sheet > "ตั้งชื่อ", save a name, then "แก้ไข" and change it | The new name shows each time | |
 | AU-5 | Account sheet > "ยกเลิกบัญชีและลบข้อมูลทั้งหมด" | Red button is inert until the tick is set; then "ลบบัญชีถาวร" shows "ลบบัญชีเรียบร้อยแล้ว" and demo data is cleared; no network (any outbound request fails the test) | smoke |
 
-### cards-and-debt (JJ-49, JJ-36, no spec yet)
+### cards-and-debt (JJ-49, JJ-36, JJ-51, no spec yet)
 
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
-| CD-1 | Card with 3 payments this month. Open the card detail | Paid line counts all 3; 2 newest rows show (newest on top); button "ดูประวัติการชำระทั้งหมด (อีก 1 รายการ)" with `aria-expanded=false` | |
+| CD-1 | Card with 3 payments this month. Open the card detail | Payment history under 🧾 บิลล่าสุด; 2 newest rows show (newest on top); button "ดูประวัติการชำระทั้งหมด (อีก 1 รายการ)" with `aria-expanded=false` | |
 | CD-2 | CD-1, tap the button | All 3 rows show; text "ซ่อนรายการเก่า"; `aria-expanded=true`; tap again returns to 2 rows | |
 | CD-3 | Card with 1 or 2 payments | No history button | |
 | CD-4 | Tap a payment row, collapsed or expanded | Edit/cancel sheet opens for that payment | |
 | CD-5 | Account with one card. Open its detail, tap "ลบบัตร", then "ลบเลย" | Button shows next to "แก้ไขบัตร"; card is gone; "เพิ่มบัตรใบแรก..." prompt; "บัตรเครดิต 0 ใบ"; past rows keep the card name with "(ลบแล้ว)"; still gone after reload | |
 | CD-6 | CD-5, then open chat, monthly summary, "หนี้ & แผน" and add a card again | No error or NaN; debt tab shows loans only; the new card saves normally | |
+
+JJ-51 flows use the JJ-50 worked example (fake data): today 20 Dec 2569; card A statement 3 / due 23, `initial_balance` 9,300 + chat charges 1 Dec ฿400, 3 Dec ฿300, 4 Dec ฿1,000, 20 Dec ฿800; card B statement 24 / due 10, charge 10 Nov ฿3,000, paid ฿3,000 on 8 Dec, charges 5 and 15 Dec ฿2,500; card C statement 10 / due 25, balance 0, charge 19 Dec ฿400; car loan ฿6,200 due 28 Dec, unpaid.
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| CD-7 | Worked example. Open บัญชีของฉัน > บัตร & สินเชื่อ | Top box "บิลที่ยังต้องจ่าย (บัตร + สินเชื่อ)" ฿16,200, "ครบถัดไป 23 ธ.ค."; carousel A "จ่าย ~฿10,000", B "จ่ายครบแล้ว" (tick), C "ยังไม่มีบิล" | smoke |
+| CD-8 | CD-7, select card A | Header "วงเงิน ฿80,000 · วงเงินว่าง ฿68,200"; 🧾 "ต้องจ่ายรอบนี้ ~฿10,000", "ขั้นต่ำของบิลนี้ ฿800", "บิลวันที่ 3 ธ.ค. 69 · ครบกำหนดจ่าย 23 ธ.ค. 69 · อีก 3 วัน", "ดอกเบี้ยรอบหน้า ~฿133"; 🛒 "~฿1,800", "ตัดยอด 3 ม.ค. 70 · ครบกำหนด 23 ม.ค. 70"; no "วันสรุปยอด" box | |
+| CD-9 | CD-8, tap "ยอดนี้คำนวณจาก" | Rows ยอดที่ใส่ไว้ตอนเพิ่มบัตร ฿9,300, ยอดรูด 4 พ.ย. – 3 ธ.ค. ฿700, total "ยอดบิลวันที่ 3 ธ.ค." ~฿10,000 | |
+| CD-10 | noBill: select card C | 🧾 "ยังไม่มีบิล บิลแรกจะออกวันที่ 10 ม.ค. 70", link "มีบิลที่ยังไม่ได้จ่ายอยู่? ใส่ยอดบิลล่าสุด ›" opens the card form with the "ยอดที่ใช้ไป" field focused; no "ชำระบิล"; 🛒 ~฿400 | |
+| CD-11 | partial: card A, "ชำระบิล", "ระบุเอง" ฿4,000, confirm | PaySheet "ตามยอด" showed ฿10,000 and "ขั้นต่ำ" ฿800 before; after: "จ่ายแล้ว ฿4,000 จาก ฿10,000", "ต้องจ่ายรอบนี้ ~฿6,000", carousel "จ่าย ~฿6,000", top box ฿12,200 | |
+| CD-12 | paid: card B | 🧾 "จ่ายครบแล้ว ฿3,000"; no minimum, no "ชำระบิล"; 🛒 ~฿2,500, "ตัดยอด 24 ธ.ค. 69 · ครบกำหนด 10 ม.ค. 70". Paying ฿12,000 on A instead shows "จ่ายเกิน ฿2,000 หักจากบิลรอบหน้า" | |
+| CD-13 | overdue: today 26 Dec, card A unpaid | Due line grey "ครบกำหนดไปแล้ว 3 วัน"; nothing red on the card detail or carousel; top box date reads "ครบกำหนด 23 ธ.ค." (not "ครบถัดไป"); on 23 Dec it reads "ครบถัดไป 23 ธ.ค." | |
+| CD-14 | statement: import a statement for card A's 3 Dec statement date | Bill shows with satang and no `~` (e.g. ฿10,000.00), tag "จาก Statement", "ตรงกับใบแจ้งยอดที่นำเข้าเมื่อ {date}" | |
+| CD-15 | shared limit: two cards in one limit group, open each | Both headers show "วงเงินร่วม ฿X · วงเงินว่าง ฿Y" with the same Y; "ดูรายละเอียด" lists this card's parts, "ใช้โดย {other card}" and วงเงินว่าง; lines add up to the limit | |
+| CD-16 | No card bills due and no loans | Top box "ไม่มีบิลที่ยังต้องจ่าย"; delete the card shown in detail: back to the first card, totals drop | |
 
 ### Other features
 

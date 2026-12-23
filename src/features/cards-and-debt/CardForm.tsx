@@ -20,7 +20,7 @@ const isDay = (n: number) => n >= 1 && n <= 31
  * Adds or edits a card. `draft` starts a new card with values read from a statement; with `onDone`
  * the form is a layer of the page that opened it: it gets the new card's id, or null on back.
  */
-export function CardForm({ card, draft, onDone }: { card?: CardView; draft?: CardDraft; onDone?: (cardId: string | null) => void }) {
+export function CardForm({ card, draft, onDone, focus }: { card?: CardView; draft?: CardDraft; onDone?: (cardId: string | null) => void; focus?: 'balance' }) {
   const cards = useCardViews()
   const [f, setF] = useState({
     bank: card?.bank_name ?? draft?.bank ?? '',
@@ -136,7 +136,7 @@ export function CardForm({ card, draft, onDone }: { card?: CardView; draft?: Car
           <div className="grid grid-cols-2 gap-3">
             <Field label="เลข 4 หลักท้าย" placeholder="0000" inputMode="numeric" value={f.last4} onValue={(v) => set({ last4: digitsOnly(v, 4) })} />
             <Field label={sharing ? 'วงเงินร่วม (บาท)' : 'วงเงิน (บาท)'} placeholder="เช่น 50,000" inputMode="decimal" value={f.limit} onValue={(v) => set({ limit: moneyOnly(v) })} />
-            <Field label="ยอดที่ใช้ไป" placeholder="0" inputMode="decimal" value={f.balance} onValue={(v) => set({ balance: moneyOnly(v) })} />
+            <Field label="ยอดที่ใช้ไป" placeholder="0" inputMode="decimal" autoFocus={focus === 'balance'} value={f.balance} onValue={(v) => set({ balance: moneyOnly(v) })} />
             <Field label="ดอกเบี้ย (%/ปี)" placeholder="16" inputMode="decimal" value={f.apr} onValue={(v) => set({ apr: moneyOnly(v).slice(0, 5) })} />
             <Field label="วันสรุปยอด" placeholder="เช่น 25" inputMode="numeric" value={f.statement} onValue={(v) => set({ statement: digitsOnly(v, 2) })} />
             <Field label="วันครบกำหนด" placeholder="เช่น 15" inputMode="numeric" value={f.due} onValue={(v) => set({ due: digitsOnly(v, 2) })} />

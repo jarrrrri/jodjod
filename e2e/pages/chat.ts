@@ -40,15 +40,71 @@ export class Chat {
 
   // Header ------------------------------------------------------------------
 
-  /** The big number: balance of the wallet picked in "จ่ายจาก". */
+  /** Balance of the wallet picked in "จ่ายจาก", at the right of the header. */
   async expectBalance(wallet: string, amount: string) {
     // Label and number sit in one block; the label names the wallet so a wrong wallet fails here.
     const block = this.page.getByText(`คงเหลือใน ${wallet}`, { exact: true }).locator('..')
     await expect(block).toContainText(amount)
   }
 
+  /** All wallets together: the first line of the "เหลือใช้ได้" sheet (JJ-52). Opens the sheet and closes it again. */
   async expectTotal(amount: string) {
-    await expect(this.page.getByText('ทุกกระเป๋ารวม', { exact: true }).locator('..')).toContainText(amount)
+    await this.page.getByRole('button', { name: /^เหลือใช้ได้ .* ดูวิธีคิด$/ }).click()
+    const sheet = this.page.getByRole('dialog')
+    await expect(sheet.getByText('เงินในกระเป๋าทั้งหมด', { exact: true }).locator('..')).toContainText(amount)
+    await sheet.getByRole('button', { name: 'ปิด', exact: true }).click()
+    await expect(sheet).toBeHidden()
+  }
+
+  /** The big number in the header (JJ-52), e.g. "~฿25,800". */
+  async expectLeftToSpend(amount: string) {
+    await expect(this.page.getByRole('button', { name: /^เหลือใช้ได้ .* ดูวิธีคิด$/ })).toContainText(amount)
+  }
+
+  /** Opens the "เหลือใช้ได้" sheet and checks each of its lines (JJ-52), then closes it. `cards` / `recurring`: null when the line is hidden. */
+  async expectLeftToSpendSheet(lines: { wallets: string; cards: string | null; recurring: string | null; left: string }) {
+    await this.page.getByRole('button', { name: /^เหลือใช้ได้ .* ดูวิธีคิด$/ }).click()
+    const sheet = this.page.getByRole('dialog', { name: `เหลือใช้ได้ ${lines.left}` })
+    await expect(sheet.getByText('เงินในกระเป๋าทั้งหมด', { exact: true }).locator('..')).toContainText(lines.wallets)
+    const cards = sheet.getByText('− บิลบัตรที่ยังไม่จ่าย', { exact: true })
+    if (lines.cards) await expect(cards.locator('..')).toContainText(lines.cards)
+    else await expect(cards).toHaveCount(0)
+    const recurring = sheet.getByText('− สินเชื่อและจ่ายประจำที่ยังไม่จ่ายเดือนนี้', { exact: true })
+    if (lines.recurring) await expect(recurring.locator('..')).toContainText(lines.recurring)
+    else await expect(recurring).toHaveCount(0)
+    await sheet.getByRole('button', { name: 'ปิด', exact: true }).click()
+    await expect(sheet).toBeHidden()
+  }
+
+  // "Paid the bill?" row (JJ-52) --------------------------------------------
+
+  private billAsk = () => this.page.getByText(/จ่ายแล้วหรือยัง\?$/)
+
+  async expectBillAsk(text: string | null) {
+    if (text === null) await expect(this.billAsk()).toHaveCount(0)
+    else await expect(this.billAsk()).toHaveText(text)
+  }
+
+  async payBillInFull() {
+    await this.page.getByRole('button', { name: 'จ่ายเต็มบิลแล้ว', exact: true }).click()
+  }
+
+  async openBillFromAsk() {
+    await this.page.getByRole('button', { name: 'จ่ายไม่เต็ม / ดูบิล ›', exact: true }).click()
+  }
+
+  /** The toast at the top, and its "ยกเลิก" button. */
+  async expectToast(text: string) {
+    await expect(this.page.getByRole('status').filter({ hasText: text })).toBeVisible()
+  }
+
+  async undoToast() {
+    await this.page.getByRole('status').getByRole('button', { name: 'ยกเลิก', exact: true }).click()
+  }
+
+  /** A note line under a bubble, e.g. "บิล ธ.ค. จ่ายครบแล้ว · …". */
+  async expectNote(text: string, shown = true) {
+    await expect(this.page.getByText(text, { exact: true })).toHaveCount(shown ? 1 : 0)
   }
 
   // Bubble ------------------------------------------------------------------
