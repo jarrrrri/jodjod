@@ -1,6 +1,7 @@
 import { Check, Pencil, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { digitsOnly, ErrorNote, Field, FormButtons, moneyOnly, ProgressBar, Switch } from '../../components/ui/controls'
+import { digitsOnly, ErrorNote, Field, FormButtons, ProgressBar, Switch } from '../../components/ui/controls'
+import { MoneyField } from '../../components/ui/MoneyField'
 import { OnCard, Sheet } from '../../components/ui/Sheet'
 import { round2, type CardView, type InstallmentView } from '../../lib/calculators'
 import { baht, toNumber } from '../../lib/format'
@@ -135,7 +136,7 @@ export function InstallmentForm({ card, item }: { card: CardView; item?: Install
       <form noValidate onSubmit={save} className="flex flex-col gap-3.5">
         <Field label="ชื่อรายการ" placeholder="เช่น iPhone 16, ประกันรถ, โซฟา" value={name} onValue={setName} />
         <div className="grid grid-cols-3 gap-2.5">
-          <Field label="ยอดต่องวด" inputMode="decimal" placeholder="0" value={monthly} onValue={(v) => setMonthly(moneyOnly(v))} />
+          <MoneyField label="ยอดต่องวด" placeholder="0" value={monthly} onValue={setMonthly} />
           <Field label="จ่ายแล้ว (งวด)" inputMode="numeric" placeholder="0" value={paidText} onValue={(v) => setPaid(digitsOnly(v, 3))} />
           <Field label="ทั้งหมด (งวด)" inputMode="numeric" placeholder="10" value={totalText} onValue={(v) => setTotal(digitsOnly(v, 3))} />
         </div>

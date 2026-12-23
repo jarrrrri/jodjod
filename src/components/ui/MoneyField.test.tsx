@@ -1,0 +1,140 @@
+// JJ-46: the money input formats only what is shown. Focus and blur never tell the form; typing does.
+// No browser here: React's useState is swapped for a tiny store, and the input's handlers are called by hand.
+import type { InputHTMLAttributes, ReactElement } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const hooks = vi.hoisted(() => ({ slots: [] as unknown[], i: 0 }))
+vi.mock('react', async (original) => {
+  const real = await original<typeof import('react')>()
+  return {
+    ...real,
+    useState: (init: unknown) => {
+      const i = hooks.i++
+      if (!(i in hooks.slots)) hooks.slots[i] = typeof init === 'function' ? (init as () => unknown)() : init
+      return [hooks.slots[i], (v: unknown) => (hooks.slots[i] = v)]
+    },
+  }
+})
+
+const { MoneyInput } = await import('./MoneyField')
+type Props = Parameters<typeof MoneyInput>[0]
+type Input = ReactElement<InputHTMLAttributes<HTMLInputElement>>
+
+/** Renders until the state settles, as React does after a set during render. */
+function render(props: Props): Input {
+  let el: Input
+  let before: string
+  do {
+    before = JSON.stringify(hooks.slots)
+    hooks.i = 0
+    el = MoneyInput(props) as Input
+  } while (JSON.stringify(hooks.slots) !== before)
+  return el
+}
+/** The browser changed the field to `value` with the caret at `caret` (default: the end). */
+function change(el: Input, value: string, caret = value.length, inputType = 'insertText') {
+  const target = { value, selectionStart: caret, setSelectionRange: vi.fn() }
+  el.props.onChange!({ target, nativeEvent: { inputType } } as never)
+  return target
+}
+
+beforeEach(() => {
+  hooks.slots = []
+})
+
+describe('MoneyInput', () => {
+  it('shows a value set by code with 2 decimals, and empty as empty', () => {
+    expect(render({ value: '100000', onValue: () => {} }).props.value).toBe('100,000.00')
+    hooks.slots = []
+    expect(render({ value: '', onValue: () => {} }).props.value).toBe('')
+    hooks.slots = []
+    expect(render({ value: '-500', onValue: () => {} }).props.value).toBe('-500.00')
+  })
+
+  it('keeps the decimal keypad and a text type', () => {
+    const el = render({ value: '', onValue: () => {} })
+    expect(el.props).toMatchObject({ type: 'text', inputMode: 'decimal', autoComplete: 'off' })
+    hooks.slots = []
+    expect(render({ value: '', onValue: () => {}, inputMode: 'text' }).props.inputMode).toBe('text')
+  })
+
+  it('hides .00 on focus and puts it back on blur, without telling the form', () => {
+    const onValue = vi.fn()
+    const props = { value: '1000', onValue }
+    let el = render(props)
+    expect(el.props.value).toBe('1,000.00')
+    el.props.onFocus!({} as never)
+    el = render(props)
+    expect(el.props.value).toBe('1,000')
+    el.props.onBlur!({} as never)
+    expect(render(props).props.value).toBe('1,000.00')
+    expect(onValue).not.toHaveBeenCalled()
+  })
+
+  it('keeps real satang on focus', () => {
+    const props = { value: '1000.5', onValue: () => {} }
+    render(props).props.onFocus!({} as never)
+    expect(render(props).props.value).toBe('1,000.50')
+  })
+
+  it('formats what is typed, tells the form, and puts the caret back', () => {
+    const onValue = vi.fn()
+    let props: Props = { value: '', onValue }
+    let el = render(props)
+    el.props.onFocus!({} as never)
+    el = render(props)
+    for (const [typed, shown] of [['2', '2'], ['22', '22'], ['220', '220'], ['2200', '2,200']]) {
+      const target = change(el, typed)
+      expect(target.value).toBe(shown)
+      expect(target.setSelectionRange).toHaveBeenCalledWith(shown.length, shown.length)
+      expect(onValue).toHaveBeenLastCalledWith(shown)
+      props = { value: shown, onValue }
+      el = render(props)
+      expect(el.props.value).toBe(shown)
+    }
+    el.props.onBlur!({} as never)
+    expect(render(props).props.value).toBe('2,200.00')
+    expect(onValue).toHaveBeenCalledTimes(4)
+  })
+
+  it('does not tell the form about a key that changes nothing', () => {
+    const onValue = vi.fn()
+    const props = { value: '1.50', onValue }
+    render(props).props.onFocus!({} as never)
+    const target = change(render(props), '1.509')
+    expect(target.value).toBe('1.50')
+    expect(onValue).not.toHaveBeenCalled()
+  })
+
+  it('takes the digit before a comma on Backspace, and the one after on Delete', () => {
+    const onValue = vi.fn()
+    const props = { value: '2200', onValue }
+    render(props).props.onFocus!({} as never)
+    // "2,|200": Backspace took the comma, so the browser shows "2200" with the caret after the 2.
+    expect(change(render(props), '2200', 1, 'deleteContentBackward').value).toBe('200')
+    hooks.slots = []
+    render(props).props.onFocus!({} as never)
+    expect(change(render(props), '2200', 1, 'deleteContentForward').value).toBe('200')
+  })
+
+  it('lets a minus be typed only when allowed, and keeps a saved one', () => {
+    const onValue = vi.fn()
+    change(render({ value: '', onValue }), '-')
+    expect(onValue).not.toHaveBeenCalled()
+    hooks.slots = []
+    change(render({ value: '', onValue, allowMinus: true }), '-')
+    expect(onValue).toHaveBeenLastCalledWith('-')
+    hooks.slots = []
+    const props = { value: '-500', onValue }
+    render(props).props.onFocus!({} as never)
+    change(render(props), '-5000')
+    expect(onValue).toHaveBeenLastCalledWith('-5,000')
+  })
+
+  it('shows a value the form sets while the field has focus (quick amount, shared limit)', () => {
+    const onValue = vi.fn()
+    render({ value: '12', onValue }).props.onFocus!({} as never)
+    expect(render({ value: '5000', onValue }).props.value).toBe('5,000')
+    expect(onValue).not.toHaveBeenCalled()
+  })
+})

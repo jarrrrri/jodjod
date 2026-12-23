@@ -213,6 +213,23 @@ Seed: the JJ-50 worked example moved to the e2e clock (cards A statement 3 / due
 | AS-9 | Tap back on the page | Back on the monthly summary at the same month as before | |
 | AS-10 | Card with charges this month, delete the card, open the page | (จ) shows one "บัตรที่ลบแล้ว" row with those charges before "รวมทุกใบ" (no statement/due/bill lines); "รวมทุกใบ" still = รูดบัตร + งวดผ่อน + ยังไม่ตัดรอบบิล of (ข) | |
 
+### money inputs (JJ-46, no spec yet)
+
+Every amount field uses `MoneyField` / `MoneyInput` (`src/components/ui/MoneyField.tsx`): card limit and used amount, installment per period, PaySheet "ระบุเอง", transaction amount, loan balance and monthly payment, recurring amount, wallet in / out / transfer (with the quick amount buttons), wallet balance, savings / portfolio value, deposit / withdraw. Not money, unchanged: interest rates, last 4 digits, days, installment counts, months per cycle, statement-import `RowEditor` (follow-up). Run MI-1 to MI-4 on any one of them, MI-5 to MI-10 on the screen named.
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| MI-1 | Type `2`, `2`, `0`, `0`, then hide the keyboard / tap elsewhere | Field shows `2` → `22` → `220` → `2,200` while typing (keyboard stays open), then `2,200.00` | smoke |
+| MI-2 | Type `1000.`, then `5`, then leave; type `1234567`; delete the last digit of `2,200` | `1,000.` (dot stays) → `1,000.5` → `1,000.50`; `1,234,567`; `220` | |
+| MI-3 | Type a second `.` or a third decimal; paste `฿1,234.50`; leave an empty field | The key is ignored; paste gives `1,234.50`; empty stays empty with the placeholder, never `0.00` | |
+| MI-4 | In `12,345` put the caret after the comma and press Backspace; type a digit in the middle | The `2` goes (`1,345`), caret stays after the `1`; a digit typed in the middle keeps the caret right after it | |
+| MI-5 | Edit a card with limit ฿100,000; tap the limit, leave it, save without changes | Opens as `100,000.00`; on tap `100,000`; saved limit unchanged | |
+| MI-6 | Edit a wallet, tap the balance and leave it without typing, save | No balance adjustment is written; balance unchanged | smoke |
+| MI-7 | Edit a wallet below zero (−฿1,500); type a minus in an edit balance | Opens as `-1,500.00`; minus kept; typing `-1500` shows `-1,500` and saves −1,500 | |
+| MI-8 | Wallet "เงินเข้า", tap a quick amount button | Field shows it formatted (e.g. `5,000.00`) | |
+| MI-9 | PaySheet "ระบุเอง" at 375px width, type `9999999.99` | `9,999,999.99` fits the box, not cut off | |
+| MI-10 | Type `1500` in a transaction amount and press Enter while the field still has focus | Saved ฿1,500, same as after leaving the field | |
+
 ### Other features
 
 Not covered yet (JJ-45b: R6-R12). Add a section here (table: Id, Steps, Expected, Tags) when the spec is written.
