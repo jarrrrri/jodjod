@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { LOAN_CATEGORY, type Account, type Transaction } from '../types/database'
 import { monthSpendSplit } from './billingCycle'
-import { isSameMonth, round2 } from './calculators'
+import { isSameMonth, monthSummary, round2 } from './calculators'
 import { isLoanPayment } from './loans'
 import { monthFlowAll } from './wallets'
 
@@ -42,7 +42,7 @@ const invest = (amount: number, kind: 'deposit' | 'withdraw') =>
 
 /**
  * The summary side, written from the JJ-50 / JJ-53 definitions and not from W1:
- * เงินเข้า = the month's INCOME rows (no "รอเข้า"); จ่ายสด/โอน = `monthSpendSplit().cash` (loan
+ * เงินเข้า = `monthSummary().income` with no "รอเข้า"; จ่ายสด/โอน = `monthSpendSplit().cash` (loan
  * payments left out); box-3 cash part = card bill payments + loan payments paid from a wallet.
  */
 function summarySide(rows: Transaction[]) {
@@ -52,7 +52,7 @@ function summarySide(rows: Transaction[]) {
   const cash = monthSpendSplit(rows, [], year, month, today).cash
   const bills = sum(list.filter((t) => t.type === 'CARD_BILL_PAYMENT'))
   const loans = sum(list.filter((t) => isLoanPayment(t) && t.payment_method === 'CASH_TRANSFER'))
-  return { in: sum(list.filter((t) => t.type === 'INCOME')), cash, box3Cash: round2(bills + loans), out: round2(cash + bills + loans) }
+  return { in: monthSummary(rows, year, month, today).income, cash, box3Cash: round2(bills + loans), out: round2(cash + bills + loans) }
 }
 
 /** The shared fixture: the ticket's month, with every kind of row W1 must leave out or count. */
