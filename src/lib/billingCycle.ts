@@ -84,9 +84,9 @@ export interface CycleView {
   bill: number
   /** Installment periods inside `bill`. */
   billedInstallments: number
-  /** Bill payments after the latest statement date. */
+  /** Bill payments after the latest statement date that count against this bill (normal part + billed periods). */
   paid: number
-  /** Part of `paid` that went to installment periods. */
+  /** Part of `paid` that went to installment periods of this bill (future periods paid early not included). */
   paidToInstallments: number
   due: number
   /** Paid over the bill: comes off spending this cycle. */
@@ -147,8 +147,10 @@ export function cycleView(card: CardView, transactions: Transaction[], today: Da
   const bill = Math.max(0, rawBill)
 
   const cyclePayments = after(payments)
-  const paid = sumBy(cyclePayments, (t) => t.amount)
-  const paidToInstallments = sumBy(cyclePayments, installmentPart)
+  // Only the installment periods inside this bill count against it: closing a plan early pays
+  // future periods, which are not part of the bill and are no credit on normal spending either.
+  const paidToInstallments = Math.min(billedInstallments, sumBy(cyclePayments, installmentPart))
+  const paid = round2(sumBy(cyclePayments, normalPart) + paidToInstallments)
   const due = Math.max(0, round2(bill - paid))
   const overpaid = Math.max(0, round2(paid - rawBill))
   const cycleCharges = sumBy(after(charges), (t) => t.amount)

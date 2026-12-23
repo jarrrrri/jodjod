@@ -236,10 +236,8 @@ describe('installments', () => {
     expect(v).toMatchObject({ billedInstallments: 0, bill: 6000, limitUsed: 6000 })
   })
 
-  // BUG: closing a plan early (pay_type 'installment_close') is counted as paying the normal bill.
-  // Expected due 6,000 / partial / overpaid 0; actual due 0 / paid / overpaid 11,500 and spending
-  // this cycle is wiped. `it.fails` passes while the bug is there; drop `.fails` once fixed.
-  it.fails('closing a plan early does not pay the normal part of the bill', () => {
+  // Closing a plan early pays future periods: only the period inside this bill counts against it.
+  it('closing a plan early does not pay the normal part of the bill', () => {
     const close = pay('c', 21000, at(11, 10), 21000, [{ id: 'i1', periods: 6 }], 'installment_close')
     const v = cycle(I, [close, charge('c', 2000, at(11, 12))], TODAY, [plan()])
     expect(v).toMatchObject({ bill: 9500, due: 6000, state: 'partial', overpaid: 0, cycleSpend: 2000 })
