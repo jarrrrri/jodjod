@@ -22,9 +22,8 @@ export function WalletList() {
   const total = walletsTotal(wallets, transactions)
   // Money in and out of deleted wallets still counts, as in the monthly summary.
   const flow = monthFlowAll(accounts, transactions, today)
-  // undefined: nothing tapped yet, so the first row is open.
-  const [picked, setPicked] = useState<string | null | undefined>(undefined)
-  const openId = picked === undefined ? (groups[0]?.wallets[0]?.id ?? null) : picked
+  // Every row starts closed, on each visit; the user opens the one they want.
+  const [openId, setOpenId] = useState<string | null>(null)
 
   return (
     <div className="flex flex-col gap-3 px-4 pt-3.5">
@@ -57,7 +56,7 @@ export function WalletList() {
               open={openId === w.id}
               balance={walletBalance(w, transactions)}
               flow={walletMonthFlow(w, transactions, today)}
-              onToggle={() => setPicked(toggleRow(openId, w.id))}
+              onToggle={() => setOpenId(toggleRow(openId, w.id))}
             />
           ))}
           {g.id === 'spending' && (
