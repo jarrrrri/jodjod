@@ -187,3 +187,121 @@ describe('setDefaultWallet', () => {
     expect(chatWallet(useData.getState().accounts, null)?.id).toBe('b')
   })
 })
+
+// Tester (JJ-38): what the user sees in every wallet, the chat and the investment, through the store.
+describe('JJ-38 through the store: nothing the user sees moves', () => {
+  const save = wallet({ id: 'save', kind: 'save', type: 'บัญชีเงินเก็บ', name: 'เงินเก็บ', base_amount: 0.5, sort_order: 2, show_in_chat: false })
+  const list = () => [
+    tx({ id: 'nov', tx_date: '2026-11-30T23:00:00', amount: 0.1, metadata: { message_id: 'm1' } }),
+    tx({ id: 'inc', type: 'INCOME', category: 'รายรับ', amount: 2000.05, metadata: { message_id: 'm2' } }),
+    tx({ id: 'bill', type: 'CARD_BILL_PAYMENT', amount: 250.25, card_id: 'card' }),
+    tx({ id: 'mv', type: 'TRANSFER', amount: 60, to_account_id: 'b', metadata: { transfer: 'wallet' } }),
+    tx({ id: 'back', type: 'TRANSFER', amount: 20, account_id: 'b', to_account_id: 'main', metadata: { transfer: 'wallet' } }),
+    tx({ id: 'lost', type: 'TRANSFER', amount: 11, account_id: null, to_account_id: null, metadata: { transfer: 'wallet' } }),
+    tx({ id: 'dep', type: 'TRANSFER', amount: 100, account_id: 'fund', metadata: { transfer: 'deposit' } }),
+    tx({ id: 'wd', type: 'TRANSFER', amount: 30, account_id: 'fund', metadata: { transfer: 'withdraw' } }),
+    tx({ id: 'gone', type: 'TRANSFER', amount: 9, account_id: null, metadata: { transfer: 'withdraw' } }),
+    tx({ id: 'tosave', type: 'TRANSFER', amount: 5, account_id: 'save', metadata: { transfer: 'deposit' } }),
+    tx({ id: 'jan', tx_date: '2027-01-01T00:05:00', amount: 12.34, account_id: 'save' }),
+  ]
+  const seen = async () => {
+    const { accountBalance } = await import('../../lib/accounts')
+    const { messageWalletBalances } = await import('../chat-logger/payFrom')
+    const { accounts } = useData.getState()
+    return {
+      balances: Object.fromEntries(accounts.map((a) => [a.id, accountBalance(a, rows())])),
+      history: accounts.filter((a) => a.kind !== 'invest').map((w) => [w.id, walletRows(w, rows(), accounts, [], 'all').map((r) => [r.tx.id, r.title, r.amount])]),
+      flow: [new Date('2026-11-10'), today, new Date('2027-01-10')].map((d) => monthFlowAll(accounts, rows(), d)),
+      chat: [...messageWalletBalances(rows(), accounts)].map(([id, m]) => [id, [...m]]),
+      shownIn: rows().map((t) => walletOf(t, accounts)?.id ?? null),
+      total: total(),
+    }
+  }
+
+  beforeEach(() => useData.setState({ accounts: [main, b, save, fund], transactions: list() }))
+
+  it('main -> b -> main -> save -> main: balances, history titles, monthly flow, chat balances and the investment stay', async () => {
+    const before = await seen()
+    for (const id of ['b', 'main', 'save', 'main']) {
+      expect(await setDefaultWallet(id)).toBe(true)
+      expect(useData.getState().accounts.filter((a) => a.is_default).map((a) => a.id)).toEqual([id])
+      expect(await seen()).toEqual(before)
+    }
+    expect(accountService.setDefaultWallet).toHaveBeenCalledTimes(4)
+  })
+
+  it('a savings wallet made the default is shown in the chat, and the chat falls back to it', async () => {
+    await setDefaultWallet('save')
+    expect(get('save')).toMatchObject({ is_default: true, show_in_chat: true })
+    expect(chatWallet(useData.getState().accounts, null)?.id).toBe('save')
+  })
+
+  it('deleting the default when only savings are left: savings becomes the default, the toast names it, balances stay', async () => {
+    useData.setState({ accounts: [main, save, fund] })
+    const before = await seen()
+    expect(await deleteWallet('main')).toBe(true)
+    expect(get('save')).toMatchObject({ is_default: true, show_in_chat: true })
+    expect(useUi.getState().toast).toBe('ลบ “บัญชีหลัก” แล้ว · “เงินเก็บ” เป็นบัญชีหลักแทน')
+    const after = await seen()
+    expect(after.balances).toEqual(before.balances)
+    expect(after.history).toEqual(before.history)
+    expect(after.shownIn).toEqual(before.shownIn)
+  })
+
+  it('the wallet named as the next default is the one that becomes it, spending before savings in sort order', async () => {
+    const { nextDefaultWallet } = await import('../../lib/wallets')
+    const cash = wallet({ id: 'cash', kind: 'cash', type: 'เงินสด', name: 'เงินสด', sort_order: 5 })
+    useData.setState({ accounts: [main, { ...save, sort_order: 1 }, cash, { ...b, sort_order: 9 }, fund] })
+    const named = nextDefaultWallet(useData.getState().accounts, 'main')
+    await deleteWallet('main')
+    expect(named?.id).toBe('cash')
+    expect(useData.getState().accounts.find((a) => a.is_default)?.id).toBe('cash')
+  })
+
+  it('after a failed switch the next switch still keeps every balance', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const before = await seen()
+    vi.mocked(accountService.setDefaultWallet).mockRejectedValueOnce(new Error('offline'))
+    expect(await setDefaultWallet('b')).toBe(false)
+    expect(await seen()).toEqual(before)
+    expect(await setDefaultWallet('b')).toBe(true)
+    expect(await seen()).toEqual(before)
+  })
+
+  it('switching then deleting the old default keeps the new default and every other wallet', async () => {
+    const before = await seen()
+    await setDefaultWallet('b')
+    expect(await deleteWallet('main')).toBe(true)
+    // main was not the default any more: an ordinary delete, nothing moves.
+    expect(accountService.archiveAccount).toHaveBeenCalledWith('main', expect.any(String))
+    expect(accountService.archiveWallet).not.toHaveBeenCalled()
+    expect(useUi.getState().toast).toBe('ลบ “บัญชีหลัก” แล้ว')
+    const after = await seen()
+    expect(after.balances).toEqual(before.balances)
+    expect(after.total).toBe(Math.round((before.total - before.balances.main) * 100) / 100)
+  })
+})
+
+// Tester (JJ-38) BUG: two switches sent before the first is answered. The first fails, the second is saved.
+// The first one's undo flags main as the default again although the second already made c the
+// default, so the store has two defaults and every row with no wallet counts twice. The database
+// (one default, rows pinned to main by the second call) is right; only the store is wrong until a reload.
+describe('JJ-38 queued switches', () => {
+  it.fails('main -> b (fails) then b -> c (saved): one default, c, and every balance as before', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const c = wallet({ id: 'c', kind: 'cash', type: 'เงินสด', name: 'ใบซี', base_amount: 0, sort_order: 3 })
+    useData.setState({ accounts: [main, b, c, fund], transactions: [tx({ id: 'rice', amount: 300 })] })
+    const before = { main: balance('main'), b: balance('b'), c: balance('c'), total: total() }
+    let fail!: (e: Error) => void
+    vi.mocked(accountService.setDefaultWallet).mockImplementationOnce(() => new Promise((_, reject) => (fail = reject)))
+    const first = setDefaultWallet('b')
+    const second = setDefaultWallet('c')
+    // The first save starts on a later tick, after the saves queued before it.
+    await vi.waitFor(() => expect(fail).toBeTypeOf('function'))
+    fail(new Error('offline'))
+    expect(await first).toBe(false)
+    expect(await second).toBe(true)
+    expect(useData.getState().accounts.filter((a) => a.is_default).map((a) => a.id)).toEqual(['c'])
+    expect({ main: balance('main'), b: balance('b'), c: balance('c'), total: total() }).toEqual(before)
+  })
+})
