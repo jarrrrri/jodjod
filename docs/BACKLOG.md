@@ -63,7 +63,7 @@
 | JJ-35 | หน้ากระเป๋าเงิน: ไม่กางแถวแรกให้เอง | เสร็จ (PR #69) ขึ้น prod แล้ว · change request ของ JJ-14 |
 | JJ-40 | บัค: ปิด "แสดงในปุ่มจ่ายจาก" แล้ว กระเป๋ายังแสดงในแชท | เสร็จ (PR #87) ขึ้น prod แล้ว · ข้อสังเกตจาก reviewer (ยังไม่แก้): กระเป๋าที่เลือกค้างไว้ในเครื่องอื่นจะกลับมาถูกเลือกหลังเปิดสวิตช์คืนแล้วรีโหลด |
 | JJ-41 | ชำระบิลบัตร: เลือกได้ว่าจ่ายจากกระเป๋าไหน หรือเงินสด | เสร็จ (PR #63) ขึ้น prod แล้ว |
-| JJ-42 | นำเข้า Statement บัญชีธนาคาร 1/3: ตัวอ่าน SCB, KBank (ไทย/อังกฤษ) | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ขนาด M · `feature-dev` opus · ไม่ขึ้นกับตั๋วอื่น |
+| JJ-42 | นำเข้า Statement บัญชีธนาคาร 1/3: ตัวอ่าน SCB, KBank (ไทย/อังกฤษ) | เสร็จ (PR #93) ขึ้น prod แล้ว · ยังไม่มีหน้าจอ (JJ-44) · หลายหน้า / เดือนว่าง / SCB อังกฤษ ยังไม่ได้ลองกับไฟล์จริง |
 | JJ-43 | นำเข้า Statement บัญชีธนาคาร 2/3: จับคู่กระเป๋า เช็กซ้ำ บันทึก + migration `0013` | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ทำหลัง JJ-38 และ JJ-42 · ขนาด L · `feature-dev` opus |
 | JJ-44 | นำเข้า Statement บัญชีธนาคาร 3/3: หน้าจอจากแชท (B1–B4) และหน้ากระเป๋า (B5) | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ทำหลัง JJ-43, JJ-39, JJ-37 · ขนาด L · `feature-dev` sonnet · PO ตอบ a–d แล้ว (ตามที่แนะนำ) · ดีไซน์ B1–B5 |
 | JJ-45 | Regression e2e (Playwright) ทั้งแอป + /regression · แยก 45a (เครื่องมือ, skill, กฎ, R1–R5) และ 45b (R6–R12) | 45a เสร็จ (PR #78) ขึ้น prod แล้ว · 45b (R6–R12 + WA-8–WA-10 ของ JJ-39) พร้อมทำ · **รอ PO สั่งเริ่ม** · `tester` sonnet · รันเฉพาะเมื่อผู้ใช้พิมพ์ `/regression` · ฟีเจอร์ใหม่ทุกตัวต้องเพิ่มโฟลว์ใน `docs/REGRESSION.md` |
@@ -503,89 +503,6 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 > **All three tickets: เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม.** Answers JJ-31 PO question 4 ("when to open the bank statement ticket"): design B1–B5 exists (23 Dec 2026) and sample files are in `example data/account-statement/`.
 > Order: **JJ-42** (parser, can start any time once the PO says go) · **JJ-43** (data + migration, after JJ-38 and JJ-42) · **JJ-44** (screens, after JJ-43, JJ-39 and JJ-37). Split so each ships alone and no two touch the same file at once.
 > Design not verified by BA: the canvas (https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ, row "เปิดนำเข้า Statement บัญชีธนาคาร") could not be opened from the BA's tools. Tickets follow the PO's note of 23 Dec 2026. Whoever takes JJ-44 must open B1–B5, W10, W10b, W10c, W11–W13, W2 first and report anything that differs.
-
-### JJ-42 · Bank account statement parser: SCB and KBank (TH/EN)
-
-| | |
-|---|---|
-| Status | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** |
-| Phase / Priority | Phase 1 · medium |
-| Size | M |
-| Owner | `feature-dev` **model opus** (statement parser, money) then `tester` |
-| Branch | `feat/bank-statement-parser` |
-| Design | none (no screen) |
-| Depends on | nothing. JJ-43 and JJ-44 wait for this |
-| Likely files | new `src/lib/bankStatement/` (`types.ts`, `parse.ts`, `scb.ts`, `kbank.ts`, tests), `src/lib/statement/read.ts` (split out the PDF reading so both importers share it) |
-
-**User story:** As a user I want the app to read my bank account statement PDF on my phone, so that every deposit and withdrawal of the month is there without typing.
-
-**Now:** Only credit card statements are read. `readStatement` (`src/lib/statement/read.ts`) opens the PDF (password via `askPassword`), turns pages into lines with `pageLines` (`lines.ts`, columns joined by ` | `), then calls the card-only `parseLines` (`parse.ts:13`), which throws `unknown_bank` for these files. `Statement` / `StatementLine` (`types.ts`) are card shaped (cards, last4, `LineKind` purchase/payment/...), with no running balance and no deposit/withdrawal direction.
-
-**Findings / suggested fix:**
-1. **Share the PDF reading.** Move the open/password/`pageLines`/fingerprint part of `readStatement` into `readPdfLines(file, askPassword, onStage) → { lines, fingerprint }`. Card `readStatement` keeps its behaviour and tests; the bank reader is `readBankStatement(...)` = `readPdfLines` + `parseBankLines`.
-2. **New types** (keep them apart from the card ones):
-   ```ts
-   type BankCode = 'scb' | 'kbank'
-   interface BankLine { date: string /* YYYY-MM-DD */; time?: string /* HH:MM */; description: string; amount: number /* baht, + in, − out */; balance: number /* after this row */; kind: 'in' | 'out' | 'interest'; key: string }
-   interface BankStatement { fingerprint: string; bank: BankCode; accountLast4: string; holderName?: string; periodFrom: string; periodTo: string; openingBalance: number; closingBalance: number; lines: BankLine[]; balanceChecks: boolean }
-   ```
-   `key` = `date|time|amountSatang|balanceSatang`. It is the same in the Thai and English copy of one statement and in two statements whose periods overlap (JJ-43 uses it for "already imported"). `holderName` is only for spotting own transfers in JJ-43: never saved, never logged.
-3. **Direction comes from the running balance**, not from words: `balance − previous balance` must equal `+amount` (in) or `−amount` (out), to the satang. Previous balance of the first row = opening balance. A row that fits neither → `balanceChecks = false`. Checked on all three sample files: every row fits.
-4. **`balanceChecks`** = every row fits (point 3) **and** opening + ins − outs = closing **and** the printed totals and item counts match. Work in satang (integers), like the card parsers.
-5. **Detect the bank** from the text: SCB has `STATEMENT OF SAVING ACCOUNT` or `THE SIAM COMMERCIAL BANK`; KBank has `KBPDF-` or `K-Contact Center`. Neither → `StatementError('unknown_bank')`. A card statement fed here also → `unknown_bank` (and a bank statement fed to the card import must still say `unknown_bank`, add a test).
-6. **Years:** both banks print 2-digit years in rows that are **CE** (`26` = 2026), and a 4-digit CE period in the header. Take the century from the header period; don't assume BE like the ttb card.
-7. **SCB savings** (sample: 1 file, 1 page, Thai template). Lines as the code sees them (fake values):
-   ```
-   เลขที่บัญชี | 123-456789-0
-   วันที่ | 01/12/2026 - 15/12/2026
-   ยอดเงินคงเหลือยกมา (BALANCE BROUGHT FORWARD) | 2,500.00
-   05/12/26 09:15 | X2 | ENET | 300.00 | 2,200.00 PromptPay x1111 นาย ทดสอบ ตัวอย่าง
-   06/12/26 12:00 | X1 | ENET | 1,000.00 | 3,200.00 รับโอนจาก KBANK x2222 นาย ทดสอบ ตัวอย่าง
-   08/12/26 18:30 | X2 | ENET | 450.50 | 2,749.50 จ่ายบิล ร้านตัวอย่าง
-   TOTAL AMOUNTS (Debit) | 750.50
-   TOTAL AMOUNTS (Credit) | 1,000.00
-   TOTAL ITEMS | 2 | 1
-   ```
-   - Row: `DD/MM/YY HH:MM | code | channel | amount | balance description`. **Trap:** the balance and the description share one cell (no ` | ` between them): split at the first space after the balance number.
-   - Code `X1` = in, `X2` = out in the sample; use it only as a cross-check of point 3.
-   - Account number `ddd-dddddd-d` after `เลขที่บัญชี`; holder after `ชื่อ - สกุล |`. Closing balance is not printed: closing = last row's balance (or opening when there are no rows); check against opening + credit − debit totals.
-   - Description is cut by the bank (names end mid-word). Keep as printed.
-8. **KBank savings** (samples: the same statement in English and Thai, 1 page each). English (fake values):
-   ```
-   Account MR. SAMPLE TEST | Reference Code 00000000000000000000
-   ... | Account Number 123-4-56789-0
-   Period | 01/12/2026 - 15/12/2026
-   Ending Balance | 1,615.25
-   Total Withdrawal 2 Items | 385.00
-   Total Deposit 1 Items | 500.25
-   01-12-26 | Beginning Balance | 1,500.00
-   03-12-26 | 10:20 Transfer Withdrawal | 85.00 | 1,415.00 K PLUS | To PromptPay X3333 MR. SAMPLE TEST+
-   05-12-26 | 14:05 Transfer Deposit | 500.25 | 1,915.25 Internet/Mobile SCB | From SCB X4444 MR. SAMPLE TEST+
-   09-12-26 | 19:45 Payment | 300.00 | 1,615.25 EDC/K SHOP/MYQR | Paid for Ref X5555 SAMPLE SHOP
-   สาขาตัวอย่าง
-   KBPDF-...
-   ```
-   - Thai copy: `ชื่อบัญชี {name} | เลขที่อ้างอิง`, `เลขที่บัญชีเงินฝาก`, `รอบระหว่างวันที่ |`, `ยอดยกไป |` (closing), `รวมถอนเงิน N รายการ |`, `รวมฝากเงิน N รายการ |`, `ยอดยกมา` (opening row). Row types: `โอนเงิน`, `รับโอนเงิน`, `ชำระเงิน`, `หักบัญชี`, `รับดอกเบี้ยเงินฝาก` (EN: `Transfer Withdrawal`, `Transfer Deposit`, `Payment`, `Direct Debit`, `Interest Deposit`).
-   - Row: `DD-MM-YY | HH:MM type | amount | balance channel | details`. **Trap:** time and type share the 2nd cell; balance and channel share the 4th.
-   - **Trap: continuation lines.** Long details wrap to the next line(s) with no date (in the Thai copy one line is just `+`). Append them to the previous row's description until the next dated row or the footer (`KBPDF-`, `For more information`, `สอบถามข้อมูล`, `Issued by`, `ออกโดย`). Strip a trailing `+` (bank's "cut here" mark).
-   - `kind = 'interest'` for `Interest Deposit` / `รับดอกเบี้ยเงินฝาก`.
-   - The EN and TH copy must give the same lines, amounts, balances and keys (descriptions differ). Add a test with both fake copies.
-9. **Not seen in samples (write defensive code + say so in the PR):** more than one page (headers may repeat on each page; don't read a second "Beginning Balance" / `ยอดยกมา` as a row), an empty month (no rows), SCB English template. Thai text came out clean in these files, but still apply `normalizeThai` like the ttb card.
-10. **Passwords:** all three samples are locked, password is 8 digits (the bank's own rule, likely a date of birth `DDMMYYYY`). The existing password flow already handles it. Never put the real password or any real line in tests.
-
-**Acceptance criteria:**
-- [ ] `readPdfLines` split out of `readStatement`; all existing card statement tests pass unchanged
-- [ ] `parseBankLines` reads the fake SCB, KBank EN and KBank TH lines above: bank, last4 (`7890`), period, opening, closing, every line's date/time/amount sign/balance, `balanceChecks = true`
-- [ ] KBank EN and TH fake copies give identical `key`s and amounts
-- [ ] Continuation lines join the previous row; trailing `+` removed; footer lines never become rows
-- [ ] A changed amount in a fake row → `balanceChecks = false` (row chain broken), and a changed printed total → `false`
-- [ ] Card statement text → `unknown_bank` here; bank statement text → `unknown_bank` in card `parseLines`
-- [ ] Ran the 3 real files locally (scratch script, not committed): balance chain and totals match for all three; PR says so without quoting any value
-- [ ] Tests use only made-up names/numbers; `npm test`, `npm run lint`, `npm run build` pass
-
-**junior can do:** the KBank Thai-copy test once the English one exists (send the EN test as `--ref`, give the Thai row types from point 8).
-
-**Out of scope (noted):** other banks (ttb, Krungsri, BBL, KTB savings) until there are sample files · current accounts · saving anything (JJ-43) · screens (JJ-44).
 
 ### JJ-43 · Bank statement import: wallet matching, duplicate check, save (migration 0013)
 
