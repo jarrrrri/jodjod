@@ -70,6 +70,12 @@
 | JJ-46 | ช่องกรอกจำนวนเงินทุกช่อง: ใส่ `,` ระหว่างพิมพ์ และเติม `.00` เมื่อออกจากช่อง | เปิดไว้ ยังไม่ต้องทำ · รอ PO สั่งเริ่ม · enhancement · ขนาด M · `feature-dev` opus |
 | JJ-48 | JJ-47 reviewer follow-ups: toast ลบหลังเปลี่ยนผู้ใช้, P0002 บนบัญชีหลัก, test sweep ไม่เริ่มจากบัญชีที่แสดงในแชท | **เปิดไว้ ยังไม่ต้องทำ · รอ PO สั่งเริ่ม** · priority ต่ำ · ขนาด S · `bug-fixer` opus (แตะ `data.ts`) |
 | JJ-49 | ประวัติการชำระบัตรในรายละเอียดบัตร: แสดง 2 รายการล่าสุด ที่เหลือซ่อน (enhancement) | เสร็จ (PR #88) ขึ้น prod แล้ว · regression CD-1–CD-4 ยังไม่มี e2e spec · ยังไม่ได้ดูในเบราว์เซอร์เทียบ E1/E2 |
+| JJ-50 | รอบบิลจริง 1/6: logic บิลล่าสุด / ยอดรูดรอบนี้ / เหลือใช้ได้ | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · PO ตอบ a–d แล้ว (23 ธ.ค.: ตัดวันเงินเดือนเข้าออก, b–d ตามที่แนะนำ) · ทำก่อน JJ-51–55 · ขนาด L · `feature-dev` opus |
+| JJ-51 | รอบบิลจริง 2/6: แท็บบัตร + รายละเอียดบัตร (🧾 บิลล่าสุด / 🛒 ยอดรูดรอบนี้) | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · หลัง JJ-50 · ขนาด L · `feature-dev` sonnet · ดีไซน์ R0 (+R1–R9) |
+| JJ-52 | รอบบิลจริง 3/6: แชท หัว "เหลือใช้ได้" + ถามจ่ายบิลแล้วหรือยัง | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · หลัง JJ-50 · ขนาด M · `feature-dev` opus · ดีไซน์ R0 (+R5, R12, R13, R17) |
+| JJ-53 | รอบบิลจริง 4/6: สรุปรายเดือน การ์ดสั้น 3 ช่อง + แถบแยกยอด + ปุ่มสรุปบัตรทุกใบ | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · หลัง JJ-50 · ขนาด M · `feature-dev` sonnet · ดีไซน์ R0, R0b, R0c |
+| JJ-54 | รอบบิลจริง 5/6: หน้าใหม่ สรุปบัตรทุกใบ | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · หลัง JJ-50, JJ-53 · ขนาด M · `feature-dev` sonnet · ดีไซน์ R0 |
+| JJ-55 | รอบบิลจริง 6/6: W1 ยอดเข้า/ออกเดือนนี้ใช้รายการชุดเดียวกับสรุปรายเดือน (เดฟ ไม่มีดีไซน์) | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · หลัง JJ-50 · ขนาด S · opus |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -750,6 +756,299 @@ Source: the three minor, non-blocking notes in the reviewer's re-review of PR #8
 **junior can do:** the second fixture and the sweep loop re-run for item 3 (tests only, `--ref` the existing sweep in `WalletSwitchQueue.test.ts`).
 
 **Out of scope (noted):** any UI change, JJ-39, other JJ-38 / JJ-47 behaviour, syncing the store with other devices in real time.
+
+---
+
+## Revise: รอบบิลจริง (ดีไซน์ R0, R0b, R0c · อ้างอิง R1–R17)
+
+> **Status of all six: written, waiting for PO go-ahead.** PO answered JJ-50 a–d on 23 Dec 2026: **no payday anywhere this round** (many users have no regular income, so it can't be known); b–d as recommended.
+> **Differs from the design on purpose:** R0 shows "ถึงเงินเดือนเข้า 25 ธ.ค.", "ก่อน 25 ธ.ค.", a "เงินเดือนเข้า" divider and "จะตัดยอดก่อนเงินเดือนเข้า". All of these are dropped or reworded below; follow the tickets, not R0, on these points.
+> **Design source:** canvas https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ, row "Revise: รอบบิลจริง". **R0 = `CycleApp.dc.html` (clickable) is the reference**; R0b = `CycSumNoCard` (no card, no debt), R0c = `CycSumCardOnly` (cards only), R0 = cards + loan. Prototype code: `Main.dc.html` (prop `cycleMode`), `Wallet.dc.html`, `CycleApp.dc.html`. R1–R17 are reference mockups: their sample numbers differ from R0; **where they disagree, R0 wins.** PO change notes: `.claude/team-board.md`, entries of 2026-12-23 "Revise รอบบิลจริง".
+> **PO decisions behind this** (2026-12-23): a card shows at most two buckets, latest bill and spending this cycle · `initial_balance` counts entirely as the latest bill · amounts near the cut-off are estimates, a statement import makes them exact · an unpaid or part-paid bill carries into the next bill as is · interest is a separate estimate, never added to the balance · no red overdue alarm, a soft "paid?" prompt instead.
+> **Order:** JJ-50 (logic, first) → JJ-51 (cards), JJ-52 (chat), JJ-53 (monthly summary) and JJ-55 (W1) in parallel, they own different files → JJ-54 (all-cards page, after JJ-53).
+
+### Money rules (apply to JJ-50 to JJ-55)
+
+1. **Only three money words:** "ต้องจ่ายรอบนี้" / "หนี้ทั้งหมด" / "เหลือใช้ได้". Remaining credit is **"วงเงินว่าง"** everywhere (never "ว่าง", "คงเหลือ", "ใช้ได้อีก").
+2. **บิลล่าสุด (latest bill)** = what the card owed on its latest statement day: the imported statement's amount, or what the user typed (`initial_balance`), plus/minus rows up to that day. **ยอดรูดรอบนี้ (spending this cycle)** = card charges after the latest statement day; not due yet.
+3. **Billed or not yet (one rule, every screen):** a card charge dated **after** that card's statement day is "ยังไม่ตัดรอบบิล". If this month's statement day has **not been reached yet**, every charge of this month on that card is "ยังไม่ตัดรอบบิล". Implemented once (`isUnbilled`, JJ-50); no screen re-implements it.
+4. **Estimates carry `~`** (spending this cycle, "เหลือใช้ได้", a bill built from chat rows). Amounts from a statement are shown exactly as printed, with satang, no `~`. Estimated interest is rounded to whole baht and **never added** to any debt total.
+5. **No red for overdue, no blaming words** ("ค้างชำระ", "เลยกำหนดแล้ว!" etc. are not used). Overdue is neutral grey text.
+6. **วงเงินว่าง** = limit − (unpaid part of the latest bill + installment periods still to come + spending this cycle). For a shared limit, the sum over every card in the pool. The installment period already inside the bill is counted once (see JJ-50 point 6).
+7. **เหลือใช้ได้** = all money in wallets − every unpaid latest card bill − loan installments and recurring payments (not on a card) still unpaid this month. No payday and no date in the label (PO, 23 Dec). Spending this cycle is not deducted.
+8. **Same number on every screen:** amount on the card in the carousel = "ต้องจ่ายรอบนี้" in card detail = that card's row in the all-cards page. Sum of every card's spending this cycle = "ยังไม่ตัดรอบบิล" in the monthly summary.
+
+### Worked example (fake numbers; use it in tests)
+
+Today **20 Dec 2569**. Wallets total **฿50,000**.
+
+| Card | Statement / due day | Limit · APR | Latest bill | Paid | This cycle |
+|---|---|---|---|---|---|
+| A | 3 / 23 | ฿80,000 · 16% | bill of 3 Dec: ฿10,000 (incl. ฿700 charged 1–3 Dec) | ฿0 | charges 4–20 Dec ฿1,800 |
+| B | 24 / 10 next month | ฿30,000 · 16% | bill of 24 Nov: ฿3,000, due 10 Dec | ฿3,000 on 8 Dec | 24 Dec not reached → all Dec charges ฿2,500 |
+| C | 10 / 25 | ฿20,000 · 16% | added 18 Dec, `initial_balance` 0 → no bill yet | – | ฿400 on 19 Dec |
+
+Other: cash/transfer spending this month ฿5,000 · rent ฿8,000 recurring from a wallet on 24 Dec (unpaid) · car loan ฿6,200 due 28 Dec (unpaid).
+
+Expected:
+- A: ต้องจ่ายรอบนี้ `~฿10,000` (฿700 of chat rows are inside the bill, so it is an estimate until a statement for 3 Dec is imported) · due in 3 days · minimum ฿800 · interest if unpaid ~฿133 (10,000 × 16% / 12) · this cycle ~฿1,800 · วงเงินว่าง ฿68,200.
+- B: จ่ายครบแล้ว · this cycle ~฿2,500 · cuts on 24 Dec, due 10 Jan.
+- C: "ยังไม่มีบิล บิลแรกจะออกวันที่ 10 ม.ค. 70" · this cycle ~฿400.
+- เหลือใช้ได้ = 50,000 − 10,000 (A) − 8,000 (rent) − 6,200 (loan) = **~฿25,800**.
+- Cards tab box: บิลที่ยังต้องจ่าย (บัตร + สินเชื่อ) ฿16,200 (A 10,000 + loan 6,200) · ครบถัดไป 23 ธ.ค.
+- Monthly summary: จ่ายสด/โอน ฿5,000 · รูดบัตรอยู่ในบิลแล้ว ฿700 · งวดผ่อนในบิล ฿0 · ยังไม่ตัดรอบบิล ~฿4,700 (1,800 + 2,500 + 400) · ใช้ไป ฿10,400.
+
+### JJ-50 · Billing cycle logic: latest bill, spending this cycle, "เหลือใช้ได้" (shared by JJ-51–JJ-55)
+
+| | |
+|---|---|
+| Status | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · PO answered a–d (23 Dec) |
+| Phase / Priority | Phase 1 · high (blocks JJ-51–JJ-55) |
+| Size | L |
+| Owner | `feature-dev` **model opus** (money, `calculators.ts`) then `tester` opus |
+| Branch | `feat/billing-cycle-logic` |
+| Design | none (logic); numbers must match R0 behaviour |
+| Depends on | nothing. Related: JJ-01 (installment interest, same file `calculators.ts`: don't run in parallel) |
+| Likely files | new `src/lib/billingCycle.ts` + `billingCycle.test.ts`, `src/lib/calculators.ts` (only if a helper must move), `src/store/data.ts` (one selector hook, like `useCardViews`) |
+| Migration | none expected: everything is derived from `initial_balance`, `statement_day`, `due_day`, transactions and `metadata.statement.period`. If the dev finds it can't be derived, stop and write it under the ticket |
+
+**Goal:** one tested place that answers, for every card and for the user, "what is the latest bill, what's paid, what's left, what's not billed yet, what is still to pay, how much is left to spend". Today `cardView` (`src/lib/calculators.ts:114`) works by calendar month (`isSameMonth` for payments and charges), so a bill paid in a different month from its statement shows wrong.
+
+**Functions (names are suggestions):**
+1. `latestStatementDate(card, today)` = `lastDate(card.statement_day, today)` (on the statement day itself, today's date is the statement date). `nextStatementDate`, `billDueDate` (the `due_day` after the latest statement date), `nextDueDate`.
+2. `isUnbilled(tx, card, today)`: money rule 3, current month only (answer c: past months show no "ยังไม่ตัดรอบบิล").
+3. `cycleView(card: CardView, transactions, today)` →
+   - `bill`: owed on the latest statement date = `initial_balance` + card `EXPENSE` up to and including that date − normal part of `CARD_BILL_PAYMENT` up to that date + installment periods billed on that statement. Carry-over needs no extra code: an unpaid part is still in the running balance on the next statement date.
+   - `paid`: `CARD_BILL_PAYMENT` after the latest statement date (allocated with the existing `installmentPart`). `due` = max(0, bill − paid). `overpaid` = max(0, paid − bill): lowers spending this cycle (and so the next bill), shown as text only.
+   - `minimum`: same formula as today (8% of the normal part, at least ฿500, plus installment periods), minus `paid`, never below 0.
+   - `cycleSpend` = card `EXPENSE` after the latest statement date − `overpaid`, floor 0.
+   - `state`: `noBill` (bill 0 and nothing paid in the cycle) · `unpaid` (paid 0, before due date) · `partial` (0 < paid < bill) · `paid` (due 0, bill > 0) · `overdue` (due > 0 and today after the due date, until the next statement date, then it is just part of the new bill).
+   - `exact`: `true` when a transaction of this card has `metadata.statement.period` equal to the latest statement date (statement imported), or when no chat row is inside the billed cycle (bill is exactly what the user typed). Otherwise the bill is shown with `~`. `exactSource`: `'statement' | 'typed' | null` (R8 shows "จาก Statement" + "ตรงกับใบแจ้งยอดที่นำเข้าเมื่อ …").
+   - `interestEstimate` = round(due × `interest_rate` / 100 / 12), 0 when due is 0 (R0 formula; R4's "from carried amount" is not used).
+   - `breakdown` for "ยอดนี้คำนวณจาก" (R9): spending of the billed cycle, carried from the previous bill, installment periods, subscriptions, payments.
+4. `freeLimit(pool, cycleViews)`: money rule 6. **Trap:** `instRemain` already includes the installment period that is inside `bill`; use `bill − billedInstallments − paidToNormal` + `instRemain` + `cycleSpend`, or test that the period is not counted twice. Over the limit → "เกินวงเงิน ฿X" (existing wording, neutral colour per money rule 5).
+5. `stillToPay(cycleViews, loans)` → `{ cards: { total, count, nextDue, lastDue }, loans: { total } }`: every unpaid card `due`; loan installments not paid this month.
+6. `leftToSpend(wallets, transactions, cycleViews, subs, loans, today)` → `{ value, walletsTotal, cards, recurring }`: money rule 7. `walletsTotal` = `walletsTotal()` from `src/lib/wallets.ts`, savings wallets included (answer d, same number W1 shows). `cards` = `stillToPay.cards.total`. `recurring` = active `kind = 'out'` subscriptions **not on a card** (card ones are inside the bill) billed this month and not recorded yet, + loan installments not paid this month (answer b).
+7. `monthSpendSplit(transactions, cycleViews, year, month, today)` → `{ cash, billed, installments, unbilled, total }`: `cash` = `EXPENSE` with `CASH_TRANSFER`, **loan payments excluded** (they belong to box 3 of the summary, see JJ-53); `billed` = card `EXPENSE` not `isUnbilled`; `installments` = installment periods billed on a statement dated in this month; `unbilled` = card `EXPENSE` `isUnbilled`. `total` = "ใช้ไป" and must equal the sum of the four.
+8. A hook in `src/store/data.ts` (e.g. `useCycleViews()`), memoised like `useCardViews`, so the screens don't recompute.
+
+**States to cover:** no bill · unpaid · partial · paid · overdue · shared limit · exact from statement.
+
+**Acceptance criteria:**
+- [ ] Given the worked example, when the functions run with today = 20 Dec 2569, then every "Expected" number above comes out to the satang (one test per number).
+- [ ] Given card B (statement day 24 not reached on 20 Dec), when `isUnbilled` runs on a 5 Dec charge, then it is `true`; on 25 Dec the same charge is `false`.
+- [ ] Given a charge dated exactly on the statement day, then it is billed (not unbilled).
+- [ ] Given a bill of ฿10,000 and payments of ฿4,000 then ฿6,000 after the statement date, then state goes unpaid → partial → paid and `due` 10,000 → 6,000 → 0.
+- [ ] Given a bill of ฿10,000 paid ฿12,000, then state `paid`, `overpaid` 2,000 and `cycleSpend` is lowered by 2,000 (floor 0).
+- [ ] Given ฿4,000 of a bill unpaid at the next statement date, then the new bill includes the ฿4,000 and the old bill is no longer shown.
+- [ ] Given a statement imported for the latest statement date, then `exact = true`, `exactSource = 'statement'`; given chat rows in the billed cycle and no import, then `exact = false`.
+- [ ] Given a card with an open installment, then `freeLimit` counts its billed period once (test with numbers).
+- [ ] Given two cards in one `limit_group`, then both show the same วงเงินว่าง.
+- [ ] `monthSpendSplit.total` equals `cash + billed + installments + unbilled` for random data (property test), and `unbilled` equals the sum of `cycleSpend` of all cards for the current month when no overpayment exists.
+- [ ] `interestEstimate` is a whole number and never part of `bill`, `due`, `owed` or any debt total.
+- [ ] Existing callers of `cardView` (payoff order, limit, PaySheet, statement import) keep passing their tests. `npm test`, `npm run lint`, `npm run build` pass.
+
+**Edge cases:** new card added after its statement day with balance 0 (no bill, first bill on the next statement date) · new card with a typed balance (that balance is the latest bill, `exact` typed) · `statement_day` 29–31 in a short month (use `dayInMonth`, like `nextDate`) · statement day not reached this month (rule 3) · due day earlier in the month than statement day (due falls next month) · overpayment · deleted card (its rows leave every total, since `deleteCard` removes them) · no wallets · no recurring payments or loans (recurring part 0).
+
+**Out of scope:** exact interest calculation, late fees, any change to payoff order or "หนี้ & แผน" (R14), screens.
+
+**PO answers (23 Dec 2026):**
+- a. Payday: **dropped this round.** Many users have no regular income, so the app can't know it. No payday function, no "ก่อนเงินเดือนเข้า" anywhere.
+- b. Loan installments not paid this month **are deducted** from "เหลือใช้ได้".
+- c. Past months: show only "จ่ายสด/โอน · รูดบัตร · งวดผ่อนในบิล", hide "ยังไม่ตัดรอบบิล"; rule 3 applies to the current month only.
+- d. Savings wallets **count** in "เงินในกระเป๋าทั้งหมด" (same number as W1).
+
+### JJ-51 · Cards tab + card detail by billing cycle (🧾 latest bill / 🛒 this cycle)
+
+| | |
+|---|---|
+| Status | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · after JJ-50 |
+| Phase / Priority | Phase 1 · high |
+| Size | L |
+| Owner | `feature-dev` sonnet (numbers come from JJ-50; no new maths in components) then `tester` |
+| Branch | `feat/cards-billing-cycle` |
+| Design | **R0** (tab บัตร inside บัญชีของฉัน, card detail) · reference R1 new card, R2 unpaid, R3 paid + this cycle, R4 partial, R5 overdue, R6 installment carried, R7 shared limit, R8 from statement, R9 "ยอดนี้คำนวณจาก" |
+| Depends on | **JJ-50** · related JJ-49 (payment history stays) |
+| Likely files | `src/features/cards-and-debt/CardsTab.tsx`, `CardCarousel.tsx`, `PaySheet.tsx` (prefill only), `docs/REGRESSION.md` |
+
+**Goal:** the cards tab and card detail show the latest bill and the spending this cycle apart, with the same numbers as chat and the monthly summary.
+
+**Screen by screen:**
+1. **Top box** (replaces "ต้องจ่ายบัตรและสินเชื่อเดือนนี้"): label "บิลที่ยังต้องจ่าย (บัตร + สินเชื่อ)" + total (unpaid card `due` + loan installments not paid this month), and a line "ครบถัดไป {d mon}" (nearest due date among them). No "ก่อน {date}" line (PO: no payday). Nothing to pay → "ไม่มีบิลที่ยังต้องจ่าย".
+2. **Card in the carousel:** instead of the normal balance: "จ่าย ฿X" (= `due`) · "จ่ายครบแล้ว" (green tick text, state paid) · "ยังไม่มีบิล" (state noBill). Bill estimate → `~`.
+3. **Card detail, header:** "วงเงิน ฿X · วงเงินว่าง ฿Y"; shared limit: R7 block (each card's use, "วงเงินว่าง" for the pool).
+4. **🧾 บิลล่าสุด:** "ต้องจ่ายรอบนี้" + amount · "ขั้นต่ำของบิลนี้" (hidden when due is 0) · "บิลวันที่ {stmt} · ครบกำหนดจ่าย {due}" + "อีก N วัน" / "วันนี้" / overdue: "ครบกำหนดไปแล้ว N วัน" in grey · progress "จ่ายแล้ว ฿X จาก ฿Y" · "ยอดนี้คำนวณจาก" toggle (R9 breakdown) · when due > 0: "ถ้าจ่ายไม่เต็ม ดอกเบี้ยรอบหน้า ~฿N (ประมาณ) ไม่บวกเข้ายอดหนี้ในแอป" · from statement: tag "จาก Statement" + "ตรงกับใบแจ้งยอดที่นำเข้าเมื่อ {date}" (R8) · button "ชำระบิล" opens the existing PaySheet (5e).
+   - noBill: "ยังไม่มีบิล บิลแรกจะออกวันที่ {next statement date}" + link "มีบิลที่ยังไม่ได้จ่ายอยู่? ใส่ยอดบิลล่าสุด ›" opening the existing card form (2b) on the balance field.
+   - paid: "จ่ายครบแล้ว" + paid amount; overpaid: "จ่ายเกิน ฿X หักจากบิลรอบหน้า".
+5. **🛒 ยอดรูดรอบนี้:** "ยังไม่ต้องจ่าย" · `~฿X` · "ยังเพิ่มได้จนถึงวันตัดยอด" · "ตัดยอด {next stmt} · ครบกำหนด {next due}".
+6. **PaySheet (5e, design unchanged):** "เต็มบิล" prefill = `due` from JJ-50, "ขั้นต่ำ" = `minimum`. No other change.
+7. **Unchanged:** installments list, subscriptions, payment history (JJ-49), edit / delete card, sort.
+
+**States:** no bill · unpaid · partial · paid · overdue · shared limit · from statement (each must render as in its R artboard, with R0 wording).
+
+**Acceptance criteria:**
+- [ ] Given the worked example, when I open the cards tab, then the box shows ฿16,200 and "ครบถัดไป 23 ธ.ค."; card A shows "จ่าย ~฿10,000", B "จ่ายครบแล้ว", C "ยังไม่มีบิล".
+- [ ] Given card A, when I open its detail, then 🧾 shows ต้องจ่ายรอบนี้ ~฿10,000, ขั้นต่ำ ฿800, "อีก 3 วัน", interest ~฿133; 🛒 shows ~฿1,800, "ตัดยอด 3 ม.ค. 70 · ครบกำหนด 23 ม.ค. 70"; header "วงเงินว่าง ฿68,200".
+- [ ] Given card C, then 🧾 shows "ยังไม่มีบิล บิลแรกจะออกวันที่ 10 ม.ค. 70" and 🛒 ~฿400.
+- [ ] Given I pay ฿4,000 of A in PaySheet, then A shows "จ่ายแล้ว ฿4,000 จาก ฿10,000", ต้องจ่ายรอบนี้ ~฿6,000 on the carousel, detail and (after JJ-54) the all-cards row.
+- [ ] Given today is after A's due date with nothing paid, then the due line is grey "ครบกำหนดไปแล้ว N วัน", nothing is red.
+- [ ] Given an imported statement for A's latest statement date, then the bill shows with satang, no `~`, tag "จาก Statement".
+- [ ] The words "ว่าง" alone, "คงเหลือ" or "ยอดที่ยังต้องชำระ" don't appear on these screens; the old "วันสรุปยอด" box is gone.
+- [ ] Flows added to `docs/REGRESSION.md` (cards-and-debt): states noBill / partial / paid / overdue / statement. `npm test`, lint, build pass.
+
+**Edge cases:** new card (noBill) · card whose statement day isn't reached this month · overpaid · deleting the card shown in detail (back to the tab, totals drop) · last card deleted (box shows loans only, or hides when nothing) · shared limit where the other card is deleted.
+
+**Out of scope:** new card form (R16, keep 2b), new pay sheet (R10, keep 5e), R5's "paid?" row inside card detail (chat only this round), red overdue alarms, late fees, card sort by "หนี้ทั้งหมด" (R17), หนี้ & แผน (R14).
+
+### JJ-52 · Chat: "เหลือใช้ได้" header + "paid the bill?" row
+
+| | |
+|---|---|
+| Status | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · after JJ-50 |
+| Phase / Priority | Phase 1 · high |
+| Size | M |
+| Owner | `feature-dev` **model opus** (records a payment) then `tester` |
+| Branch | `feat/chat-left-to-spend` |
+| Design | **R0** chat screen + "เหลือใช้ได้" sheet + toast · reference R12 (header), R13 (formula), R5 (overdue prompt), R17 (message after paying) |
+| Depends on | **JJ-50** · JJ-41 (bill payment from a wallet, done) · JJ-38 (default wallet, done) |
+| Likely files | `src/features/chat-logger/ChatTab.tsx`, maybe a new `src/features/chat-logger/LeftToSpendSheet.tsx` and `BillAskRow.tsx`, `docs/REGRESSION.md` |
+
+**Goal:** the first number the user sees is how much they can still spend after what they still owe this month, and a forgotten bill payment can be recorded in one tap.
+
+**Behaviour:**
+1. **Header** (replaces "คงเหลือใน {wallet}"): "เหลือใช้ได้" + ⓘ, value `~฿X` (`leftToSpend.value`, whole baht). **No date in the label** (R0's "ถึงเงินเดือนเข้า 25 ธ.ค." is dropped, PO 23 Dec). Negative → "~−฿X" in normal text colour.
+2. **Tap → sheet "เหลือใช้ได้ ~฿X"**, block "เหลือใช้ได้ คิดยังไง": "เงินในกระเป๋าทั้งหมด ฿A" · "− บิลบัตรที่ยังไม่จ่าย −฿B" (hidden when 0) · "− สินเชื่อและจ่ายประจำที่ยังไม่จ่ายเดือนนี้ −฿C" (hidden when 0) · dashed line · "เหลือใช้ได้ ~฿X". Footnote: "ไม่หักยอดรูดรอบนี้ เพราะยังไม่ถึงกำหนดจ่าย · ทรัพย์สินสุทธิอยู่ที่หน้าบัญชีของฉัน".
+3. **"Paid?" row** (grey box above today's messages) when a card has `due > 0` and its due date is within 3 days, or it is overdue (until its next statement date): "บิล {card short} ฿X ครบ {d mon} (อีก N วัน | วันนี้) จ่ายแล้วหรือยัง?"; overdue: "(ครบไปเมื่อ {d mon})". One row at a time, the nearest due date first; when it's handled the next shows. Not dismissible otherwise; it goes away when paid or when the next statement date passes (the amount then carries into the new bill).
+4. **[จ่ายเต็มบิลแล้ว]**: records one `CARD_BILL_PAYMENT` for `due` (what's left, not the whole bill if part-paid), dated today, `account_id` = default wallet, same shape and allocation as PaySheet "เต็มบิล" (`allocatePayment`). Toast "บันทึกจ่ายเต็มบิล ฿X จากบัญชีหลักแล้ว" + [ยกเลิก] (undo deletes that row; header and row come back).
+5. **[จ่ายไม่เต็ม / ดูบิล ›]** goes to บัญชีของฉัน → tab บัตร with that card's detail open.
+6. **After paid in full** (by either path) a bot message: "ชำระบัตร {card name} ฿X" + green line "บิล {month of statement date} จ่ายครบแล้ว · ยอดรูดรอบนี้ ~฿Y ยังไม่ต้องจ่าย".
+
+**States:** no bill (no row) · unpaid far from due (no row) · unpaid ≤ 3 days (row) · overdue (row, neutral wording) · partial (row shows what's left) · paid (message, no row).
+
+**Acceptance criteria:**
+- [ ] Given the worked example, when I open chat, then the header shows "เหลือใช้ได้" (no date) and ~฿25,800; the sheet lists ฿50,000 · −฿10,000 · −฿14,200 (rent 8,000 + loan 6,200) · ~฿25,800.
+- [ ] Given card A due in 3 days unpaid, then the row reads "บิล A ~฿10,000 ครบ 23 ธ.ค. (อีก 3 วัน) จ่ายแล้วหรือยัง?".
+- [ ] When I tap [จ่ายเต็มบิลแล้ว], then a ฿10,000 payment from the default wallet is saved, the toast shows with [ยกเลิก], the header stays ~฿25,800 (wallet −10,000, unpaid bills −10,000) and the chat shows "บิล ธ.ค. จ่ายครบแล้ว · ยอดรูดรอบนี้ ~฿1,800 ยังไม่ต้องจ่าย".
+- [ ] When I tap [ยกเลิก], then the payment is deleted and row and header are as before.
+- [ ] Given A part-paid ฿4,000, then the row asks about ฿6,000 and [จ่ายเต็มบิลแล้ว] records ฿6,000.
+- [ ] When I tap [จ่ายไม่เต็ม / ดูบิล ›], then card A's detail opens in the cards tab.
+- [ ] Given A is 4 days overdue, then the row shows with neutral wording and no red; after A's next statement date it no longer shows.
+- [ ] The number in the header equals the one in the sheet and is recomputed after any new row, payment or undo.
+- [ ] Flows added to `docs/REGRESSION.md` (chat-logger). `npm test`, lint, build pass.
+
+**Edge cases:** no card (no row; header = wallets − recurring) · new card (no bill, no row) · two bills to ask about (nearest due date first) · paying more than the bill in PaySheet (no row, message shows the bill amount paid) · the card is deleted while its row is showing (row disappears, no error) · default wallet archived/switched (payment goes to the current default, JJ-38) · offline save fails (rollback + existing error toast).
+
+**Out of scope:** typing a different amount inside chat (goes to card detail/PaySheet) · notifications · red alarms, late fees · changing how rows are typed in chat.
+
+### JJ-53 · Monthly summary: short top card, 3 boxes, spending split, "สรุปบัตรทุกใบ" button
+
+| | |
+|---|---|
+| Status | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · after JJ-50 |
+| Phase / Priority | Phase 1 · medium |
+| Size | M |
+| Owner | `feature-dev` sonnet then `tester` |
+| Branch | `feat/summary-billing-cycle` |
+| Design | **R0** (tab สรุปรายเดือน, case 3 cards + loan) · **R0b** (case 1 no card, no debt) · **R0c** (case 2 cards only) |
+| Depends on | **JJ-50** · JJ-54 adds the page the button opens (until then the button can be hidden behind a flag or JJ-54 ships in the same release) |
+| Likely files | `src/features/monthly-summary/SummaryTab.tsx`, `docs/REGRESSION.md` |
+
+**Goal:** a short summary card so at least half of the calendar shows when the page opens, with spending split by how the money leaves.
+
+**Layout:**
+1. **Three boxes:**
+   - **เงินเข้า** = income already received (`INCOME` rows of the month); small line "รอเข้า ฿X" = `incomeToCome` (hidden when 0). The expected income is no longer added into the big number.
+   - **ใช้ไป** = `monthSpendSplit.total` (includes installment periods billed this month). **Loan payments** (`EXPENSE` rows with `metadata.loan`, category `LOAN_CATEGORY`) are counted in box 3, not in ใช้ไป or จ่ายสด/โอน, so they are never counted twice (today `monthSummary` counts them as expense: change it and test it; JJ-50 `monthSpendSplit` must exclude them too).
+   - **Box 3, by case:** case 1 no card and no loan → "เก็บเงิน" (net into savings/investments) · case 2 cards, no loan → "จ่ายบัตร + เก็บ" · case 3 cards + loan → "จ่ายหนี้ + เก็บ". Value = card bill payments + loan payments of the month + net savings (if > 0), as in R0.
+2. **Split bar** (cases 2, 3 only): "จ่ายสด/โอน ฿a · รูดบัตร ฿b · ยังไม่ตัดรอบบิล ~฿c", where รูดบัตร = billed + installments; bar widths by share of ใช้ไป.
+3. **Button "สรุปบัตรทุกใบ"** (cases 2, 3): subtitle "บิลที่ยังต้องจ่าย ฿X · ครบถัดไป {d mon}" from `stillToPay.cards`; nothing due → "ไม่มีบิลที่ยังต้องจ่าย". Opens JJ-54.
+4. **Unchanged:** calendar, day sheet, categories, month switch.
+
+**States:** case 1 / 2 / 3 · nothing left to pay · past month (JJ-50 answer c) · income still to come vs none.
+
+**Acceptance criteria:**
+- [ ] Given the worked example (case 3), when I open the summary, then ใช้ไป ฿10,400, split "จ่ายสด/โอน ฿5,000 · รูดบัตร ฿700 · ยังไม่ตัดรอบบิล ~฿4,700", box 3 "จ่ายหนี้ + เก็บ", button "บิลที่ยังต้องจ่าย ฿10,000 · ครบถัดไป 23 ธ.ค.".
+- [ ] Given no card and no loan, then box 3 is "เก็บเงิน" and neither the split bar nor the button shows (R0b).
+- [ ] Given cards but no loan, then box 3 is "จ่ายบัตร + เก็บ" (R0c).
+- [ ] Given a salary of ฿30,000 expected on 25 Dec and ฿2,000 received, then เงินเข้า ฿2,000 with "รอเข้า ฿30,000".
+- [ ] "ยังไม่ตัดรอบบิล" equals the sum of every card's 🛒 ยอดรูดรอบนี้ (money rule 8).
+- [ ] On a 390×844 screen at least half of the calendar is visible without scrolling.
+- [ ] Flows added to `docs/REGRESSION.md`. `npm test`, lint, build pass.
+
+**Edge cases:** card added this month (its charges all unbilled until its first statement) · card whose statement day isn't reached · all cards deleted mid-month (switches to case 1 or "loan only": treat loan-only as case 3 without split bar and button) · overpaid card.
+
+**Out of scope:** calendar and category design, the all-cards page itself (JJ-54), wallet page (JJ-55).
+
+### JJ-54 · New page "สรุปบัตรทุกใบ" (from the monthly summary)
+
+| | |
+|---|---|
+| Status | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · after JJ-50 and JJ-53 |
+| Phase / Priority | Phase 1 · medium |
+| Size | M |
+| Owner | `feature-dev` sonnet then `tester` |
+| Branch | `feat/all-cards-summary` |
+| Design | **R0** (summary → "สรุปบัตรทุกใบ") |
+| Depends on | **JJ-50**, **JJ-53** (button and route in `SummaryTab.tsx`) |
+| Likely files | new `src/features/monthly-summary/AllCardsSummary.tsx`, small route hook in `SummaryTab.tsx`, `docs/REGRESSION.md` |
+
+**Goal:** one page answering "how much do I still owe on cards, when is it due, and how much did each card spend this month".
+
+**Sections, in this order (back button returns to the summary, same month):**
+- **(ก)** "บิลที่ยังต้องจ่ายทั้งหมด ฿Y" + "{n} ใบ · ครบ {first}–{last}" (one date when one card) + "ครบถัดไป {d mon} ฿Z" (the nearest bill). R0's "ก่อนเงินเดือนเข้า … ต้องจ่าย" line is dropped (PO: no payday).
+- **(ข)** "ยอดใช้แยกตามการตัดเงิน": จ่ายสด/โอน · รูดบัตรอยู่ในบิลแล้ว · งวดผ่อนในบิล · ยังไม่ตัดรอบบิล (`~`) · total line = ใช้ไป of the summary.
+- **(ค)** "ต้องจ่ายวันไหน": every card with a bill, sorted by due date: date, card, "บิลตัดยอด {stmt}" (+ "· จ่ายแล้ว ฿X" if partial), amount or "จ่ายครบแล้ว" (row at 60% opacity), "อีก N วัน" / "วันนี้". No payday divider (dropped). Cards with no bill aren't listed.
+- **(ง)** "ตัดยอดรอบถัดไป" (replaces R0's "จะตัดยอดก่อนเงินเดือนเข้า"): every card, sorted by next statement date: card, "ตัดยอด {d mon}", ~ spending this cycle, "ครบกำหนด {next due}".
+- **(จ)** "แต่ละใบใช้ไปเท่าไหร่เดือนนี้": per card, sorted by spending (this month's charges + installment periods billed this month): bar, "ตัดยอดวันที่ {d} · ครบกำหนดวันที่ {d}", "ยอดรูดรอบนี้ ~฿X", and "ครบกำหนดชำระ {date} · ต้องจ่าย ฿X" / "บิลครบกำหนด {date} · จ่ายครบแล้ว" / "ยังไม่มีบิล". Last row "รวมทุกใบ".
+
+**Acceptance criteria:**
+- [ ] Given the worked example, then (ก) "บิลที่ยังต้องจ่ายทั้งหมด ฿10,000 · 1 ใบ · ครบ 23 ธ.ค." and "ครบถัดไป 23 ธ.ค. ฿10,000".
+- [ ] (ข) shows 5,000 / 700 / 0 / ~4,700 and total ฿10,400 = ใช้ไป.
+- [ ] (ค) lists B (10 ธ.ค., จ่ายครบแล้ว, faded) then A (23 ธ.ค., ~฿10,000, อีก 3 วัน); no divider; C is not listed.
+- [ ] (ง) lists B "ตัดยอด 24 ธ.ค. ~฿2,500 · ครบกำหนด 10 ม.ค." then A "ตัดยอด 3 ม.ค. ~฿1,800 · ครบกำหนด 23 ม.ค." then C "ตัดยอด 10 ม.ค. ~฿400 · ครบกำหนด 25 ม.ค.".
+- [ ] (จ) C shows "ยังไม่มีบิล"; "รวมทุกใบ" equals billed + installments + unbilled of (ข).
+- [ ] Each card's "ต้องจ่าย" here equals its carousel amount and its detail "ต้องจ่ายรอบนี้" (money rule 8).
+- [ ] Back returns to the summary of the same month. Flow added to `docs/REGRESSION.md`. `npm test`, lint, build pass.
+
+**Edge cases:** every bill paid ((ก) "ไม่มีบิลที่ยังต้องจ่าย") · overdue bill (top of (ค), neutral grey "ครบกำหนดไปแล้ว N วัน") · new card · card deleted while the page is open (row disappears) · past month (JJ-50 answer c: (ค)/(ง) only for the current month).
+
+**Out of scope:** paying from this page, editing cards here, interest.
+
+### JJ-55 · Wallet page W1: month in/out from the same rows as the monthly summary (dev only, no design)
+
+| | |
+|---|---|
+| Status | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · after JJ-50 |
+| Phase / Priority | Phase 1 · medium |
+| Size | S |
+| Owner | `bug-fixer` or main session, **model opus** (`wallets.ts` money) |
+| Branch | `fix/wallet-month-flow-same-rows` |
+| Design | none (W1 stays as is). PO note: in the prototype W1 and the summary use different data sets; the real app must use one |
+| Depends on | **JJ-50** (`monthSpendSplit`) |
+| Likely files | `src/lib/wallets.ts` (`monthFlowAll`), test `src/lib/wallets.test.ts`, maybe `src/features/wallets/WalletList.tsx` |
+
+**Goal:** "เงินเข้า / เงินออก เดือนนี้" on W1 reconciles with the monthly summary, so the user never sees two different "this month" stories.
+
+**Now:** `monthFlowAll` (`src/lib/wallets.ts:112`) sums `walletEffect` per wallet; the summary uses `monthSummary` + JJ-50 split. Both read the store's `transactions`, but nothing tests that they agree.
+
+**Rule to implement and test:** for the same month and the same transactions,
+- W1 เงินเข้า = summary เงินเข้า (received, without "รอเข้า") for income into wallets. Income recorded without a wallet goes to the default wallet (existing `walletOf` rule), so the two must be equal.
+- W1 เงินออก = summary "จ่ายสด/โอน" + card bill payments + loan payments from wallets (the cash part of box 3). Moves between wallets count on neither side; deposits/withdrawals to investments stay as today (W1 shows them under "transfer").
+- If a case can't match (e.g. a row from a deleted wallet), document it in a test name and in a code comment.
+
+**Acceptance criteria:**
+- [ ] Given a month with cash/transfer spending ฿5,000 from wallets, card A paid ฿10,000 from the default wallet and a loan installment ฿6,200 paid from a wallet, then W1 เงินออก = ฿21,200 = summary จ่ายสด/โอน ฿5,000 + box-3 cash part ฿16,200.
+- [ ] Given income ฿2,000 received with no wallet set, then W1 เงินเข้า = summary เงินเข้า = ฿2,000.
+- [ ] A test fails if either side changes alone (shared fixture).
+- [ ] `npm test`, lint, build pass.
+
+**Edge cases:** archived wallet's rows · wallet transfer · investment deposit/withdraw · card spending (never in W1).
+
+**Out of scope:** any W1 layout change, investments, how rows are entered in chat.
+
+### Not in this round (whole revise)
+
+Payday / "ก่อนเงินเดือนเข้า" (PO 23 Dec: users may have no regular income) · red overdue alarms · late fees · exact interest calculation · new card form R16 (keep 2b) · new pay sheet R10 (keep 5e) · changes to wallets, investments or how chat records rows · "หนี้ & แผน" R14 and card sort by "หนี้ทั้งหมด" R17 (a later ticket when the PO asks) · R11 "จ่ายเร็ว ๆ นี้" (replaced by the R0 box in JJ-51).
 
 ---
 
