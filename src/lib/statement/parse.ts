@@ -1,5 +1,6 @@
 // Reads the lines of a credit card statement (see lines.ts) into a Statement.
 // Thai text in these PDFs is often garbled, so only dates, amounts and English words are relied on.
+import { isBankStatement } from '../bankStatement/parse'
 import { isCardx, parseCardx } from './cardx'
 import { isKrungsri, parseKrungsri } from './krungsri'
 import { StatementError, type ParsedStatement, type StatementCard, type StatementLine } from './types'
@@ -16,6 +17,8 @@ export function parseLines(lines: string[]): ParsedStatement {
   if (isCardx(text)) return parseCardx(lines)
   if (isKrungsri(text)) return parseKrungsri(lines)
   if (/STATEMENT DATE \|/.test(text) && /UOB/.test(text)) return parseUob(lines)
+  // A bank account statement can name other banks ("from TTB"): never let the loose ttb test take it.
+  if (isBankStatement(text)) throw new StatementError('unknown_bank')
   if (lines.some((l) => TTB_ROW.test(normalizeThai(l))) || /\d{6}X{6}\d{4}/.test(text) || /ttb/i.test(text)) return parseTtb(lines)
   throw new StatementError('unknown_bank')
 }

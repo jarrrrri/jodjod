@@ -1,4 +1,4 @@
-// Opens a statement PDF in the browser. The file and its password never leave the device.
+// Opens a statement PDF (card or bank account) in the browser. The file and its password never leave the device.
 import { pageLines, type TextPiece } from './lines'
 import { parseLines } from './parse'
 import { StatementError, type Statement } from './types'
@@ -17,11 +17,14 @@ async function fingerprint(text: string) {
   return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
+export type AskPassword = (wrong: boolean) => Promise<string | null>
+
 /**
+ * Opens a PDF and turns its pages into lines (see lines.ts), with a hash of the text.
  * `askPassword` is called when the file is locked; `wrong` is true after a wrong one.
- * It returns null when the user gives up.
+ * It returns null when the user gives up. `onStage` gets 1 once opened, 2 once read.
  */
-export async function readStatement(file: File, askPassword: (wrong: boolean) => Promise<string | null>, onStage?: (stage: number) => void): Promise<Statement> {
+export async function readPdfLines(file: File, askPassword: AskPassword, onStage?: (stage: number) => void): Promise<{ lines: string[]; fingerprint: string }> {
   const head = new Uint8Array(await file.slice(0, 5).arrayBuffer())
   if (String.fromCharCode(...head) !== '%PDF-') throw new StatementError('not_pdf')
   const pdfjs = await loadPdfjs()
@@ -52,9 +55,14 @@ export async function readStatement(file: File, askPassword: (wrong: boolean) =>
       lines.push(...pageLines(pieces))
     }
     onStage?.(2)
-    const parsed = parseLines(lines)
-    return { ...parsed, fingerprint: await fingerprint(lines.join('\n')) }
+    return { lines, fingerprint: await fingerprint(lines.join('\n')) }
   } finally {
     void task.destroy()
   }
+}
+
+/** A credit card statement. */
+export async function readStatement(file: File, askPassword: AskPassword, onStage?: (stage: number) => void): Promise<Statement> {
+  const { lines, fingerprint } = await readPdfLines(file, askPassword, onStage)
+  return { ...parseLines(lines), fingerprint }
 }
