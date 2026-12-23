@@ -41,8 +41,30 @@ export function checkPaths(paths) {
   return null
 }
 
+// Reference files leave the machine too: refuse secrets, real statement data and paths outside the project.
+const PRIVATE_REFS = [/(^|\/)\.env/, /^statement/, /^example data\//, /^\.claude\//, /\.pdf$/i]
+
+export function checkRefs(refs) {
+  for (const r of refs) {
+    const { path: p, start, end } = parseTarget(r ?? '')
+    if (!p) return '--ref ต้องตามด้วยชื่อไฟล์'
+    if (start !== undefined && (start < 1 || end < start)) return `ช่วงบรรทัดไม่ถูกต้อง: ${r}`
+    if (p.startsWith('/') || p.split('/').includes('..')) return `ใช้ path แบบ relative ในโปรเจกต์เท่านั้น: ${p}`
+    if (PRIVATE_REFS.some((re) => re.test(p.replace(/^(\.\/)+/, '')))) return `ไฟล์นี้ห้ามส่งเป็น --ref: ${p}`
+  }
+  return null
+}
+
+// Lines start..end (1-based, inclusive), or everything when there is no range.
+export const sliceLines = (content, { start, end }) =>
+  start === undefined ? content : content.split('\n').slice(start - 1, end).join('\n')
+
+// Names a TS/JS file exports. Sent with a line range, which otherwise hides where a name is imported from.
+export const exportsOf = (content) =>
+  [...content.matchAll(/^export\s+(?:default\s+)?(?:async\s+)?(?:const|let|function|class|interface|type|enum)\s+(\w+)/gm)].map((m) => m[1])
+
 export const SYSTEM_PROMPT = `You are a careful junior developer on a React + TypeScript + Tailwind + Zustand app (Vite, vitest + @testing-library/react).
-UI text is Thai. Keep the existing code style, imports and naming. Make the smallest change that does the task. Do not refactor, rename or reformat unrelated code. Do not add dependencies.
+UI text is Thai. Keep the existing code style, imports and naming. Make the smallest change that does the task. Do not refactor, rename or reformat unrelated code. Do not add dependencies. Import types with: import type { X } from '...' (tsc rejects a plain import of a type).
 
 Reply ONLY with edit blocks, no explanation. Format, repeated as needed:
 
@@ -74,7 +96,7 @@ Lines shown as CONTEXT are for reading only and must not be repeated in the rang
 // Added only when a test file is being written: the mistakes small models kept making in real runs.
 export const TEST_RULES = `TEST FILE RULES:
 - Import everything you use from 'vitest' (describe, it, expect, vi, ...). There are no globals.
-- Import only names the reference files really export, and only what you use: tsc fails on unused imports. Do not import React.
+- Import every type and function you use from the file that exports it (see "exports" of each reference), and nothing else: tsc fails on unused imports. Do not import React.
 - Do not use @testing-library/jest-dom or its matchers (toBeInTheDocument, ...).
 - Types must pass strict tsc.
 Example:
@@ -120,10 +142,52 @@ export function lostTests(path, original, next) {
   return after < before ? `${path}: เทสต์เดิมหายไป (เดิม ${before} เหลือ ${after}) ต้องเก็บเทสต์เดิมไว้ครบ` : null
 }
 
+const SUSPECT = [
+  [/@ts-(ignore|expect-error|nocheck)/, 'ปิดการตรวจ type'],
+  [/\bas (any|never)\b|as unknown as/, 'บังคับ type'],
+  [/\b(it|test|describe)\.(skip|only|todo|fails)\b/, 'ข้ามเทสต์หรือรันบางตัว'],
+  [/(eslint|oxlint)-disable/, 'ปิด lint'],
+]
+
+// Things lint, tsc and vitest let through but a reviewer should look at. Only lines junior added are reported.
+export function findWarnings(path, original, next) {
+  const old = new Set((original ?? '').split('\n').map((l) => l.trim()))
+  const lines = next.split('\n')
+  const out = []
+  lines.forEach((l, i) => {
+    if (old.has(l.trim())) return
+    for (const [re, why] of SUSPECT) if (re.test(l)) out.push(`${path}:${i + 1} ${why}: ${l.trim().slice(0, 100)}`)
+  })
+  if (isTestFile(path)) {
+    const starts = lines.flatMap((l, i) => (/^\s*(it|test)\b[.(]/.test(l) ? [i] : []))
+    starts.forEach((s, k) => {
+      if (old.has(lines[s].trim()) || /\.todo\b/.test(lines[s])) return
+      if (!/\bexpect\b/.test(lines.slice(s, starts[k + 1]).join('\n'))) out.push(`${path}:${s + 1} เทสต์ไม่มี expect: ${lines[s].trim().slice(0, 100)}`)
+    })
+  }
+  return out
+}
+
+// What a reviewer needs from a new file: for tests, only the cases (imports and helpers are counted, not shown).
+export function reviewText(path, content, max = 8000) {
+  let lines = content.trimEnd().split('\n')
+  let note = ''
+  if (isTestFile(path)) {
+    const first = lines.findIndex((l) => /^(describe|it|test)\b[.(]/.test(l))
+    if (first > 0) {
+      note = `(ไม่แสดงบรรทัด 1-${first}: import และ helper)\n`
+      lines = lines.slice(first)
+    }
+    lines = lines.filter((l) => !/^\s*(\}\)?;?)?\s*$/.test(l))
+  }
+  const text = lines.join('\n')
+  return note + (text.length <= max ? text : `${text.slice(0, max)}\n... ยาวเกิน อ่านที่เหลือใน ${path}`)
+}
+
 export function buildPrompt(task, editFiles, refFiles, feedback) {
   const parts = [`TASK:\n${task}\n`]
   if (editFiles.some((f) => isTestFile(f.path))) parts.push(TEST_RULES)
-  for (const f of refFiles) parts.push(`--- REFERENCE (read only): ${f.path}\n${f.content}\n`)
+  for (const f of refFiles) parts.push(`--- REFERENCE (read only): ${f.path}\n${f.exports?.length ? `(${f.path.replace(/:\d+-\d+$/, '')} exports: ${f.exports.join(', ')})\n` : ''}${f.content}\n`)
   for (const f of editFiles) {
     if (f.start !== undefined) {
       const lines = f.content.split('\n')

@@ -21,14 +21,15 @@ Settings (env var or `.env.local`): `GROQ_MODEL=...` changes the Groq model (lis
 
 How the switch works:
 - A 429 with `retry-after` of 90 s or less: wait and retry Groq, up to 180 s of waiting per run.
-- Any other Groq failure (bad key, request too big for the free tier, retired model, outage): switch to Ollama for the rest of that run. The output line shows which model ran and why it switched; the log has every Groq error and which provider gave each answer.
-- Free-tier limits are shared by every session and run. Large requests (near the 60,000-character cap) may exceed the per-minute token limit and land on Ollama.
+- Any other Groq failure (bad key, request too big for the free tier, retired model, outage): stop with `FAIL` so Claude does it. With `--exact`, switch to Ollama for the rest of that run instead.
+- `--exact` means every case has its exact input and output written out; qwen 7B invents values otherwise. Without a Groq key, only `--exact` tasks are accepted. The output line shows which model ran and why it switched; the log has every Groq error and which provider gave each answer.
+- Free-tier limits are shared by every session and run. Large requests (near the 60,000-character cap) may exceed the per-minute token limit and fail. Seen on 2026-12-23: 8,000 tokens per minute for `gpt-oss-120b`, prompt included. A single request over that gets a 413 at once and waiting does not help, so pass big files such as `src/lib/calculators.ts` as `--ref file:start-end`. After a 413, resending once with smaller refs is fine (nothing was generated).
 - Code in the given range and `--ref` files leaves the machine. That's acceptable because test data is fake (CLAUDE.md), and forbidden files are still refused before anything is sent.
 
 ## Usage
 
 ```bash
-npm run junior -- "task" <file or line range>... [--ref <read-only file>] [--retries 2] [--keep]
+npm run junior -- "task" <file or line range>... [--ref <read-only file or range>] [--exact] [--retries 2] [--keep]
 ```
 
 - Files over 150 lines need a line range, e.g. `src/features/x/Form.tsx:235-245`. Find line numbers with `grep -n` first. junior sees that range plus 12 lines either side.
@@ -36,12 +37,14 @@ npm run junior -- "task" <file or line range>... [--ref <read-only file>] [--ret
 - At most 3 files per task, one range per file.
 - New files and `*.test.*` files are answered as a whole file (code fences and a missing `=== END` are fine). An answer that leaves an existing test file with fewer tests is rejected. Other existing files still need SEARCH/REPLACE or a line range.
 - Test files get extra prompt rules (import from vitest, no unused imports, no jest-dom), so the task need not repeat them.
+- **Don't retype cases a ticket already lists.** Point at them: `npm run junior -- "write vitest tests for payoffOrder covering the acceptance criteria in the reference" src/lib/payoffOrder.test.ts --ref docs/BACKLOG.md:120-131 --ref src/lib/calculators.ts`. `.env*`, `.claude/`, PDFs and real statement folders are refused as `--ref`.
+- A ranged `--ref` also sends the list of names that file exports, so imports still resolve. Include the range that defines each type the test must build.
 - Pass only the `--ref` files needed: smaller requests hit the Groq limit less often.
 - The script sends one file at a time, writes the result, then runs `oxlint`, `tsc` and `vitest related`. On failure it sends the errors back to qwen for up to `--retries` rounds (default 2). This costs no Claude tokens.
 - If it still fails, the script restores all original files (pass `--keep` to keep them for inspection) and prints only the last problem and the log path.
 
 The first output line is one of
-- `JUNIOR: PASS`: review with `git diff -- <file>`. Read only the diff, not the whole file. New files are untracked, so read those directly.
+- `JUNIOR: PASS`: the output already holds what to review: `⚠️` warnings (type or lint checks switched off, skipped tests, tests without `expect`), then the diff, or for a new test file just its cases. No second command needed.
 - `JUNIOR: FAIL`: files restored. Don't resend; Claude does it.
 - `JUNIOR: REFUSED`: task not eligible (forbidden file, long file without range, or too big).
 
@@ -103,7 +106,7 @@ Eligible only if all hold: at most 3 files, you can say exactly what changes to 
 
 ## How Claude reviews
 
-1. Read only the first output line and `git diff -- <file>`.
+1. Read only the script's output: any `⚠️` lines first, then that the cases and expected values are right. Open the file only if a warning or a hidden helper looks wrong.
 2. Compare the diff with the task: nothing extra, nothing deleted or changed elsewhere.
 3. lint, tsc and related tests have already passed. Run the full `npm test` again before committing.
 4. If the diff is wrong, fix it yourself; don't send it back to junior.

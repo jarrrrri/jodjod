@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 // junior-dev: hand a small, clear task to a cheap model so Claude spends fewer tokens.
-// Uses Groq (free tier) when GROQ_API_KEY is set, else local Ollama; falls back to Ollama when Groq is rate-limited or down.
-// Usage: npm run junior -- "task" <file to edit>... [--ref <read-only file>]... [--retries N] [--keep]
+// Uses Groq (free tier) when GROQ_API_KEY is set, else local Ollama. When Groq fails, only --exact tasks fall back to Ollama.
+// Usage: npm run junior -- "task" <file to edit>... [--ref <read-only file or file:start-end>]... [--exact] [--retries N] [--keep]
 // See docs/JUNIOR.md for which tasks may go to junior.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import {
-  applyEdit, applyRange, buildPrompt, checkPaths, lostTests, MAX_CONTEXT_CHARS, MAX_WHOLE_FILE_LINES,
-  parseEdits, parseEnv, parseRanges, parseTarget, parseWholeFile, RANGE_CONTEXT_LINES, retryAfterSecs, stripThink,
-  SYSTEM_PROMPT, tail, wantsWholeFile,
+  applyEdit, applyRange, buildPrompt, checkPaths, checkRefs, exportsOf, findWarnings, lostTests, MAX_CONTEXT_CHARS, MAX_WHOLE_FILE_LINES,
+  parseEdits, parseEnv, parseRanges, parseTarget, parseWholeFile, RANGE_CONTEXT_LINES, retryAfterSecs, reviewText,
+  sliceLines, stripThink, SYSTEM_PROMPT, tail, wantsWholeFile,
 } from './junior-lib.mjs'
 
 const OLLAMA = process.env.OLLAMA_HOST ?? 'http://localhost:11434'
@@ -32,6 +32,7 @@ const GROQ_URL = `${process.env.GROQ_BASE_URL ?? 'https://api.groq.com/openai/v1
 // JUNIOR_PROVIDER=ollama forces local even with a key.
 let provider = process.env.JUNIOR_PROVIDER === 'ollama' || !GROQ_KEY ? 'ollama' : 'groq'
 let fallbackNote = ''
+let exact = false // --exact: every case has its input and output spelled out, so the local 7b model may try it
 
 // Free-tier limits reset every minute, and a wait is still faster and better than the local model.
 const MAX_WAIT_SECS = 90
@@ -45,12 +46,13 @@ function writeLog(text) {
 }
 
 function parseArgs(argv) {
-  const out = { task: '', edit: [], ref: [], retries: 2, keep: false }
+  const out = { task: '', edit: [], ref: [], retries: 2, keep: false, exact: false }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '--ref') out.ref.push(argv[++i])
     else if (a === '--retries') out.retries = Number(argv[++i])
     else if (a === '--keep') out.keep = true
+    else if (a === '--exact') out.exact = true
     else if (!out.task) out.task = a
     else out.edit.push(a)
   }
@@ -62,7 +64,7 @@ const read = (p) => (existsSync(p) ? readFileSync(p, 'utf8') : null)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const messages = (prompt) => [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: prompt }]
 
-// Returns the answer text, or null when the caller should fall back to Ollama.
+// Returns the answer text, or null when Groq can't answer.
 async function askGroq(prompt) {
   let res
   try {
@@ -78,7 +80,7 @@ async function askGroq(prompt) {
     return null
   }
   if (res.ok) return stripThink((await res.json()).choices[0].message.content ?? '')
-  const body = tail(await res.text(), 300)
+  const body = (await res.text()).trim().slice(0, 400)
   const wait = retryAfterSecs(res.headers.get('retry-after'))
   writeLog(`\n##### Groq ${res.status} · retry-after ${wait ?? '-'}\n${body}\n`)
   if (res.status === 429 && wait !== null && wait <= Math.min(MAX_WAIT_SECS, waitBudgetSecs)) {
@@ -86,8 +88,9 @@ async function askGroq(prompt) {
     await sleep(wait * 1000 + 250)
     return askGroq(prompt)
   }
-  // Any other failure (bad key, too large for the free tier, retired model, outage): use Ollama.
-  fallbackNote = `Groq ${res.status}: ${body}`
+  // Any other failure: bad key, too large for the free tier, retired model, outage.
+  // 413 = this one request is over the per-minute token limit, so waiting never helps.
+  fallbackNote = `Groq ${res.status}${res.status === 413 ? ' งานใหญ่เกินลิมิตต่อนาที ให้ตัด --ref เป็นช่วงบรรทัด (ไฟล์:เริ่ม-จบ)' : ''}: ${body}`
   return null
 }
 
@@ -99,6 +102,7 @@ async function ask(prompt) {
   if (provider === 'groq') {
     const answer = await askGroq(prompt)
     if (answer !== null) return answer
+    if (!exact) throw new Error(`${fallbackNote} · งานนี้ไม่ได้ใส่ --exact จึงไม่สลับไป ${MODEL} ให้ Claude ทำเอง`)
     // Stay on Ollama for the rest of this run so every attempt uses the same model.
     provider = 'ollama'
     if (!(await ollamaUp())) throw new Error(`${fallbackNote} · และต่อ Ollama ไม่ได้ให้ใช้แทน`)
@@ -184,11 +188,19 @@ async function main() {
   }
   const bad = checkPaths(args.edit)
   if (bad) { console.log(`JUNIOR: REFUSED · ${bad}`); process.exit(2) }
+  exact = args.exact
+  if (provider === 'ollama' && !exact && process.env.JUNIOR_PROVIDER !== 'ollama') {
+    console.log(`JUNIOR: REFUSED · ไม่มี GROQ_API_KEY และ ${MODEL} รับเฉพาะงานที่ระบุ input กับผลลัพธ์ครบทุกเคส (--exact)`)
+    process.exit(2)
+  }
 
   if (provider === 'ollama' && !(await ollamaUp())) {
     console.log('JUNIOR: ERROR · ต่อ Ollama ไม่ได้ ให้เปิดแอป Ollama หรือรัน `ollama serve` (หรือใส่ GROQ_API_KEY ใน .env.local)')
     process.exit(2)
   }
+
+  const badRef = checkRefs(args.ref)
+  if (badRef) { console.log(`JUNIOR: REFUSED · ${badRef}`); process.exit(2) }
 
   const targets = args.edit.map(parseTarget)
   const paths = [...new Set(targets.map((t) => t.path))]
@@ -213,7 +225,15 @@ async function main() {
       size += c.length
     }
   }
-  const refs = args.ref.map((p) => ({ path: p, content: read(p) ?? '' }))
+  const refs = []
+  for (const r of args.ref) {
+    const t = parseTarget(r)
+    const c = read(t.path)
+    const problem = c === null ? `ไม่มีไฟล์ --ref ${t.path}`
+      : t.end > c.split('\n').length ? `--ref ${t.path} มีไม่ถึงบรรทัด ${t.end}` : null
+    if (problem) { console.log(`JUNIOR: REFUSED · ${problem}`); process.exit(2) }
+    refs.push({ path: r, content: sliceLines(c, t), exports: t.start === undefined ? [] : exportsOf(c) })
+  }
   size += refs.reduce((n, r) => n + r.content.length, 0)
   if (size > MAX_CONTEXT_CHARS) {
     console.log(`JUNIOR: REFUSED · ไฟล์รวมราว ${size} ตัวอักษร เกิน ${MAX_CONTEXT_CHARS} งานนี้ใหญ่เกิน junior`)
@@ -223,6 +243,7 @@ async function main() {
   let feedback = null
   let ok = false
   let attempt = 0
+  let down = null
   const started = Date.now()
 
   // One model call per target: a 7b model answers only the first of several files.
@@ -232,9 +253,17 @@ async function main() {
     const errors = []
     const stillPending = []
     for (const t of pending) {
-      const err = await editOne(t, args.task, refs, feedback, attempt, original[t.path])
+      let err
+      try {
+        err = await editOne(t, args.task, refs, feedback, attempt, original[t.path])
+      } catch (e) {
+        // The model is unreachable: stop, and restore the files below like any other failure.
+        down = e.message
+        break
+      }
       if (err) { errors.push(err); stillPending.push(t) }
     }
+    if (down) { feedback = down; break }
     if (errors.length) {
       feedback = errors.join('\n\n')
       pending = stillPending
@@ -248,27 +277,28 @@ async function main() {
 
   const secs = Math.round((Date.now() - started) / 1000)
   const used = provider === 'groq' ? `groq ${GROQ_MODEL}` : `ollama ${MODEL}`
-  const via = fallbackNote ? `${used} (สลับจาก Groq: ${tail(fallbackNote, 120)})` : used
+  const via = fallbackNote && provider === 'ollama' ? `${used} (สลับจาก Groq: ${fallbackNote.slice(0, 120)})` : used
   if (!ok) {
     if (!args.keep) {
       for (const [p, c] of Object.entries(original)) {
         if (c === null) { if (existsSync(p)) execFileSync('rm', [p]) } else writeFileSync(p, c)
       }
     }
-    console.log(`JUNIOR: FAIL · ${attempt - 1} รอบ · ${secs} วินาที · ${via} · ${args.keep ? 'เก็บไฟล์ไว้' : 'คืนไฟล์เดิมแล้ว'}`)
+    console.log(`JUNIOR: FAIL · ${down ? attempt : attempt - 1} รอบ · ${secs} วินาที · ${via} · ${args.keep ? 'เก็บไฟล์ไว้' : 'คืนไฟล์เดิมแล้ว'}`)
     console.log(`log: ${log}`)
     console.log(`ปัญหาล่าสุด:\n${tail(feedback, 1500)}`)
     process.exit(1)
   }
   console.log(`JUNIOR: PASS · ${attempt} รอบ · ${secs} วินาที · ${via} · lint + tsc + vitest related ผ่าน`)
   console.log(`log: ${log}`)
-  // git diff shows nothing for untracked files, so new ones are listed to be read directly.
-  const created = paths.filter((p) => original[p] === null)
-  const changed = paths.filter((p) => original[p] !== null)
-  for (const p of created) console.log(`ไฟล์ใหม่ อ่านทั้งไฟล์: ${p} (${read(p).trimEnd().split('\n').length} บรรทัด)`)
-  if (changed.length) {
-    console.log(execFileSync('git', ['diff', '--stat', '--', ...changed], { encoding: 'utf8' }).trim())
-    console.log('รีวิวด้วย: git diff -- ' + changed.join(' '))
+  // Everything the reviewer needs, so no second command is spent on reading it.
+  const warnings = paths.flatMap((p) => findWarnings(p, original[p], read(p)))
+  if (warnings.length) console.log(`\n⚠️ ต้องดู:\n${warnings.join('\n')}`)
+  for (const p of paths) {
+    // git diff shows nothing for untracked files.
+    const diff = original[p] === null ? '' : execFileSync('git', ['diff', '-U1', '--', p], { encoding: 'utf8' }).trim()
+    if (!diff) console.log(`\n--- ไฟล์ใหม่ ${p}\n${reviewText(p, read(p))}`)
+    else console.log(`\n${diff.length <= 8000 ? diff : `${diff.slice(0, 8000)}\n... ยาวเกิน ดูที่เหลือด้วย: git diff -- ${p}`}`)
   }
 }
 
