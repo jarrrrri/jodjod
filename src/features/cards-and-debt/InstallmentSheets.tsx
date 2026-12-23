@@ -18,7 +18,7 @@ const askDelete = (item: InstallmentView, closes: number) =>
   })
 
 export function InstallmentSheet({ card, item }: { card: CardView; item: InstallmentView }) {
-  const done = item.closed || item.paidThisMonth
+  const done = item.closed || item.paidThisCycle
   return (
     <Sheet title={item.item_name} subtitle={<OnCard label="ผ่อนบนบัตร" card={card} />}>
       <div className="flex flex-col gap-3 rounded-[18px] bg-violet-50 p-4 text-violet-950">
@@ -28,7 +28,7 @@ export function InstallmentSheet({ card, item }: { card: CardView; item: Install
             <span className="text-[26px] leading-tight font-bold">{baht(item.remaining)}</span>
           </div>
           <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${done ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
-            {item.closed ? 'ปิดยอดแล้ว' : item.paidThisMonth ? 'งวดนี้จ่ายแล้ว' : 'รอจ่ายงวดเดือนนี้'}
+            {item.closed ? 'ปิดยอดแล้ว' : item.paidThisCycle ? 'งวดนี้จ่ายแล้ว' : 'รอจ่ายงวดเดือนนี้'}
           </span>
         </div>
         <ProgressBar percent={(item.paid / item.total_months) * 100} className="bg-violet-200 text-violet-600" />
@@ -54,12 +54,12 @@ export function InstallmentSheet({ card, item }: { card: CardView; item: Install
           <p className="text-center text-xs text-muted">จะบันทึกการจ่าย {baht(item.monthly_amount)} จากโอน/เงินสดให้อัตโนมัติ</p>
         </div>
       )}
-      {item.paidThisMonth && !item.closed && (
+      {item.paidThisCycle && !item.closed && (
         <div className="flex min-h-14 items-center gap-2.5 rounded-[14px] bg-emerald-50 py-2.5 pr-2.5 pl-3.5 text-emerald-700">
           <Check size={16} strokeWidth={2.6} className="shrink-0" />
-          <span className="flex-1 text-sm font-semibold">{item.undoTxId ? 'จ่ายงวดเดือนนี้แล้ว' : 'จ่ายงวดเดือนนี้แล้ว รวมกับการชำระบิล'}</span>
-          {item.undoTxId && (
-            <button onClick={() => void deleteTransaction(item.undoTxId!)} className="h-9 rounded-[10px] border border-emerald-200 bg-white px-3 text-[13px] font-semibold">
+          <span className="flex-1 text-sm font-semibold">{item.cycleUndoTxId ? 'จ่ายงวดเดือนนี้แล้ว' : 'จ่ายงวดเดือนนี้แล้ว รวมกับการชำระบิล'}</span>
+          {item.cycleUndoTxId && (
+            <button onClick={() => void deleteTransaction(item.cycleUndoTxId!)} className="h-9 rounded-[10px] border border-emerald-200 bg-white px-3 text-[13px] font-semibold">
               ยกเลิก
             </button>
           )}

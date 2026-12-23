@@ -233,15 +233,21 @@ describe('statement day cutoff', () => {
     expect(progress(C, [p], rows, day(6)).i1).toBe(4)
   })
 
-  // A payment on the statement day pays the bill before (cycleView and allocatePayment agree). That
-  // bill's period is already ticked, so the whole payment is normal and clears the new bill's due.
-  it('paying the shown due on the statement day itself clears it (no second tick next day)', () => {
+  // A payment on the statement day pays the new bill, the one cycleView shows that day (JJ-58), so its
+  // period is ticked and later bills are not under-billed.
+  it('paying the shown due on the statement day itself clears it and ticks the new period once', () => {
     const rows = [pay(C, [p], [], 1000, 'full', day(20, 10))] // Nov bill, paid
     const shown = cycle(C, [p], rows, day(5))
     expect(shown).toMatchObject({ bill: 1000, due: 1000 })
     rows.push(pay(C, [p], rows, shown.due, 'full', day(5)))
-    expect(cycle(C, [p], rows, day(5)).due).toBe(0)
+    expect(parts(rows)).toEqual([1000, 1000])
+    expect(cycle(C, [p], rows, day(5))).toMatchObject({ due: 0, state: 'paid' })
     expect(cycle(C, [p], rows, day(6)).due).toBe(0)
+    rows.push(pay(C, [p], rows, 1000, 'custom', day(6)))
+    expect(parts(rows)).toEqual([1000, 1000, 0])
+    expect(progress(C, [p], rows, day(6)).i1).toBe(4)
+    // Every later bill still has its period (not covered by a credit that is never used up).
+    for (const m of [0, 1, 5]) expect(cycle(C, [p], rows.slice(0, 2), day(5, m, 2027))).toMatchObject({ bill: 1000, due: 1000 })
   })
 })
 
@@ -276,18 +282,24 @@ describe('short months and year rollover', () => {
     expect(progress(C, [p], rows, day(2, 0, 2027)).i1).toBe(4)
   })
 
-  // A payment on the statement day still pays the bill before, already ticked earlier in its cycle.
-  it('a second payment of the same bill on the statement day (28 Feb, day 31) does not tick again', () => {
+  // A payment on the statement day pays the new bill (the one shown that day); a later one of the
+  // same bill does not tick again.
+  it('on the statement day (28 Feb, day 31) a payment pays the Feb bill; the next one ticks nothing', () => {
     const rows = [pay(C, [p], [], 1000, 'full', day(27, 1, 2027))]
+    expect(cycle(C, [p], rows, day(28, 1, 2027))).toMatchObject({ bill: 1000, due: 1000 })
     rows.push(pay(C, [p], rows, 1000, 'full', day(28, 1, 2027)))
-    expect(parts(rows)).toEqual([1000, 0])
+    rows.push(pay(C, [p], rows, 1000, 'full', day(1, 2, 2027)))
+    expect(parts(rows)).toEqual([1000, 1000, 0])
+    expect(cycle(C, [p], rows, day(28, 1, 2027))).toMatchObject({ due: 0, state: 'paid' })
   })
 
-  it('same on 31 Dec (year end): the Nov bill paid on 10 Dec is ticked again on 31 Dec', () => {
+  it('same on 31 Dec (year end): 10 Dec pays the Nov bill, 31 Dec the Dec bill, 1 Jan nothing', () => {
     const rows = [pay(C, [p], [], 1000, 'full', day(10))]
     rows.push(pay(C, [p], rows, 1000, 'full', day(31)))
-    expect(parts(rows)).toEqual([1000, 0])
-    expect(progress(C, [p], rows, day(31)).i1).toBe(3)
+    rows.push(pay(C, [p], rows, 1000, 'full', day(1, 0, 2027)))
+    expect(parts(rows)).toEqual([1000, 1000, 0])
+    expect(progress(C, [p], rows, day(1, 0, 2027)).i1).toBe(4)
+    expect(cycle(C, [p], rows, day(1, 0, 2027))).toMatchObject({ due: 0, overpaid: 1000 })
   })
 })
 

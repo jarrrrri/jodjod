@@ -123,11 +123,12 @@ describe('allocatePayment by billing cycle (JJ-58)', () => {
     expect(cycle(C, [plan()], [p], day(28))).toMatchObject({ due: 0, state: 'paid' })
   })
 
-  it('a payment on the statement day itself pays the bill before it', () => {
+  it('a payment on the statement day pays the new bill (the one shown that day)', () => {
     const C = card({ statement_day: 5, due_day: 25 })
     const p = plan({ monthly_amount: 1000, total_amount: 10000, paid_months: 2 })
-    const rows = [pay(C, [p], [], 1000, 'full', day(5))]
+    const rows = [pay(C, [p], [], 1000, 'full', day(4))]
+    rows.push(pay(C, [p], rows, 1000, 'full', day(5)))
     rows.push(pay(C, [p], rows, 1000, 'full', day(6)))
-    expect(rows.map((t) => t.metadata.payment?.installment_amount)).toEqual([1000, 1000])
+    expect(rows.map((t) => t.metadata.payment?.installment_amount)).toEqual([1000, 1000, 0])
   })
 })

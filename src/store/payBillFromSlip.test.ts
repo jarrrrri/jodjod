@@ -58,4 +58,13 @@ describe('payBillFromSlip (JJ-58)', () => {
     expect(saved.item_title).toContain('ตามยอด')
     expect(saved.metadata.payment).toMatchObject({ pay_type: 'full', installments: [{ id: 'i1', periods: 1 }] })
   })
+
+  it('a slip dated on the statement day pays the bill shown that day: "ตามยอด", its period ticked once', async () => {
+    await payBillFromSlip(viewToday(day(20)), 1000, day(20), 'REF-FAKE-4') // 25 Nov bill
+    const today = day(25)
+    expect(cycleView(viewToday(today), rows(), today)).toMatchObject({ bill: 1000, due: 1000 })
+    await payBillFromSlip(viewToday(today), 1000, today, 'REF-FAKE-5')
+    expect(rows().at(-1)!.metadata.payment).toMatchObject({ pay_type: 'full', installments: [{ id: 'i1', periods: 1 }] })
+    expect(cycleView(viewToday(today), rows(), today).due).toBe(0)
+  })
 })
