@@ -181,7 +181,7 @@ JJ-51 flows use the JJ-50 worked example (fake data): today 20 Dec 2569; card A 
 
 ### monthly-summary (JJ-53, no spec yet)
 
-Tab "สรุปรายเดือน". MS-1 uses the JJ-50 worked example (today 20 Dec 2569: cards A, B, C, cash ฿5,000, car loan ฿6,200 unpaid). The "สรุปบัตรทุกใบ" button is hidden (`SHOW_ALL_CARDS = false`) until JJ-54 ships; MS-7 applies then.
+Tab "สรุปรายเดือน". MS-1 uses the JJ-50 worked example (today 20 Dec 2569: cards A, B, C, cash ฿5,000, car loan ฿6,200 unpaid). The "สรุปบัตรทุกใบ" button opens the JJ-54 page (AS-* below).
 
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
@@ -191,8 +191,25 @@ Tab "สรุปรายเดือน". MS-1 uses the JJ-50 worked example (
 | MS-4 | Loan only (no card); pay the loan ฿6,200 this month | Box 3 "จ่ายหนี้ + เก็บ" ฿6,200; ใช้ไป and the categories do not include the loan payment; no split bar | |
 | MS-5 | Recurring salary ฿30,000 due later this month, ฿2,000 income received | เงินเข้า ฿2,000 with "รอเข้า ฿30,000"; with nothing to come the "รอเข้า" line is hidden | |
 | MS-6 | MS-1, switch to last month | Split shows only "จ่ายสด/โอน" and "รูดบัตร" (no "ยังไม่ตัดรอบบิล"); no "รอเข้า" | |
-| MS-7 | (after JJ-54) MS-1, look at the button; then pay card A in full | "สรุปบัตรทุกใบ" with "บิลที่ยังต้องจ่าย ฿10,000 · ครบถัดไป 23 ธ.ค."; after paying "ไม่มีบิลที่ยังต้องจ่าย" | |
+| MS-7 | MS-1, look at the button; then pay card A in full | "สรุปบัตรทุกใบ" with "บิลที่ยังต้องจ่าย ฿10,000 · ครบถัดไป 23 ธ.ค."; after paying "ไม่มีบิลที่ยังต้องจ่าย" | |
 | MS-8 | 390×844 screen, open the summary with cards | At least half of the calendar shows without scrolling | |
+
+### monthly-summary · สรุปบัตรทุกใบ (JJ-54, no spec yet)
+
+Seed: the JJ-50 worked example moved to the e2e clock (cards A statement 3 / due 23 with typed bill, B statement 24 / due 10 paid in full, C new card statement 10 / due 25; cash rows). Open from the monthly summary button "สรุปบัตรทุกใบ".
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| AS-1 | Summary (current month) > "สรุปบัตรทุกใบ" | Page opens; (ก) "บิลที่ยังต้องจ่ายทั้งหมด", "{n} ใบ · ครบ {date}" (one date for one card), "ครบถัดไป {d mon} ฿Z" | |
+| AS-2 | AS-1, read (ข) "ยอดใช้แยกตามการตัดเงิน" | จ่ายสด/โอน · รูดบัตรอยู่ในบิลแล้ว · งวดผ่อนในบิล · ยังไม่ตัดรอบบิล (~); "ใช้ไป" equals ใช้ไป on the summary | |
+| AS-3 | AS-1, read (ค) "ต้องจ่ายวันไหน" | Cards with a bill sorted by due date; paid card faded with "จ่ายครบแล้ว"; unpaid shows amount and "อีก N วัน" / "วันนี้"; new card with no bill not listed | |
+| AS-4 | AS-1, read (ง) "ตัดยอดรอบถัดไป" | Every card sorted by next statement date: "ตัดยอด {d mon} · ครบกำหนด {d mon}" and ~spending this cycle | |
+| AS-5 | AS-1, read (จ) | Per card, most spent first; "ยังไม่มีบิล" on the new card; "รวมทุกใบ" = รูดบัตร + งวดผ่อน + ยังไม่ตัดรอบบิล of (ข); each "ต้องจ่าย" equals the card carousel / detail amount | |
+| AS-6 | Pay every bill, open the page | (ก) "ไม่มีบิลที่ยังต้องจ่าย" | |
+| AS-7 | Card with a bill past its due date | Row at the top of (ค), grey "ครบกำหนดไปแล้ว N วัน" | |
+| AS-8 | Summary, pick a past month, open the page | (ค), (ง) and "ยังไม่ตัดรอบบิล" hidden; (จ) shows that month's spending | |
+| AS-9 | Tap back on the page | Back on the monthly summary at the same month as before | |
+| AS-10 | Card with charges this month, delete the card, open the page | (จ) shows one "บัตรที่ลบแล้ว" row with those charges before "รวมทุกใบ" (no statement/due/bill lines); "รวมทุกใบ" still = รูดบัตร + งวดผ่อน + ยังไม่ตัดรอบบิล of (ข) | |
 
 ### Other features
 
