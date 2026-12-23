@@ -44,3 +44,9 @@ statement-text*/
 
 # Team board shared by all parallel sessions (local only)
 .claude/team-board.md
+
+# Playwright (npm run e2e)
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
