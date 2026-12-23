@@ -76,7 +76,7 @@ export function SummaryTab() {
             <CreditCard size={16} className="shrink-0 text-indigo-700" />
             <div className="flex min-w-0 flex-1 flex-col">
               <span className="text-[13px] font-semibold">สรุปบัตรทุกใบ</span>
-              <span className="text-[11px] text-muted">{cardsButtonSubtitle(toPay.cards)}</span>
+              <span className="text-[11px] text-muted">{cardsButtonSubtitle(toPay.cards, today)}</span>
             </div>
             <ChevronRight size={16} className="shrink-0 text-slate-400" />
           </button>

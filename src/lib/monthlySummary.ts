@@ -1,7 +1,8 @@
 import type { Transaction } from '../types/database'
 import { monthSpendSplit, type CycleView, type stillToPay } from './billingCycle'
 import { isSameMonth, monthSummary, round2 } from './calculators'
-import { baht, dayMonth } from './format'
+import { nextDueLabel } from './cycleText'
+import { baht } from './format'
 import type { LoanView } from './loans'
 
 /**
@@ -90,7 +91,7 @@ export function summaryTop(
 /** "จ่ายสด/โอน ฿5,000 · รูดบัตร ฿700 · ยังไม่ตัดรอบบิล ~฿4,700" */
 export const splitText = (parts: SplitPart[]) => parts.map((p) => `${p.label} ${p.approx ? '~' : ''}${baht(p.value)}`).join(' · ')
 
-/** Subtitle of the "สรุปบัตรทุกใบ" button. */
-export function cardsButtonSubtitle(cards: ReturnType<typeof stillToPay>['cards']) {
-  return cards.total > 0 && cards.nextDue ? `บิลที่ยังต้องจ่าย ${baht(cards.total)} · ครบถัดไป ${dayMonth(cards.nextDue)}` : 'ไม่มีบิลที่ยังต้องจ่าย'
+/** Subtitle of the "สรุปบัตรทุกใบ" button. A past nearest due date reads "ครบกำหนด" (PO 23 Dec, as in the cards tab). */
+export function cardsButtonSubtitle(cards: ReturnType<typeof stillToPay>['cards'], today: Date) {
+  return cards.total > 0 && cards.nextDue ? `บิลที่ยังต้องจ่าย ${baht(cards.total)} · ${nextDueLabel(cards.nextDue, today)}` : 'ไม่มีบิลที่ยังต้องจ่าย'
 }

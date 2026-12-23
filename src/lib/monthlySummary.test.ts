@@ -65,7 +65,7 @@ describe('worked example, case 3 (cards + loan)', () => {
   })
   it('box 3 counts the ฿3,000 paid on card B this month', () => expect(top.box3).toMatchObject({ value: 3000, cardPaid: 3000, loanPaid: 0, saved: 0 }))
   it('button "บิลที่ยังต้องจ่าย ฿10,000 · ครบถัดไป 23 ธ.ค."', () => {
-    expect(cardsButtonSubtitle(stillToPay(exViews, exLoans).cards)).toBe('บิลที่ยังต้องจ่าย ฿10,000 · ครบถัดไป 23 ธ.ค.')
+    expect(cardsButtonSubtitle(stillToPay(exViews, exLoans).cards, TODAY)).toBe('บิลที่ยังต้องจ่าย ฿10,000 · ครบถัดไป 23 ธ.ค.')
   })
   it('ยังไม่ตัดรอบบิล equals the sum of every card\'s spending this cycle (money rule 8)', () => {
     expect(top.split.unbilled).toBe(exViews.reduce((n, v) => n + v.cycleSpend, 0))
@@ -174,13 +174,19 @@ describe('past month and edge cases', () => {
 describe('cardsButtonSubtitle', () => {
   it('nothing due: "ไม่มีบิลที่ยังต้องจ่าย"', () => {
     const paidOnly = exViews.filter((v) => v.card.id !== 'A')
-    expect(cardsButtonSubtitle(stillToPay(paidOnly, []).cards)).toBe('ไม่มีบิลที่ยังต้องจ่าย')
+    expect(cardsButtonSubtitle(stillToPay(paidOnly, []).cards, TODAY)).toBe('ไม่มีบิลที่ยังต้องจ่าย')
   })
 
   it('satang and the nearest due date of several cards', () => {
-    expect(cardsButtonSubtitle({ total: 1234.5, count: 2, nextDue: new Date(2027, 0, 10), lastDue: new Date(2027, 0, 25) })).toBe(
+    expect(cardsButtonSubtitle({ total: 1234.5, count: 2, nextDue: new Date(2027, 0, 10), lastDue: new Date(2027, 0, 25) }, TODAY)).toBe(
       'บิลที่ยังต้องจ่าย ฿1,234.50 · ครบถัดไป 10 ม.ค.',
     )
+  })
+
+  it('a past nearest due date reads "ครบกำหนด" (overdue), today still "ครบถัดไป"', () => {
+    const cards = { total: 10000, count: 1, nextDue: new Date(2026, 11, 23), lastDue: new Date(2026, 11, 23) }
+    expect(cardsButtonSubtitle(cards, new Date(2026, 11, 26, 12))).toBe('บิลที่ยังต้องจ่าย ฿10,000 · ครบกำหนด 23 ธ.ค.')
+    expect(cardsButtonSubtitle(cards, new Date(2026, 11, 23, 12))).toBe('บิลที่ยังต้องจ่าย ฿10,000 · ครบถัดไป 23 ธ.ค.')
   })
 })
 
