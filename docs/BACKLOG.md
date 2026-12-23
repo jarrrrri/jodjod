@@ -532,9 +532,8 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 **สิ่งที่พบ / วิธีแก้ที่แนะนำ:**
 1. **ฟังก์ชันเดียวสำหรับสลับบัญชีหลัก `public.set_default_wallet(p_wallet uuid)`** ใช้ทั้งตอนลบ (ข้อ 9) และตอนติ๊กตั้งเป็นบัญชีหลัก (JJ-39) ทำให้ฝั่งนัยชัดเจนก่อนเปลี่ยน ในธุรกรรมเดียว (`security definer` ตั้ง `search_path = ''` ตรวจ `auth.uid()` ว่าเป็นเจ้าของทั้งสองใบ `new` ต้องไม่ archived และไม่ใช่ `invest` ห้าม anon เรียก) ถ้า `p_wallet` เป็นบัญชีหลักอยู่แล้ว ไม่ทำอะไร ทำตามลำดับ โดย `old` = บัญชีหลักเดิม, `new` = `p_wallet`:
    - แถว `INCOME` / `EXPENSE` ที่จ่ายด้วยเงินโอน/เงินสด, `CARD_BILL_PAYMENT`, และ `TRANSFER` ชนิด wallet ที่ `account_id is null` → ตั้ง `account_id = old` (ประวัติอยู่กับกระเป๋าที่ถูกลบ ไม่ย้ายไป `new`)
-   - `TRANSFER` ชนิด `deposit` (มี `account_id = X`) → เปลี่ยนเป็นชนิด wallet: `account_id = old`, `to_account_id = X` (ยอดสุทธิเท่าเดิม)
-   - `TRANSFER` ชนิด `withdraw` (`account_id = X`) → เปลี่ยนเป็นชนิด wallet: `account_id = X`, `to_account_id = old`
-   - `TRANSFER` ชนิด wallet ที่ `to_account_id is null` ให้ตั้ง `to_account_id = old`
+   - ~~`TRANSFER` ชนิด `deposit` → เปลี่ยนเป็นชนิด wallet~~ · ~~`withdraw` → wallet~~ **(PO เปลี่ยน 23 ธ.ค. 69 ตามที่ dev พบ)**: แปลงเป็น wallet จะทำให้ยอดพอร์ตลงทุน สรุปเงินสดรายเดือน และป้ายฝาก/ถอนในแชทเพี้ยน → **คงชนิด `deposit` / `withdraw` ไว้ แล้วตั้ง `to_account_id = old` เป็นฝั่งกระเป๋า** (`null` = บัญชีหลักปัจจุบัน) โค้ดยอดและประวัติอ่านฝั่งนี้
+   - ~~`TRANSFER` ชนิด wallet ที่ `to_account_id is null` ให้ตั้ง `to_account_id = old`~~ **ไม่ทำ (PO ยืนยัน 23 ธ.ค. 69):** `null` ตรงนี้คือกระเป๋าปลายทางถูกลบ ไม่เคยนับเป็นเงินของบัญชีหลัก ถ้าเติมจะเพิ่มเงินให้กระเป๋าเดิม
    - แถว `TRANSFER` ชนิด `deposit` / `withdraw` ที่ `account_id is null` (พอร์ตที่ถูกลบไปแล้ว `deleteAccount` unlink ไว้) อย่าแปลงเป็น wallet ข้ามไปได้ แต่ต้องมีเทสว่ายอดของกระเป๋าทุกใบไม่เปลี่ยน ถ้าเปลี่ยนให้แจ้งกลับ
    - ตั้ง `old.is_default = false` แล้วตั้ง `new.is_default = true` (ต้องผ่าน unique index: ทำ `old` ก่อน) และตั้ง `new.show_in_chat = true` (ดีไซน์ `setPrimary` เปิดให้เสมอ)
    - ฝั่ง store ต้องมีฟังก์ชันล้วนคู่กันใน `src/lib/wallets.ts` เช่น `pinDefaultRows(transactions, oldId)` ที่แปลงแถวเหมือน SQL ทุกข้อ ใช้ทำ optimistic update และเทียบผลกับ SQL ในเทส
