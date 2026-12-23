@@ -163,7 +163,8 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
         )}
         {paying ? (
           <>
-            <PayFromChips accounts={accounts} walletId={payFrom} onPick={(id) => setMethod(pickWallet(id))} />
+            {/* A wallet hidden from the list may have been picked under "รายจ่าย": keep it in sight. */}
+            <PayFromChips accounts={accounts} walletId={payFrom} onPick={(id) => setMethod(pickWallet(id))} savedId={payFrom} />
             <p className="rounded-xl bg-indigo-50 px-3 py-2.5 text-[13px] leading-relaxed text-indigo-800">
               โอนจากบัญชีไปชำระบัตร {billCard.card_name} ยอดค้างของบัตรจะลดลง และไม่นับเป็นรายจ่ายซ้ำ
             </p>
