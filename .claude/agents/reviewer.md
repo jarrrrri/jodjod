@@ -12,6 +12,7 @@ Check, in order of importance
 3. Migrations: new file only, never edits to merged ones; number not used by another branch; re-runnable (if not exists)
 4. New logic in src/lib/ has test coverage
 5. Follows project structure (features / lib / services / store)
+6. A code branch doesn't edit `docs/BACKLOG*.md` (must fix: it causes merge conflicts)
 
 Report
 - For each item give file:line, the problem, an example that triggers it, and severity (must fix / should fix / minor)
