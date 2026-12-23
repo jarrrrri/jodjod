@@ -145,16 +145,31 @@ Opened from the avatar at the top of the chat > "หมวดหมู่".
 | AU-4 | Account sheet > "ตั้งชื่อ", save a name, then "แก้ไข" and change it | The new name shows each time | |
 | AU-5 | Account sheet > "ยกเลิกบัญชีและลบข้อมูลทั้งหมด" | Red button is inert until the tick is set; then "ลบบัญชีถาวร" shows "ลบบัญชีเรียบร้อยแล้ว" and demo data is cleared; no network (any outbound request fails the test) | smoke |
 
-### cards-and-debt (JJ-49, JJ-36, no spec yet)
+### cards-and-debt (JJ-49, JJ-36, JJ-51, no spec yet)
 
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
-| CD-1 | Card with 3 payments this month. Open the card detail | Paid line counts all 3; 2 newest rows show (newest on top); button "ดูประวัติการชำระทั้งหมด (อีก 1 รายการ)" with `aria-expanded=false` | |
+| CD-1 | Card with 3 payments this month. Open the card detail | Payment history under 🧾 บิลล่าสุด; 2 newest rows show (newest on top); button "ดูประวัติการชำระทั้งหมด (อีก 1 รายการ)" with `aria-expanded=false` | |
 | CD-2 | CD-1, tap the button | All 3 rows show; text "ซ่อนรายการเก่า"; `aria-expanded=true`; tap again returns to 2 rows | |
 | CD-3 | Card with 1 or 2 payments | No history button | |
 | CD-4 | Tap a payment row, collapsed or expanded | Edit/cancel sheet opens for that payment | |
 | CD-5 | Account with one card. Open its detail, tap "ลบบัตร", then "ลบเลย" | Button shows next to "แก้ไขบัตร"; card is gone; "เพิ่มบัตรใบแรก..." prompt; "บัตรเครดิต 0 ใบ"; past rows keep the card name with "(ลบแล้ว)"; still gone after reload | |
 | CD-6 | CD-5, then open chat, monthly summary, "หนี้ & แผน" and add a card again | No error or NaN; debt tab shows loans only; the new card saves normally | |
+
+JJ-51 flows use the JJ-50 worked example (fake data): today 20 Dec 2569; card A statement 3 / due 23, `initial_balance` 9,300 + chat charges 1 Dec ฿400, 3 Dec ฿300, 4 Dec ฿1,000, 20 Dec ฿800; card B statement 24 / due 10, charge 10 Nov ฿3,000, paid ฿3,000 on 8 Dec, charges 5 and 15 Dec ฿2,500; card C statement 10 / due 25, balance 0, charge 19 Dec ฿400; car loan ฿6,200 due 28 Dec, unpaid.
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| CD-7 | Worked example. Open บัญชีของฉัน > บัตร & สินเชื่อ | Top box "บิลที่ยังต้องจ่าย (บัตร + สินเชื่อ)" ฿16,200, "ครบถัดไป 23 ธ.ค."; carousel A "จ่าย ~฿10,000", B "จ่ายครบแล้ว" (tick), C "ยังไม่มีบิล" | smoke |
+| CD-8 | CD-7, select card A | Header "วงเงิน ฿80,000 · วงเงินว่าง ฿68,200"; 🧾 "ต้องจ่ายรอบนี้ ~฿10,000", "ขั้นต่ำของบิลนี้ ฿800", "บิลวันที่ 3 ธ.ค. 69 · ครบกำหนดจ่าย 23 ธ.ค. 69 · อีก 3 วัน", "ดอกเบี้ยรอบหน้า ~฿133"; 🛒 "~฿1,800", "ตัดยอด 3 ม.ค. 70 · ครบกำหนด 23 ม.ค. 70"; no "วันสรุปยอด" box | |
+| CD-9 | CD-8, tap "ยอดนี้คำนวณจาก" | Rows ยอดที่ใส่ไว้ตอนเพิ่มบัตร ฿9,300, ยอดรูด 4 พ.ย. – 3 ธ.ค. ฿700, total "ยอดบิลวันที่ 3 ธ.ค." ~฿10,000 | |
+| CD-10 | noBill: select card C | 🧾 "ยังไม่มีบิล บิลแรกจะออกวันที่ 10 ม.ค. 70", link "มีบิลที่ยังไม่ได้จ่ายอยู่? ใส่ยอดบิลล่าสุด ›" opens the card form with the "ยอดที่ใช้ไป" field focused; no "ชำระบิล"; 🛒 ~฿400 | |
+| CD-11 | partial: card A, "ชำระบิล", "ระบุเอง" ฿4,000, confirm | PaySheet "ตามยอด" showed ฿10,000 and "ขั้นต่ำ" ฿800 before; after: "จ่ายแล้ว ฿4,000 จาก ฿10,000", "ต้องจ่ายรอบนี้ ~฿6,000", carousel "จ่าย ~฿6,000", top box ฿12,200 | |
+| CD-12 | paid: card B | 🧾 "จ่ายครบแล้ว ฿3,000"; no minimum, no "ชำระบิล"; 🛒 ~฿2,500, "ตัดยอด 24 ธ.ค. 69 · ครบกำหนด 10 ม.ค. 70". Paying ฿12,000 on A instead shows "จ่ายเกิน ฿2,000 หักจากบิลรอบหน้า" | |
+| CD-13 | overdue: today 26 Dec, card A unpaid | Due line grey "ครบกำหนดไปแล้ว 3 วัน"; nothing red on the card detail or carousel | |
+| CD-14 | statement: import a statement for card A's 3 Dec statement date | Bill shows with satang and no `~` (e.g. ฿10,000.00), tag "จาก Statement", "ตรงกับใบแจ้งยอดที่นำเข้าเมื่อ {date}" | |
+| CD-15 | shared limit: two cards in one limit group, open each | Both headers show "วงเงินร่วม ฿X · วงเงินว่าง ฿Y" with the same Y; "ดูรายละเอียด" lists this card's parts, "ใช้โดย {other card}" and วงเงินว่าง; lines add up to the limit | |
+| CD-16 | No card bills due and no loans | Top box "ไม่มีบิลที่ยังต้องจ่าย"; delete the card shown in detail: back to the first card, totals drop | |
 
 ### Other features
 

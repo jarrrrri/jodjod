@@ -1,15 +1,26 @@
-import { ChevronLeft, ChevronRight, Link2, Pin, Plus } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Link2, Pin, Plus } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef } from 'react'
+import type { CycleView } from '../../lib/billingCycle'
 import type { CardView } from '../../lib/calculators'
-import { baht } from '../../lib/format'
+import { carouselLabel } from '../../lib/cycleText'
 import { openSheet, useUi } from '../../store/ui'
 
 const STEP = 184 + 12 // card width plus the gap
 
 const select = (card?: CardView) => card && useUi.setState({ cardId: card.id })
 
-/** Swiping selects the card that stops at the left edge. */
-export function CardCarousel({ cards, index, shared }: { cards: CardView[]; index: number; shared: (card: CardView) => boolean }) {
+/** Swiping selects the card that stops at the left edge. Each card shows what is left of its latest bill (JJ-51). */
+export function CardCarousel({
+  cards,
+  index,
+  shared,
+  cycleOf,
+}: {
+  cards: CardView[]
+  index: number
+  shared: (card: CardView) => boolean
+  cycleOf: (card: CardView) => CycleView | undefined
+}) {
   const track = useRef<HTMLDivElement>(null)
   const settle = useRef<number | undefined>(undefined)
   const shown = useRef(false)
@@ -62,7 +73,7 @@ export function CardCarousel({ cards, index, shared }: { cards: CardView[]; inde
               <span className="text-[11px] tracking-wider">•••• {c.last_four_digits}</span>
               <span className="flex items-baseline justify-between gap-1.5">
                 <span className="truncate text-[13px] font-semibold">{c.card_name}</span>
-                <span className="shrink-0 text-xs font-semibold">{baht(c.normal)}</span>
+                <BillLabel cycle={cycleOf(c)} />
               </span>
             </span>
           </button>
@@ -90,6 +101,16 @@ export function CardCarousel({ cards, index, shared }: { cards: CardView[]; inde
         </div>
       )}
     </>
+  )
+}
+
+function BillLabel({ cycle }: { cycle?: CycleView }) {
+  if (!cycle) return null
+  return (
+    <span className="flex shrink-0 items-center gap-0.5 text-xs font-semibold">
+      {cycle.state === 'paid' && <Check size={13} strokeWidth={3} aria-hidden="true" className="text-emerald-300" />}
+      {carouselLabel(cycle)}
+    </span>
   )
 }
 
