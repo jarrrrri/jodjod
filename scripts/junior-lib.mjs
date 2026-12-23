@@ -55,8 +55,13 @@ replacement lines
 
 Rules:
 - SEARCH must copy the current file exactly, including indentation, and match only one place. Keep it short: just the lines that change plus 1-2 lines around them.
-- To create a new file, use an empty SEARCH section.
 - Only edit the files listed as editable.
+
+For a file marked WHOLE FILE, do not use SEARCH/REPLACE. Reply with the complete file, keeping everything already in it that the task does not change:
+
+=== FILE: path/to/file.test.ts
+every line of the file
+=== END
 
 For an EDITABLE RANGE, do not use SEARCH/REPLACE. Reply with the whole new text of that range:
 
@@ -66,8 +71,58 @@ every line of the range, changed where needed
 
 Lines shown as CONTEXT are for reading only and must not be repeated in the range.`
 
+// Added only when a test file is being written: the mistakes small models kept making in real runs.
+export const TEST_RULES = `TEST FILE RULES:
+- Import everything you use from 'vitest' (describe, it, expect, vi, ...). There are no globals.
+- Import only names the reference files really export, and only what you use: tsc fails on unused imports. Do not import React.
+- Do not use @testing-library/jest-dom or its matchers (toBeInTheDocument, ...).
+- Types must pass strict tsc.
+Example:
+import { describe, expect, it } from 'vitest'
+import { double } from './double'
+
+describe('double', () => {
+  it.each([[1, 2], [0, 0]])('double(%s) is %s', (n, want) => {
+    expect(double(n)).toBe(want)
+  })
+})
+`
+
+export const isTestFile = (path) => /\.test\.[mc]?[jt]sx?$/.test(path)
+
+// New files and test files are answered as a whole file; other existing files only through SEARCH/REPLACE,
+// so a weak model cannot drop code by leaving lines out.
+export const wantsWholeFile = (path, original) => !original?.trim() || isTestFile(path)
+
+const countTests = (text) => (text.match(/^\s*(it|test)\b[.(]/gm) ?? []).length
+
+// Read a whole-file answer: "=== FILE:" + code, a fenced block, or one block with an empty SEARCH.
+// Returns the file text, or null when the answer is something else (prose, a partial edit, cut off).
+export function parseWholeFile(text, path) {
+  const edits = parseEdits(text)
+  if (edits.length > 0) {
+    return edits.length === 1 && edits[0].path === path && edits[0].search.trim() === '' ? edits[0].replace + '\n' : null
+  }
+  if (/^(<<<<<<< SEARCH|>>>>>>> REPLACE)/m.test(text)) return null
+  const heads = [...text.matchAll(/^=== FILE:\s*(.+?)\s*$/gm)]
+  if (heads.length > 1 || (heads[0] && heads[0][1].replace(/^`|`$/g, '') !== path)) return null
+  const body = heads[0] ? text.slice(heads[0].index + heads[0][0].length) : text
+  const fences = [...body.matchAll(/^```\w*[ \t]*\n([\s\S]*?)^```[ \t]*$/gm)]
+  if (fences.length > 1 || (!heads[0] && fences.length === 0)) return null
+  const code = (fences[0]?.[1] ?? body.replace(/^```.*$/gm, '').replace(/^=== END[ \t]*$[\s\S]*/m, ''))
+    .replace(/^=== END[ \t]*$/gm, '').trim()
+  return code === '' ? null : code + '\n'
+}
+
+// Error message when a whole-file answer would lose tests the file had before the run, else null.
+export function lostTests(path, original, next) {
+  const before = countTests(original ?? ''), after = countTests(next)
+  return after < before ? `${path}: เทสต์เดิมหายไป (เดิม ${before} เหลือ ${after}) ต้องเก็บเทสต์เดิมไว้ครบ` : null
+}
+
 export function buildPrompt(task, editFiles, refFiles, feedback) {
   const parts = [`TASK:\n${task}\n`]
+  if (editFiles.some((f) => isTestFile(f.path))) parts.push(TEST_RULES)
   for (const f of refFiles) parts.push(`--- REFERENCE (read only): ${f.path}\n${f.content}\n`)
   for (const f of editFiles) {
     if (f.start !== undefined) {
@@ -79,9 +134,10 @@ export function buildPrompt(task, editFiles, refFiles, feedback) {
       parts.push(`--- CONTEXT after (read only): ${f.path}:${f.end + 1}-${to}\n${lines.slice(f.end, to).join('\n')}\n`)
       continue
     }
+    const how = f.whole ? ' (WHOLE FILE)' : ''
     parts.push(f.content === null
-      ? `--- EDITABLE (new file, does not exist yet): ${f.path}\n`
-      : `--- EDITABLE: ${f.path}\n${f.content}\n`)
+      ? `--- EDITABLE${how} (new file, does not exist yet): ${f.path}\n`
+      : `--- EDITABLE${how}: ${f.path}\n${f.content}\n`)
   }
   if (feedback) parts.push(`YOUR LAST ATTEMPT FAILED. The files above are the current state after your last edits. Fix this:\n${feedback}\n`)
   return parts.join('\n')

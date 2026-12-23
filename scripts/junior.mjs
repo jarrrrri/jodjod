@@ -8,8 +8,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import {
-  applyEdit, applyRange, buildPrompt, checkPaths, MAX_CONTEXT_CHARS, MAX_WHOLE_FILE_LINES,
-  parseEdits, parseEnv, parseRanges, parseTarget, RANGE_CONTEXT_LINES, retryAfterSecs, stripThink, SYSTEM_PROMPT, tail,
+  applyEdit, applyRange, buildPrompt, checkPaths, lostTests, MAX_CONTEXT_CHARS, MAX_WHOLE_FILE_LINES,
+  parseEdits, parseEnv, parseRanges, parseTarget, parseWholeFile, RANGE_CONTEXT_LINES, retryAfterSecs, stripThink,
+  SYSTEM_PROMPT, tail, wantsWholeFile,
 } from './junior-lib.mjs'
 
 const OLLAMA = process.env.OLLAMA_HOST ?? 'http://localhost:11434'
@@ -32,6 +33,17 @@ const GROQ_URL = `${process.env.GROQ_BASE_URL ?? 'https://api.groq.com/openai/v1
 let provider = process.env.JUNIOR_PROVIDER === 'ollama' || !GROQ_KEY ? 'ollama' : 'groq'
 let fallbackNote = ''
 
+// Free-tier limits reset every minute, and a wait is still faster and better than the local model.
+const MAX_WAIT_SECS = 90
+let waitBudgetSecs = 180 // for the whole run
+
+const logDir = join(tmpdir(), 'junior')
+const log = join(logDir, `run-${Date.now()}-${process.pid}.log`)
+function writeLog(text) {
+  mkdirSync(logDir, { recursive: true })
+  writeFileSync(log, text, { flag: 'a' })
+}
+
 function parseArgs(argv) {
   const out = { task: '', edit: [], ref: [], retries: 2, keep: false }
   for (let i = 0; i < argv.length; i++) {
@@ -51,7 +63,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const messages = (prompt) => [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: prompt }]
 
 // Returns the answer text, or null when the caller should fall back to Ollama.
-async function askGroq(prompt, waited = false) {
+async function askGroq(prompt) {
   let res
   try {
     res = await fetch(GROQ_URL, {
@@ -62,15 +74,17 @@ async function askGroq(prompt, waited = false) {
     })
   } catch (e) {
     fallbackNote = `Groq ต่อไม่ได้ (${e.message})`
+    writeLog(`\n##### ${fallbackNote}\n`)
     return null
   }
   if (res.ok) return stripThink((await res.json()).choices[0].message.content ?? '')
   const body = tail(await res.text(), 300)
-  // A short rate-limit wait is cheaper than switching to the slow local model.
   const wait = retryAfterSecs(res.headers.get('retry-after'))
-  if (res.status === 429 && !waited && wait !== null && wait <= 20) {
+  writeLog(`\n##### Groq ${res.status} · retry-after ${wait ?? '-'}\n${body}\n`)
+  if (res.status === 429 && wait !== null && wait <= Math.min(MAX_WAIT_SECS, waitBudgetSecs)) {
+    waitBudgetSecs -= wait + 1
     await sleep(wait * 1000 + 250)
-    return askGroq(prompt, true)
+    return askGroq(prompt)
   }
   // Any other failure (bad key, too large for the free tier, retired model, outage): use Ollama.
   fallbackNote = `Groq ${res.status}: ${body}`
@@ -127,9 +141,10 @@ function check(paths) {
 }
 
 // Ask the model to edit one target and apply its answer. Returns an error message or null.
-async function editOne(t, task, refs, feedback, log, attempt) {
-  const reply = await ask(buildPrompt(task, [{ ...t, content: read(t.path) }], refs, feedback))
-  writeFileSync(log, `\n##### attempt ${attempt} · ${t.path}\n${reply}\n`, { flag: 'a' })
+async function editOne(t, task, refs, feedback, attempt, original) {
+  const whole = t.start === undefined && wantsWholeFile(t.path, original)
+  const reply = await ask(buildPrompt(task, [{ ...t, whole, content: read(t.path) }], refs, feedback))
+  writeLog(`\n##### attempt ${attempt} · ${t.path} · ${provider}\n${reply}\n`)
   if (t.start !== undefined) {
     const r = parseRanges(reply).find((x) => x.path === t.path) ?? parseRanges(reply)[0]
     if (!r) return `${t.path}: ไม่มีบล็อก === RANGE: ${t.path}:${t.start}-${t.end} ... === END`
@@ -138,8 +153,18 @@ async function editOne(t, task, refs, feedback, log, attempt) {
     t.end = out.end
     return null
   }
+  if (whole) {
+    const next = parseWholeFile(reply, t.path)
+    if (next !== null) {
+      const lost = lostTests(t.path, original, next)
+      if (lost) return lost
+      mkdirSync(dirname(t.path), { recursive: true })
+      writeFileSync(t.path, next)
+      return null
+    }
+  }
   const edits = parseEdits(reply)
-  if (edits.length === 0) return `${t.path}: ไม่มี edit block ตอบตามรูปแบบ === FILE: / SEARCH / REPLACE เท่านั้น`
+  if (edits.length === 0) return `${t.path}: ${whole ? `อ่านคำตอบไม่ได้ ให้ตอบเป็น === FILE: ${t.path} ตามด้วยโค้ดทั้งไฟล์ แล้วปิดด้วย === END` : 'ไม่มี edit block ตอบตามรูปแบบ === FILE: / SEARCH / REPLACE เท่านั้น'}`
   const errors = []
   for (const e of edits) {
     if (e.path !== t.path) { errors.push(`${e.path}: รอบนี้ให้แก้แค่ ${t.path}`); continue }
@@ -195,9 +220,6 @@ async function main() {
     process.exit(2)
   }
 
-  const logDir = join(tmpdir(), 'junior')
-  mkdirSync(logDir, { recursive: true })
-  const log = join(logDir, `run-${Date.now()}.log`)
   let feedback = null
   let ok = false
   let attempt = 0
@@ -210,7 +232,7 @@ async function main() {
     const errors = []
     const stillPending = []
     for (const t of pending) {
-      const err = await editOne(t, args.task, refs, feedback, log, attempt)
+      const err = await editOne(t, args.task, refs, feedback, attempt, original[t.path])
       if (err) { errors.push(err); stillPending.push(t) }
     }
     if (errors.length) {
@@ -221,7 +243,7 @@ async function main() {
       if (!feedback) { ok = true; break }
       pending = [...targets]
     }
-    writeFileSync(log, `\n##### feedback ${attempt}\n${feedback}\n`, { flag: 'a' })
+    writeLog(`\n##### feedback ${attempt}\n${feedback}\n`)
   }
 
   const secs = Math.round((Date.now() - started) / 1000)
@@ -240,8 +262,14 @@ async function main() {
   }
   console.log(`JUNIOR: PASS · ${attempt} รอบ · ${secs} วินาที · ${via} · lint + tsc + vitest related ผ่าน`)
   console.log(`log: ${log}`)
-  console.log(execFileSync('git', ['diff', '--stat', '--', ...paths], { encoding: 'utf8' }).trim())
-  console.log('รีวิวด้วย: git diff -- ' + paths.join(' '))
+  // git diff shows nothing for untracked files, so new ones are listed to be read directly.
+  const created = paths.filter((p) => original[p] === null)
+  const changed = paths.filter((p) => original[p] !== null)
+  for (const p of created) console.log(`ไฟล์ใหม่ อ่านทั้งไฟล์: ${p} (${read(p).trimEnd().split('\n').length} บรรทัด)`)
+  if (changed.length) {
+    console.log(execFileSync('git', ['diff', '--stat', '--', ...changed], { encoding: 'utf8' }).trim())
+    console.log('รีวิวด้วย: git diff -- ' + changed.join(' '))
+  }
 }
 
 main().catch((e) => { console.log(`JUNIOR: ERROR · ${e.message}`); process.exit(2) })

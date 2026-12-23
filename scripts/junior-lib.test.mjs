@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  applyEdit, buildPrompt, checkPaths, parseEdits, parseEnv, retryAfterSecs, stripThink, tail,
+  applyEdit, buildPrompt, checkPaths, lostTests, parseEdits, parseEnv, parseWholeFile, retryAfterSecs, stripThink, tail,
+  wantsWholeFile,
 } from './junior-lib.mjs'
 
 describe('checkPaths', () => {
@@ -51,6 +52,53 @@ describe('parseEdits', () => {
   })
   it('returns nothing for prose', () => {
     expect(parseEdits('Sure! Here is the change.')).toEqual([])
+  })
+})
+
+describe('parseWholeFile', () => {
+  const p = 'src/a.test.ts'
+  const code = "import { it } from 'vitest'\n\nit('a', () => {})"
+  it.each([
+    ['header and END', `=== FILE: ${p}\n${code}\n=== END`],
+    ['header only', `=== FILE: ${p}\n${code}`],
+    ['header and fence', `=== FILE: ${p}\n\`\`\`typescript\n${code}\n\`\`\``],
+    ['fence around everything', `\`\`\`\n=== FILE: ${p}\n${code}\n=== END\n\`\`\``],
+    ['prose and one fence', `Here it is:\n\`\`\`ts\n${code}\n\`\`\`\nDone.`],
+    ['empty SEARCH block', `=== FILE: ${p}\n<<<<<<< SEARCH\n=======\n${code}\n>>>>>>> REPLACE`],
+    ['prose after END', `=== FILE: ${p}\n${code}\n=== END\nHope this helps`],
+  ])('reads %s', (_, reply) => {
+    expect(parseWholeFile(reply, p)).toBe(code + '\n')
+  })
+  it.each([
+    ['prose', 'Sure! Here is the change.'],
+    ['another file', `=== FILE: src/b.ts\n${code}`],
+    ['two files', `=== FILE: ${p}\n${code}\n=== FILE: src/b.ts\n${code}`],
+    ['a partial edit', `=== FILE: ${p}\n<<<<<<< SEARCH\na\n=======\nb\n>>>>>>> REPLACE`],
+    ['a block that was cut off', `=== FILE: ${p}\n<<<<<<< SEARCH\n=======\n${code}`],
+    ['an empty file', `=== FILE: ${p}\n=== END`],
+  ])('refuses %s', (_, reply) => {
+    expect(parseWholeFile(reply, p)).toBeNull()
+  })
+})
+
+describe('whole-file rules', () => {
+  it('allows new, empty and test files but not existing source files', () => {
+    expect(wantsWholeFile('src/a.ts', null)).toBe(true)
+    expect(wantsWholeFile('src/a.ts', '\n')).toBe(true)
+    expect(wantsWholeFile('src/a.test.tsx', 'x')).toBe(true)
+    expect(wantsWholeFile('src/a.ts', 'x')).toBe(false)
+  })
+  it('refuses an answer that drops existing tests', () => {
+    const two = "it('a', f)\n  it.each([])('b', f)\n"
+    expect(lostTests('a.test.ts', two, "it('a', f)\n")).toMatch(/เดิม 2 เหลือ 1/)
+    expect(lostTests('a.test.ts', two, two + "test('c', f)\n")).toBeNull()
+    expect(lostTests('a.test.ts', null, "it('a', f)\n")).toBeNull()
+  })
+  it('marks whole files and adds the vitest rules only for test files', () => {
+    const test = buildPrompt('t', [{ path: 'a.test.ts', content: null, whole: true }], [], null)
+    expect(test).toContain('EDITABLE (WHOLE FILE) (new file, does not exist yet): a.test.ts')
+    expect(test).toContain('TEST FILE RULES')
+    expect(buildPrompt('t', [{ path: 'a.ts', content: 'A' }], [], null)).not.toContain('TEST FILE RULES')
   })
 })
 
