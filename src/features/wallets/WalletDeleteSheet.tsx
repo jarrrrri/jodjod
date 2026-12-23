@@ -1,9 +1,9 @@
-// JJ-24: asks before deleting a wallet, from its details (W2), or says the default wallet can't be.
+// JJ-24: asks before deleting a wallet, from its details (W2). JJ-38: the default wallet too, naming the one that takes its place.
 // Opened with openSheet({ kind: 'walletDelete', walletId }).
 import { ArrowLeftRight } from 'lucide-react'
 import { Sheet } from '../../components/ui/Sheet'
 import { baht } from '../../lib/format'
-import { findWallet, walletBalance } from '../../lib/wallets'
+import { findWallet, nextDefaultWallet, walletBalance } from '../../lib/wallets'
 import { useData } from '../../store/data'
 import { closeSheet } from '../../store/ui'
 import { deleteWallet, transferFirst } from './WalletDeleteModel'
@@ -13,6 +13,7 @@ const BOX = 'rounded-xl bg-slate-50 px-3.5 py-3 text-[13px] leading-relaxed text
 export function WalletDeleteSheet({ walletId }: { walletId: string }) {
   const wallet = useData((s) => findWallet(s.accounts, walletId))
   const transactions = useData((s) => s.transactions)
+  const accounts = useData((s) => s.accounts)
 
   if (!wallet) {
     return (
@@ -22,18 +23,8 @@ export function WalletDeleteSheet({ walletId }: { walletId: string }) {
     )
   }
 
-  if (wallet.is_default) {
-    return (
-      <Sheet title={`ลบ “${wallet.name}” ไม่ได้`} closeButton={false}>
-        <p className={BOX}>นี่เป็นบัญชีหลัก รายการที่ไม่ได้เลือกกระเป๋าจะนับเข้าใบนี้ ถ้าไม่ได้ใช้แล้ว แก้ชื่อหรือยอดแทนได้</p>
-        <button type="button" autoFocus onClick={() => closeSheet()} className="h-[50px] shrink-0 rounded-[14px] bg-indigo-600 text-[15px] font-semibold text-white">
-          เข้าใจแล้ว
-        </button>
-      </Sheet>
-    )
-  }
-
   const balance = walletBalance(wallet, transactions)
+  const nextName = wallet.is_default ? nextDefaultWallet(accounts, wallet.id)?.name : undefined
   return (
     <Sheet title={`ลบ “${wallet.name}” ?`} closeButton={false}>
       <div className={`flex flex-col gap-1.5 ${BOX}`}>
@@ -43,6 +34,7 @@ export function WalletDeleteSheet({ walletId }: { walletId: string }) {
           </p>
         )}
         <p>รายการที่เคยจดไว้ยังนับอยู่ในสรุปรายเดือน</p>
+        {nextName && <p>“{nextName}” จะเป็นบัญชีหลักแทน รายการที่ไม่ได้เลือกกระเป๋าจะนับเข้าใบนี้</p>}
         <p>ลบแล้วกู้คืนไม่ได้</p>
       </div>
       {balance > 0 && (

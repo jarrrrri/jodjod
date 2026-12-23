@@ -57,9 +57,10 @@ export const WALLET_DEFAULTS: Record<WalletKind, { color: number; showInChat: bo
 const owns = (w: Wallet, id: string | null | undefined) => (id == null ? w.is_default : id === w.id)
 
 /**
- * How much the row adds to (or takes from) the wallet. A deposit or withdrawal always moves money
- * between the default wallet and `account_id`; with no `account_id` (the account was deleted) only
- * the default wallet changes. A wallet transfer whose `to_account_id` is gone only takes money out.
+ * How much the row adds to (or takes from) the wallet. A deposit or withdrawal moves money between
+ * a wallet and `account_id`: the wallet `to_account_id` once the default wallet has changed (see
+ * `pinDefaultRows`), else the default wallet. With no `account_id` (the account was deleted) only
+ * the wallet changes. A wallet transfer whose `to_account_id` is gone only takes money out.
  */
 export function walletEffect(w: Wallet, t: WalletRow): number {
   if (w.kind === 'invest') return 0
@@ -77,7 +78,7 @@ export function walletEffect(w: Wallet, t: WalletRow): number {
         return out + into
       }
       const sign = t.metadata.transfer === 'withdraw' ? -1 : 1
-      const main = w.is_default ? -sign * t.amount : 0
+      const main = owns(w, t.to_account_id) ? -sign * t.amount : 0
       const account = t.account_id != null && t.account_id === w.id ? sign * t.amount : 0
       return main + account
     }
@@ -124,16 +125,40 @@ export function monthFlowAll(wallets: Account[], transactions: Transaction[], to
 
 /**
  * The wallet whose money the row spends or receives: `account_id`, or the default wallet when it is
- * null. Deposits and withdrawals are the default wallet's; a wallet transfer is its source's.
+ * null. Deposits and withdrawals are the default wallet's (or `to_account_id`'s, once pinned); a
+ * wallet transfer is its source's.
  * Card spending has none. A deleted wallet is still found.
  */
 export function walletOf(tx: WalletRow, wallets: Account[]): Account | undefined {
   const main = () => wallets.find((w) => w.is_default)
-  if (tx.type === 'TRANSFER' && tx.metadata.transfer !== 'wallet') return main()
+  if (tx.type === 'TRANSFER' && tx.metadata.transfer !== 'wallet') return tx.to_account_id == null ? main() : wallets.find((w) => w.id === tx.to_account_id)
   if (tx.type !== 'TRANSFER' && tx.type !== 'CARD_BILL_PAYMENT' && tx.payment_method !== 'CASH_TRANSFER') return undefined
   if (tx.account_id == null) return main()
   return wallets.find((w) => w.id === tx.account_id && isWallet(w))
 }
+
+/**
+ * JJ-38: before the default wallet changes from `oldId`, every row that counts as its money only
+ * because it names no wallet is made to name it, so no balance moves with the switch. Rows paid by
+ * transfer or cash, card bill payments and wallet transfers with no `account_id` get `oldId`; a
+ * deposit or withdrawal gets it as `to_account_id`, its wallet side. The same as `set_default_wallet`
+ * in migration 0012. Rows left as they were are the same objects.
+ */
+export function pinDefaultRows<T extends WalletRow>(transactions: T[], oldId: string): T[] {
+  return transactions.map((t) => {
+    if (t.type === 'TRANSFER' && t.metadata.transfer !== 'wallet') return t.to_account_id == null ? { ...t, to_account_id: oldId } : t
+    if (t.account_id != null) return t
+    const counted = t.type === 'CARD_BILL_PAYMENT' || t.type === 'TRANSFER' || t.payment_method === 'CASH_TRANSFER'
+    return counted ? { ...t, account_id: oldId } : t
+  })
+}
+
+/**
+ * JJ-38: the wallet that becomes the default when `removedId` is deleted: the first in use as the
+ * wallet list shows them (spending, then savings, each in `sort_order`). Never an investment.
+ */
+export const nextDefaultWallet = (accounts: Account[], removedId: string): Account | undefined =>
+  walletGroups(activeWallets(accounts).filter((a) => a.id !== removedId)).flatMap((g) => g.wallets)[0]
 
 export interface WalletGroup {
   id: 'spending' | 'savings'
