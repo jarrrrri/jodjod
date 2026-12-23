@@ -62,6 +62,10 @@ export interface InstallmentView extends Installment {
   paidThisMonth: boolean
   /** This month's "ผ่อนเดือนนี้แล้ว" payment, if it can be undone on its own. */
   undoTxId: string | null
+  /** The latest bill's period is ticked (by a payment from its statement date on); see `CardView.cyclePayments`. */
+  paidThisCycle: boolean
+  /** That bill's "ผ่อนเดือนนี้แล้ว" payment, if it can be undone on its own. */
+  cycleUndoTxId: string | null
 }
 
 export function installmentView(inst: Installment, transactions: Transaction[], today: Date): InstallmentView {
@@ -79,7 +83,10 @@ export function installmentView(inst: Installment, transactions: Transaction[], 
   }
   const paid = Math.min(inst.total_months, Math.max(0, inst.paid_months + periods))
   const left = inst.total_months - paid
-  return { ...inst, paid, left, remaining: round2(left * inst.monthly_amount), closed: left === 0, paidThisMonth, undoTxId }
+  return {
+    ...inst, paid, left, remaining: round2(left * inst.monthly_amount), closed: left === 0, paidThisMonth, undoTxId,
+    paidThisCycle: false, cycleUndoTxId: null,
+  }
 }
 
 // Cards -------------------------------------------------------------------
@@ -93,6 +100,13 @@ export interface CardView extends CreditCard {
   installments: InstallmentView[]
   subscriptions: Subscription[]
   payments: Transaction[]
+  /**
+   * Bill payments that pay the same bill as a payment made today: the bill of the latest statement
+   * date, from that day on (a payment on the statement day pays the new bill, as in `cycleView`).
+   */
+  cyclePayments: Transaction[]
+  /** Normal spending overpaid as of that statement date: a credit that goes to its periods first. */
+  billCredit: number
   installmentMonthly: number
   /** This month's bill before payments, what was paid, and what is left. */
   statement: number
@@ -122,7 +136,16 @@ export function cardView(
   const charges = own.filter((t) => t.type === 'EXPENSE')
   const allPayments = own.filter((t) => t.type === 'CARD_BILL_PAYMENT')
   const payments = allPayments.filter((t) => isSameMonth(new Date(t.tx_date), today))
-  const insts = installments.filter((i) => i.card_id === card.id).map((i) => installmentView(i, own, today))
+  // The bill a payment dated today pays (JJ-58): the latest statement date, that day included.
+  const statementDate = lastDate(card.statement_day, today)
+  const nextStatement = dayInMonth(statementDate.getFullYear(), statementDate.getMonth() + 1, card.statement_day)
+  const txDay = (t: Transaction) => startOfDay(new Date(t.tx_date))
+  const cyclePayments = allPayments.filter((t) => txDay(t) >= statementDate && txDay(t) < nextStatement)
+  const insts = installments.filter((i) => i.card_id === card.id).map((i) => {
+    const ticks = cyclePayments.filter((t) => paymentOf(t)?.installments.some((e) => e.id === i.id))
+    const undo = ticks.filter((t) => paymentOf(t)?.pay_type === 'installment').at(-1)
+    return { ...installmentView(i, own, today), paidThisCycle: ticks.length > 0, cycleUndoTxId: undo?.id ?? null }
+  })
 
   const active = insts.filter((i) => !i.closed)
   const installmentDue = sumBy(active.filter((i) => !i.paidThisMonth), (i) => i.monthly_amount)
@@ -145,6 +168,12 @@ export function cardView(
   const billedSubs = Math.min(normalBeforePayment, sumBy(monthCharges.filter((t) => t.metadata.subscription_id), (t) => t.amount))
 
   const dueDate = nextDate(card.due_day, today)
+  // Normal spending owed on the bill: charges up to its statement date, payments before it.
+  const normalAtBill = round2(
+    card.initial_balance +
+      sumBy(charges.filter((t) => txDay(t) <= statementDate), (t) => t.amount) -
+      sumBy(allPayments.filter((t) => txDay(t) < statementDate), (t) => t.amount - installmentPart(t)),
+  )
   const instRemain = sumBy(insts, (i) => i.remaining)
   return {
     ...card,
@@ -154,6 +183,8 @@ export function cardView(
     installments: insts,
     subscriptions: subscriptions.filter((s) => s.card_id === card.id && s.is_active),
     payments,
+    cyclePayments,
+    billCredit: Math.max(0, -normalAtBill),
     installmentMonthly: sumBy(active, (i) => i.monthly_amount),
     statement,
     billParts: {
@@ -168,20 +199,26 @@ export function cardView(
     instRemain,
     owed: Math.max(0, round2(normalSigned + instRemain)),
     dueDate,
-    statementDate: lastDate(card.statement_day, today),
+    statementDate,
     dueIn: daysUntil(dueDate, today),
   }
 }
 
 /**
- * Splits a bill payment: installment periods due this month are ticked off first,
- * as far as the money (plus any earlier part-payment) goes; the rest pays normal spending.
+ * Splits a bill payment made on the day `card` was built for. It pays the bill of the latest
+ * statement date (that day included, as in `cycleView`); that bill's installment periods not ticked yet by
+ * another payment of the same bill are ticked off first, as far as the money goes; the rest pays
+ * normal spending. The money counts this payment plus the bill's credit and what was already paid on
+ * the bill without ticking a period, so a full payment of the bill always leaves each billed period
+ * paid exactly once.
  */
 export function allocatePayment(card: CardView, amount: number, payType: PayType): PaymentDetails {
-  let pool = round2(amount + Math.max(0, -card.normalSigned))
+  const ticked = new Set(card.cyclePayments.flatMap((t) => paymentOf(t)?.installments.map((i) => i.id) ?? []))
+  const paidNormal = sumBy(card.cyclePayments, (t) => t.amount - installmentPart(t))
+  let pool = round2(amount + Math.max(0, card.billCredit + paidNormal))
   const paid: InstallmentView[] = []
   for (const inst of card.installments) {
-    if (inst.closed || inst.paidThisMonth || inst.monthly_amount > pool) continue
+    if (inst.closed || ticked.has(inst.id) || inst.monthly_amount > pool) continue
     pool = round2(pool - inst.monthly_amount)
     paid.push(inst)
   }
@@ -318,14 +355,23 @@ export interface DayTotal {
   isFuture: boolean
 }
 
-/** `toCome` is income expected later in the month, counted in `income` and `net`. */
-export function monthSummary(transactions: Transaction[], year: number, month: number, today: Date, toCome = 0) {
+/** Same rule as `isLoanPayment` in loans.ts, kept here so this file doesn't import loans.ts back. */
+const isLoanRow = (t: Pick<Transaction, 'type' | 'metadata'>) => t.type === 'EXPENSE' && !!t.metadata.loan_id
+
+/**
+ * `income` is the month's INCOME rows only; income still to come is never added in (JJ-53).
+ * Loan payments are paid debt, like card bill payments: they are left out of `expense`, the days,
+ * and the categories, and counted in `loanPaid` instead (JJ-53).
+ */
+export function monthSummary(transactions: Transaction[], year: number, month: number, today: Date) {
   const list = transactions.filter((t) => isSameMonth(new Date(t.tx_date), new Date(year, month, 1)))
-  const expenses = list.filter((t) => t.type === 'EXPENSE')
+  const isSpending = (t: Transaction) => t.type === 'EXPENSE' && !isLoanRow(t)
+  const expenses = list.filter(isSpending)
+  const loanPayments = list.filter(isLoanRow)
   const payments = list.filter((t) => t.type === 'CARD_BILL_PAYMENT')
   // Moves between wallets are not savings: the money stays as it was.
   const transfers = list.filter(isAccountTransfer)
-  const income = round2(sumBy(list.filter((t) => t.type === 'INCOME'), (t) => t.amount) + toCome)
+  const income = sumBy(list.filter((t) => t.type === 'INCOME'), (t) => t.amount)
   const expense = sumBy(expenses, (t) => t.amount)
   const total = daysInMonth(year, month)
   const todayStart = startOfDay(today)
@@ -336,7 +382,7 @@ export function monthSummary(transactions: Transaction[], year: number, month: n
     return {
       day: i + 1,
       income: sumBy(own.filter((t) => t.type === 'INCOME'), (t) => t.amount),
-      expense: sumBy(own.filter((t) => t.type === 'EXPENSE'), (t) => t.amount),
+      expense: sumBy(own.filter(isSpending), (t) => t.amount),
       transactions: own.sort((a, b) => a.tx_date.localeCompare(b.tx_date)),
       heat: 0,
       isToday: date.getTime() === todayStart.getTime(),
@@ -353,19 +399,13 @@ export function monthSummary(transactions: Transaction[], year: number, month: n
     byCategory.set(key, { key, category: t.category, category_id: t.category_id, amount: round2(entry.amount + t.amount), count: entry.count + 1 })
   }
 
-  const elapsed = isSameMonth(today, new Date(year, month, 1)) ? today.getDate() : total
   return {
     income,
-    toCome,
     expense,
-    net: round2(income - expense),
-    dailyAverage: expense / elapsed,
-    count: list.length,
     cardPaid: sumBy(payments, (t) => t.amount),
-    cardPaidCount: payments.length,
+    loanPaid: sumBy(loanPayments, (t) => t.amount),
     /** Net amount moved into savings and investments. */
     transferred: netTransfers(transfers),
-    transferCount: transfers.length,
     days,
     categories: [...byCategory.values()]
       .map((entry) => ({ ...entry, percent: (entry.amount / expense) * 100 }))

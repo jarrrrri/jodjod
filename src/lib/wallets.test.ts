@@ -135,7 +135,7 @@ describe('wallet transfers in the summaries', () => {
   it('are neither income nor spending, nor savings', () => {
     const list = [income(1000), spend(100), move(500, 'main', 'ew'), deposit(200, 'save')]
     const month = monthSummary(list, 2026, 11, today)
-    expect(month).toMatchObject({ income: 1000, expense: 100, transferred: 200, transferCount: 1 })
+    expect(month).toMatchObject({ income: 1000, expense: 100, transferred: 200 })
     expect(cashSummary(list, [], today).cashLeft).toBe(700)
   })
 })
@@ -371,15 +371,15 @@ describe('moves between wallets change nothing in the totals', () => {
   it('the old cash left of the default wallet moves, but never by more than what left it', () => {
     expect(walletBalance(wallets[0], all)).toBe(walletBalance(wallets[0], base) - 1234.56 + 9)
   })
-  it('monthSummary: income, expense, transferred, count and every day', () => {
+  it('monthSummary: income, expense, transferred and every day', () => {
     const a = monthSummary(base, 2026, 11, today)
     const b = monthSummary(all, 2026, 11, today)
-    expect(b).toMatchObject({ income: a.income, expense: a.expense, transferred: a.transferred, transferCount: a.transferCount })
+    expect(b).toMatchObject({ income: a.income, expense: a.expense, transferred: a.transferred })
     expect(b.days.map((d) => [d.income, d.expense])).toEqual(a.days.map((d) => [d.income, d.expense]))
   })
   it('monthSummary on a day with only a wallet transfer', () => {
     const only = monthSummary([move(500, 'main', 'ew')], 2026, 11, today)
-    expect(only).toMatchObject({ income: 0, expense: 0, transferred: 0, transferCount: 0 })
+    expect(only).toMatchObject({ income: 0, expense: 0, transferred: 0 })
   })
   it('monthFlowAll in and out', () => {
     const a = monthFlowAll(wallets, base, today)

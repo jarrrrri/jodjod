@@ -197,12 +197,10 @@ describe('[จ่ายเต็มบิลแล้ว]: what is saved', () =>
     expect(render()).not.toContain('จ่ายแล้วหรือยัง?')
   })
 
-  // BUG (bug-fixer): allocatePayment decides "installment already paid" by calendar month
-  // (installmentView.paidThisMonth), not by billing cycle. Bill of 28 Nov (฿4,000 + ฿1,000 period),
-  // part-paid ฿2,000 on 30 Nov (period allocated then). On 2 Dec the chat pays the ฿3,000 left: it
-  // allocates the period AGAIN (Dec ≠ Nov), so ฿1,000 of it goes to a second period, the bill still
-  // shows ฿1,000 due and the row keeps asking. Same allocation as PaySheet "เต็มบิล".
-  it.fails('pays off a bill with an installment part-paid in the previous calendar month (due 0, period counted once)', async () => {
+  // JJ-58: "already paid" is decided by billing cycle. Bill of 28 Nov (฿4,000 + ฿1,000 period),
+  // part-paid ฿2,000 on 30 Nov (period paid then). On 2 Dec the chat pays the ฿3,000 left as normal
+  // spending, so the bill ends at due 0 and the period is counted once. Same as PaySheet "เต็มบิล".
+  it('pays off a bill with an installment part-paid in the previous calendar month (due 0, period counted once)', async () => {
     const I = card({ id: 'I', card_name: 'I', statement_day: 28, due_day: 15 })
     const plan: Installment = { id: 'i1', user_id: 'u', card_id: 'I', item_name: 'Fake TV', total_amount: 10000, monthly_amount: 1000, total_months: 10, paid_months: 2, created_at: '' }
     const dec2 = new Date(2026, 11, 2, 12)

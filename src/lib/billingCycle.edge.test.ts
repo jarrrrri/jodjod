@@ -65,10 +65,13 @@ describe('today on the statement day or the due day', () => {
     expect(jan.dueDate).toEqual(new Date(2027, 0, 23))
   })
 
-  it('a payment dated on the statement day comes off that bill (it is up to and including the statement date)', () => {
+  // JJ-58: a payment dated on the statement day pays that bill (the one shown that day), so it counts in
+  // `paid`, like a payment after it, and `allocatePayment` ticks that bill's periods. Charges of that day
+  // are still on the bill. Same `due` as before JJ-58; `bill` and `paid` now show the payment.
+  it('a payment dated on the statement day pays that bill', () => {
     const v = cycle(S, [charge('S', 1000, at(11, 1)), pay('S', 1000, at(11, 3))], day(2026, 11, 10))
-    expect(v).toMatchObject({ bill: 2000, paid: 0, due: 2000 })
-    expect(v.breakdown.payments).toBe(1000)
+    expect(v).toMatchObject({ bill: 3000, paid: 1000, due: 2000, state: 'partial' })
+    expect(v.breakdown.payments).toBe(0)
   })
 })
 

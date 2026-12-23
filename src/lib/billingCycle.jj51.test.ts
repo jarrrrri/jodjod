@@ -61,11 +61,10 @@ describe('PaySheet amounts and allocatePayment (bill with an installment period)
     expect(cycle(I, [plan()], [p], day(20))).toMatchObject({ due: 5500, minimum: 0 })
   })
 
-  // BUG: allocatePayment skips a period only when it was paid in this *calendar* month
-  // (`paidThisMonth`), not in this billing cycle. Statement 25 Dec, due 10 Jan: ฿4,000 on 28 Dec gets
-  // the ฿3,500 period; "ตามยอด" on 5 Jan (due ฿5,500) allocates the same period again, so only ฿2,000
-  // of it counts as normal and the app still asks for ฿3,500 after the user paid the full ฿9,500.
-  it.fails('BUG: part-payment in Dec + "ตามยอด" in Jan of the same bill leaves due 0', () => {
+  // JJ-58: a period paid earlier in the same billing cycle (even in the previous calendar month) is
+  // not allocated again. Statement 25 Dec, due 10 Jan: ฿4,000 on 28 Dec pays the ฿3,500 period;
+  // "ตามยอด" on 5 Jan (due ฿5,500) goes to normal spending, so the ฿9,500 bill ends at due 0.
+  it('part-payment in Dec + "ตามยอด" in Jan of the same bill leaves due 0', () => {
     const X = card({ id: 'c', initial_balance: 6000, statement_day: 25, due_day: 10 })
     const p1 = paySheet(X, [plan()], [], 4000, 'custom', day(28))
     const mid = cycle(X, [plan()], [p1], day(5, 0, 2027))

@@ -12,7 +12,7 @@ import { matchFor, type PlanRow } from '../../lib/statement/installments'
 export function PlanEditor({ row, choices, paidAfter, onClose, onSave }: {
   row: PlanRow
   choices: InstallmentView[]
-  /** From `paidAfterStatement`: installments whose billed period was paid in the app after the statement date. */
+  /** From `paidAfterStatement`: installments whose billed period was paid in the app from the statement day on (JJ-58). */
   paidAfter: ReadonlySet<string>
   onClose: () => void
   onSave: (row: PlanRow) => void
