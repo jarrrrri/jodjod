@@ -138,3 +138,118 @@ describe('allCardsSummary, edge cases', () => {
     expect(s.perCardTotal).toBe(s.split.billed + s.split.installments + s.split.unbilled)
   })
 })
+
+describe('allCardsSummary, tester additions (JJ-54)', () => {
+  const sum = (s: ReturnType<typeof allCardsSummary>) => s.split.billed + s.split.installments + s.split.unbilled
+
+  it('rule 8: every card due equals an independent cycleView, partial and overdue included', () => {
+    const rows = [...example, pay('A', 4000, at(11, 10)), pay('B', 500, at(11, 12))]
+    const late = new Date(2026, 11, 26, 12)
+    for (const today of [TODAY, late]) {
+      const vs = views([A, B, C], rows, today)
+      const s = allCardsSummary(vs, rows, 2026, 11, today)
+      for (const r of s.perCard) {
+        const own = cycleView(cardView(vs.find((v) => v.card.id === r.view.card.id)!.card, [], [], rows, today), rows, today)
+        expect(r.view.due).toBe(own.due)
+        expect(s.bills.concat(s.nextStatements).filter((v) => v.card.id === r.view.card.id).every((v) => v.due === own.due)).toBe(true)
+      }
+      expect(s.toPay.total).toBe(s.bills.reduce((n, v) => n + v.due, 0))
+    }
+  })
+
+  it('overpaid card: due 0, counts as paid, not in (ก); month spend unchanged', () => {
+    const rows = [...example, pay('A', 12000, at(11, 19))]
+    const s = allCardsSummary(views([A, B, C], rows), rows, 2026, 11, TODAY)
+    const a = s.bills.find((v) => v.card.id === 'A')!
+    expect(a).toMatchObject({ state: 'paid', due: 0, overpaid: 2000 })
+    expect(s.toPay).toMatchObject({ total: 0, count: 0, next: null })
+    expect(s.perCard.find((r) => r.view.card.id === 'A')!.spend).toBe(2500)
+    expect(s.perCardTotal).toBe(sum(s))
+  })
+
+  it('card with installments only: spend is the periods billed, row still listed', () => {
+    const E = card({ id: 'E', statement_day: 3, due_day: 23 })
+    const plan: Installment = { id: 'i2', user_id: 'u', card_id: 'E', item_name: 'Fake TV', total_amount: 12000, monthly_amount: 1000, total_months: 12, paid_months: 2, created_at: '' }
+    const s = allCardsSummary(views([E], [], TODAY, [plan]), [], 2026, 11, TODAY)
+    expect(s.split.installments).toBe(1000)
+    expect(s.perCard).toHaveLength(1)
+    expect(s.perCard[0].spend).toBe(1000)
+    expect(s.perCardTotal).toBe(sum(s))
+  })
+
+  it('shared limit pool: each card keeps its own spend, nothing counted twice', () => {
+    const P = card({ id: 'P', statement_day: 3, due_day: 23, limit_group: 'g1', credit_limit: 50000 })
+    const Q = card({ id: 'Q', statement_day: 3, due_day: 23, limit_group: 'g1', credit_limit: 50000 })
+    const rows = [charge('P', 700, at(11, 6)), charge('Q', 300, at(11, 7)), charge('Q', 200, at(11, 2))]
+    const s = allCardsSummary(views([P, Q], rows), rows, 2026, 11, TODAY)
+    expect(s.perCard.map((r) => [r.view.card.id, r.spend])).toEqual([['P', 700], ['Q', 500]])
+    expect(s.perCardTotal).toBe(1200)
+    expect(sum(s)).toBe(1200)
+  })
+
+  it('same due day and same statement day: stable, both listed', () => {
+    const D = card({ id: 'D', statement_day: 3, due_day: 23, initial_balance: 500 })
+    const s = allCardsSummary(views([A, D], example), example, 2026, 11, TODAY)
+    expect(names(s.bills).sort()).toEqual(['A', 'D'])
+    expect(names(s.nextStatements).sort()).toEqual(['A', 'D'])
+  })
+
+  it('year rollover: today 5 Jan, statement 3 Jan bills December spend; next statement 3 Feb', () => {
+    const jan = new Date(2027, 0, 5, 12)
+    const rows = [charge('A', 1000, at(11, 20)), charge('A', 250, at(0, 4, 2027))]
+    const X = card({ id: 'A', statement_day: 3, due_day: 23 })
+    const s = allCardsSummary(views([X], rows, jan), rows, 2027, 0, jan)
+    expect(s.bills[0]).toMatchObject({ due: 1000, dueDate: new Date(2027, 0, 23) })
+    expect(s.nextStatements[0].nextStatementDate).toEqual(new Date(2027, 1, 3))
+    expect(s.split).toMatchObject({ billed: 0, unbilled: 250 })
+    const dec = allCardsSummary(views([X], rows, jan), rows, 2026, 11, jan)
+    expect(dec.isCurrent).toBe(false)
+    expect(dec.split).toMatchObject({ billed: 1000, unbilled: 0 })
+  })
+
+  it('year rollover: statement 28 Dec, today 30 Dec: due falls in January, next statement 28 Jan', () => {
+    const d30 = new Date(2026, 11, 30, 12)
+    const X = card({ id: 'X', statement_day: 28, due_day: 15 })
+    const rows = [charge('X', 900, at(11, 10))]
+    const s = allCardsSummary(views([X], rows, d30), rows, 2026, 11, d30)
+    expect(s.bills[0]).toMatchObject({ due: 900, dueDate: new Date(2027, 0, 15) })
+    expect(s.nextStatements[0].nextStatementDate).toEqual(new Date(2027, 0, 28))
+    expect(s.toPay.next).toEqual({ date: new Date(2027, 0, 15), amount: 900 })
+  })
+
+  it('statement day 31 in a short month still groups and sorts', () => {
+    const feb = new Date(2027, 1, 20, 12)
+    const X = card({ id: 'X', statement_day: 31, due_day: 20 })
+    const rows = [charge('X', 600, at(0, 15, 2027))]
+    const s = allCardsSummary(views([X], rows, feb), rows, 2027, 1, feb)
+    expect(s.nextStatements[0].nextStatementDate).toEqual(new Date(2027, 1, 28))
+    expect(s.bills[0].due).toBe(600)
+  })
+
+  it('decimal amounts add up to the satang', () => {
+    const X = card({ id: 'X', statement_day: 3, due_day: 23 })
+    const rows = [charge('X', 0.1, at(11, 6)), charge('X', 0.2, at(11, 7))]
+    const s = allCardsSummary(views([X], rows), rows, 2026, 11, TODAY)
+    expect(s.perCard[0].spend).toBe(0.3)
+    expect(s.perCardTotal).toBe(0.3)
+  })
+
+  describe('card charge with card_id null (card deleted, history kept)', () => {
+    // deleteCard in src/store/data.ts sets card_id to null on its rows and the DB does the same
+    // (0001_init.sql: on delete set null), so this state is reachable in the app.
+    const orphan = (amount: number, date: string) => tx({ amount, tx_date: date, payment_method: 'CREDIT_CARD', card_id: null })
+    const rows = [...example, orphan(600, at(11, 6))]
+
+    it('documents today: (ข) billed counts the orphan, per-card rows do not', () => {
+      const s = allCardsSummary(views([A, B, C], rows), rows, 2026, 11, TODAY)
+      expect(s.split.billed).toBe(700 + 600)
+      expect(s.perCardTotal).toBe(2500 + 2500 + 400)
+    })
+
+    // BUG (JJ-54 acceptance: "รวมทุกใบ" equals billed + installments + unbilled of (ข)).
+    it.fails('รวมทุกใบ equals billed + installments + unbilled even with an orphan card charge', () => {
+      const s = allCardsSummary(views([A, B, C], rows), rows, 2026, 11, TODAY)
+      expect(s.perCardTotal).toBe(sum(s))
+    })
+  })
+})
