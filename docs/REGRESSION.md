@@ -103,7 +103,7 @@ All flows start from a seeded store; main wallet "บัญชีหลัก" u
 | CL-16 | Pay the whole bill in PaySheet (cards tab), back to chat | No row; payment bubble shows the green "จ่ายครบแล้ว" line | |
 | CL-17 | Seed "ส้มตำ" ฿55 today 12:30. Tap it, set วันที่ to yesterday, save (JJ-70) | Toast "ย้ายไปวันที่ {d mon yy} แล้ว"; monthly summary shows it on yesterday at 12:30, not today; wallet balance unchanged | |
 | CL-18 | Open an expense, clear วันที่, save (JJ-70) | Form stays open with "กรุณากรอกชื่อรายการ จำนวนเงิน และวันที่" | |
-| CL-19 | Open a wallet transfer, a loan payment and a card bill payment (JJ-70) | The first two have วันที่; the bill payment has only เวลา (until JJ-67) | |
+| CL-19 | Open a wallet transfer, a loan payment and a card bill payment (JJ-70) | All three have วันที่ (bill payment since JJ-67) | |
 
 R2 asks "undo works". The app has no user-facing undo button, so R2 is covered by delete (CL-6) and the direction switch (CL-7). `src/store/data.undo.test.ts` covers the internal rollback of a failed save, which cannot be reached from the UI in demo mode.
 
@@ -184,6 +184,8 @@ JJ-51 flows use the JJ-50 worked example (fake data): today 20 Dec 2569; card A 
 | CD-17 | Card statement day 25, due day 10, typed balance ฿6,000, plan ฿3,500/month (4/10 paid). Today 28 Dec: "ชำระบิล" ฿4,000. On 5 Jan: "ตามยอด" (JJ-58) | 5 Jan PaySheet "ตามยอด" shows ฿5,500; after paying: "จ่ายครบแล้ว ฿9,500", plan 5/10 (not 6/10); plan sheet "งวดนี้จ่ายแล้ว", no "ผ่อนเดือนนี้แล้ว" button | |
 | CD-18 | Statement day 5, plan ฿1,000/month, the 5 Nov bill paid on 20 Nov. On 5 Dec (statement day) pay the shown ฿1,000 (JJ-58) | Bill "จ่ายครบแล้ว" that day; plan +1 period; on 5 Jan the bill shows ฿1,000 again (not 0) | |
 | CD-19 | Card with plan A (฿3,500/month, remaining ฿21,000) and plan B (฿1,000/month), both billed this cycle. Close plan A early (JJ-65), then pay the shown amount | After closing A the bill still shows ฿1,000 due (B's period); after paying it: "จ่ายครบแล้ว", B +1 period (once), A closed | |
+| CD-19 | Statement day 5, typed ฿6,000, plan ฿3,500/month (4/10). On 5 Jan pay "ตามยอด" ฿9,500. Then edit that payment's วันที่ to 28 Dec (JJ-67) | Toast "ย้ายไปวันที่ 28 ธ.ค. …"; the 5 Jan bill is no longer paid in full; the plan has one period ticked, on the December bill | |
+| CD-20 | CD-19 before the date edit: edit the amount to ฿3,000, then back to ฿9,500 (JJ-67) | ฿3,000: plan 4/10, period unticked. ฿9,500: plan 5/10, "จ่ายครบแล้ว" | |
 
 ### monthly-summary (JJ-53, no spec yet)
 
