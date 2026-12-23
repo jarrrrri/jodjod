@@ -101,6 +101,9 @@ All flows start from a seeded store; main wallet "บัญชีหลัก" u
 | CL-14 | Bill unpaid, today 4 days after the due date, then after the next statement date | Row "บิล … (ครบไปเมื่อ 17 ธ.ค.) จ่ายแล้วหรือยัง?" in grey, no red; after the next statement date the row is gone (amount carried into the new bill) | |
 | CL-15 | Two cards due within 3 days | Row shows the nearest due date first; after paying it, the other one shows | |
 | CL-16 | Pay the whole bill in PaySheet (cards tab), back to chat | No row; payment bubble shows the green "จ่ายครบแล้ว" line | |
+| CL-17 | Seed "ส้มตำ" ฿55 today 12:30. Tap it, set วันที่ to yesterday, save (JJ-70) | Toast "ย้ายไปวันที่ {d mon yy} แล้ว"; monthly summary shows it on yesterday at 12:30, not today; wallet balance unchanged | |
+| CL-18 | Open an expense, clear วันที่, save (JJ-70) | Form stays open with "กรุณากรอกชื่อรายการ จำนวนเงิน และวันที่" | |
+| CL-19 | Open a wallet transfer, a loan payment and a card bill payment (JJ-70) | The first two have วันที่; the bill payment has only เวลา (until JJ-67) | |
 
 R2 asks "undo works". The app has no user-facing undo button, so R2 is covered by delete (CL-6) and the direction switch (CL-7). `src/store/data.undo.test.ts` covers the internal rollback of a failed save, which cannot be reached from the UI in demo mode.
 
