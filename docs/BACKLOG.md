@@ -76,6 +76,8 @@
 | JJ-53 | รอบบิลจริง 4/6: สรุปรายเดือน การ์ดสั้น 3 ช่อง + แถบแยกยอด + ปุ่มสรุปบัตรทุกใบ | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · หลัง JJ-50 · ขนาด M · `feature-dev` sonnet · ดีไซน์ R0, R0b, R0c |
 | JJ-54 | รอบบิลจริง 5/6: หน้าใหม่ สรุปบัตรทุกใบ | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · หลัง JJ-50, JJ-53 · ขนาด M · `feature-dev` sonnet · ดีไซน์ R0 |
 | JJ-55 | รอบบิลจริง 6/6: W1 ยอดเข้า/ออกเดือนนี้ใช้รายการชุดเดียวกับสรุปรายเดือน (เดฟ ไม่มีดีไซน์) | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · หลัง JJ-50 · ขนาด S · opus |
+| JJ-56 | รอบบิลจริง ต่อเนื่อง: แผนผ่อนที่จดหลังวันตัดรอบไม่ควรเพิ่มงวดในบิลที่ตัดแล้ว | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · หลัง JJ-50 · รอ PO ตอบคำถาม a · ขนาด S–M · `feature-dev` opus |
+| JJ-57 | รอบบิลจริง ต่อเนื่อง: นำเข้า Statement แล้วบิลยังขึ้น "~" (all-dup / วันที่ตัดรอบเลื่อน) | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · หลัง JJ-50, JJ-56 · มี migration · รอ PO ตอบคำถาม a, b · ขนาด M · `feature-dev` opus |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -986,6 +988,100 @@ Expected:
 
 **Out of scope:** any W1 layout change, investments, how rows are entered in chat.
 
+### JJ-56 · A hand-added installment plan created after the statement date adds a period to an already-cut bill (follow-up of JJ-50 review)
+
+| | |
+|---|---|
+| Status | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · after JJ-50 · question a waiting on PO |
+| Phase / Priority | Phase 1 · medium (wrong money on the bill, but only for plans typed after the cut) |
+| Size | S–M |
+| Owner | `feature-dev` **model opus** (money) then `tester` |
+| Branch | `fix/cycle-installment-start` |
+| Design | none |
+| Depends on | **JJ-50** merged (needs `src/lib/billingCycle.ts`). Don't run with JJ-57 in parallel if JJ-57 also touches `billingCycle.ts` (it does, `cycleView`): do JJ-56 first, it is smaller |
+| Likely files | `src/lib/billingCycle.ts` (`billedInstallmentsAt`), `src/lib/billingCycle.test.ts` |
+| Migration | none |
+
+**User story:** As a user who adds an installment plan today, I want the bill that was already cut to stay as the bank printed it, so that "ต้องจ่ายรอบนี้" and "เหลือใช้ได้" aren't too high.
+
+**Now:** `billedInstallmentsAt(card, transactions, date)` adds `monthly_amount` for every plan still open at the statement date. It never checks when the plan started. Example (fake): today 20 Dec, statement day 3, the user adds a ฿1,000/month plan on 15 Dec with `paid_months` 0. The 3 Dec bill becomes ฿1,000 higher, so `due`, `stillToPay`, `leftToSpend` and `monthSpendSplit.installments` are all ฿1,000 too high, and `state` can change (e.g. `paid` → `partial`). The bank bills this plan for the first time on 3 Jan. Old `cardView` did the same, so this is not a regression from JJ-50.
+
+**Findings / suggested fix:**
+- A plan counts on the bill of statement date `D` when it already existed then. `created_at <= D` (end of day) is the base rule.
+- Trap: plans created by statement import (`statement_ref` set) are created after the statement date but are on that statement. They must count: `statement_ref` set → count.
+- Hand-typed plan with `paid_months > 0` is an existing plan typed in later (the user says "I already paid 3 of 12"), so it was billed on the latest statement too. See question a.
+- Apply the same rule everywhere `billedInstallmentsAt` is used (`cycleView.billedInstallments`, `breakdown.installments`, `monthSpendSplit.installments`). Check that `freeLimit` still counts the plan once in `instRemain`.
+
+**Questions to answer first (PO):**
+a. Hand-typed plan with `paid_months > 0`, created after the statement date: count it on the current bill? **Recommend: yes** (it is an existing plan, the bank did bill it). Hand-typed with `paid_months = 0` and created after the statement date: **no**, it starts on the next bill.
+b. Plan with `paid_months = 0` that the user back-dates (start date in the past, if the form has one): treat by `created_at` only (recommend, keep simple). The form has no start date today, check before building.
+
+**Acceptance criteria:**
+- [ ] Given today 20 Dec, statement day 3, card with a ฿10,000 bill and a new ฿1,000/month plan added 15 Dec with `paid_months` 0 (and `statement_ref` empty), when I open the card, then the bill is still ฿10,000, `billedInstallments` excludes the plan, and on 4 Jan (after the 3 Jan cut) it is included.
+- [ ] Given the same plan but created by a statement import for the 3 Dec statement (`statement_ref` set), then it counts on the 3 Dec bill.
+- [ ] Given a hand-typed plan with `paid_months` 3 created after the statement date, then it counts or not exactly as the PO answers in a (recommended: counts).
+- [ ] Given a plan created before the statement date, then nothing changes (existing JJ-50 tests stay green, no test edited to fit).
+- [ ] `due`, `stillToPay`, `leftToSpend`, `monthSpendSplit.installments`, `freeLimit` use the same count (one shared test fixture).
+- [ ] Tests: plan created on the statement day itself (counts), the day before and the day after; plan with `statement_ref`; plan with `paid_months` 0 and > 0; plan whose last period is billed (`paid_months + periods = total_months - 1`).
+- [ ] `npm test`, lint, build pass.
+
+**Edge cases:** new card with no statement yet (no bill, nothing to add) · card deleted (its plans go with it, no orphan in totals) · statement day not reached this month (the latest statement is last month's: a plan created this month before the day is reached counts only from the next cut) · plan with missing `created_at` (old rows): treat as existing and count · closed plan (`closed`) unchanged.
+
+**Out of scope (noted):**
+- An unpaid installment period from an older bill is not carried as an extra period on the next bill (the same limitation as before JJ-50). Candidate to do together with JJ-01 (installment interest, same file area).
+- Adding a start-date field to the plan form.
+
+---
+
+### JJ-57 · After a statement import the bill can still show "~" (not exact) (follow-up of JJ-50 review)
+
+| | |
+|---|---|
+| Status | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · after JJ-50 · question a waiting on PO |
+| Phase / Priority | Phase 1 · medium |
+| Size | M |
+| Owner | `feature-dev` **model opus** (statement import + migration) then `tester` |
+| Branch | `feat/statement-exact-bill` |
+| Design | none (the "จาก Statement" label and "ตรงกับใบแจ้งยอดที่นำเข้าเมื่อ …" already exist in R8/JJ-51) |
+| Depends on | **JJ-50** merged. Run after JJ-56 (both touch `billingCycle.ts`). Statement import files below must not be edited by another open PR (check JJ-43/JJ-44 first) |
+| Likely files | new `supabase/migrations/00NN_card_last_statement.sql`, `src/types/database.ts`, `src/store/data.ts` (`importStatement`), `src/lib/billingCycle.ts` (`cycleView` exact part), `src/lib/billingCycle.test.ts`, `src/features/statement-import/StatementPage.tsx` (only if the hint in question a is accepted), demo-mode data, `docs/REGRESSION.md` |
+| Migration | yes. Pick the number per CLAUDE.md at start (`git fetch`, check main and every open branch; JJ-43 plans 0013). Nullable columns, `if not exists`, begin/commit |
+
+**User story:** As a user who imported my statement, I want the latest bill shown as exact ("จาก Statement", no `~`), so that I can trust the number.
+
+**Now:** `cycleView` (JJ-50) sets `exactSource = 'statement'` only when a transaction of the card has `metadata.statement.period` equal to the latest statement date computed from `statement_day`. It misses two cases:
+1. **Every line was already recorded in chat.** `buildRows` marks them `dup` and unticked (`src/lib/statement/match.ts:98-99`). `importStatement` (`src/store/data.ts` ~394) then saves no row with `period` and only adjusts `initial_balance`. So no row carries the period and the bill keeps `~`.
+2. **The printed statement date differs from `statement_day`.** The bank moves the date to a working day, or the user set the wrong day. The `period` never equals the computed date.
+
+**Findings / suggested fix:**
+- Record the import on the card, not only on rows. New nullable columns on `credit_cards`: `last_statement_date date`, `last_statement_imported_at timestamptz`. `importStatement` sets both on every successful import, **even when zero rows are saved**. Use the printed statement date of the file, not the computed one.
+- `cycleView`: exact (`exactSource = 'statement'`, `importedAt = last_statement_imported_at`) when `last_statement_date` is in the latest cycle window `(previousStatementDate, statementDate]`, or within ±3 days of `statementDate` (window edge for shifted dates, e.g. printed 5 Jan against day 3, or printed 2 Jan against day 3). Keep the old `metadata.statement.period` check as another way to be exact (rows imported before this ticket have no card columns).
+- An older statement must not make the latest bill exact: `last_statement_date` of the cycle before, more than 3 days outside the window, → not exact.
+- Importing an older file after a newer one must not overwrite the card columns with the older date (keep the later date).
+- Trap: a date within ±3 days of two cuts can't happen (cycles are about 30 days), but check short months (statement day 31 in Feb).
+
+**Questions to answer first (PO):**
+a. If the printed date differs from `statement_day` by more than 3 days, should the app offer to change `statement_day`? **Recommend: show a hint only** ("วันตัดรอบในใบแจ้งยอดคือ … ต่างจากที่ตั้งไว้ …", no button, no auto-change), because changing it moves every bill and `isUnbilled`. Copy needs PO approval; without an answer, ship without the hint.
+b. Is ±3 days the right tolerance? (Recommend yes: weekends and holidays.)
+
+**Acceptance criteria:**
+- [ ] Given every line of the statement already exists in chat (all `dup`, zero rows saved) and I import it, then the latest bill shows "จาก Statement" with no `~`, and `importedAt` is the import time.
+- [ ] Given the printed statement date is 1–2 days away from `statement_day` (before or after), then the bill is exact.
+- [ ] Given I import the statement of the previous cycle only, then the latest bill is not exact (still `~` or `typed` by the old rule).
+- [ ] Given a newer statement was imported and I then import an older one, then the card keeps the newer `last_statement_date`.
+- [ ] Given a card never imported (new card, or imported before this ticket and no row with `period`), then behaviour is exactly as JJ-50.
+- [ ] Given the statement day has not been reached this month, then the check uses last month's statement window (and a file dated in the current month before that day is outside it, not exact for the latest bill).
+- [ ] Given I delete the card, then its columns go with it (no extra table, no orphan). Deleting an imported row does not clear the columns.
+- [ ] Demo mode: importing in demo mode sets the same fields in the in-memory store and the bill turns exact.
+- [ ] Migration file new, RLS unchanged (columns on an existing table), `0xxx` number checked against main and open branches.
+- [ ] Tests: all-dup import, shifted date ±1, ±2, ±3, ±4 (not exact), older statement, newer-then-older import, statement day 31 in February, no import.
+- [ ] A flow added or updated in `docs/REGRESSION.md` (import a statement, bill shows "จาก Statement"). The e2e spec is optional; if skipped, `ba` opens a follow-up.
+- [ ] `npm test`, lint, build pass.
+
+**Edge cases:** new card with no bill (`noBill`, no exact flag needed) · card deleted · statement day not reached this month · import on a card whose `statement_day` is later changed (the window moves; exact may drop, that's fine) · two files for the same cycle (keep the later import time).
+
+**Out of scope (noted):** auto-changing `statement_day` · reading the statement date as the cycle boundary for `isUnbilled` · re-checking old imports to backfill the columns · any change to how rows are matched or saved.
+
 ### Not in this round (whole revise)
 
 Payday / "ก่อนเงินเดือนเข้า" (PO 23 Dec: users may have no regular income) · red overdue alarms · late fees · exact interest calculation · new card form R16 (keep 2b) · new pay sheet R10 (keep 5e) · changes to wallets, investments or how chat records rows · "หนี้ & แผน" R14 and card sort by "หนี้ทั้งหมด" R17 (a later ticket when the PO asks) · R11 "จ่ายเร็ว ๆ นี้" (replaced by the R0 box in JJ-51).
@@ -1048,3 +1144,4 @@ Payday / "ก่อนเงินเดือนเข้า" (PO 23 Dec: users
 | 23 ธ.ค. 69 | JJ-49 | PO asked for a new enhancement: card payment history in the card detail shows only the 2 latest entries (newest on top), the rest behind a toggle "ดูประวัติการชำระทั้งหมด (อีก N รายการ) ⌄" / "ซ่อนรายการเก่า ⌃". Design E1/E2 ready. Size S, no migration, not started (รอ PO สั่งเริ่ม). Current order is store order (oldest first), so the ticket requires an explicit newest-first sort |
 | 23 ธ.ค. 69 | JJ-43 | Added JJ-42 reviewer notes: same `BankLine.key` twice in one statement (per-key counts, not a Set), lookup per wallet only, TH/EN copies caught by row keys not `fingerprint`, `balanceChecks` false handling. New PO question e (block saving or only warn). JJ-42 marked done in the dependency note |
 | 23 ธ.ค. 69 | JJ-43, JJ-44 | PO answered JJ-43 question e: `balanceChecks` false blocks saving; JJ-44 review shows an error state instead (not in design) |
+| 23 ธ.ค. 69 | JJ-56, JJ-57 | Added two follow-ups from the JJ-50 reviewer: JJ-56 (plan created after the statement date adds a period to the cut bill) and JJ-57 (bill still "~" after an all-duplicate or date-shifted statement import, needs a migration). Both after JJ-50, waiting for PO go-ahead and answers |
