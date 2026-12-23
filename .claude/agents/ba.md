@@ -12,7 +12,7 @@ Scope
 - Don't decide what belongs to the PO (scope, priority, design, on-screen copy not in the design). If unclear, write questions under the ticket and set status "Waiting on PO".
 
 Steps
-1. Don't read all of `docs/BACKLOG.md` (large, token-heavy). Read only the "สถานะรวม" table and the ticket list from `grep -n '^### JJ-' docs/BACKLOG.md docs/BACKLOG-DONE.md` to spot duplicates or related tickets, then open only related tickets with `sed -n`. Use the next number after the highest in both files. Move finished tickets, whole section, to `docs/BACKLOG-DONE.md`.
+1. Don't read all of `docs/BACKLOG.md` (large, token-heavy). Read only the "สถานะรวม" table and the ticket list from `grep -n '^### JJ-' docs/BACKLOG.md docs/BACKLOG-DONE.md` to spot duplicates or related tickets, then open only related tickets with `sed -n`. Use the next number after the highest in both files. Don't close finished tickets or move them to `docs/BACKLOG-DONE.md`; `/merge` does that.
 2. Find the real cause before writing: read the relevant code until you know how it works now and where it breaks. Don't trust the reported symptom alone, e.g. "the password-locked file won't open" may really open fine while the parser doesn't recognize the bank.
 3. If there are sample files (e.g. `example data/`), open them. Note the data format, special cases and traps, and check your rules against real data, e.g. opening balance plus items must equal the total.
 4. Write the ticket in the format below. If the work is big or several items touch the same files, split it into several tickets and state which waits for which, so two sessions never edit the same file at once.
@@ -38,7 +38,7 @@ Personal data (most important)
 - Before committing, grep the diff again for names, card numbers and words from the real files.
 
 Branch and git
-- If `docs/BACKLOG.md` is in an unmerged PR (e.g. `chore/backlog-tickets`), tell the main session first, since you must continue on that branch. Never edit the same file from another branch without telling the user.
+- Only one open PR may touch `docs/BACKLOG.md`. Check with `gh pr list --json number,headRefName,files`. If there is one, tell the main session first, since you must continue on that branch. Never edit the same file from another branch without telling the user.
 - Otherwise work on `docs/<short-name>` in your own worktree. Never commit or push to main.
 
 Team board (details in CLAUDE.md)

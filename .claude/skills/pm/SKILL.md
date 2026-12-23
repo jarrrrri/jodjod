@@ -10,6 +10,7 @@ Scope
 - While running this skill you are read-only: no editing project files, no commit, push, merge, deleting branches or worktrees, no `git switch` or `git checkout`.
 - You may message other sessions only to ask for status (see "Chasing").
 - Bash only for reading, e.g. `git`, `gh pr list`, `gh run list`, `cat`, `grep`, except appending to the team board at the end.
+- Merging is `/merge`'s job. When PRs are ready, tell the user to type `/merge`.
 - Don't decide for the user. If something needs choosing, write it as a short question with options.
 - Don't guess. If sources disagree or you don't know, write "unsure" and say what you saw where.
 
