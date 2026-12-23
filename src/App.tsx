@@ -19,6 +19,7 @@ import { SortSheet } from './features/cards-and-debt/SortSheet'
 import { CategoriesPage } from './features/categories/CategoriesPage'
 import { CategoryForm } from './features/categories/CategoryForm'
 import { ChatTab } from './features/chat-logger/ChatTab'
+import { LeftToSpendSheet } from './features/chat-logger/LeftToSpendSheet'
 import { PinSheet } from './features/chat-logger/PinSheet'
 import { TransactionForm } from './features/chat-logger/TransactionForm'
 import { DaySheet } from './features/monthly-summary/DaySheet'
@@ -33,7 +34,7 @@ import { aiConsent } from './lib/consent'
 import { isDemo } from './lib/supabase'
 import { onAuthChange, signOut, type AuthUser } from './services/authService'
 import { refresh, startSession, useCardViews, useData } from './store/data'
-import { closeSheet, listenToBack, selectTab, useUi, watchToday, type Sheet, type Tab } from './store/ui'
+import { closeSheet, hideToast, listenToBack, selectTab, useUi, watchToday, type Sheet, type Tab } from './store/ui'
 
 export default function App() {
   // undefined while the saved login is being restored.
@@ -71,9 +72,25 @@ function Splash() {
 
 function Toast() {
   const toast = useUi((s) => s.toast)
+  const action = useUi((s) => s.toastAction)
   return (
     <div role="status" className="pointer-events-none absolute inset-x-4 top-[max(16px,env(safe-area-inset-top))] z-60 flex justify-center">
-      {toast && <span className="rounded-xl bg-slate-900 px-4 py-2.5 text-center text-[13px] font-medium text-white shadow-lg">{toast}</span>}
+      {toast && (
+        <span className="flex items-center gap-3 rounded-xl bg-slate-900 px-4 py-2.5 text-center text-[13px] font-medium text-white shadow-lg">
+          {toast}
+          {action && (
+            <button
+              onClick={() => {
+                hideToast()
+                action.run()
+              }}
+              className="pointer-events-auto -my-1.5 h-9 shrink-0 rounded-lg px-2 font-bold text-indigo-300"
+            >
+              {action.label}
+            </button>
+          )}
+        </span>
+      )}
     </div>
   )
 }
@@ -216,5 +233,7 @@ function SheetView({ sheet }: { sheet: Sheet }) {
       return <StatementPage />
     case 'confirm':
       return <ConfirmDialog sheet={sheet} />
+    case 'leftToSpend':
+      return <LeftToSpendSheet />
   }
 }
