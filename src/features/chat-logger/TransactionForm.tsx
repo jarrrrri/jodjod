@@ -178,7 +178,7 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
           </>
         ) : isLoan ? (
           <p className="rounded-xl bg-orange-50 px-3 py-2.5 text-[13px] leading-relaxed text-orange-900">
-            ค่างวด {loan?.name ?? 'สินเชื่อที่ลบแล้ว'} · รายจ่ายหมวดผ่อนสินเชื่อ จ่ายด้วยโอน/เงินสด แก้ยอดแล้วเงินต้นคงเหลือจะคำนวณใหม่ให้
+            ค่างวด {loan?.name ?? 'สินเชื่อที่ลบแล้ว'} · นับเป็นการจ่ายหนี้ (“จ่ายหนี้ + เก็บ”) จ่ายด้วยโอน/เงินสด แก้ยอดแล้วเงินต้นคงเหลือจะคำนวณใหม่ให้
           </p>
         ) : move ? (
           <p className="rounded-xl bg-teal-50 px-3 py-2.5 text-[13px] leading-relaxed break-words text-teal-800">

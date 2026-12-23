@@ -322,11 +322,11 @@ export interface DayTotal {
 const isLoanRow = (t: Pick<Transaction, 'type' | 'metadata'>) => t.type === 'EXPENSE' && !!t.metadata.loan_id
 
 /**
- * `toCome` is income expected later in the month, counted in `income` and `net`.
+ * `income` is the month's INCOME rows only; income still to come is never added in (JJ-53).
  * Loan payments are paid debt, like card bill payments: they are left out of `expense`, the days,
  * the categories and `net`, and counted in `loanPaid` instead (JJ-53).
  */
-export function monthSummary(transactions: Transaction[], year: number, month: number, today: Date, toCome = 0) {
+export function monthSummary(transactions: Transaction[], year: number, month: number, today: Date) {
   const list = transactions.filter((t) => isSameMonth(new Date(t.tx_date), new Date(year, month, 1)))
   const isSpending = (t: Transaction) => t.type === 'EXPENSE' && !isLoanRow(t)
   const expenses = list.filter(isSpending)
@@ -334,7 +334,7 @@ export function monthSummary(transactions: Transaction[], year: number, month: n
   const payments = list.filter((t) => t.type === 'CARD_BILL_PAYMENT')
   // Moves between wallets are not savings: the money stays as it was.
   const transfers = list.filter(isAccountTransfer)
-  const income = round2(sumBy(list.filter((t) => t.type === 'INCOME'), (t) => t.amount) + toCome)
+  const income = sumBy(list.filter((t) => t.type === 'INCOME'), (t) => t.amount)
   const expense = sumBy(expenses, (t) => t.amount)
   const total = daysInMonth(year, month)
   const todayStart = startOfDay(today)
@@ -365,7 +365,6 @@ export function monthSummary(transactions: Transaction[], year: number, month: n
   const elapsed = isSameMonth(today, new Date(year, month, 1)) ? today.getDate() : total
   return {
     income,
-    toCome,
     expense,
     net: round2(income - expense),
     dailyAverage: expense / elapsed,
