@@ -115,29 +115,5 @@ export function messageWalletBalances(transactions: Transaction[], accounts: Acc
   return found
 }
 
-/** The wallet last picked, kept on this device for each user so the chat starts with it after a reload. */
-const pickedKey = (userId: string) => `jodjai:chat-wallet:${userId}`
-/** Kept for every user of the device before it was kept for each user; removed when a user's is read. */
-const OLD_PICKED_KEY = 'jodjai:chat-wallet'
-
-export function loadPickedWallet(): string | null {
-  const user = useData.getState().user?.id
-  if (!user) return null
-  try {
-    localStorage.removeItem(OLD_PICKED_KEY)
-    return localStorage.getItem(pickedKey(user))
-  } catch {
-    return null
-  }
-}
-
-export function savePickedWallet(id: string | null) {
-  const user = useData.getState().user?.id
-  if (!user) return
-  try {
-    if (id) localStorage.setItem(pickedKey(user), id)
-    else localStorage.removeItem(pickedKey(user))
-  } catch {
-    // Private mode: it is only kept until the page is reloaded.
-  }
-}
+// Kept in the store, which also forgets it when the wallet becomes the default (JJ-38).
+export { loadPickedWallet, savePickedWallet } from '../../store/data'

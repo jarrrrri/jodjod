@@ -19,3 +19,9 @@ export const updateAccount = (id: string, patch: Partial<Account>) => db.update(
 export const archiveAccount = (id: string, archived_at: string) => db.update('accounts', id, { archived_at })
 /** The database keeps its transfers, without the account. For investments: a wallet is archived instead. */
 export const deleteAccount = (id: string) => db.remove('accounts', id)
+/** JJ-38: makes the wallet the default, keeping every balance; see `set_default_wallet` in 0012. */
+export const setDefaultWallet = async (id: string) => {
+  await db.rpc('set_default_wallet', { p_wallet: id })
+}
+/** JJ-38: hides a wallet, the default one too, which first moves on. Returns the new default wallet, or null. */
+export const archiveWallet = (id: string, archived_at: string) => db.rpc('archive_wallet', { p_wallet: id, p_archived_at: archived_at })

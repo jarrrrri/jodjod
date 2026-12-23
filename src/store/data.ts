@@ -10,7 +10,7 @@ import type { ParsedItem } from '../lib/multiParser'
 import { dueCharges, editedBilling, incomeToCome, startBilling } from '../lib/subscriptions'
 import { ACCOUNT_TYPES, baseFor, transferTitle } from '../lib/accounts'
 import type { CategoryRef } from '../lib/categories'
-import { findWallet, isLastWallet, isWallet, WALLET_DEFAULTS, walletGroups, walletTransferTitle } from '../lib/wallets'
+import { findWallet, isLastWallet, isWallet, nextDefaultWallet, pinDefaultRows, WALLET_DEFAULTS, walletGroups, walletTransferTitle } from '../lib/wallets'
 import { loanBaseFor, loanPaymentTitle, loanView, type LoanView } from '../lib/loans'
 import * as accountService from '../services/accountService'
 import type { AuthUser } from '../services/authService'
@@ -831,11 +831,64 @@ export function addWallet(input: WalletInput) {
 }
 
 /**
+ * JJ-38: what moving the default wallet from `oldId` to `newId` does to the store, and how to take it
+ * back. The old default's rows that name no wallet are pinned to it first (`pinDefaultRows`), so no
+ * balance moves. Taking it back unpins only those rows, and only if nothing else changed them since.
+ */
+function switchDefault(transactions: Transaction[], oldId: string | undefined, newId: string, before: Account) {
+  const pinned = oldId ? pinDefaultRows(transactions, oldId) : transactions
+  const fromIds = new Set(pinned.filter((t, i) => t.account_id !== transactions[i].account_id).map((t) => t.id))
+  const toIds = new Set(pinned.filter((t, i) => t.to_account_id !== transactions[i].to_account_id).map((t) => t.id))
+  const flags = (a: Account): Account =>
+    a.id === newId ? { ...a, is_default: true, show_in_chat: true } : a.id === oldId ? { ...a, is_default: false } : a
+  const unflag = (a: Account): Account =>
+    a.id === newId ? { ...a, is_default: false, show_in_chat: before.show_in_chat } : a.id === oldId ? { ...a, is_default: true } : a
+  return {
+    apply: (d: Data) => ({ accounts: d.accounts.map(flags), transactions: oldId ? pinDefaultRows(d.transactions, oldId) : d.transactions }),
+    undo: (d: Data) => ({
+      accounts: d.accounts.map(unflag),
+      transactions: d.transactions.map((t) => ({
+        ...t,
+        ...(fromIds.has(t.id) && t.account_id === oldId && { account_id: null }),
+        ...(toIds.has(t.id) && t.to_account_id === oldId && { to_account_id: null }),
+      })),
+    }),
+  }
+}
+
+/** The chat keeps null for the default wallet, so a wallet picked that becomes the default is forgotten. */
+function forgetPickedDefault(id: string) {
+  if (useUi.getState().chatWalletId === id) useUi.setState({ chatWalletId: null })
+  if (loadPickedWallet() === id) savePickedWallet(null)
+}
+
+/**
+ * JJ-38: makes the wallet the default ("บัญชีหลัก"), keeping every balance and the total as they
+ * were, and shows it in "จ่ายจาก". The one way to change the default; see `set_default_wallet`.
+ */
+export function setDefaultWallet(id: string) {
+  const { accounts, transactions } = useData.getState()
+  const wallet = findWallet(accounts, id)
+  if (!wallet) {
+    showToast(find(accounts, id) ? 'ตั้งเป็นบัญชีหลักไม่ได้' : 'ไม่พบกระเป๋านี้ อาจถูกลบไปแล้ว')
+    return Promise.resolve(false)
+  }
+  if (wallet.is_default) return Promise.resolve(true)
+  const old = accounts.find((a) => a.is_default)
+  const { apply, undo } = switchDefault(transactions, old?.id, id, wallet)
+  return commit(apply, undo, () => accountService.setDefaultWallet(id)).then((saved) => {
+    if (saved) forgetPickedDefault(id)
+    return saved
+  })
+}
+
+/**
  * Deletes a wallet by hiding it. Nothing recorded in it is touched, so every other balance, the
- * monthly summary and its name in the history stay as they are. The default wallet stays.
+ * monthly summary and its name in the history stay as they are. The default wallet first moves to
+ * `nextDefaultWallet` (JJ-38), its rows that name no wallet pinned to it, all in one save.
  */
 export function archiveWallet(id: string) {
-  const { accounts } = useData.getState()
+  const { accounts, transactions } = useData.getState()
   const wallet = findWallet(accounts, id)
   if (!wallet) return Promise.resolve(false)
   // Checked here too, not only by the disabled button: another tab may have deleted the others.
@@ -843,17 +896,62 @@ export function archiveWallet(id: string) {
     showToast('ต้องมีอย่างน้อยหนึ่งบัญชี')
     return Promise.resolve(false)
   }
-  if (wallet.is_default) {
-    showToast('ลบบัญชีหลักไม่ได้')
-    return Promise.resolve(false)
-  }
   const archived_at = new Date().toISOString()
-  return commit(
-    (d) => ({ accounts: patched(d.accounts, id, { archived_at }) }),
-    (d) => ({ accounts: patched(d.accounts, id, { archived_at: null }) }),
-    () => accountService.archiveAccount(id, archived_at),
+  if (!wallet.is_default) {
+    return commit(
+      (d) => ({ accounts: patched(d.accounts, id, { archived_at }) }),
+      (d) => ({ accounts: patched(d.accounts, id, { archived_at: null }) }),
+      () => accountService.archiveAccount(id, archived_at),
+    )
+  }
+  const next = nextDefaultWallet(accounts, id)!
+  const { apply, undo } = switchDefault(transactions, id, next.id, next)
+  const saving = commit(
+    (d) => {
+      const switched = apply(d)
+      return { ...switched, accounts: patched(switched.accounts, id, { archived_at }) }
+    },
+    (d) => {
+      const back = undo(d)
+      return { ...back, accounts: patched(back.accounts, id, { archived_at: null }) }
+    },
+    async () => {
+      await accountService.archiveWallet(id, archived_at)
+    },
   )
+  return saving.then((saved) => {
+    if (saved) forgetPickedDefault(next.id)
+    return saved
+  })
 }
+
+/** The wallet last picked, kept on this device for each user so the chat starts with it after a reload. */
+const pickedKey = (userId: string) => `jodjai:chat-wallet:${userId}`
+/** Kept for every user of the device before it was kept for each user; removed when a user's is read. */
+const OLD_PICKED_KEY = 'jodjai:chat-wallet'
+
+export function loadPickedWallet(): string | null {
+  const user = useData.getState().user?.id
+  if (!user) return null
+  try {
+    localStorage.removeItem(OLD_PICKED_KEY)
+    return localStorage.getItem(pickedKey(user))
+  } catch {
+    return null
+  }
+}
+
+export function savePickedWallet(id: string | null) {
+  const user = useData.getState().user?.id
+  if (!user) return
+  try {
+    if (id) localStorage.setItem(pickedKey(user), id)
+    else localStorage.removeItem(pickedKey(user))
+  } catch {
+    // Private mode: it is only kept until the page is reloaded.
+  }
+}
+
 
 const walletRow = (walletId: string, amount: number, title: string, ref: CategoryRef, type: 'INCOME' | 'EXPENSE'): NewTransaction => ({
   id: newId(),

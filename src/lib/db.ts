@@ -1,6 +1,7 @@
 import type { Account, TableName, Tables } from '../types/database'
 import { dateInput } from './format'
 import { supabase } from './supabase'
+import { activeWallets, isArchived, isWallet, nextDefaultWallet, pinDefaultRows } from './wallets'
 
 type Row<T extends TableName> = Tables[T]
 /** `user_id` and `created_at` are filled in by the database. */
@@ -13,6 +14,16 @@ export interface Db {
   insertMissing<T extends TableName>(table: T, rows: NewRow<T>[]): Promise<void>
   update<T extends TableName>(table: T, id: string, patch: Partial<Row<T>>): Promise<void>
   remove(table: TableName, id: string): Promise<void>
+  /** A database function; see `Rpc`. */
+  rpc<F extends keyof Rpc>(fn: F, args: Rpc[F]['args']): Promise<Rpc[F]['returns']>
+}
+
+/** The database functions the app calls, from migration 0012 (JJ-38). */
+export interface Rpc {
+  /** Makes the wallet the default, pinning the old default's rows first; see `pinDefaultRows`. */
+  set_default_wallet: { args: { p_wallet: string }; returns: null }
+  /** Hides the wallet, moving the default first if it is the default. Returns the new default wallet, or null. */
+  archive_wallet: { args: { p_wallet: string; p_archived_at?: string }; returns: string | null }
 }
 
 const PAGE = 1000 // Supabase returns at most this many rows per request.
@@ -44,6 +55,11 @@ const remoteDb: Db = {
   async remove(table, id) {
     const { error } = await supabase!.from(table).delete().eq('id', id)
     if (error) throw error
+  },
+  async rpc(fn, args) {
+    const { data, error } = await supabase!.rpc(fn, args)
+    if (error) throw error
+    return data
   },
 }
 
@@ -103,6 +119,33 @@ function changeDemo(change: (store: Record<TableName, DemoRow[]>) => void) {
   localStorage.setItem(DEMO_KEY, JSON.stringify(store))
 }
 
+/** Like `set_default_wallet` of 0012, on the demo tables. */
+function demoSetDefault(store: Store, id: string) {
+  const wallet = store.accounts.find((a) => a.id === id)
+  if (!wallet) throw new Error('ไม่พบกระเป๋านี้')
+  if (!isWallet(wallet) || isArchived(wallet)) throw new Error('ตั้งเป็นบัญชีหลักไม่ได้')
+  if (wallet.is_default) return
+  const old = store.accounts.find((a) => a.is_default)
+  if (old) store.transactions = pinDefaultRows(store.transactions, old.id)
+  store.accounts = store.accounts.map((a) =>
+    a.id === id ? { ...a, is_default: true, show_in_chat: true } : a.id === old?.id ? { ...a, is_default: false } : a,
+  )
+}
+
+/** Like the accounts_keep_last_wallet trigger of 0012 (JJ-37). */
+function demoKeepLastWallet(store: Store, id: string) {
+  const wallet = store.accounts.find((a) => a.id === id)
+  if (wallet && isWallet(wallet) && !isArchived(wallet) && activeWallets(store.accounts).length <= 1) throw new Error('ต้องมีอย่างน้อยหนึ่งบัญชี')
+}
+
+/** Runs a change to the demo tables as one transaction: nothing is saved if it throws. */
+function demoTransaction<R>(change: (store: Store) => R): R {
+  const store = readDemo()
+  const result = change(store)
+  localStorage.setItem(DEMO_KEY, JSON.stringify(store))
+  return result
+}
+
 const demoDb: Db = {
   async list(table) {
     return readDemo()[table]
@@ -116,13 +159,16 @@ const demoDb: Db = {
     await demoDb.insert(table, rows.filter((r) => !known.has(r.id)))
   },
   async update(table, id, patch) {
-    // Like the accounts_keep_default trigger of 0009.
-    if (table === 'accounts' && (patch as Partial<Account>).is_default === false && readDemo().accounts.some((a) => a.id === id && a.is_default)) {
-      throw new Error('บัญชีหลักต้องเป็นบัญชีหลักเสมอ')
-    }
-    // Like accounts_default_not_archived_check of 0010.
-    if (table === 'accounts' && (patch as Partial<Account>).archived_at && readDemo().accounts.some((a) => a.id === id && a.is_default)) {
-      throw new Error('ลบบัญชีหลักไม่ได้')
+    if (table === 'accounts') {
+      const change = patch as Partial<Account>
+      const before = readDemo().accounts.find((a) => a.id === id)
+      // Like the accounts_keep_default trigger of 0012: only set_default_wallet moves it.
+      if (before && change.is_default !== undefined && change.is_default !== before.is_default) {
+        throw new Error('บัญชีหลักเปลี่ยนได้ผ่าน set_default_wallet เท่านั้น')
+      }
+      // Like accounts_default_not_archived_check of 0010.
+      if (change.archived_at && before?.is_default) throw new Error('ลบบัญชีหลักไม่ได้')
+      if (change.archived_at) demoKeepLastWallet(readDemo(), id)
     }
     changeDemo((s) => {
       s[table] = s[table].map((r) => (r.id === id ? { ...r, ...patch } : r))
@@ -148,6 +194,22 @@ const demoDb: Db = {
       s.installments = s.installments.filter((r) => r.card_id !== id)
       s.subscriptions = s.subscriptions.filter((r) => r.card_id !== id)
       s.transactions = s.transactions.map((r) => (r.card_id === id ? { ...r, card_id: null } : r))
+    })
+  },
+  async rpc(fn, args) {
+    if (fn === 'set_default_wallet') {
+      demoTransaction((s) => demoSetDefault(s, args.p_wallet))
+      return null as never
+    }
+    const { p_wallet, p_archived_at } = args as Rpc['archive_wallet']['args']
+    return demoTransaction((s) => {
+      const wallet = s.accounts.find((a) => a.id === p_wallet)
+      if (!wallet || !isWallet(wallet) || isArchived(wallet)) throw new Error('ไม่พบกระเป๋านี้')
+      demoKeepLastWallet(s, p_wallet)
+      const next = wallet.is_default ? nextDefaultWallet(s.accounts, p_wallet) : undefined
+      if (next) demoSetDefault(s, next.id)
+      s.accounts = s.accounts.map((a) => (a.id === p_wallet ? { ...a, archived_at: p_archived_at ?? new Date().toISOString() } : a))
+      return (next?.id ?? null) as never
     })
   },
 }

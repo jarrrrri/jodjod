@@ -11,6 +11,7 @@ vi.stubGlobal('localStorage', {
 })
 
 const { db } = await import('./db')
+const { pinDefaultRows } = await import('./wallets')
 const KEY = 'jodjai:demo'
 const save = (store: Record<string, unknown>) => memory.set(KEY, JSON.stringify(store))
 const stored = () => JSON.parse(memory.get(KEY) ?? '{}') as { accounts: Account[]; transactions: Transaction[] }
@@ -142,5 +143,61 @@ describe('demo db: deleted wallets', () => {
     expect(stored().transactions[0]).toMatchObject({ account_id: 'b', to_account_id: 'main' })
     await expect(db.update('accounts', 'main', { archived_at: '2026-12-22T00:00:00Z' })).rejects.toThrow()
     expect(stored().accounts.find((a) => a.id === 'main')?.archived_at).toBeUndefined()
+  })
+})
+
+describe('demo db: moving the default wallet (JJ-38, like 0012)', () => {
+  const w = (over: Partial<Account>) => old({ kind: 'bank', color: 0, show_in_chat: true, is_default: false, ...over } as Partial<Account>)
+  const rows = () => [
+    oldTx({ id: 'out', type: 'EXPENSE', payment_method: 'CASH_TRANSFER', account_id: null, metadata: {} }),
+    oldTx({ id: 'card', type: 'EXPENSE', payment_method: 'CREDIT_CARD', account_id: null, metadata: {} }),
+    oldTx({ id: 'dep', account_id: 'fund' }),
+    oldTx({ id: 'mv', metadata: { transfer: 'wallet' }, account_id: null, to_account_id: 'b' }),
+  ]
+  const links = (list: { id: string; account_id?: string | null; to_account_id?: string | null }[]) => list.map((t) => [t.id, t.account_id ?? null, t.to_account_id ?? null])
+  const start = () => save({ accounts: [w({ id: 'main', is_default: true }), w({ id: 'b', show_in_chat: false }), w({ id: 'fund', kind: 'invest' })], transactions: rows() })
+
+  it('set_default_wallet pins rows like pinDefaultRows, then moves the flag and shows it in the chat', async () => {
+    start()
+    await db.rpc('set_default_wallet', { p_wallet: 'b' })
+    expect(links(stored().transactions)).toEqual(links(pinDefaultRows(rows() as unknown as Transaction[], 'main')))
+    expect(stored().accounts.map((a) => [a.id, a.is_default, a.show_in_chat])).toEqual([['main', false, true], ['b', true, true], ['fund', false, true]])
+  })
+
+  it('set_default_wallet refuses an investment and a deleted wallet, and does nothing for the default', async () => {
+    start()
+    await expect(db.rpc('set_default_wallet', { p_wallet: 'fund' })).rejects.toThrow()
+    await db.update('accounts', 'b', { archived_at: '2026-12-22T00:00:00Z' })
+    await expect(db.rpc('set_default_wallet', { p_wallet: 'b' })).rejects.toThrow()
+    await db.rpc('set_default_wallet', { p_wallet: 'main' })
+    expect(links(stored().transactions)).toEqual(links(rows()))
+  })
+
+  it('refuses is_default changed by an update, either way', async () => {
+    start()
+    await expect(db.update('accounts', 'main', { is_default: false })).rejects.toThrow()
+    await expect(db.update('accounts', 'b', { is_default: true })).rejects.toThrow()
+    await db.update('accounts', 'b', { is_default: false, name: 'ใหม่' })
+    expect(stored().accounts.filter((a) => a.is_default).map((a) => a.id)).toEqual(['main'])
+  })
+
+  it('archive_wallet moves the default to the next wallet first, and returns it', async () => {
+    start()
+    expect(await db.rpc('archive_wallet', { p_wallet: 'main', p_archived_at: '2026-12-22T00:00:00Z' })).toBe('b')
+    expect(stored().accounts.find((a) => a.id === 'main')).toMatchObject({ is_default: false, archived_at: '2026-12-22T00:00:00Z' })
+    expect(stored().accounts.find((a) => a.id === 'b')?.is_default).toBe(true)
+    expect(stored().transactions.find((t) => t.id === 'out')?.account_id).toBe('main')
+  })
+
+  it('archive_wallet refuses the last wallet in use and changes nothing', async () => {
+    save({ accounts: [w({ id: 'main', is_default: true }), w({ id: 'fund', kind: 'invest' })], transactions: rows() })
+    await expect(db.rpc('archive_wallet', { p_wallet: 'main' })).rejects.toThrow('ต้องมีอย่างน้อยหนึ่งบัญชี')
+    expect(stored().accounts.find((a) => a.id === 'main')).toMatchObject({ is_default: true })
+    expect(links(stored().transactions)).toEqual(links(rows()))
+  })
+
+  it('an update refuses to hide the last wallet in use, like the trigger', async () => {
+    save({ accounts: [w({ id: 'main', is_default: true, archived_at: '2026-12-01T00:00:00Z' } as Partial<Account>), w({ id: 'b' })], transactions: [] })
+    await expect(db.update('accounts', 'b', { archived_at: '2026-12-22T00:00:00Z' })).rejects.toThrow('ต้องมีอย่างน้อยหนึ่งบัญชี')
   })
 })

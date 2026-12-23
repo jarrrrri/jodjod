@@ -1,5 +1,5 @@
 // What the sheet that deletes a wallet (JJ-24) does, kept apart from the sheet so it can be tested.
-import { findWallet, isLastWallet } from '../../lib/wallets'
+import { findWallet, isLastWallet, nextDefaultWallet } from '../../lib/wallets'
 import { archiveWallet, useData } from '../../store/data'
 import { closeWalletDetail, replaceSheet, showToast, useUi } from '../../store/ui'
 import { loadPickedWallet, savePickedWallet } from '../chat-logger/payFrom'
@@ -15,7 +15,8 @@ export async function deleteWallet(id: string) {
   if (!wallet) return false
   // Refused, with the store's toast, before the details close: the user stays where they were.
   if (isLastWallet(accounts, id)) return archiveWallet(id)
-  if (wallet.is_default) return false
+  // JJ-38: the default wallet can go too; the store makes this one the default in its place.
+  const next = wallet.is_default ? nextDefaultWallet(accounts, id) : undefined
   closeWalletDetail()
   // Shown at once; the popstate that follows agrees.
   useUi.setState({ sheets: [], walletDetailId: null })
@@ -24,7 +25,7 @@ export async function deleteWallet(id: string) {
   // While it was being saved the chat already used the default wallet; see `chatWallet`.
   if (useUi.getState().chatWalletId === id) useUi.setState({ chatWalletId: null })
   if (loadPickedWallet() === id) savePickedWallet(null)
-  showToast(`ลบ “${wallet.name}” แล้ว`)
+  showToast(next ? `ลบ “${wallet.name}” แล้ว · “${next.name}” เป็นบัญชีหลักแทน` : `ลบ “${wallet.name}” แล้ว`)
   return true
 }
 
