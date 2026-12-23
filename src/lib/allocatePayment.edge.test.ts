@@ -233,10 +233,9 @@ describe('statement day cutoff', () => {
     expect(progress(C, [p], rows, day(6)).i1).toBe(4)
   })
 
-  // On the statement day the app shows the new bill (due 1,000). Paying it that day ticks the period,
-  // but cycleView files the payment under the bill before: its installment part reduces neither bill,
-  // so due stays 1,000 and paying again the next day ticks the period a second time.
-  it.fails('BUG: paying the shown due on the statement day itself clears it (no second tick next day)', () => {
+  // A payment on the statement day pays the bill before (cycleView and allocatePayment agree). That
+  // bill's period is already ticked, so the whole payment is normal and clears the new bill's due.
+  it('paying the shown due on the statement day itself clears it (no second tick next day)', () => {
     const rows = [pay(C, [p], [], 1000, 'full', day(20, 10))] // Nov bill, paid
     const shown = cycle(C, [p], rows, day(5))
     expect(shown).toMatchObject({ bill: 1000, due: 1000 })
@@ -277,15 +276,14 @@ describe('short months and year rollover', () => {
     expect(progress(C, [p], rows, day(2, 0, 2027)).i1).toBe(4)
   })
 
-  // On its statement day a card's cycle window resets to "after today", so a bill already paid earlier
-  // in the cycle is forgotten and a payment that day (which still pays the bill before) ticks it again.
-  it.fails('BUG: a second payment of the same bill on the statement day (28 Feb, day 31) does not tick again', () => {
+  // A payment on the statement day still pays the bill before, already ticked earlier in its cycle.
+  it('a second payment of the same bill on the statement day (28 Feb, day 31) does not tick again', () => {
     const rows = [pay(C, [p], [], 1000, 'full', day(27, 1, 2027))]
     rows.push(pay(C, [p], rows, 1000, 'full', day(28, 1, 2027)))
     expect(parts(rows)).toEqual([1000, 0])
   })
 
-  it.fails('BUG: same on 31 Dec (year end): the Nov bill paid on 10 Dec is ticked again on 31 Dec', () => {
+  it('same on 31 Dec (year end): the Nov bill paid on 10 Dec is ticked again on 31 Dec', () => {
     const rows = [pay(C, [p], [], 1000, 'full', day(10))]
     rows.push(pay(C, [p], rows, 1000, 'full', day(31)))
     expect(parts(rows)).toEqual([1000, 0])
@@ -294,10 +292,8 @@ describe('short months and year rollover', () => {
 })
 
 describe('credit and spending after the statement', () => {
-  // The pool uses today's normalSigned, which already has this cycle's charges in it. A credit that was
-  // on the bill is then hidden, so paying the full bill leaves its period unticked (progress lags by one
-  // and the next bill is 3,500 too low).
-  it.fails('BUG: credit on the bill + charges after the statement: paying the full bill ticks the period', () => {
+  // The credit counts as it stood on the statement date, not hidden by this cycle's charges.
+  it('credit on the bill + charges after the statement: paying the full bill ticks the period', () => {
     const C = card({ initial_balance: -2000 })
     const rows = [charge(5000, day(27))]
     const v = cycle(C, [plan()], rows, day(28))

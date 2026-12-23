@@ -93,8 +93,13 @@ export interface CardView extends CreditCard {
   installments: InstallmentView[]
   subscriptions: Subscription[]
   payments: Transaction[]
-  /** Bill payments after the latest statement date: they pay the latest bill (JJ-50 cycle). */
+  /**
+   * Bill payments that pay the same bill as a payment made today: the bill of the latest statement
+   * date strictly before today (a payment on the statement day still pays the bill before).
+   */
   cyclePayments: Transaction[]
+  /** Normal spending overpaid as of that statement date: a credit that goes to its periods first. */
+  billCredit: number
   installmentMonthly: number
   /** This month's bill before payments, what was paid, and what is left. */
   statement: number
@@ -148,6 +153,14 @@ export function cardView(
 
   const dueDate = nextDate(card.due_day, today)
   const statementDate = lastDate(card.statement_day, today)
+  // The bill a payment dated today pays, and the statement after it (a payment on that day still pays this bill).
+  const billDate = lastDate(card.statement_day, new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1))
+  const nextBillDate = dayInMonth(billDate.getFullYear(), billDate.getMonth() + 1, card.statement_day)
+  const txDay = (t: Transaction) => startOfDay(new Date(t.tx_date))
+  const upToBill = (t: Transaction) => txDay(t) <= billDate
+  const normalAtBill = round2(
+    card.initial_balance + sumBy(charges.filter(upToBill), (t) => t.amount) - sumBy(allPayments.filter(upToBill), (t) => t.amount - installmentPart(t)),
+  )
   const instRemain = sumBy(insts, (i) => i.remaining)
   return {
     ...card,
@@ -157,7 +170,8 @@ export function cardView(
     installments: insts,
     subscriptions: subscriptions.filter((s) => s.card_id === card.id && s.is_active),
     payments,
-    cyclePayments: allPayments.filter((t) => startOfDay(new Date(t.tx_date)) > statementDate),
+    cyclePayments: allPayments.filter((t) => txDay(t) > billDate && txDay(t) <= nextBillDate),
+    billCredit: Math.max(0, -normalAtBill),
     installmentMonthly: sumBy(active, (i) => i.monthly_amount),
     statement,
     billParts: {
@@ -178,15 +192,17 @@ export function cardView(
 }
 
 /**
- * Splits a bill payment: the latest bill's installment periods not paid yet in this billing cycle
- * are ticked off first, as far as the money goes; the rest pays normal spending. The money counts
- * this payment plus what was already paid in the cycle without ticking a period (or a credit), so a
- * full payment of the bill always leaves each billed period paid exactly once.
+ * Splits a bill payment made on the day `card` was built for. It pays the bill of the latest
+ * statement date strictly before that day; that bill's installment periods not ticked yet by
+ * another payment of the same bill are ticked off first, as far as the money goes; the rest pays
+ * normal spending. The money counts this payment plus the bill's credit and what was already paid on
+ * the bill without ticking a period, so a full payment of the bill always leaves each billed period
+ * paid exactly once.
  */
 export function allocatePayment(card: CardView, amount: number, payType: PayType): PaymentDetails {
   const ticked = new Set(card.cyclePayments.flatMap((t) => paymentOf(t)?.installments.map((i) => i.id) ?? []))
   const paidNormal = sumBy(card.cyclePayments, (t) => t.amount - installmentPart(t))
-  let pool = round2(amount + Math.max(0, paidNormal, -card.normalSigned))
+  let pool = round2(amount + Math.max(0, card.billCredit + paidNormal))
   const paid: InstallmentView[] = []
   for (const inst of card.installments) {
     if (inst.closed || ticked.has(inst.id) || inst.monthly_amount > pool) continue

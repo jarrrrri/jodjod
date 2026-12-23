@@ -365,8 +365,11 @@ export function payFullBill(card: CardView, amount: number, walletId: string | n
 
 /** A bill payment read from a slip, on the slip's date. */
 export function payBillFromSlip(card: CardView, amount: number, date: Date, ref?: string, walletId: string | null = null) {
-  const type = amount === card.remaining ? 'full' : 'custom'
-  return addPayment(card, `ชำระบัตร ${card.card_name} (${PAY_LABEL[type]})`, amount, allocatePayment(card, amount, type), { walletId, date, slip: { ref } })
+  // Allocated on the card as it was on the slip's date, which may be before today.
+  const { cards, installments, subscriptions, transactions } = useData.getState()
+  const onDate = cardView(cards.find((c) => c.id === card.id) ?? card, installments, subscriptions, transactions, date)
+  const type = amount === cycleView(onDate, transactions, date).due ? 'full' : 'custom'
+  return addPayment(card, `ชำระบัตร ${card.card_name} (${PAY_LABEL[type]})`, amount, allocatePayment(onDate, amount, type), { walletId, date, slip: { ref } })
 }
 
 export const payInstallmentMonth = (card: CardView, inst: InstallmentView) =>
