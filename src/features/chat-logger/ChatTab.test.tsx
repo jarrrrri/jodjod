@@ -150,6 +150,23 @@ describe('ChatTab edge cases', () => {
     expect(html).not.toContain('คงเหลือใน เงินเก็บ')
   })
 
+  it('JJ-40: the default wallet set to not show in the chat keeps its chip, selected, while it is in use', () => {
+    useData.setState({ accounts: [{ ...main, show_in_chat: false }, ew, hidden] })
+    const html = render()
+    expect(payRow(html)).toContain('บัญชีหลัก')
+    expect(payRow(html).match(/aria-pressed="true"[^>]*>(.*?)<\/button>/s)?.[1]).toContain('บัญชีหลัก')
+    expect(html).toContain('คงเหลือใน บัญชีหลัก')
+  })
+
+  it('JJ-40: a hidden wallet remembered while a card is picked: the card stays the only one picked', () => {
+    useData.setState({ cards: [{ id: 'c1', card_name: 'บัตรทดสอบ', is_pinned: true } as never] })
+    useUi.setState({ chatWalletId: 'save', payWith: 'c1' })
+    const row = payRow(render())
+    const pressed = [...row.matchAll(/aria-pressed="true"[^>]*>(.*?)<\/button>/gs)].map((m) => m[1])
+    expect(pressed).toHaveLength(1)
+    expect(row).not.toContain('เงินเก็บ')
+  })
+
   it('does not show a wallet set to not show in the chat when another is picked', () => {
     expect(payRow(render())).not.toContain('เงินเก็บ')
   })

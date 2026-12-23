@@ -58,6 +58,29 @@ describe('picking a wallet', () => {
     expect(vi.mocked(addTransactions).mock.calls[0][0][0].account_id).toBe('main')
   })
 
+  it('JJ-40: a card picked as the payer stays picked: no wallet is used, even if the wallet remembered is hidden', async () => {
+    const { addTransactions } = await import('../../services/transactionService')
+    vi.mocked(addTransactions).mockClear()
+    await saveChatMessage('ข้าว 40', [food(40)], { cardId: 'c1', walletId: 'cash' }, new Date(), {})
+    const row = vi.mocked(addTransactions).mock.calls[0][0][0]
+    expect([row.card_id, row.account_id]).toEqual(['c1', null])
+  })
+
+  it('JJ-40: the default wallet hidden and picked keeps being used and saved to', async () => {
+    const hiddenMain = accounts.map((a) => (a.id === 'main' ? { ...a, show_in_chat: false } : a))
+    useData.setState({ accounts: hiddenMain })
+    const { addTransactions } = await import('../../services/transactionService')
+    vi.mocked(addTransactions).mockClear()
+    await saveChatMessage('ข้าว 40', [food(40)], { cardId: null, walletId: 'main' }, new Date(), {})
+    expect(vi.mocked(addTransactions).mock.calls[0][0][0].account_id).toBe('main')
+    expect(chatWallet(hiddenMain, null)?.id).toBe('main')
+  })
+
+  it('JJ-40: a hidden wallet that is archived or an investment still falls back to the default', () => {
+    expect(chatWallet(accounts.map((a) => (a.id === 'cash' ? { ...a, archived_at: '2026-12-01' } : a)), 'cash')?.id).toBe('main')
+    expect(chatWallet(accounts, 'fund')?.id).toBe('main')
+  })
+
   it('shows wallets set to show in the chat, spending first, and the one given even if hidden', () => {
     expect(chatWallets(accounts, main).map((w) => w.id)).toEqual(['main', 'ew', 'save'])
     expect(chatWallets(accounts, pocket).map((w) => w.id)).toEqual(['main', 'cash', 'ew', 'save'])

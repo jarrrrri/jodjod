@@ -213,6 +213,25 @@ describe('JJ-40: a wallet switched out of the chat is forgotten as the pick', ()
     expect(chatWallet(useData.getState().accounts, 'b')?.id).toBe('b')
   })
 
+  it('a hidden pick loaded from the device on startup (reload, or switched off on another device) falls back to the default', () => {
+    useData.setState({ accounts: [main, b, fund] })
+    savePickedWallet('b')
+    useUi.setState({ chatWalletId: loadPickedWallet() })
+    expect(useUi.getState().chatWalletId).toBe('b')
+    expect(chatWallet(useData.getState().accounts, useUi.getState().chatWalletId)?.id).toBe('main')
+  })
+
+  it('saving other fields, or switching on, keeps the pick; switching off another wallet keeps it too', async () => {
+    pick()
+    await updateAccount('b', { kind: 'ewallet', type: 'e-Wallet', name: 'ชื่อใหม่', institution: '', color: 1 })
+    expect([useUi.getState().chatWalletId, loadPickedWallet()]).toEqual(['b', 'b'])
+    await updateAccount('b', { kind: 'ewallet', type: 'e-Wallet', name: 'ชื่อใหม่', institution: '', color: 1, showInChat: true })
+    expect([useUi.getState().chatWalletId, loadPickedWallet()]).toEqual(['b', 'b'])
+    useData.setState({ accounts: [main, { ...shown }, { ...fund, id: 'other', kind: 'ewallet', type: 'e-Wallet', show_in_chat: true }] })
+    await updateAccount('other', { kind: 'ewallet', type: 'e-Wallet', name: 'อื่น', institution: '', color: 0, showInChat: false })
+    expect([useUi.getState().chatWalletId, loadPickedWallet()]).toEqual(['b', 'b'])
+  })
+
   it('hiding changes no balance or row', async () => {
     useData.setState({ transactions: [tx({ account_id: 'b' })] })
     pick()
