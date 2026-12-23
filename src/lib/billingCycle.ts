@@ -114,11 +114,19 @@ export interface CycleView {
  * payment on the statement day pays that bill (JJ-58), so it does not count here.
  */
 export function billedInstallmentsAt(card: CardView, transactions: Transaction[], date: Date) {
+  return sumBy(billedPlansAt(card, transactions, date), (inst) => inst.monthly_amount)
+}
+
+/** Periods of plan `id` that bill payments in `payments` paid. */
+const periodsPaid = (payments: Transaction[], id: string) =>
+  sumBy(payments, (t) => t.metadata.payment?.installments.find((i) => i.id === id)?.periods ?? 0)
+
+/** The plans with a period on the statement of `date` (see `billedInstallmentsAt`). */
+function billedPlansAt(card: CardView, transactions: Transaction[], date: Date) {
   const own = transactions.filter((t) => t.card_id === card.id && t.type === 'CARD_BILL_PAYMENT' && txDay(t) < date)
-  return sumBy(card.installments, (inst) => {
-    const periods = sumBy(own, (t) => t.metadata.payment?.installments.find((i) => i.id === inst.id)?.periods ?? 0)
-    return Math.min(inst.total_months, inst.paid_months + periods) < inst.total_months ? inst.monthly_amount : 0
-  })
+  return card.installments.filter(
+    (inst) => Math.min(inst.total_months, inst.paid_months + periodsPaid(own, inst.id)) < inst.total_months,
+  )
 }
 
 export function cycleView(card: CardView, transactions: Transaction[], today: Date): CycleView {
@@ -153,9 +161,14 @@ export function cycleView(card: CardView, transactions: Transaction[], today: Da
   const bill = Math.max(0, rawBill)
 
   const cyclePayments = payments.filter((t) => txDay(t) >= statementDate)
-  // Only the installment periods inside this bill count against it: closing a plan early pays
-  // future periods, which are not part of the bill and are no credit on normal spending either.
-  const paidToInstallments = Math.min(billedInstallments, sumBy(cyclePayments, installmentPart))
+  // Only the installment periods inside this bill count against it, per plan: closing a plan early
+  // pays its future periods, which are not part of the bill, are no credit on normal spending and do
+  // not pay another plan's period (JJ-65).
+  const paidToInstallments = round2(
+    sumBy(billedPlansAt(card, transactions, statementDate), (inst) =>
+      Math.min(inst.monthly_amount, periodsPaid(cyclePayments, inst.id) * inst.monthly_amount),
+    ),
+  )
   const paid = round2(sumBy(cyclePayments, normalPart) + paidToInstallments)
   const due = Math.max(0, round2(bill - paid))
   const overpaid = Math.max(0, round2(paid - rawBill))

@@ -141,12 +141,20 @@ describe('several plans on one card', () => {
     expect(cycle(C, [A, B], rows, day(28)).due).toBe(0)
   })
 
-  // cycleView caps installment payments at *all* billed periods, so closing plan A early (21,000) also
-  // counts as paying plan B's billed period. B's period is then never ticked.
-  it.fails('BUG (cycleView): closing plan A early leaves plan B\'s billed period still due', () => {
+  // JJ-65: closing plan A early pays A's periods only; it must not count as paying plan B's billed period.
+  it('closing plan A early leaves plan B\'s billed period still due', () => {
     const C = card()
     const rows = [closePlan(C, [A, B], [], 'A', day(27))]
     expect(cycle(C, [A, B], rows, day(28))).toMatchObject({ bill: 4500, due: 1000, state: 'partial' })
+  })
+
+  it('paying B after closing A: due 0 and B ticked once', () => {
+    const C = card()
+    const rows = [closePlan(C, [A, B], [], 'A', day(27))]
+    rows.push(pay(C, [A, B], rows, cycle(C, [A, B], rows, day(28)).due, 'full', day(28)))
+    expect(rows[1].metadata.payment?.installments).toEqual([{ id: 'B', periods: 1 }])
+    expect(cycle(C, [A, B], rows, day(28))).toMatchObject({ due: 0, state: 'paid' })
+    expect(progress(C, [A, B], rows, day(28)).B).toBe(5)
   })
 })
 
