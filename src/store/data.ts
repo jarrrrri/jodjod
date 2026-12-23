@@ -830,29 +830,127 @@ export function addWallet(input: WalletInput) {
   )
 }
 
+/** Rows a switch pinned, by id, with the wallet each side was pinned to. */
+interface Pins {
+  from: Map<string, string>
+  to: Map<string, string>
+}
+const noPins = (): Pins => ({ from: new Map(), to: new Map() })
+
 /**
- * JJ-38: what moving the default wallet from `oldId` to `newId` does to the store, and how to take it
- * back. The old default's rows that name no wallet are pinned to it first (`pinDefaultRows`), so no
- * balance moves. Taking it back unpins only those rows, and only if nothing else changed them since.
+ * JJ-38: a change of the default wallet shown but not answered yet. The server runs them in the
+ * order they were made (`commit`), so the first one waiting starts from the default the server has.
  */
-function switchDefault(transactions: Transaction[], oldId: string | undefined, newId: string, before: Account) {
-  const pinned = oldId ? pinDefaultRows(transactions, oldId) : transactions
-  const fromIds = new Set(pinned.filter((t, i) => t.account_id !== transactions[i].account_id).map((t) => t.id))
-  const toIds = new Set(pinned.filter((t, i) => t.to_account_id !== transactions[i].to_account_id).map((t) => t.id))
+interface Switch {
+  userId: string | undefined
+  /** archive_wallet: the wallet deleted. It moves the default only if it is the default then. */
+  archive?: string
+  /** The wallet that becomes the default. */
+  target: string
+  /** The default before and after it, as the server will have them; the same if it moves nothing. */
+  oldId: string | undefined
+  newId: string | undefined
+  /** `target`'s show_in_chat before, put back if it does not become the default after all. */
+  shown: boolean
+  /** Rows with no wallet it pinned to `oldId`, as `set_default_wallet` pins them. */
+  pins: Pins
+}
+let switches: Switch[] = []
+
+/** Shows the switch: pins the old default's rows that name no wallet to it (`pinDefaultRows`), so no balance moves. */
+function applySwitch(s: Switch, d: Data): Partial<Data> {
+  switches.push(s)
+  const pinned = s.oldId ? pinDefaultRows(d.transactions, s.oldId) : d.transactions
+  pinned.forEach((t, i) => {
+    const was = d.transactions[i]
+    if (t.account_id !== was.account_id) s.pins.from.set(t.id, t.account_id!)
+    if (t.to_account_id !== was.to_account_id) s.pins.to.set(t.id, t.to_account_id!)
+  })
   const flags = (a: Account): Account =>
-    a.id === newId ? { ...a, is_default: true, show_in_chat: true } : a.id === oldId ? { ...a, is_default: false } : a
-  const unflag = (a: Account): Account =>
-    a.id === newId ? { ...a, is_default: false, show_in_chat: before.show_in_chat } : a.id === oldId ? { ...a, is_default: true } : a
+    a.id === s.newId ? { ...a, is_default: true, show_in_chat: true } : a.id === s.oldId ? { ...a, is_default: false } : a
+  return { accounts: d.accounts.map(flags), transactions: pinned }
+}
+
+/**
+ * Called once the server has answered `s` and its default is `serverDefault`, when that is not what
+ * the store shows: on a failed save, or archive_wallet picking another wallet. Replays the switches
+ * still waiting from there the way the server will run them, so the store ends with the server's one
+ * default and every row pinned as the server will pin it. `waiting`: rows the store pinned that the
+ * server has not; the next switch that moves the default pins them, or none does and they go back to
+ * no wallet. A row changed since it was pinned is left alone.
+ */
+function resettle(s: Switch, serverDefault: string | undefined, waiting: Pins, d: Data, shownId?: string): Partial<Data> {
+  const at = switches.indexOf(s)
+  if (at < 0) return {}
+  const later = switches.slice(at + 1)
+  switches = later
+  const from = new Map<string, [string, string | null]>()
+  const to = new Map<string, [string, string | null]>()
+  const move = (pins: Pins, wallet: string | null) => {
+    for (const [id, was] of pins.from) from.set(id, [from.get(id)?.[0] ?? was, wallet])
+    for (const [id, was] of pins.to) to.set(id, [to.get(id)?.[0] ?? was, wallet])
+  }
+  let current = serverDefault
+  const unmoved = [s]
+  for (const o of later) {
+    const pins: Pins = { from: new Map([...waiting.from, ...o.pins.from]), to: new Map([...waiting.to, ...o.pins.to]) }
+    const moves = o.archive ? o.archive === current : o.target !== current
+    if (moves && current) {
+      move(pins, current)
+      o.pins = { from: new Map([...pins.from.keys()].map((id) => [id, current!])), to: new Map([...pins.to.keys()].map((id) => [id, current!])) }
+      waiting = noPins()
+    } else {
+      o.pins = noPins()
+      waiting = moves ? noPins() : pins
+      if (moves) move(pins, null)
+      else unmoved.push(o)
+    }
+    o.oldId = current
+    if (moves) current = o.target
+    o.newId = current
+  }
+  move(waiting, null)
+  // Earliest first wins: it is the value from before any of them.
+  const shown = new Map<string, boolean>()
+  for (const o of unmoved) if (!shown.has(o.target)) shown.set(o.target, o.shown)
+  for (const o of later) if (o.newId !== o.oldId) shown.delete(o.target)
+  if (shownId) shown.set(shownId, true)
+  const pinnedTo = <V extends string | null | undefined>(map: Map<string, [string, string | null]>, id: string, value: V) => {
+    const p = map.get(id)
+    return p && p[0] === value ? p[1] : value
+  }
   return {
-    apply: (d: Data) => ({ accounts: d.accounts.map(flags), transactions: oldId ? pinDefaultRows(d.transactions, oldId) : d.transactions }),
-    undo: (d: Data) => ({
-      accounts: d.accounts.map(unflag),
-      transactions: d.transactions.map((t) => ({
-        ...t,
-        ...(fromIds.has(t.id) && t.account_id === oldId && { account_id: null }),
-        ...(toIds.has(t.id) && t.to_account_id === oldId && { to_account_id: null }),
-      })),
+    accounts: d.accounts.map((a) => {
+      const is_default = a.id === current
+      const show = shown.get(a.id)
+      return a.is_default === is_default && (show === undefined || a.show_in_chat === show)
+        ? a
+        : { ...a, is_default, ...(show !== undefined && { show_in_chat: show }) }
     }),
+    transactions: d.transactions.map((t) => {
+      const account_id = pinnedTo(from, t.id, t.account_id)
+      const to_account_id = pinnedTo(to, t.id, t.to_account_id)
+      return account_id === t.account_id && to_account_id === t.to_account_id ? t : { ...t, account_id, to_account_id }
+    }),
+  }
+}
+
+/** The switch is saved as planned: nothing left to take back. */
+function settled(s: Switch) {
+  const at = switches.indexOf(s)
+  if (at >= 0) switches = switches.slice(at + 1)
+}
+
+/**
+ * Saves the switch. When the user changes before the save fails, `commit` takes nothing back: the
+ * switches waiting belonged to that user and are dropped.
+ */
+async function saveSwitch<T>(s: Switch, save: () => Promise<T>) {
+  try {
+    return await save()
+  } catch (err) {
+    if (useData.getState().user?.id !== s.userId) switches = []
+    throw err
   }
 }
 
@@ -867,7 +965,7 @@ function forgetPickedDefault(id: string) {
  * were, and shows it in "จ่ายจาก". The one way to change the default; see `set_default_wallet`.
  */
 export function setDefaultWallet(id: string) {
-  const { accounts, transactions } = useData.getState()
+  const { accounts, user } = useData.getState()
   const wallet = findWallet(accounts, id)
   if (!wallet) {
     showToast(find(accounts, id) ? 'ตั้งเป็นบัญชีหลักไม่ได้' : 'ไม่พบกระเป๋านี้ อาจถูกลบไปแล้ว')
@@ -875,8 +973,15 @@ export function setDefaultWallet(id: string) {
   }
   if (wallet.is_default) return Promise.resolve(true)
   const old = accounts.find((a) => a.is_default)
-  const { apply, undo } = switchDefault(transactions, old?.id, id, wallet)
-  return commit(apply, undo, () => accountService.setDefaultWallet(id)).then((saved) => {
+  const s: Switch = { userId: user?.id, target: id, oldId: old?.id, newId: id, shown: wallet.show_in_chat, pins: noPins() }
+  return commit(
+    (d) => applySwitch(s, d),
+    (d) => resettle(s, s.oldId, s.pins, d),
+    async () => {
+      await saveSwitch(s, () => accountService.setDefaultWallet(id))
+      settled(s)
+    },
+  ).then((saved) => {
     if (saved) forgetPickedDefault(id)
     return saved
   })
@@ -888,7 +993,7 @@ export function setDefaultWallet(id: string) {
  * `nextDefaultWallet` (JJ-38), its rows that name no wallet pinned to it, all in one save.
  */
 export function archiveWallet(id: string) {
-  const { accounts, transactions } = useData.getState()
+  const { accounts, user } = useData.getState()
   const wallet = findWallet(accounts, id)
   if (!wallet) return Promise.resolve(false)
   // Checked here too, not only by the disabled button: another tab may have deleted the others.
@@ -905,22 +1010,28 @@ export function archiveWallet(id: string) {
     )
   }
   const next = nextDefaultWallet(accounts, id)!
-  const { apply, undo } = switchDefault(transactions, id, next.id, next)
+  const s: Switch = { userId: user?.id, archive: id, target: next.id, oldId: id, newId: next.id, shown: next.show_in_chat, pins: noPins() }
+  let newDefault = next.id
   const saving = commit(
     (d) => {
-      const switched = apply(d)
-      return { ...switched, accounts: patched(switched.accounts, id, { archived_at }) }
+      const switched = applySwitch(s, d)
+      return { ...switched, accounts: patched(switched.accounts!, id, { archived_at }) }
     },
     (d) => {
-      const back = undo(d)
-      return { ...back, accounts: patched(back.accounts, id, { archived_at: null }) }
+      const back = { ...d, accounts: patched(d.accounts, id, { archived_at: null }) }
+      return { accounts: back.accounts, ...resettle(s, s.oldId, s.pins, back) }
     },
     async () => {
-      await accountService.archiveWallet(id, archived_at)
+      const moved = await saveSwitch(s, () => accountService.archiveWallet(id, archived_at))
+      // The server picks the next default itself: follow it if it picked another wallet, e.g. one
+      // whose delete failed after this was shown. Rows stay pinned to the old default, as there.
+      if (!moved || moved === s.newId) return settled(s)
+      newDefault = moved
+      useData.setState((d) => resettle(s, moved, noPins(), d, moved))
     },
   )
   return saving.then((saved) => {
-    if (saved) forgetPickedDefault(next.id)
+    if (saved) forgetPickedDefault(newDefault)
     return saved
   })
 }

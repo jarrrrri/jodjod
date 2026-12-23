@@ -282,26 +282,126 @@ describe('JJ-38 through the store: nothing the user sees moves', () => {
   })
 })
 
-// Tester (JJ-38) BUG: two switches sent before the first is answered. The first fails, the second is saved.
-// The first one's undo flags main as the default again although the second already made c the
-// default, so the store has two defaults and every row with no wallet counts twice. The database
-// (one default, rows pinned to main by the second call) is right; only the store is wrong until a reload.
+// Switches sent before the ones before them are answered. The server runs them in order, so the store
+// must end as the server does: one default, and rows with no wallet pinned to the default the server
+// had when it switched (or left with no wallet if it never switched).
 describe('JJ-38 queued switches', () => {
-  it.fails('main -> b (fails) then b -> c (saved): one default, c, and every balance as before', async () => {
+  const c = wallet({ id: 'c', kind: 'cash', type: 'เงินสด', name: 'ใบซี', base_amount: 0, sort_order: 3, show_in_chat: false })
+  const defaults = () => useData.getState().accounts.filter((a) => a.is_default).map((a) => a.id)
+  const balances = () => ({ main: balance('main'), b: balance('b'), c: balance('c'), total: total() })
+  const rice = () => rows().find((t) => t.id === 'rice')!
+  const saves = (...ok: boolean[]) => {
+    for (const k of ok) {
+      if (k) vi.mocked(accountService.setDefaultWallet).mockResolvedValueOnce()
+      else vi.mocked(accountService.setDefaultWallet).mockRejectedValueOnce(new Error('offline'))
+    }
+  }
+
+  beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const c = wallet({ id: 'c', kind: 'cash', type: 'เงินสด', name: 'ใบซี', base_amount: 0, sort_order: 3 })
     useData.setState({ accounts: [main, b, c, fund], transactions: [tx({ id: 'rice', amount: 300 })] })
-    const before = { main: balance('main'), b: balance('b'), c: balance('c'), total: total() }
-    let fail!: (e: Error) => void
-    vi.mocked(accountService.setDefaultWallet).mockImplementationOnce(() => new Promise((_, reject) => (fail = reject)))
+  })
+
+  it('main -> b (fails) then b -> c (saved): one default, c, and every balance as before', async () => {
+    const before = balances()
+    expect(before).toEqual({ main: 700, b: 500, c: 0, total: 1200 })
+    saves(false, true)
     const first = setDefaultWallet('b')
     const second = setDefaultWallet('c')
-    // The first save starts on a later tick, after the saves queued before it.
-    await vi.waitFor(() => expect(fail).toBeTypeOf('function'))
-    fail(new Error('offline'))
     expect(await first).toBe(false)
     expect(await second).toBe(true)
-    expect(useData.getState().accounts.filter((a) => a.is_default).map((a) => a.id)).toEqual(['c'])
-    expect({ main: balance('main'), b: balance('b'), c: balance('c'), total: total() }).toEqual(before)
+    expect(defaults()).toEqual(['c'])
+    expect(balances()).toEqual(before)
+    // set_default_wallet('c') ran with main still the default there, so it pinned the row to main.
+    expect(rice().account_id).toBe('main')
+    expect(get('b').show_in_chat).toBe(false)
+    expect(get('c').show_in_chat).toBe(true)
+  })
+
+  it('main -> b (saved) then b -> c (fails): b stays the default, the row stays pinned to main', async () => {
+    const before = balances()
+    saves(true, false)
+    const first = setDefaultWallet('b')
+    const second = setDefaultWallet('c')
+    expect(await first).toBe(true)
+    expect(await second).toBe(false)
+    expect(defaults()).toEqual(['b'])
+    expect(balances()).toEqual(before)
+    expect(rice().account_id).toBe('main')
+    expect(get('c').show_in_chat).toBe(false)
+  })
+
+  it('main -> b and b -> c both fail: main is the default again and the row names no wallet', async () => {
+    const before = balances()
+    saves(false, false)
+    const first = setDefaultWallet('b')
+    const second = setDefaultWallet('c')
+    expect([await first, await second]).toEqual([false, false])
+    expect(defaults()).toEqual(['main'])
+    expect(balances()).toEqual(before)
+    expect(rice().account_id).toBeNull()
+    expect([get('b').show_in_chat, get('c').show_in_chat]).toEqual([false, false])
+  })
+
+  it('main -> b (fails) then b -> main (saved, nothing to do there): main, and the row names no wallet', async () => {
+    const before = balances()
+    saves(false, true)
+    const first = setDefaultWallet('b')
+    const second = setDefaultWallet('main')
+    expect([await first, await second]).toEqual([false, true])
+    expect(defaults()).toEqual(['main'])
+    expect(balances()).toEqual(before)
+    expect(rice().account_id).toBeNull()
+    expect(get('b').show_in_chat).toBe(false)
+  })
+
+  it('a failed delete of the default, then a switch (saved): main is back, c is the default, every balance as before', async () => {
+    const before = balances()
+    vi.mocked(accountService.archiveWallet).mockRejectedValueOnce(new Error('offline'))
+    saves(true)
+    const removed = archiveWallet('main')
+    expect(defaults()).toEqual(['b'])
+    const switched = setDefaultWallet('c')
+    expect([await removed, await switched]).toEqual([false, true])
+    expect(defaults()).toEqual(['c'])
+    expect(get('main').archived_at ?? null).toBeNull()
+    expect(balances()).toEqual(before)
+    expect(rice().account_id).toBe('main')
+    expect([get('b').show_in_chat, get('c').show_in_chat]).toEqual([false, true])
+  })
+
+  it('a failed delete of the default, then a switch that fails too: main is the default again, nothing pinned', async () => {
+    const before = balances()
+    vi.mocked(accountService.archiveWallet).mockRejectedValueOnce(new Error('offline'))
+    saves(false)
+    const removed = archiveWallet('main')
+    const switched = setDefaultWallet('c')
+    expect([await removed, await switched]).toEqual([false, false])
+    expect(defaults()).toEqual(['main'])
+    expect(get('main').archived_at ?? null).toBeNull()
+    expect(balances()).toEqual(before)
+    expect(rice().account_id).toBeNull()
+  })
+
+  it('a failed switch, then deleting the wallet it made the default: that wallet just goes, main stays the default', async () => {
+    saves(false)
+    const switched = setDefaultWallet('b')
+    const removed = archiveWallet('b')
+    expect([await switched, await removed]).toEqual([false, true])
+    expect(defaults()).toEqual(['main'])
+    expect(get('b').archived_at).toEqual(expect.any(String))
+    expect(rice().account_id).toBeNull()
+    expect([balance('main'), balance('c'), total()]).toEqual([700, 0, 700])
+  })
+
+  it('archive_wallet picking another next default than the store did: the store follows the server', async () => {
+    const before = balances()
+    vi.mocked(accountService.archiveWallet).mockResolvedValueOnce('c')
+    expect(await archiveWallet('main')).toBe(true)
+    expect(defaults()).toEqual(['c'])
+    expect(get('main').archived_at).toEqual(expect.any(String))
+    expect(rice().account_id).toBe('main')
+    expect([get('b').show_in_chat, get('c').show_in_chat]).toEqual([false, true])
+    expect([balance('b'), balance('c'), total()]).toEqual([before.b, before.c, before.b + before.c])
   })
 })
