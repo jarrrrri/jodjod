@@ -177,8 +177,21 @@ describe('the wallets to pick from', () => {
     expect(editing(tx({}))).toEqual(['จ่ายด้วย', '*บัญชีหลัก', 'บัตรสมมติ'])
   })
 
-  it('are not shown for a bill payment, a loan instalment or a transfer', () => {
-    expect(editing(tx({ type: 'CARD_BILL_PAYMENT', card_id: 'c1' }))).toBeUndefined()
+  it('are the pay-from wallets, never a card, for a bill payment', () => {
+    const bill = (over: Partial<Transaction>) => editing(tx({ type: 'CARD_BILL_PAYMENT', card_id: 'c1', ...over }))
+    expect(bill({})).toEqual(['จ่ายจาก', '*บัญชีหลัก', 'ใบบี'])
+    expect(bill({ account_id: 'b' })).toEqual(['จ่ายจาก', 'บัญชีหลัก', '*ใบบี'])
+    expect(bill({ account_id: 'save' })).toEqual(['จ่ายจาก', 'บัญชีหลัก', 'ใบบี', '*ใบออม'])
+    useData.setState({ accounts: [main, { ...b, archived_at }] })
+    expect(bill({ account_id: 'b' })).toEqual(['จ่ายจาก', 'บัญชีหลัก', '*ใบบี (ลบแล้ว)'])
+  })
+
+  it('are the pay-from wallets for a slip that pays a card bill', () => {
+    const slip = { payee: 'ธนาคารสมมติ', amount: 50, date, billCard: '0000' }
+    expect(renderToStaticMarkup(<TransactionForm slip={slip as never} date={date} />)).toContain('aria-label="จ่ายจาก"')
+  })
+
+  it('are not shown for a loan instalment or a transfer', () => {
     expect(editing(tx({ metadata: { loan_id: 'l' } }))).toBeUndefined()
     for (const transfer of ['wallet', 'deposit', 'withdraw'] as const) expect(editing(move({ metadata: { transfer } }))).toBeUndefined()
   })
@@ -364,10 +377,9 @@ describe('QA: metadata of rows on a card', () => {
     expect(owed()).toBe(0)
   })
 
-  it('leaves an instalment or statement payment with no picker and its metadata', async () => {
+  it('leaves the wallet and metadata of an instalment or statement payment saved as it is', async () => {
     const paid = tx({ type: 'CARD_BILL_PAYMENT', card_id: 'c1', metadata: { statement, payment: { pay_type: 'installment', installment_amount: 300, installments: [{ id: 'i', periods: 1 }] } } })
     useData.setState({ cards: [myCard], transactions: [paid] })
-    expect(editing(paid)).toBeUndefined()
     await press(<TransactionForm tx={paid} date={date} />)
     expect(sent()).not.toHaveProperty('account_id')
     expect(sent()).not.toHaveProperty('metadata')

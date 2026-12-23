@@ -289,9 +289,18 @@ export async function setDirection(items: Transaction[], income: boolean) {
   if (!saved) void refresh()
 }
 
-/** A bill payment stays a bill payment of the same card, and a transfer one of the same account. */
-export const editPayment = (id: string, input: { title: string; amount: number; date: Date }) =>
-  updateTx(id, { item_title: input.title, amount: input.amount, tx_date: input.date.toISOString(), is_edited: true })
+/**
+ * A bill payment stays a bill payment of the same card, and a transfer one of the same account.
+ * `walletId`: the wallet a bill payment now comes from; left out, it stays as it was.
+ */
+export const editPayment = (id: string, input: { title: string; amount: number; date: Date; walletId?: string | null }) =>
+  updateTx(id, {
+    item_title: input.title,
+    amount: input.amount,
+    tx_date: input.date.toISOString(),
+    ...(input.walletId !== undefined && { account_id: input.walletId }),
+    is_edited: true,
+  })
 
 export function deleteTransaction(id: string) {
   const before = find(useData.getState().transactions, id)
@@ -305,7 +314,14 @@ export function deleteTransaction(id: string) {
 
 // Payments ------------------------------------------------------------------
 
-const addPayment = (card: { id: string; card_name: string }, title: string, amount: number, payment: PaymentDetails, date = new Date(), slip?: TxMetadata['slip']) =>
+/** `walletId`: the wallet it is paid from; null: the default wallet. */
+const addPayment = (
+  card: { id: string; card_name: string },
+  title: string,
+  amount: number,
+  payment: PaymentDetails,
+  { walletId = null, date = new Date(), slip }: { walletId?: string | null; date?: Date; slip?: TxMetadata['slip'] } = {},
+) =>
   addTransactions([
     {
       id: newId(),
@@ -318,6 +334,7 @@ const addPayment = (card: { id: string; card_name: string }, title: string, amou
       payment_method: 'CASH_TRANSFER',
       card_id: card.id,
       card_name_snapshot: card.card_name,
+      account_id: walletId,
       is_edited: false,
       metadata: slip ? { payment, slip } : { payment },
     },
@@ -331,13 +348,13 @@ export const PAY_LABEL: Record<PayType, string> = {
   installment_close: 'ปิดยอดผ่อน',
 }
 
-export const payBill = (card: CardView, amount: number, type: 'min' | 'custom' | 'full') =>
-  addPayment(card, `ชำระบัตร ${card.card_name} (${PAY_LABEL[type]})`, amount, allocatePayment(card, amount, type))
+export const payBill = (card: CardView, amount: number, type: 'min' | 'custom' | 'full', walletId: string | null = null) =>
+  addPayment(card, `ชำระบัตร ${card.card_name} (${PAY_LABEL[type]})`, amount, allocatePayment(card, amount, type), { walletId })
 
 /** A bill payment read from a slip, on the slip's date. */
-export function payBillFromSlip(card: CardView, amount: number, date: Date, ref?: string) {
+export function payBillFromSlip(card: CardView, amount: number, date: Date, ref?: string, walletId: string | null = null) {
   const type = amount === card.remaining ? 'full' : 'custom'
-  return addPayment(card, `ชำระบัตร ${card.card_name} (${PAY_LABEL[type]})`, amount, allocatePayment(card, amount, type), date, { ref })
+  return addPayment(card, `ชำระบัตร ${card.card_name} (${PAY_LABEL[type]})`, amount, allocatePayment(card, amount, type), { walletId, date, slip: { ref } })
 }
 
 export const payInstallmentMonth = (card: CardView, inst: InstallmentView) =>

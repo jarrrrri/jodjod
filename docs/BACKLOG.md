@@ -60,6 +60,7 @@
 | JJ-30 | ฟอร์มบัตร: เพิ่ม CardX เป็นผู้ออกบัตรแยกจาก SCB | รอ enhance · ยังไม่ต้องทำ |
 | JJ-31 | หน้าแนบไฟล์ตามดีไซน์ใหม่: อ่านและบันทึกสลิปในชีต + เมนูใบเสร็จ / Statement บัญชีธนาคาร (ปิดไว้ก่อน) | PR #56 รอ merge · ส่วนผลอ่านสลิปสะอาดยังไม่ได้ลองในเบราว์เซอร์ |
 | JJ-35 | หน้ากระเป๋าเงิน: ไม่กางแถวแรกให้เอง | พร้อมทำ · ยังไม่แจกงาน · change request ของ JJ-14 |
+| JJ-41 | ชำระบิลบัตร: เลือกได้ว่าจ่ายจากกระเป๋าไหน หรือเงินสด | กำลังทำ · `feat/card-payment-wallet` · ขนาด M |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -302,6 +303,37 @@ const openId = picked === undefined ? (groups[0]?.wallets[0]?.id ?? null) : pick
 **PO ตอบแล้ว (22 ธ.ค. 69):**
 1. มีกระเป๋าใบเดียว → หุบเหมือนกัน กฎเดียวทุกกรณี
 2. ย้อนกลับจาก "ดูรายละเอียดทั้งหมด" → หุบหมด ไม่จำค่า (state อยู่ใน component ตามเดิม ไม่ต้องแตะ `src/store/ui.ts`)
+
+---
+
+### JJ-41 · Card bill payment: choose the wallet it is paid from
+| | |
+|---|---|
+| สถานะ | In progress · started by the PO on 23 Dec 2026 |
+| Type / size | Enhancement (MVP pay sheet, JJ-18, JJ-26) · M |
+| Branch | `feat/card-payment-wallet` |
+| Files | `PaySheet.tsx`, `TransactionForm.tsx`, `ChatTab.tsx`, new `wallets/PayFromChips.tsx`, `src/lib/wallets.ts` (`payWallets`), `src/store/data.ts` (`addPayment`, `payBill`, `payBillFromSlip`, `editPayment`) |
+| Migration | none (`transactions.account_id` exists since 0007) |
+
+**Reported (PO, 23 Dec 2026, iPhone):** paying a card bill only says "โอน/เงินสด". With several wallets, nothing says which one the money came from, and the edit sheet has no way to choose.
+
+**Cause:** `addPayment` saved no `account_id`, which counts as the default wallet's money. So the default wallet was charged every time, without the app saying so.
+
+**Rules**
+- The list "จ่ายจาก" holds the wallets set to "แสดงในปุ่มจ่ายจาก" plus the default wallet. Cash is a wallet of kind เงินสด. Cards and investments are never listed.
+- When editing, the wallet the payment came from is listed too, even if hidden or deleted ("(ลบแล้ว)").
+- A new payment starts on the default wallet.
+- Paying more than the wallet holds shows a warning and is still allowed, as in the chat.
+
+**Acceptance criteria**
+- [x] Pay sheet: pick a wallet; the payment is saved to it and only its balance goes down
+- [x] Edit sheet of a bill payment: change the wallet; the old one gets the money back, the new one pays, the card's debt does not change
+- [x] Slip that pays an own card: same list
+- [x] Chat card of the payment shows "จ่ายจาก {wallet}" and the balance after it, not "โอน/เงินสด"
+- [x] Old payments without a wallet show the default wallet, and saving them unchanged does not write one
+- [x] Saving fails: the wallet and balances go back
+
+**Out of scope:** picking the wallet on the one-tap installment buttons (ผ่อนเดือนนี้แล้ว, ปิดยอดทั้งหมด) and for payments imported from a statement: they start on the default wallet and can be changed in the edit sheet. Loan instalments (ค่างวดสินเชื่อ) still have no picker at all.
 
 ---
 
@@ -876,3 +908,4 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 | 22 ธ.ค. 69 | JJ-37, JJ-38 (แก้ JJ-24) | PO สั่ง: กระเป๋าเงินต้องมีอย่างน้อยหนึ่งใบเสมอ ลบใบไหนก็ได้ (รวมบัญชีหลัก) จนเหลือใบสุดท้าย ใบสุดท้ายปุ่ม "ลบ" disable และมีข้อความ "ต้องมีอย่างน้อยหนึ่งบัญชี" บัตรเครดิตกับพอร์ตลงทุนลบจนไม่เหลือได้ · JJ-24 เดิมห้ามลบบัญชีหลักเด็ดขาด จึงแยก JJ-37 (กฎใบสุดท้าย + ปุ่ม) กับ JJ-38 (ลบบัญชีหลัก ต้องมี migration และย้ายฝั่งนัยของรายการ รอ PO ตอบ 3 ข้อ) |
 | 22 ธ.ค. 69 | JJ-37, JJ-38, JJ-39 | PO ตอบ JJ-38 ครบ: บัญชีหลักใหม่ = ใบแรกตามลำดับ แอปเลือกเอง · อนุมัติบรรทัดเตือนในชีตลบ · "ตั้งเป็นบัญชีหลัก" อยู่ในขอบเขต (ดีไซน์ W14) · JJ-38 กลายเป็นตั๋วฐาน: ฟังก์ชันสลับบัญชีหลัก `set_default_wallet` + แปลงแถว `account_id = null`/ฝาก/ถอนให้ชี้ใบเดิม ใช้ทั้งตอนลบและตอนตั้ง · เปิด JJ-39 (M) หน้าจอตั้งบัญชีหลัก ป้าย และบัญชีหลักขึ้นก่อน รอ JJ-38 · ลำดับ JJ-37 → JJ-38 → JJ-39 · ดีไซน์ขัด PO 2 จุด (ชีตใบสุดท้ายแทนปุ่ม disable, เลือกบัญชีหลักใหม่จากใบที่เปิดในแชทก่อน) ยึด PO และจดคำถามไว้ |
 | 22 ธ.ค. 69 | JJ-37, JJ-38, JJ-39 | PO ตอบคำถามค้างครบ: ใบสุดท้ายปุ่มลบ disable + "ต้องมีอย่างน้อยหนึ่งบัญชี" ไม่มีชีต · บัญชีหลักใหม่ตามลำดับหน้ารายการ · ชีตลบบัญชีหลักมีบรรทัดเตือนที่อนุมัติ + toast · ไม่ล็อกสวิตช์ "แสดงในปุ่มจ่ายจาก" ของบัญชีหลัก · PO สั่งพักไว้ก่อน ยังไม่ส่ง dev |
+| 23 ธ.ค. 69 | JJ-41 | PO asked to choose the wallet (or cash) a credit card bill is paid from, when paying and when editing. Started right away |
