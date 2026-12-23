@@ -145,7 +145,7 @@ Opened from the avatar at the top of the chat > "หมวดหมู่".
 | AU-4 | Account sheet > "ตั้งชื่อ", save a name, then "แก้ไข" and change it | The new name shows each time | |
 | AU-5 | Account sheet > "ยกเลิกบัญชีและลบข้อมูลทั้งหมด" | Red button is inert until the tick is set; then "ลบบัญชีถาวร" shows "ลบบัญชีเรียบร้อยแล้ว" and demo data is cleared; no network (any outbound request fails the test) | smoke |
 
-### cards-and-debt (JJ-49, no spec yet)
+### cards-and-debt (JJ-49, JJ-36, no spec yet)
 
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
@@ -153,6 +153,8 @@ Opened from the avatar at the top of the chat > "หมวดหมู่".
 | CD-2 | CD-1, tap the button | All 3 rows show; text "ซ่อนรายการเก่า"; `aria-expanded=true`; tap again returns to 2 rows | |
 | CD-3 | Card with 1 or 2 payments | No history button | |
 | CD-4 | Tap a payment row, collapsed or expanded | Edit/cancel sheet opens for that payment | |
+| CD-5 | Account with one card. Open its detail, tap "ลบบัตร", then "ลบเลย" | Button shows next to "แก้ไขบัตร"; card is gone; "เพิ่มบัตรใบแรก..." prompt; "บัตรเครดิต 0 ใบ"; past rows keep the card name with "(ลบแล้ว)"; still gone after reload | |
+| CD-6 | CD-5, then open chat, monthly summary, "หนี้ & แผน" and add a card again | No error or NaN; debt tab shows loans only; the new card saves normally | |
 
 ### Other features
 

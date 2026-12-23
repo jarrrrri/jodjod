@@ -532,7 +532,7 @@ export async function reorderCards(ids: string[]) {
 export function deleteCard(id: string) {
   const before = useData.getState()
   const card = find(before.cards, id)
-  if (!card || before.cards.length <= 1) return Promise.resolve(false)
+  if (!card) return Promise.resolve(false)
   const installments = before.installments.filter((i) => i.card_id === id)
   const subscriptions = before.subscriptions.filter((s) => s.card_id === id)
   const txIds = new Set(before.transactions.filter((t) => t.card_id === id).map((t) => t.id))

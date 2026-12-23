@@ -159,7 +159,7 @@ function CardsList({ cards, loans }: { cards: CardView[]; loans: LoanView[] }) {
           </div>
           <CardCarousel cards={cards} index={selected ? cards.indexOf(selected) : 0} shared={(c) => (pools.get(poolKey(c))?.cards.length ?? 0) > 1} />
           {selected ? (
-            <CardDetail card={selected} pool={pools.get(poolKey(selected))} canDelete={cards.length > 1} />
+            <CardDetail card={selected} pool={pools.get(poolKey(selected))} />
           ) : (
             <p className="mx-4 rounded-[20px] border border-slate-200 bg-white p-5 text-center text-[13px] leading-relaxed text-muted">เพิ่มบัตรใบแรกเพื่อติดตามยอดบิล รายการผ่อน และรายจ่ายประจำ ใช้แค่เลข 4 หลักท้าย</p>
           )}
@@ -231,7 +231,7 @@ function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
   )
 }
 
-function CardDetail({ card, pool, canDelete }: { card: CardView; pool?: LimitPool; canDelete: boolean }) {
+function CardDetail({ card, pool }: { card: CardView; pool?: LimitPool }) {
   const today = useUi((s) => s.today)
   const [showSource, setShowSource] = useState(false)
   const unpaid = card.remaining > 0
@@ -396,22 +396,20 @@ function CardDetail({ card, pool, canDelete }: { card: CardView; pool?: LimitPoo
         <button onClick={() => openSheet({ kind: 'cardForm', cardId: card.id })} className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700">
           <Pencil size={15} /> แก้ไขบัตร
         </button>
-        {canDelete && (
-          <button
-            onClick={() =>
-              openSheet({
-                kind: 'confirm',
-                title: `ลบบัตร ${card.card_name}?`,
-                body: 'รายการผ่อนและรายจ่ายประจำของบัตรนี้จะถูกลบด้วย ส่วนรายการที่เคยบันทึกไว้ยังอยู่ในประวัติ',
-                yes: 'ลบเลย',
-                onYes: () => void deleteCard(card.id),
-              })
-            }
-            className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 text-sm font-semibold text-rose-700"
-          >
-            <Trash2 size={15} /> ลบบัตร
-          </button>
-        )}
+        <button
+          onClick={() =>
+            openSheet({
+              kind: 'confirm',
+              title: `ลบบัตร ${card.card_name}?`,
+              body: 'รายการผ่อนและรายจ่ายประจำของบัตรนี้จะถูกลบด้วย ส่วนรายการที่เคยบันทึกไว้ยังอยู่ในประวัติ',
+              yes: 'ลบเลย',
+              onYes: () => void deleteCard(card.id),
+            })
+          }
+          className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 text-sm font-semibold text-rose-700"
+        >
+          <Trash2 size={15} /> ลบบัตร
+        </button>
       </div>
     </section>
   )
