@@ -18,6 +18,8 @@ import {
   KIND_COPY,
   NAME_MAX,
   pickWalletKind,
+  primaryHint,
+  withPrimaryChoice,
   saveWalletEdit,
   saveWalletForm,
   signedMoneyOnly,
@@ -37,17 +39,28 @@ export function WalletForm({ id }: { id?: string }) {
   const [startedNegative] = useState(() => form.base.startsWith('-'))
   const [tried, setTried] = useState(false)
   const saved = useRef(false)
-  const set = (patch: Partial<WalletFormState>) => setForm((old) => ({ ...old, ...patch }))
+  // Only an explicit tick may switch the default: in edit, the opening value of the box is not a choice.
+  const [primaryTouched, setPrimaryTouched] = useState(false)
+  const defaultWallet = useData((s) => s.accounts.find((a) => a.is_default))
+  // Whoever is the default when the page opens: it may switch while the page is open, the hint follows.
+  const editingIsDefault = id !== undefined && defaultWallet?.id === id
+  const set = (patch: Partial<WalletFormState>) => {
+    if ('primary' in patch) setPrimaryTouched(true)
+    setForm((old) => ({ ...old, ...patch }))
+  }
+  const effective = withPrimaryChoice(form, id !== undefined, primaryTouched)
 
   function save(e: FormEvent) {
     e.preventDefault()
-    if (!(id === undefined ? saveWalletForm(form, saved) : saveWalletEdit(id, form, saved))) setTried(true)
+    if (!(id === undefined ? saveWalletForm(form, saved) : saveWalletEdit(id, effective, saved))) setTried(true)
   }
 
   return (
     <WalletFormView
-      form={form}
+      form={effective}
       editing={id !== undefined}
+      editingIsDefault={editingIsDefault}
+      defaultName={defaultWallet?.name ?? ''}
       minusKey={startedNegative}
       tried={tried}
       onKind={(kind) => setForm((old) => (id === undefined ? pickWalletKind : changeWalletKind)(old, kind))}
@@ -62,6 +75,10 @@ interface ViewProps {
   form: WalletFormState
   /** The wallet is there already. */
   editing?: boolean
+  /** JJ-39: the wallet being edited is the default (box ticked and disabled). */
+  editingIsDefault?: boolean
+  /** JJ-39: name of the default wallet now. */
+  defaultName?: string
   /** Ask for a keyboard with a minus: the decimal one of iOS has none. */
   minusKey?: boolean
   /** The save button was pressed with something wrong: show what. */
@@ -73,7 +90,7 @@ interface ViewProps {
 }
 
 /** The page itself, without state. Exported for tests. */
-export function WalletFormView({ form, editing = false, minusKey = false, tried, onKind, onChange, onSubmit, onClose }: ViewProps) {
+export function WalletFormView({ form, editing = false, editingIsDefault = false, defaultName = '', minusKey = false, tried, onKind, onChange, onSubmit, onClose }: ViewProps) {
   const copy = KIND_COPY[form.kind]
   const title = editing ? 'แก้ไขบัญชี' : 'เพิ่มบัญชี / วอลเล็ต'
   const errors = tried ? (editing ? walletEditErrors : walletFormErrors)(form) : {}
@@ -84,6 +101,9 @@ export function WalletFormView({ form, editing = false, minusKey = false, tried,
   const baseHintId = useId()
   const kindTitleId = useId()
   const colorTitleId = useId()
+  const primaryId = useId()
+  const primaryHintId = useId()
+  const primaryOn = editingIsDefault || form.primary
 
   return (
     <form noValidate onSubmit={onSubmit} role="dialog" aria-modal="true" aria-label={title} className="absolute inset-0 z-30 flex flex-col bg-page">
@@ -204,6 +224,27 @@ export function WalletFormView({ form, editing = false, minusKey = false, tried,
                 className={`size-9 rounded-full ${form.color === i ? 'ring-2 ring-indigo-600 ring-offset-3 ring-offset-page' : ''}`}
               />
             ))}
+          </div>
+        </div>
+
+        <div className={`flex items-start gap-3 rounded-[18px] border px-4 py-3.5 ${primaryOn ? 'border-indigo-300 bg-indigo-50' : 'border-slate-200 bg-white'}`}>
+          <input
+            id={primaryId}
+            type="checkbox"
+            checked={primaryOn}
+            disabled={editingIsDefault}
+            aria-describedby={primaryHintId}
+            onChange={(e) => onChange(e.target.checked ? { primary: true, showInChat: true } : { primary: false })}
+            className="mt-0.5 size-5 shrink-0 accent-indigo-600"
+          />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <label htmlFor={primaryId} className="flex items-center gap-1.5 text-sm font-semibold">
+              ตั้งเป็นบัญชีหลัก
+              {primaryOn && <span className="rounded-full bg-[#EEF2FF] px-1.5 text-[11px] font-bold text-[#3730A3]">บัญชีหลัก</span>}
+            </label>
+            <span id={primaryHintId} className="text-xs text-muted">
+              {primaryHint({ editingIsDefault, checked: form.primary, defaultName })}
+            </span>
           </div>
         </div>
 

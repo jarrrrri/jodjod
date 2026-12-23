@@ -620,6 +620,7 @@ function Composer({ cards, onUnread, onWait }: ComposerProps) {
               <PayChip key={w.id} active={!card && w.id === wallet?.id} wallet onClick={() => pickWallet(w)}>
                 <span className="size-[9px] shrink-0 rounded-full" style={{ backgroundColor: walletColor(w).fg }} />
                 {w.name}
+                {w.is_default && <span className="text-[10px] font-bold text-[#3730A3]">· หลัก</span>}
               </PayChip>
             ))
           ) : (

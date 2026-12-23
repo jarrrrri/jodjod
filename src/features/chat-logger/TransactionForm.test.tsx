@@ -350,7 +350,7 @@ describe('QA: a row without account_id when the default wallet is another one', 
     ['time', { date: new Date('2026-12-20T18:45:00') }],
   ])('stays without one when only its %s changes', async (_, over) => {
     useData.setState({ accounts: swapped, transactions: [tx({})] })
-    expect(editing(rows()[0])).toEqual(['จ่ายด้วย', 'บัญชีหลัก', '*ใบบี', 'ใบออม'])
+    expect(editing(rows()[0])).toEqual(['จ่ายด้วย', '*ใบบี', 'บัญชีหลัก', 'ใบออม'])
     await edit(over)
     expect(sent()).not.toHaveProperty('account_id')
     expect(rows()[0].account_id).toBeNull()

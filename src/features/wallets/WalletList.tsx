@@ -114,7 +114,7 @@ function WalletRow({ wallet: w, first, open, balance, flow, onToggle }: RowProps
           <Icon size={20} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-[15px] font-semibold">{w.name}</span>
+          <span className="flex min-w-0 items-center gap-1.5"><span className="truncate text-[15px] font-semibold">{w.name}</span>{w.is_default && <span className="shrink-0 rounded-full bg-[#EEF2FF] px-1.5 text-[11px] font-bold text-[#3730A3]">บัญชีหลัก</span>}</span>
           <span className="truncate text-xs text-muted">
             {WALLET_KIND_LABEL[kind]}
             {w.institution && ` · ${w.institution}`}

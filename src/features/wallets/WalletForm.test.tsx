@@ -86,7 +86,7 @@ describe('WalletForm by kind', () => {
     expect(cash).toContain('placeholder="เช่น เงินสด, กระปุกในบ้าน"')
     expect(cash).not.toContain('>ธนาคาร<')
     expect(cash).not.toContain('>ผู้ให้บริการ<')
-    expect(cash.match(/<input/g)).toHaveLength(2)
+    expect(cash.match(/<input/g)).toHaveLength(3)
     expect(cash).toMatch(/aria-pressed="true" aria-label="สีเขียว"/)
     expect(render(initialWalletForm())).toContain('>ธนาคาร<')
   })
