@@ -62,6 +62,9 @@
 | JJ-35 | หน้ากระเป๋าเงิน: ไม่กางแถวแรกให้เอง | พร้อมทำ · ยังไม่แจกงาน · change request ของ JJ-14 |
 | JJ-40 | บัค: ปิด "แสดงในปุ่มจ่ายจาก" แล้ว กระเป๋ายังแสดงในแชท | เปิดไว้ ยังไม่ต้องทำ · รอ PO สั่งเริ่ม · ขนาด S |
 | JJ-41 | ชำระบิลบัตร: เลือกได้ว่าจ่ายจากกระเป๋าไหน หรือเงินสด | เสร็จ (PR #63) ขึ้น prod แล้ว |
+| JJ-42 | นำเข้า Statement บัญชีธนาคาร 1/3: ตัวอ่าน SCB, KBank (ไทย/อังกฤษ) | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ขนาด M · `feature-dev` opus · ไม่ขึ้นกับตั๋วอื่น |
+| JJ-43 | นำเข้า Statement บัญชีธนาคาร 2/3: จับคู่กระเป๋า เช็กซ้ำ บันทึก + migration `0013` | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ทำหลัง JJ-38 และ JJ-42 · ขนาด L · `feature-dev` opus |
+| JJ-44 | นำเข้า Statement บัญชีธนาคาร 3/3: หน้าจอจากแชท (B1–B4) และหน้ากระเป๋า (B5) | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ทำหลัง JJ-43, JJ-39, JJ-37 · ขนาด L · `feature-dev` sonnet · รอ PO ตอบ 4 ข้อ (a–d) · ดีไซน์ B1–B5 |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -761,6 +764,191 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 
 </details>
 
+## นำเข้า Statement บัญชีธนาคาร (ดีไซน์ B1–B5) · เขียนเตรียมไว้ ยังไม่ทำ
+
+> **All three tickets: เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม.** Answers JJ-31 PO question 4 ("when to open the bank statement ticket"): design B1–B5 exists (23 Dec 2026) and sample files are in `example data/account-statement/`.
+> Order: **JJ-42** (parser, can start any time once the PO says go) · **JJ-43** (data + migration, after JJ-38 and JJ-42) · **JJ-44** (screens, after JJ-43, JJ-39 and JJ-37). Split so each ships alone and no two touch the same file at once.
+> Design not verified by BA: the canvas (https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ, row "เปิดนำเข้า Statement บัญชีธนาคาร") could not be opened from the BA's tools. Tickets follow the PO's note of 23 Dec 2026. Whoever takes JJ-44 must open B1–B5, W10, W10b, W10c, W11–W13, W2 first and report anything that differs.
+
+### JJ-42 · Bank account statement parser: SCB and KBank (TH/EN)
+
+| | |
+|---|---|
+| Status | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** |
+| Phase / Priority | Phase 1 · medium |
+| Size | M |
+| Owner | `feature-dev` **model opus** (statement parser, money) then `tester` |
+| Branch | `feat/bank-statement-parser` |
+| Design | none (no screen) |
+| Depends on | nothing. JJ-43 and JJ-44 wait for this |
+| Likely files | new `src/lib/bankStatement/` (`types.ts`, `parse.ts`, `scb.ts`, `kbank.ts`, tests), `src/lib/statement/read.ts` (split out the PDF reading so both importers share it) |
+
+**User story:** As a user I want the app to read my bank account statement PDF on my phone, so that every deposit and withdrawal of the month is there without typing.
+
+**Now:** Only credit card statements are read. `readStatement` (`src/lib/statement/read.ts`) opens the PDF (password via `askPassword`), turns pages into lines with `pageLines` (`lines.ts`, columns joined by ` | `), then calls the card-only `parseLines` (`parse.ts:13`), which throws `unknown_bank` for these files. `Statement` / `StatementLine` (`types.ts`) are card shaped (cards, last4, `LineKind` purchase/payment/...), with no running balance and no deposit/withdrawal direction.
+
+**Findings / suggested fix:**
+1. **Share the PDF reading.** Move the open/password/`pageLines`/fingerprint part of `readStatement` into `readPdfLines(file, askPassword, onStage) → { lines, fingerprint }`. Card `readStatement` keeps its behaviour and tests; the bank reader is `readBankStatement(...)` = `readPdfLines` + `parseBankLines`.
+2. **New types** (keep them apart from the card ones):
+   ```ts
+   type BankCode = 'scb' | 'kbank'
+   interface BankLine { date: string /* YYYY-MM-DD */; time?: string /* HH:MM */; description: string; amount: number /* baht, + in, − out */; balance: number /* after this row */; kind: 'in' | 'out' | 'interest'; key: string }
+   interface BankStatement { fingerprint: string; bank: BankCode; accountLast4: string; holderName?: string; periodFrom: string; periodTo: string; openingBalance: number; closingBalance: number; lines: BankLine[]; balanceChecks: boolean }
+   ```
+   `key` = `date|time|amountSatang|balanceSatang`. It is the same in the Thai and English copy of one statement and in two statements whose periods overlap (JJ-43 uses it for "already imported"). `holderName` is only for spotting own transfers in JJ-43: never saved, never logged.
+3. **Direction comes from the running balance**, not from words: `balance − previous balance` must equal `+amount` (in) or `−amount` (out), to the satang. Previous balance of the first row = opening balance. A row that fits neither → `balanceChecks = false`. Checked on all three sample files: every row fits.
+4. **`balanceChecks`** = every row fits (point 3) **and** opening + ins − outs = closing **and** the printed totals and item counts match. Work in satang (integers), like the card parsers.
+5. **Detect the bank** from the text: SCB has `STATEMENT OF SAVING ACCOUNT` or `THE SIAM COMMERCIAL BANK`; KBank has `KBPDF-` or `K-Contact Center`. Neither → `StatementError('unknown_bank')`. A card statement fed here also → `unknown_bank` (and a bank statement fed to the card import must still say `unknown_bank`, add a test).
+6. **Years:** both banks print 2-digit years in rows that are **CE** (`26` = 2026), and a 4-digit CE period in the header. Take the century from the header period; don't assume BE like the ttb card.
+7. **SCB savings** (sample: 1 file, 1 page, Thai template). Lines as the code sees them (fake values):
+   ```
+   เลขที่บัญชี | 123-456789-0
+   วันที่ | 01/12/2026 - 15/12/2026
+   ยอดเงินคงเหลือยกมา (BALANCE BROUGHT FORWARD) | 2,500.00
+   05/12/26 09:15 | X2 | ENET | 300.00 | 2,200.00 PromptPay x1111 นาย ทดสอบ ตัวอย่าง
+   06/12/26 12:00 | X1 | ENET | 1,000.00 | 3,200.00 รับโอนจาก KBANK x2222 นาย ทดสอบ ตัวอย่าง
+   08/12/26 18:30 | X2 | ENET | 450.50 | 2,749.50 จ่ายบิล ร้านตัวอย่าง
+   TOTAL AMOUNTS (Debit) | 750.50
+   TOTAL AMOUNTS (Credit) | 1,000.00
+   TOTAL ITEMS | 2 | 1
+   ```
+   - Row: `DD/MM/YY HH:MM | code | channel | amount | balance description`. **Trap:** the balance and the description share one cell (no ` | ` between them): split at the first space after the balance number.
+   - Code `X1` = in, `X2` = out in the sample; use it only as a cross-check of point 3.
+   - Account number `ddd-dddddd-d` after `เลขที่บัญชี`; holder after `ชื่อ - สกุล |`. Closing balance is not printed: closing = last row's balance (or opening when there are no rows); check against opening + credit − debit totals.
+   - Description is cut by the bank (names end mid-word). Keep as printed.
+8. **KBank savings** (samples: the same statement in English and Thai, 1 page each). English (fake values):
+   ```
+   Account MR. SAMPLE TEST | Reference Code 00000000000000000000
+   ... | Account Number 123-4-56789-0
+   Period | 01/12/2026 - 15/12/2026
+   Ending Balance | 1,615.25
+   Total Withdrawal 2 Items | 385.00
+   Total Deposit 1 Items | 500.25
+   01-12-26 | Beginning Balance | 1,500.00
+   03-12-26 | 10:20 Transfer Withdrawal | 85.00 | 1,415.00 K PLUS | To PromptPay X3333 MR. SAMPLE TEST+
+   05-12-26 | 14:05 Transfer Deposit | 500.25 | 1,915.25 Internet/Mobile SCB | From SCB X4444 MR. SAMPLE TEST+
+   09-12-26 | 19:45 Payment | 300.00 | 1,615.25 EDC/K SHOP/MYQR | Paid for Ref X5555 SAMPLE SHOP
+   สาขาตัวอย่าง
+   KBPDF-...
+   ```
+   - Thai copy: `ชื่อบัญชี {name} | เลขที่อ้างอิง`, `เลขที่บัญชีเงินฝาก`, `รอบระหว่างวันที่ |`, `ยอดยกไป |` (closing), `รวมถอนเงิน N รายการ |`, `รวมฝากเงิน N รายการ |`, `ยอดยกมา` (opening row). Row types: `โอนเงิน`, `รับโอนเงิน`, `ชำระเงิน`, `หักบัญชี`, `รับดอกเบี้ยเงินฝาก` (EN: `Transfer Withdrawal`, `Transfer Deposit`, `Payment`, `Direct Debit`, `Interest Deposit`).
+   - Row: `DD-MM-YY | HH:MM type | amount | balance channel | details`. **Trap:** time and type share the 2nd cell; balance and channel share the 4th.
+   - **Trap: continuation lines.** Long details wrap to the next line(s) with no date (in the Thai copy one line is just `+`). Append them to the previous row's description until the next dated row or the footer (`KBPDF-`, `For more information`, `สอบถามข้อมูล`, `Issued by`, `ออกโดย`). Strip a trailing `+` (bank's "cut here" mark).
+   - `kind = 'interest'` for `Interest Deposit` / `รับดอกเบี้ยเงินฝาก`.
+   - The EN and TH copy must give the same lines, amounts, balances and keys (descriptions differ). Add a test with both fake copies.
+9. **Not seen in samples (write defensive code + say so in the PR):** more than one page (headers may repeat on each page; don't read a second "Beginning Balance" / `ยอดยกมา` as a row), an empty month (no rows), SCB English template. Thai text came out clean in these files, but still apply `normalizeThai` like the ttb card.
+10. **Passwords:** all three samples are locked, password is 8 digits (the bank's own rule, likely a date of birth `DDMMYYYY`). The existing password flow already handles it. Never put the real password or any real line in tests.
+
+**Acceptance criteria:**
+- [ ] `readPdfLines` split out of `readStatement`; all existing card statement tests pass unchanged
+- [ ] `parseBankLines` reads the fake SCB, KBank EN and KBank TH lines above: bank, last4 (`7890`), period, opening, closing, every line's date/time/amount sign/balance, `balanceChecks = true`
+- [ ] KBank EN and TH fake copies give identical `key`s and amounts
+- [ ] Continuation lines join the previous row; trailing `+` removed; footer lines never become rows
+- [ ] A changed amount in a fake row → `balanceChecks = false` (row chain broken), and a changed printed total → `false`
+- [ ] Card statement text → `unknown_bank` here; bank statement text → `unknown_bank` in card `parseLines`
+- [ ] Ran the 3 real files locally (scratch script, not committed): balance chain and totals match for all three; PR says so without quoting any value
+- [ ] Tests use only made-up names/numbers; `npm test`, `npm run lint`, `npm run build` pass
+
+**junior can do:** the KBank Thai-copy test once the English one exists (send the EN test as `--ref`, give the Thai row types from point 8).
+
+**Out of scope (noted):** other banks (ttb, Krungsri, BBL, KTB savings) until there are sample files · current accounts · saving anything (JJ-43) · screens (JJ-44).
+
+### JJ-43 · Bank statement import: wallet matching, duplicate check, save (migration 0013)
+
+| | |
+|---|---|
+| Status | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · after JJ-38 and JJ-42 merge |
+| Phase / Priority | Phase 1 · medium |
+| Size | L |
+| Owner | `feature-dev` **model opus** (money, migration) then `tester` (opus) checks balances before reviewer |
+| Branch | `feat/bank-statement-import-data` |
+| Design | none for this part (W11–W13 rows/flags are shown in JJ-44) |
+| Depends on | **JJ-38** (rows with `account_id = null` mean "the default wallet" until JJ-38 makes switching safe; imported rows must not drift. Same files: `src/store/data.ts`, `src/lib/wallets.ts`, migrations) · **JJ-42** (types, parser) · related, not blocking: JJ-10 (duplicate warning in chat, waiting on design), JJ-40 |
+| Likely files | new migration `0013_wallet_statement_account.sql` (**re-check the number per CLAUDE.md at start**: JJ-38 plans 0012), `src/types/database.ts` (`Account`), new `src/lib/bankStatement/match.ts` + test, `src/store/data.ts` (new `importBankStatement`), `src/services/accountService.ts`, `src/lib/db.ts` (demo) |
+
+**User story:** As a user I want the imported rows to land in the right wallet, without the ones I already wrote down, so that my wallet balance matches the bank.
+
+**Now:** Wallets (`accounts`, kinds `bank`/`ewallet`/`cash`/`save`) have only free-text `institution`; no account number, so a statement can't be tied to a wallet or checked against the one the user picked. Card import's `buildRows` (`src/lib/statement/match.ts:73`) and `importStatement` (`src/store/data.ts:392`) are card-only (`card_id`, `CREDIT_CARD`). Wallet balance = `base_amount` + `walletEffect` (`src/lib/wallets.ts:58`): `INCOME`/`EXPENSE` count only with `payment_method = 'CASH_TRANSFER'` and `owns(wallet, account_id)`.
+
+**Findings / suggested fix:**
+1. **Migration** (`begin/commit`, `if not exists`, no new table so RLS stays as is): `accounts.statement_bank text null` and `accounts.account_last4 text null check (account_last4 ~ '^[0-9]{4}$')`. Store only the last 4 digits, never the full number. Not unique (two banks can share last 4); match on the pair. Add both to `Account` (optional, like `archived_at`) and the demo db.
+2. **`walletMatch(statement, wallet, wallets)`** pure function → `'same'` (wallet's saved pair equals the file's) · `'unknown'` (wallet has none saved: remembered on save) · `'other'` (wallet has a different pair saved) plus `owner` = the active wallet that has this pair, if any. JJ-44 warns on `'other'`.
+3. **`buildBankRows(statement, wallet, data)`** → rows like `ImportRow` (`title`, `amount` positive, `date`, `category`, `on`, `flag`). Flags, first match wins, flagged rows start unticked:
+   - `done` "นำเข้าแล้ว": a transaction owned by this wallet has `metadata.statement.line === line.key`. Works across the TH/EN copy and overlapping periods (fingerprint alone misses both).
+   - `dup` "อาจบันทึกไว้แล้ว: {title}": same direction, same amount to the satang, within 3 days, owned by this wallet (use `owns`, so `null` rows of the default wallet count): `INCOME`/`EXPENSE` with `CASH_TRANSFER`, `CARD_BILL_PAYMENT`, wallet `TRANSFER` in/out. Each existing transaction can mark only one row.
+   - `pay` card bill payment: description names an issuer of a card in the app (CardX/SCB, Krungsri First Choice, ttb, UOB, ... build the list from `cards`). Ticked, saved as `CARD_BILL_PAYMENT` with that `card_id` and `account_id = wallet.id` (same as JJ-41). No card found → unticked, user picks the card in the row editor or saves as expense.
+   - `self` own transfer (see question c): counterparty name in the description, without title (`นาย`, `นาง`, `น.ส.`, `นางสาว`, `นส.`, `MR.`, `MRS.`, `MS.`) and trailing `+`, is a prefix of `holderName` or the reverse (at least 6 letters, case-insensitive).
+   - none: ticked. `in` → income category guess (`detectCategory` / custom rules like chat), `interest` → income, `out` → `detectExpenseCategory` / `matchCustom` like card `categoryOf`.
+4. **`importBankStatement({ statement, walletId, rows })`** in `src/store/data.ts`, same optimistic pattern as `importStatement`, one `message_id` for the batch (chat shows the existing "นำเข้า Statement แล้ว" line):
+   - in / interest → `INCOME`, out → `EXPENSE`, both `payment_method: 'CASH_TRANSFER'`, `card_id: null`; `pay` → `CARD_BILL_PAYMENT`. **Always `account_id = walletId`, never `null`, even for the default wallet.** `tx_date` = row date at 12:00 local (like card import; time stays in `metadata`). `metadata.statement = { fp, line: key, at, period: periodTo }`.
+   - If the wallet had no saved pair (`'unknown'`), save `statement_bank` + `account_last4` on it in the same save. Never overwrite a different saved pair.
+   - Save fails → roll back rows and the wallet patch, error toast like card import.
+5. **Balance after import (example, fake):** wallet balance before 2,500.00 with nothing after 30 Nov; statement opening 2,500.00, in 1,000.00, out 750.50, closing 2,749.50; all rows ticked → wallet shows 2,749.50. Untick the 450.50 row → 3,200.00. A `dup` row left unticked whose manual twin already exists → still 2,749.50.
+6. **Trap: same money in two wallets.** A transfer from wallet A to wallet B shows as "out" in A's statement and "in" in B's. Importing both as `EXPENSE` + `INCOME` inflates spending and income. Point 3 `self` + `dup` against wallet transfers catches most of it; question c decides what a ticked `self` row becomes.
+
+**Acceptance criteria:**
+- [ ] Migration adds the 2 columns with the check; re-runnable; existing rows untouched
+- [ ] `walletMatch` tests: same, unknown, other (+ owner found / not found)
+- [ ] `buildBankRows` tests per flag, incl. `done` via a TH-copy key matching an EN-copy import, overlapping periods, `dup` against a `null`-account row of the default wallet, one existing row marks only one statement row, `pay` with and without a matching card
+- [ ] `importBankStatement` writes `account_id = walletId` on every row, right types/methods, `metadata.statement.line = key`; wallet balance follows example 5 to the satang
+- [ ] Unknown wallet gets bank + last4 saved; a different saved pair is never overwritten
+- [ ] Wallet totals and monthly summary (`walletsTotal`, `monthFlowAll`) include the imported rows; card balances unchanged except by `pay` rows
+- [ ] Failure rolls back rows and wallet patch
+- [ ] Demo mode (`src/lib/db.ts`) works; `npm test`, `npm run lint`, `npm run build` pass
+
+**Out of scope (noted):** screens (JJ-44) · editing an imported row's wallet in bulk · auto-adjusting `base_amount` of an existing wallet (question d) · e-wallet top-ups (direct debit to an e-wallet company) saved as wallet transfers: saved as expenses this round.
+
+**Questions to answer first** (shared with JJ-44, see there).
+
+### JJ-44 · Bank statement import screens: from chat (B1–B4) and from wallet detail (B5)
+
+| | |
+|---|---|
+| Status | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · after JJ-43, JJ-39 and JJ-37 merge · **Waiting on PO** (questions a–d) |
+| Phase / Priority | Phase 1 · medium |
+| Size | L |
+| Owner | `feature-dev` sonnet (UI; money logic is in JJ-43) then `tester` |
+| Branch | `feat/bank-statement-import-ui` |
+| Design | B1–B5 (new row "เปิดนำเข้า Statement บัญชีธนาคาร"), reusing W10 (pick account), W10b (add account), W10c (pick file), W11–W13 (read, review), W2 (wallet detail button). **Not verified by BA, open the canvas first** |
+| Depends on | **JJ-43** (`buildBankRows`, `importBankStatement`, `walletMatch`) · **JJ-39** (add-account step reuses `WalletForm`) · **JJ-37** (edits `WalletDetail.tsx` too) |
+| Likely files | `src/features/statement-import/attachFeatures.ts`, `AttachSheet.tsx` (+ test), new `BankStatementPage.tsx` (+ test), shared steps split out of `StatementPage.tsx` (`PickStep`, `LoadStep`, row list), `RowEditor.tsx`, `src/features/wallets/WalletDetail.tsx` (+ test), `src/store/ui.ts` (new sheet kind) |
+
+**User story:** As a user I want to import my bank statement from the chat or straight from a wallet, so that I can fill a whole month of a bank account in one go.
+
+**Now:** `ATTACH_FEATURES.bankStatement = false` (`attachFeatures.ts`), so `AttachSheet.tsx:74` shows the disabled "นำเข้า Statement บัญชีธนาคาร" tile ("เร็วๆ นี้"). **There is no "นำเข้า Statement บัญชี" button on wallet detail in `main` today** (`WalletDetail.tsx` has edit/delete in the header and the in/out/transfer buttons at lines 124-130 only), so phase 1 has nothing to hide there. `StatementPage.tsx` (644 lines) is the card flow: steps pick → load → review → done, ‹ = "กลับไปหน้าแชท".
+
+**Findings / suggested fix (from the PO's note; check against the design):**
+1. **Turn on:** `ATTACH_FEATURES.bankStatement = true`; the tile becomes a button like "นำเข้า Statement บัตรเครดิต" (B1) and opens the bank import with no wallet. Update the JJ-31 test that asserts it is off.
+2. **Path 1, from chat, 4 steps:** pick account (W10, B2) → pick file + password (W10c) → read (W11) → review (W12–W13). ‹ on step 1 goes back to chat. Accounts listed: active wallets of kind `bank` and `save` (assumption: verify which kinds W10 shows). "บัญชีใหม่" (B3) opens add-account (W10b = `WalletForm` from JJ-39, kind preset `bank`); after saving, return to pick file with the new wallet selected.
+3. **Path 2, from wallet detail, 3 steps:** add "นำเข้า Statement บัญชี" on `WalletDetail` (W2, placement per design; only for kinds in point 2). Opens the import at pick file with that wallet, skipping pick account (B5).
+4. **"เปลี่ยน" on pick file** (both paths, as revised on the design page): changes the account (path 1: back to step 1; path 2: opens the same picker). Keep file and password if already chosen.
+5. **After reading:** `walletMatch` = `'other'` → warn before review that the file is another account (show bank + masked last 4), offer to switch to `owner` if there is one or go back. Copy from the design; if the design has none, ask the PO, don't invent.
+6. **Review:** same layout as card review (W12–W13): summary (opening, in, out, closing, `balanceChecks` warning), rows with flag labels from JJ-43, tick/untick, `RowEditor` (title, category, amount locked like card import; card picker for `pay` rows). Whole file already imported → banner like card's "นำเข้าไฟล์นี้แล้ว".
+7. **After saving (both paths):** go to that wallet's detail (`openWalletDetail(walletId)`) so the new rows show. Toast per design. (Question a may change path 1.)
+8. Split shared step components out of `StatementPage.tsx` instead of copying 600 lines; card import behaviour and tests must not change.
+
+**Acceptance criteria:**
+- [ ] Attach sheet: bank statement entry enabled, opens path 1; card entry unchanged
+- [ ] Path 1 shows 4 steps, ‹ on step 1 returns to chat; new account via W10b comes back to pick file with it selected
+- [ ] Path 2 button on wallet detail (bank/save kinds) opens pick file with that wallet, 3 steps
+- [ ] "เปลี่ยน" changes the account in both paths
+- [ ] Wrong-account file is caught before review (`'other'`)
+- [ ] Review shows flags, flagged rows unticked, re-importing the same file or its other-language copy marks every row "นำเข้าแล้ว"
+- [ ] Saving lands on the wallet detail with the new rows and the balance from JJ-43 example 5
+- [ ] Locked PDF asks for the password; wrong password and cancel behave like card import
+- [ ] Card statement import tests still pass; new tests for both paths (React Testing Library, fake statement objects, no real data)
+- [ ] `npm test`, `npm run lint`, `npm run build` pass; tried in the browser with one real file per bank (nothing from it in the PR)
+
+**junior can do:** the `AttachSheet.test.tsx` change in point 1 (flip the "off" assertion to "opens the bank import"), and the wallet-detail button test once the button exists.
+
+**Out of scope (noted):** phase 1 stays as is until this ships (menu disabled, no wallet-detail button) · more banks (JJ-42 follow-ups) · bulk-moving rows between wallets · receipts (JJ-04).
+
+**Questions to answer first:**
+- a. After saving from the chat path, go to the wallet detail (as designed) or back to the chat? **Recommended:** wallet detail for both paths, as designed: the user sees the rows and the new balance; the chat still gets the "นำเข้า Statement แล้ว" line.
+- b. The "นำเข้า Statement บัญชี" button on wallet detail (W2) is enabled in the design. Must phase 1 hide or disable it like the chat menu? **Finding:** the button doesn't exist on `main`, so nothing to hide now. **Recommended:** JJ-44 adds it, so it appears only when the feature ships; no disabled state needed.
+- c. A row that looks like a transfer between the user's own accounts (counterparty = account holder): what happens? **Recommended:** unticked with a flag like "อาจเป็นการโอนระหว่างบัญชีตัวเอง"; if the user ticks it, the row editor lets them pick the other wallet and it is saved as a wallet transfer (not income/expense). Copy needs PO/design.
+- d. Statement closing balance ≠ app balance of that wallet at the period end: show it, fix it, or ignore? **Recommended:** show the difference on the review/done step only, no automatic change this round; exception: a wallet just added in this flow (B3) with no rows yet gets `base_amount` = statement opening balance on save, so it ends exactly at the closing balance. Copy needs PO/design.
+
 ## บันทึกการเปลี่ยนแปลงจาก PO
 
 | วันที่ | เรื่อง | การเปลี่ยนแปลง |
@@ -807,3 +995,4 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 | 23 ธ.ค. 69 | JJ-40 | PO reported: a savings wallet with "แสดงในปุ่มจ่ายจาก" off still shows in the chat. Opened as a bug, size S, not to be started yet |
 | 23 ธ.ค. 69 | JJ-41 | PO asked to choose the wallet (or cash) a credit card bill is paid from, when paying and when editing. Started right away |
 | 23 ธ.ค. 69 | JJ-21, JJ-38 | JJ-21 merged and deployed on the PO's order (PR #61). It took migration 0011, so JJ-38 now plans 0012 |
+| 23 ธ.ค. 69 | JJ-42, JJ-43, JJ-44 | PO designed the bank account statement import (B1–B5: from chat 4 steps, from wallet detail 3 steps, after saving go to the wallet) and asked for tickets, prepared only, not to be started. Split into parser (JJ-42, SCB + KBank TH/EN from the sample files) → data + migration 0013 (JJ-43, after JJ-38) → screens (JJ-44, after JJ-39, JJ-37). Answers JJ-31 question 4. 4 PO questions open on JJ-44 (a–d). Design canvas not opened by BA |
