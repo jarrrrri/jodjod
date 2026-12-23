@@ -13,6 +13,12 @@ export const isArchived = (a: Pick<Account, 'archived_at'>) => a.archived_at != 
 /** The wallets in use. History, which names deleted ones too, looks in all the accounts instead. */
 export const activeWallets = (accounts: Account[]) => accounts.filter((a) => isWallet(a) && !isArchived(a))
 
+/** JJ-37: there must always be one wallet in use, so this one cannot be deleted. Investments don't count. */
+export const isLastWallet = (accounts: Account[], id: string) => {
+  const active = activeWallets(accounts)
+  return active.length <= 1 && active.some((a) => a.id === id)
+}
+
 /** The wallet in use with this id. */
 export const findWallet = (accounts: Account[], id: string | null | undefined) => activeWallets(accounts).find((a) => a.id === id)
 

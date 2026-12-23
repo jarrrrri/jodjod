@@ -1,5 +1,5 @@
 // What the sheet that deletes a wallet (JJ-24) does, kept apart from the sheet so it can be tested.
-import { findWallet } from '../../lib/wallets'
+import { findWallet, isLastWallet } from '../../lib/wallets'
 import { archiveWallet, useData } from '../../store/data'
 import { closeWalletDetail, replaceSheet, showToast, useUi } from '../../store/ui'
 import { loadPickedWallet, savePickedWallet } from '../chat-logger/payFrom'
@@ -9,9 +9,13 @@ import { loadPickedWallet, savePickedWallet } from '../chat-logger/payFrom'
  * saving fails the wallet comes back, with a toast from the store.
  */
 export async function deleteWallet(id: string) {
-  const wallet = findWallet(useData.getState().accounts, id)
+  const { accounts } = useData.getState()
+  const wallet = findWallet(accounts, id)
   // Gone already: a second tap, or deleted on another device.
-  if (!wallet || wallet.is_default) return false
+  if (!wallet) return false
+  // Refused, with the store's toast, before the details close: the user stays where they were.
+  if (isLastWallet(accounts, id)) return archiveWallet(id)
+  if (wallet.is_default) return false
   closeWalletDetail()
   // Shown at once; the popstate that follows agrees.
   useUi.setState({ sheets: [], walletDetailId: null })

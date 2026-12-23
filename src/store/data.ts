@@ -10,7 +10,7 @@ import type { ParsedItem } from '../lib/multiParser'
 import { dueCharges, editedBilling, incomeToCome, startBilling } from '../lib/subscriptions'
 import { ACCOUNT_TYPES, baseFor, transferTitle } from '../lib/accounts'
 import type { CategoryRef } from '../lib/categories'
-import { findWallet, isWallet, WALLET_DEFAULTS, walletGroups, walletTransferTitle } from '../lib/wallets'
+import { findWallet, isLastWallet, isWallet, WALLET_DEFAULTS, walletGroups, walletTransferTitle } from '../lib/wallets'
 import { loanBaseFor, loanPaymentTitle, loanView, type LoanView } from '../lib/loans'
 import * as accountService from '../services/accountService'
 import type { AuthUser } from '../services/authService'
@@ -835,8 +835,14 @@ export function addWallet(input: WalletInput) {
  * monthly summary and its name in the history stay as they are. The default wallet stays.
  */
 export function archiveWallet(id: string) {
-  const wallet = findWallet(useData.getState().accounts, id)
+  const { accounts } = useData.getState()
+  const wallet = findWallet(accounts, id)
   if (!wallet) return Promise.resolve(false)
+  // Checked here too, not only by the disabled button: another tab may have deleted the others.
+  if (isLastWallet(accounts, id)) {
+    showToast('ต้องมีอย่างน้อยหนึ่งบัญชี')
+    return Promise.resolve(false)
+  }
   if (wallet.is_default) {
     showToast('ลบบัญชีหลักไม่ได้')
     return Promise.resolve(false)

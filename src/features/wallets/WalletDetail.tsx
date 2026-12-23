@@ -4,7 +4,7 @@ import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronLeft, Pencil, Trash
 import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import { Segmented } from '../../components/ui/controls'
 import { baht, signed } from '../../lib/format'
-import { findWallet, isArchived, walletBalance, walletColor, walletMonthFlow, WALLET_KIND_LABEL } from '../../lib/wallets'
+import { findWallet, isArchived, isLastWallet, walletBalance, walletColor, walletMonthFlow, WALLET_KIND_LABEL } from '../../lib/wallets'
 import { useData } from '../../store/data'
 import { closeWalletDetail, openSheet, useUi } from '../../store/ui'
 import type { WalletKind } from '../../types/database'
@@ -33,6 +33,8 @@ function Details({ walletId, initialFilter = 'all' }: Props) {
   const [filter, setFilter] = useState<WalletFilter>(initialFilter)
   const [shown, setShown] = useState(PAGE_SIZE)
   const wallet = findWallet(accounts, walletId)
+  // JJ-37: from the store as it is now, so deleting the other wallet disables this at once.
+  const isLast = isLastWallet(accounts, walletId)
   // Back or forward to a history entry of a deleted wallet shows the list.
   const deleted = accounts.some((a) => a.id === walletId && isArchived(a))
   useLayoutEffect(() => {
@@ -64,7 +66,10 @@ function Details({ walletId, initialFilter = 'all' }: Props) {
             type="button"
             aria-label={`ลบบัญชี ${wallet.name}`}
             onClick={() => openSheet({ kind: 'walletDelete', walletId: wallet.id })}
-            className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-[#BE123C]"
+            disabled={isLast}
+            aria-disabled={isLast || undefined}
+            aria-describedby={isLast ? 'last-wallet-note' : undefined}
+            className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold disabled:text-slate-400 text-[#BE123C]"
           >
             <Trash2 size={16} aria-hidden /> ลบ
           </button>
@@ -72,10 +77,17 @@ function Details({ walletId, initialFilter = 'all' }: Props) {
       )}
     </header>
   )
+  // Seen without a tap: phones have no hover for a tooltip.
+  const lastNote = wallet && isLast && (
+    <p id="last-wallet-note" className="-mt-2 px-4 pb-1 text-right text-xs text-muted">
+      ต้องมีอย่างน้อยหนึ่งบัญชี
+    </p>
+  )
   if (!wallet || !totals) {
     return (
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-6">
         {header}
+      {lastNote}
         <p className="py-6 text-center text-sm text-muted">ไม่พบกระเป๋านี้ อาจถูกลบไปแล้ว</p>
       </div>
     )
@@ -96,6 +108,7 @@ function Details({ walletId, initialFilter = 'all' }: Props) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-6">
       {header}
+      {lastNote}
       <div className="flex flex-col gap-3 px-4">
         <section className="flex flex-col gap-3 rounded-[20px] border border-slate-200 bg-white px-4 py-4">
           <div className="flex items-center gap-3">
