@@ -178,6 +178,8 @@ JJ-51 flows use the JJ-50 worked example (fake data): today 20 Dec 2569; card A 
 | CD-14 | statement: import a statement for card A's 3 Dec statement date | Bill shows with satang and no `~` (e.g. ฿10,000.00), tag "จาก Statement", "ตรงกับใบแจ้งยอดที่นำเข้าเมื่อ {date}" | |
 | CD-15 | shared limit: two cards in one limit group, open each | Both headers show "วงเงินร่วม ฿X · วงเงินว่าง ฿Y" with the same Y; "ดูรายละเอียด" lists this card's parts, "ใช้โดย {other card}" and วงเงินว่าง; lines add up to the limit | |
 | CD-16 | No card bills due and no loans | Top box "ไม่มีบิลที่ยังต้องจ่าย"; delete the card shown in detail: back to the first card, totals drop | |
+| CD-17 | Card statement day 25, due day 10, typed balance ฿6,000, plan ฿3,500/month (4/10 paid). Today 28 Dec: "ชำระบิล" ฿4,000. On 5 Jan: "ตามยอด" (JJ-58) | 5 Jan PaySheet "ตามยอด" shows ฿5,500; after paying: "จ่ายครบแล้ว ฿9,500", plan 5/10 (not 6/10); plan sheet "งวดนี้จ่ายแล้ว", no "ผ่อนเดือนนี้แล้ว" button | |
+| CD-18 | Statement day 5, plan ฿1,000/month, the 5 Nov bill paid on 20 Nov. On 5 Dec (statement day) pay the shown ฿1,000 (JJ-58) | Bill "จ่ายครบแล้ว" that day; plan +1 period; on 5 Jan the bill shows ฿1,000 again (not 0) | |
 
 ### monthly-summary (JJ-53, no spec yet)
 

@@ -266,7 +266,7 @@ function CardDetail({ card, cycle, cycles, pool }: { card: CardView; cycle: Cycl
             <span className="flex justify-between gap-2 text-xs text-muted">
               <span className="flex items-center gap-1.5">
                 งวดที่ {i.paid}/{i.total_months}
-                {(i.closed || i.paidThisMonth) && <span className="rounded-full bg-emerald-50 px-2 text-[11px] font-semibold text-emerald-700">{i.closed ? 'ปิดยอดแล้ว' : 'งวดนี้จ่ายแล้ว'}</span>}
+                {(i.closed || i.paidThisCycle) && <span className="rounded-full bg-emerald-50 px-2 text-[11px] font-semibold text-emerald-700">{i.closed ? 'ปิดยอดแล้ว' : 'งวดนี้จ่ายแล้ว'}</span>}
               </span>
               {!i.closed && <span>เหลืออีก {baht(i.remaining)}</span>}
             </span>

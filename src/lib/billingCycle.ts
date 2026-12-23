@@ -66,7 +66,7 @@ export interface BillBreakdown {
   /** Recurring charges of the billed cycle. */
   subscriptions: number
   installments: number
-  /** Normal part of the payments of the billed cycle, i.e. paid on the bill before. */
+  /** Normal part of the payments of the billed cycle (its first statement day included, its last not), i.e. paid on the bill before. */
   payments: number
 }
 
@@ -84,7 +84,7 @@ export interface CycleView {
   bill: number
   /** Installment periods inside `bill`. */
   billedInstallments: number
-  /** Bill payments after the latest statement date that count against this bill (normal part + billed periods). */
+  /** Bill payments from the latest statement date on (that day included) that count against this bill (normal part + billed periods). */
   paid: number
   /** Part of `paid` that went to installment periods of this bill (future periods paid early not included). */
   paidToInstallments: number
@@ -109,9 +109,12 @@ export interface CycleView {
   limitUsed: number
 }
 
-/** Installment periods billed on the statement of `date`: one for every plan still open then. */
+/**
+ * Installment periods billed on the statement of `date`: one for every plan still open then. A
+ * payment on the statement day pays that bill (JJ-58), so it does not count here.
+ */
 export function billedInstallmentsAt(card: CardView, transactions: Transaction[], date: Date) {
-  const own = transactions.filter((t) => t.card_id === card.id && t.type === 'CARD_BILL_PAYMENT' && txDay(t) <= date)
+  const own = transactions.filter((t) => t.card_id === card.id && t.type === 'CARD_BILL_PAYMENT' && txDay(t) < date)
   return sumBy(card.installments, (inst) => {
     const periods = sumBy(own, (t) => t.metadata.payment?.installments.find((i) => i.id === inst.id)?.periods ?? 0)
     return Math.min(inst.total_months, inst.paid_months + periods) < inst.total_months ? inst.monthly_amount : 0
@@ -127,6 +130,9 @@ export function cycleView(card: CardView, transactions: Transaction[], today: Da
   const upTo = (list: Transaction[], date: Date) => list.filter((t) => txDay(t) <= date)
   const between = (list: Transaction[]) => list.filter((t) => txDay(t) > previous && txDay(t) <= statementDate)
   const after = (list: Transaction[]) => list.filter((t) => txDay(t) > statementDate)
+  // Charges on a statement day are on that bill; payments on it pay that bill (JJ-58), as `allocatePayment` does.
+  const paidBefore = (date: Date) => payments.filter((t) => txDay(t) < date)
+  const billPayments = payments.filter((t) => txDay(t) >= previous && txDay(t) < statementDate)
   const normalPart = (t: Transaction) => t.amount - installmentPart(t)
 
   const billedInstallments = billedInstallmentsAt(card, transactions, statementDate)
@@ -134,11 +140,11 @@ export function cycleView(card: CardView, transactions: Transaction[], today: Da
   const subscriptions = sumBy(billedCharges.filter((t) => t.metadata.subscription_id), (t) => t.amount)
   const breakdown: BillBreakdown = {
     typed: card.initial_balance,
-    carried: round2(sumBy(upTo(charges, previous), (t) => t.amount) - sumBy(upTo(payments, previous), normalPart)),
+    carried: round2(sumBy(upTo(charges, previous), (t) => t.amount) - sumBy(paidBefore(previous), normalPart)),
     spending: round2(sumBy(billedCharges, (t) => t.amount) - subscriptions),
     subscriptions,
     installments: billedInstallments,
-    payments: sumBy(between(payments), normalPart),
+    payments: sumBy(billPayments, normalPart),
   }
   // Negative when an earlier overpayment is still a credit; it then comes off spending this cycle.
   const rawBill = round2(
@@ -146,7 +152,7 @@ export function cycleView(card: CardView, transactions: Transaction[], today: Da
   )
   const bill = Math.max(0, rawBill)
 
-  const cyclePayments = after(payments)
+  const cyclePayments = payments.filter((t) => txDay(t) >= statementDate)
   // Only the installment periods inside this bill count against it: closing a plan early pays
   // future periods, which are not part of the bill and are no credit on normal spending either.
   const paidToInstallments = Math.min(billedInstallments, sumBy(cyclePayments, installmentPart))

@@ -365,12 +365,16 @@ export function payFullBill(card: CardView, amount: number, walletId: string | n
 
 /** A bill payment read from a slip, on the slip's date. */
 export function payBillFromSlip(card: CardView, amount: number, date: Date, ref?: string, walletId: string | null = null) {
-  const type = amount === card.remaining ? 'full' : 'custom'
-  return addPayment(card, `ชำระบัตร ${card.card_name} (${PAY_LABEL[type]})`, amount, allocatePayment(card, amount, type), { walletId, date, slip: { ref } })
+  // Allocated on the card as it was on the slip's date, which may be before today.
+  const { cards, installments, subscriptions, transactions } = useData.getState()
+  const onDate = cardView(cards.find((c) => c.id === card.id) ?? card, installments, subscriptions, transactions, date)
+  const type = amount === cycleView(onDate, transactions, date).due ? 'full' : 'custom'
+  return addPayment(card, `ชำระบัตร ${card.card_name} (${PAY_LABEL[type]})`, amount, allocatePayment(onDate, amount, type), { walletId, date, slip: { ref } })
 }
 
-export const payInstallmentMonth = (card: CardView, inst: InstallmentView) =>
-  addPayment(card, `ผ่อน ${inst.item_name} (งวด ${inst.paid + 1}/${inst.total_months})`, inst.monthly_amount, {
+/** "ผ่อนเดือนนี้แล้ว": once per billing cycle; does nothing if the latest bill's period is already ticked. */
+export const payInstallmentMonth = async (card: CardView, inst: InstallmentView) =>
+  inst.closed || inst.paidThisCycle ? false : addPayment(card, `ผ่อน ${inst.item_name} (งวด ${inst.paid + 1}/${inst.total_months})`, inst.monthly_amount, {
     pay_type: 'installment',
     installment_amount: inst.monthly_amount,
     installments: [{ id: inst.id, periods: 1 }],

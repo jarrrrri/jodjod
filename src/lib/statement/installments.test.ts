@@ -11,7 +11,7 @@ const statement = (bank: StatementBank, lines: StatementLine[], statementDate = 
 })
 const view = (over: Partial<InstallmentView> = {}): InstallmentView => ({
   id: 'i1', user_id: 'u', card_id: 'c1', item_name: 'TV', total_amount: 10000, monthly_amount: 1000, total_months: 10, paid_months: 4, created_at: '',
-  statement_ref: null, paid: 4, left: 6, remaining: 6000, closed: false, paidThisMonth: false, undoTxId: null, ...over,
+  statement_ref: null, paid: 4, left: 6, remaining: 6000, closed: false, paidThisMonth: false, undoTxId: null, paidThisCycle: false, cycleUndoTxId: null, ...over,
 })
 
 const planRows = (s: Statement, views: Parameters<typeof planRowsWith>[1], transactions: Transaction[] = []) => planRowsWith(s, views, transactions)
@@ -435,8 +435,10 @@ describe('paidAfterStatement and the bill already paid in the app', () => {
     expect(planRows(dec, [{ installments: [v] }], txs)[0]).toMatchObject({ target: 5, paidMonths: 4, status: 'ok' })
   })
 
-  it('a payment on the statement day itself is before the cut', () => {
-    expect(paidAfterStatement('2026-12-25', [payment('2026-12-25', ['i1'], 23)]).size).toBe(0)
+  it('a payment on the statement day itself pays that bill (JJ-58); the day before does not', () => {
+    expect([...paidAfterStatement('2026-12-25', [payment('2026-12-25', ['i1'], 0)])]).toEqual(['i1'])
+    expect([...paidAfterStatement('2026-12-25', [payment('2026-12-25', ['i1'], 23)])]).toEqual(['i1'])
+    expect(paidAfterStatement('2026-12-25', [payment('2026-12-24', ['i1'], 23)]).size).toBe(0)
   })
 
   it('a payment after the statement date paid this bill: target is period', () => {
