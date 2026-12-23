@@ -25,6 +25,11 @@ export class Nav {
     await expect(this.tab(label)).toHaveAttribute('aria-current', 'page')
   }
 
+  /** The tab shown now, e.g. after a button in another tab moved there. */
+  async expectCurrent(label: 'แชทจดบันทึก' | 'สรุปรายเดือน' | 'บัญชีของฉัน') {
+    await expect(this.tab(label)).toHaveAttribute('aria-current', 'page')
+  }
+
   /** Every tab shows; used by the smoke test. */
   async expectAllTabs() {
     for (const label of ['แชทจดบันทึก', 'สรุปรายเดือน', 'บัญชีของฉัน']) await expect(this.tab(label)).toBeVisible()

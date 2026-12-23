@@ -54,7 +54,14 @@ export type Sheet =
   /** The "+" in the chat: a slip or a card statement. */
   | { kind: 'attach' }
   | { kind: 'statement' }
+  /** How "เหลือใช้ได้" in the chat header is worked out. */
+  | { kind: 'leftToSpend' }
   | { kind: 'confirm'; title: string; body: string; yes: string; danger?: boolean; closes?: number; onYes: () => void }
+
+export interface ToastAction {
+  label: string
+  run: () => void
+}
 
 interface UiState {
   tab: Tab
@@ -70,6 +77,8 @@ interface UiState {
   payWith: string | null
   sheets: Sheet[]
   toast: string | null
+  /** A button on the toast, e.g. "ยกเลิก" to undo what it reports. */
+  toastAction: ToastAction | null
   today: Date
   /** 0–100 while a slip is being read. */
   slipProgress: number | null
@@ -87,6 +96,7 @@ export const useUi = create<UiState>(() => ({
   payWith: null,
   sheets: [],
   toast: null,
+  toastAction: null,
   today: new Date(),
   slipProgress: null,
   deletedEmail: null,
@@ -178,8 +188,14 @@ export function watchToday() {
 }
 
 let toastTimer: number | undefined
-export function showToast(toast: string) {
+/** `action`: a button on the toast; the toast then stays a little longer, and goes once it is tapped. */
+export function showToast(toast: string, action?: ToastAction) {
   window.clearTimeout(toastTimer)
-  useUi.setState({ toast })
-  toastTimer = window.setTimeout(() => useUi.setState({ toast: null }), 4000)
+  useUi.setState({ toast, toastAction: action ?? null })
+  toastTimer = window.setTimeout(hideToast, action ? 6000 : 4000)
+}
+
+export function hideToast() {
+  window.clearTimeout(toastTimer)
+  useUi.setState({ toast: null, toastAction: null })
 }

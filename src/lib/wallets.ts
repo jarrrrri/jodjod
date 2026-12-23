@@ -108,7 +108,13 @@ export function walletMonthFlow(wallet: Wallet, transactions: Transaction[], tod
 export const walletsTotal = (wallets: Account[], transactions: Transaction[]) =>
   round2(activeWallets(wallets).reduce((n, w) => n + walletBalance(w, transactions), 0))
 
-/** Money into and out of all wallets in the month of `today`, deleted ones too, and what moved between them. */
+/**
+ * Money into and out of all wallets in the month of `today`, deleted ones too, and what moved between them.
+ * JJ-55: reconciles with the monthly summary (`wallets.reconcile.test.ts`): `in` = the month's INCOME
+ * rows, `out` = `monthSpendSplit().cash` + card bill payments + loan payments paid from a wallet.
+ * Can't match: a row naming an investment account or a wallet not in `wallets` (the app writes
+ * neither) counts in the summary only.
+ */
 export function monthFlowAll(wallets: Account[], transactions: Transaction[], today: Date) {
   let into = 0
   let out = 0
