@@ -602,3 +602,29 @@ describe('JJ-34: a wallet or card deleted while the form is open', () => {
     expect(renderToStaticMarkup(<TransactionForm tx={tx({ ...byCard, card_name_snapshot: long })} date={date} />)).toContain('<span class="shrink-0">(ลบแล้ว)</span>')
   })
 })
+
+describe('JJ-70: changing the date', () => {
+  const dayField = (node: ReactNode) => renderToStaticMarkup(node as ReactElement).match(/<input[^>]*type="date"[^>]*>/)?.[0]
+
+  it.each([
+    ['an expense', tx({})],
+    ['an income', tx({ type: 'INCOME', category: 'รายรับ' })],
+    ['a move between wallets', move()],
+    ['a loan instalment', tx({ metadata: { loan_id: 'l' } })],
+  ])('can be done on %s, starting from its own day', (_, t) => {
+    expect(dayField(<TransactionForm tx={t} date={date} />)).toContain('value="2026-12-20"')
+  })
+
+  it('is not offered on a bill payment (JJ-67), nor when adding on a day of the calendar', () => {
+    expect(dayField(<TransactionForm tx={tx({ type: 'CARD_BILL_PAYMENT', card_id: 'c1' })} date={date} />)).toBeUndefined()
+    expect(dayField(<TransactionForm date={date} />)).toBeUndefined()
+  })
+
+  it('keeps the exact time and shows no toast when the day is left as it is', async () => {
+    useData.setState({ transactions: [tx({})] })
+    useUi.setState({ toast: null })
+    await press(<TransactionForm tx={rows()[0]} date={date} />)
+    expect(rows()[0].tx_date).toBe(date.toISOString())
+    expect(useUi.getState().toast).toBeNull()
+  })
+})

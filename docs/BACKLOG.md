@@ -85,13 +85,13 @@
 | JJ-62 | หนี้ & แผน และรายการสินเชื่อยังใช้ "คงเหลือ" และยอดตามเดือนปฏิทิน | **รอ PO/ดีไซน์ (R14)** · ขนาด M |
 | JJ-63 | จ่ายยอดรูดล่วงหน้าจากแท็บบัตรไม่ได้แล้ว | **รอ PO ตอบคำถาม** · ขนาด S–M |
 | JJ-64 | กันเหตุจ่ายสินเชื่อด้วยบัตรถูกนับซ้ำในสรุปรายเดือน | **เขียนเตรียมไว้** · ทำเมื่อเส้นทางนี้เปิด · ขนาด S · ความสำคัญต่ำ |
-| JJ-65 | บั๊ก: `cycleView` ปิดแผนผ่อน A แล้วติ๊กงวดของแผน B ด้วย | **เขียนเตรียมไว้ ยังไม่ทำ** · หลัง JJ-58 merge · ขนาด M · `bug-fixer` opus |
+| JJ-65 | บั๊ก: `cycleView` ปิดแผนผ่อน A แล้วติ๊กงวดของแผน B ด้วย | เสร็จ (PR #114) ขึ้น prod แล้ว |
 | JJ-66 | บั๊ก: เครดิตจ่ายเกินที่ครอบคลุมทั้งบิลไม่ถูกใช้หมดในงวดถัดไป | **เขียนเตรียมไว้ ยังไม่ทำ** · หลัง JJ-58 merge · อาจเปลี่ยนโมเดลข้อมูล · ขนาด M–L · `bug-fixer` opus |
 | JJ-67 | บั๊ก: `editPayment` แก้วันที่/ยอดจ่ายบิลแล้วไม่จัดงวดผ่อนใหม่ | **เขียนเตรียมไว้ ยังไม่ทำ** · หลัง JJ-58 merge · ขนาด M · `bug-fixer` opus |
-| JJ-68 | เทสต์ `WalletSwitchQueue.test.ts` timeout เป็นบางครั้งตอนรันทั้งชุด | **เขียนเตรียมไว้ ยังไม่ทำ** · ขนาด S · `tester` |
+| JJ-68 | เทสต์ `WalletSwitchQueue.test.ts` timeout เป็นบางครั้งตอนรันทั้งชุด | เสร็จ (PR #115) ขึ้น prod แล้ว |
 | JJ-69 | ภาพประกอบหน้าล็อกอินยังมีชิปสีกุหลาบ "บิลครบในอีก 3 วัน" | **รอ PO** · ความสำคัญต่ำ · ขนาด S |
-| JJ-70 | แก้ไขรายการ: เปลี่ยนวันที่ได้ | **กำลังทำ · PO สั่งด่วน** · branch `feat/edit-transaction-date` · ขนาด S · main session |
-| JJ-71 | บั๊ก: กล่องประวัติชำระบิลในรายละเอียดบัตรสีเขียวอ่อนหายไป กลายเป็นเทา | **กำลังทำ** · `fix/payment-history-green` · ขนาด S |
+| JJ-70 | แก้ไขรายการ: เปลี่ยนวันที่ได้ | เสร็จ (PR #118) ขึ้น prod แล้ว |
+| JJ-71 | บั๊ก: กล่องประวัติชำระบิลในรายละเอียดบัตรสีเขียวอ่อนหายไป กลายเป็นเทา | เสร็จ (PR #119) ขึ้น prod แล้ว |
 | JJ-72 | บั๊ก: รายการประจำยังขึ้น "โอน/เงินสด" แทนชื่อบัญชีหลัก | **พร้อมทำ** · หลัง PR #116 merge · ขนาด S · ไม่มี migration |
 | JJ-73 | รายการประจำ: เลือกกระเป๋าได้ ทั้งรายจ่ายและรายรับ | **พร้อมทำ** · หลัง JJ-72 merge · ขนาด M · `feature-dev` opus · มี migration (น่าจะ `0014`) |
 
@@ -1049,36 +1049,6 @@ b. Is ±3 days the right tolerance? (Recommend yes: weekends and holidays.)
 - [ ] `monthSpendSplit` excludes `isLoanPayment` rows from the card parts (billed, installments, unbilled) as it does from cash/transfer.
 - [ ] A test with a loan payment row paid by card: ใช้ไป excludes it, box 3 includes it once.
 
-### JJ-65 · `cycleView` installment close puts the whole close amount against all billed periods across plans (bug, follow-up of JJ-58)
-
-| | |
-|---|---|
-| Status | **เขียนเตรียมไว้ ยังไม่ทำ** · after JJ-58 (#107) merged |
-| Phase / Priority | Phase 1 · high (money) |
-| Size | M |
-| Owner | `bug-fixer` **model opus** then `tester` |
-| Branch | `fix/installment-close-per-plan` |
-| Design | none |
-| Depends on | JJ-58 merged (same files) |
-| Likely files | `src/lib/billingCycle.ts` (`cycleView`), `src/lib/allocatePayment.edge.test.ts`, `src/lib/billingCycle.test.ts` |
-| Migration | none |
-
-**User story:** As a user with two installment plans on one card I want closing plan A to affect only plan A, so that plan B's period is still due.
-
-**Now:** `cycleView` applies an `installment_close` payment amount against all billed periods across plans.
-
-**Repro (fake numbers):** card with plan A (remaining 21,000, billed period 3,500) and plan B (฿1,000 per month, billed period 1,000). Close plan A with 21,000. Expected: B's ฿1,000 period still due, B ticked only when paid. Actual: B's period is also counted paid (`due` 0 instead of 1,000) and B is never ticked.
-
-**Findings / suggested fix:** an `installment_close` payment carries a plan id in its metadata; allocate it to that plan's periods only, then allocate the normal bill payments over the remaining periods. An `it.fails` test already exists on `fix/allocate-payment-cycle` in `src/lib/allocatePayment.edge.test.ts`.
-
-**Acceptance criteria:**
-- [ ] Repro above: after closing A, `due` includes B's 1,000 and B's period is not paid.
-- [ ] Paying B's 1,000 afterwards gives `due` 0 and ticks B once.
-- [ ] The `it.fails` test flips to a normal `it` and passes. Existing tests stay green, none edited to fit.
-- [ ] `npm test`, lint, build pass.
-
-**Out of scope (noted):** JJ-66 (credit carry-over), JJ-67 (editPayment).
-
 ### JJ-66 · Credit that covers whole bills is never used up by later periods (bug, follow-up of JJ-58)
 
 | | |
@@ -1133,26 +1103,6 @@ b. Is ±3 days the right tolerance? (Recommend yes: weekends and holidays.)
 - [ ] A payment dated on the statement day follows the JJ-58 rule.
 - [ ] Tests for the three cases above. `npm test`, lint, build pass.
 
-### JJ-68 · Flaky `WalletSwitchQueue.test.ts` times out under full-suite load (tester)
-
-| | |
-|---|---|
-| Status | **เขียนเตรียมไว้ ยังไม่ทำ** |
-| Phase / Priority | low |
-| Size | S |
-| Owner | `tester` |
-| Branch | `test/wallet-switch-queue-timeout` |
-| Design | none |
-| Depends on | none |
-| Likely files | `src/features/wallets/WalletSwitchQueue.test.ts` |
-| Migration | none |
-
-**Now:** the test takes about 5.7 s in a full `npm test` run against the 5 s limit and fails by timeout. Alone it passes.
-
-**Acceptance criteria:**
-- [ ] Find the slow part (heavy setup, real timers, many renders) and fix it; if it can't be cheaper, raise the timeout for that test only, with a comment why.
-- [ ] 3 consecutive full `npm test` runs pass. No global timeout change.
-
 ### JJ-69 · Login-screen illustration still has a rose "บิลครบในอีก 3 วัน" chip (PO question, low)
 
 | | |
@@ -1174,57 +1124,6 @@ a. Restyle the chip to a neutral colour (same text), change the text, or keep it
 
 **Acceptance criteria (after answer):**
 - [ ] The chip follows the PO answer; no rose/red left on the screen. `npm test`, lint, build pass.
-
-### JJ-70 · Edit the date of a transaction in "แก้ไขรายการ" (enhancement)
-
-| | |
-|---|---|
-| Status | **In progress** · urgent, PO 24 Dec |
-| Phase / Priority | Phase 1 · high |
-| Size | S |
-| Owner | main session |
-| Branch | `feat/edit-transaction-date` |
-| Design | none; same "วันที่" field as "เพิ่มจากสลิป" |
-| Depends on | none. Bill payments wait for JJ-67 |
-| Likely files | `src/features/chat-logger/TransactionForm.tsx`, `src/lib/format.ts`, tests |
-| Migration | none |
-
-**User story:** As a user who logged something on the wrong day I want to change its date, so that I don't have to delete it and add it again.
-
-**Now:** the edit form has only "เวลา"; the date shows in the subtitle and can't be changed.
-
-**Acceptance criteria:**
-- [ ] Editing an expense, income, transfer or loan payment shows "วันที่", filled with the row's date.
-- [ ] Changing only the date keeps the time to the second; the row moves to the new day in the summary, and wallet, card and loan figures follow.
-- [ ] After a move, toast "ย้ายไปวันที่ {d mon yy} แล้ว". No toast if the date is unchanged or saving fails.
-- [ ] An empty date can't be saved and shows an error.
-- [ ] Card bill payments do not show the field: `editPayment` doesn't re-allocate installment periods. Add it with JJ-67.
-- [ ] `npm test`, lint, build pass; flows CL-17 to CL-19 in `docs/REGRESSION.md`.
-
-**Note:** items typed in one chat message share a bubble placed at the earliest item, so moving one item to an earlier day moves the whole bubble in the chat. No e2e spec yet for CL-17 to CL-19.
-
-### JJ-71 · Card payment history box lost its light green (bug, regression from JJ-51)
-
-| | |
-|---|---|
-| Status | **กำลังทำ** |
-| Phase / Priority | Phase 1 · normal |
-| Size | S |
-| Owner | main session |
-| Branch | `fix/payment-history-green` |
-| Design | same look as before JJ-51 |
-| Depends on | none |
-| Likely files | `src/features/cards-and-debt/CardsTab.tsx` (`LatestBill`), `CardsTabCycle.test.tsx` |
-| Migration | none |
-
-**Now:** in the card detail, the payment history box under 🧾 บิลล่าสุด is grey. The rows also shrink to their text, so the dashed line stops short of the box edge.
-
-**Root cause:** JJ-51 (PR #101, commit `acd57fc`) rebuilt the section and moved "จ่ายแล้ว … จาก …" out of the box. The new wrapper got `bg-slate-50` and lost `flex flex-col`. The JJ-51 ticket says payment history is unchanged, so this was not intended.
-
-**Acceptance criteria:**
-- [ ] The box is light green again (background, border, text) with the classes used before JJ-51.
-- [ ] Each row fills the box width: amount and "แก้ไข/ยกเลิก" on the right, dashed line edge to edge.
-- [ ] JJ-49 behaviour (2 newest, toggle) unchanged. A unit test guards the box style. `npm test`, lint, build pass.
 
 ### JJ-72 · Recurring items still say "โอน/เงินสด" instead of the default wallet (bug)
 
