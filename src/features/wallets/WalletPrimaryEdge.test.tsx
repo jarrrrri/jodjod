@@ -14,7 +14,7 @@ vi.stubGlobal('history', { pushState: () => {}, replaceState: () => {}, go: () =
 const memory = new Map<string, string>()
 vi.stubGlobal('localStorage', { getItem: (k: string) => memory.get(k) ?? null, setItem: (k: string, v: string) => void memory.set(k, v), removeItem: (k: string) => void memory.delete(k) })
 
-const { changeWalletKind, editWalletForm, initialWalletForm, saveWalletEdit, saveWalletForm } = await import('./WalletFormModel')
+const { changeWalletKind, editWalletForm, initialWalletForm, saveWalletEdit, saveWalletForm, withPrimaryChoice } = await import('./WalletFormModel')
 const { archiveWallet, useData, whenSaved } = await import('../../store/data')
 const { useUi } = await import('../../store/ui')
 const { walletBalance, walletGroups, walletsTotal } = await import('../../lib/wallets')
@@ -156,13 +156,13 @@ describe('setDefaultWallet fails', () => {
 
   // Ticket point 4: "ขึ้น toast ผิดพลาดของ JJ-38". The store shows its error first, then the form
   // shows its plain "added" toast over it, so the user never sees the error.
-  it.fails('add: the error toast of the store is what stays on screen', async () => {
+  it('add: the error toast of the store is what stays on screen', async () => {
     saveWalletForm({ ...initialWalletForm(), name: 'ใบใหม่', primary: true })
     await flush()
     expect(useUi.getState().toast).toContain('ไม่สำเร็จ')
   })
 
-  it.fails('edit: the error toast of the store is what stays on screen', async () => {
+  it('edit: the error toast of the store is what stays on screen', async () => {
     saveWalletEdit('b', { ...editWalletForm(b, []), primary: true, showInChat: true })
     await flush()
     expect(useUi.getState().toast).toContain('ไม่สำเร็จ')
@@ -221,5 +221,27 @@ describe('deleting the default after the default-first order (JJ-38 trap)', () =
     await flush()
     expect(defaults()).toEqual(['y'])
     expect(walletGroups(accounts().filter((x) => !x.archived_at))[0].wallets.map((x) => x.id)).toEqual(['y', 'x'])
+  })
+})
+
+describe('edit form: only an explicit tick switches the default', () => {
+  it('opened as default, moved away meanwhile, box never touched: saving does not take the default back', async () => {
+    useData.setState({ accounts: [main, b] })
+    const opened = editWalletForm({ ...b, is_default: true }, [])
+    expect(opened.primary).toBe(true)
+    saveWalletEdit('b', withPrimaryChoice(opened, true, false))
+    await flush()
+    expect(accountService.setDefaultWallet).not.toHaveBeenCalled()
+    expect(useData.getState().accounts.find((x) => x.id === 'a')?.is_default).toBe(true)
+  })
+
+  it('an explicit tick still switches, and the add form is not changed', async () => {
+    const ticked = { ...editWalletForm(b, []), primary: true }
+    expect(withPrimaryChoice(ticked, true, true).primary).toBe(true)
+    expect(withPrimaryChoice({ ...initialWalletForm(), primary: true }, false, false).primary).toBe(true)
+    useData.setState({ accounts: [main, b] })
+    saveWalletEdit('b', withPrimaryChoice(ticked, true, true))
+    await flush()
+    expect(accountService.setDefaultWallet).toHaveBeenCalledWith('b')
   })
 })

@@ -117,6 +117,7 @@ describe('saving', () => {
     const accounts = useData.getState().accounts
     expect(accounts.find((a) => a.id === 'b')).toMatchObject({ name: 'ใบบีใหม่', is_default: false })
     expect(accounts.find((a) => a.id === 'main')?.is_default).toBe(true)
+    expect(useUi.getState().toast).toContain('ไม่สำเร็จ')
   })
 
   it('the add fails after the switch fails: the wallet stays, not the default', async () => {
@@ -127,5 +128,6 @@ describe('saving', () => {
     const accounts = useData.getState().accounts
     expect(accounts.find((a) => a.name === 'ใบใหม่')?.is_default).toBe(false)
     expect(accounts.find((a) => a.id === 'main')?.is_default).toBe(true)
+    expect(useUi.getState().toast).toContain('ไม่สำเร็จ')
   })
 })

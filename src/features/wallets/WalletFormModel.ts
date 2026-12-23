@@ -152,7 +152,7 @@ export function saveWalletForm(form: WalletFormState, saved: { current: boolean 
   void adding.then(async (ok) => {
     if (!ok) return
     // JJ-39: added first, then made the default. If that fails the wallet stays, and the store shows its own toast.
-    if (form.primary && newId && !(await setDefaultWallet(newId))) return showToast(`เพิ่ม “${input.name}” แล้ว`)
+    if (form.primary && newId && !(await setDefaultWallet(newId))) return
     showToast(form.primary ? `เพิ่ม “${input.name}” และตั้งเป็นบัญชีหลักแล้ว` : `เพิ่ม “${input.name}” แล้ว`)
   })
   return true
@@ -188,7 +188,7 @@ export function saveWalletEdit(id: string, form: WalletFormState, saved: { curre
     if (!ok) return
     // JJ-39: fields first, then the switch. If the switch fails the edit stays, and the store shows its own toast.
     if (form.primary && !wallet.is_default) {
-      if (!(await setDefaultWallet(id))) return showToast(`บันทึกการแก้ไข “${input.name}” แล้ว`)
+      if (!(await setDefaultWallet(id))) return
       return showToast(oldDefault ? `ตั้ง “${input.name}” เป็นบัญชีหลักแทน “${oldDefault.name}” แล้ว` : `ตั้ง “${input.name}” เป็นบัญชีหลักแล้ว`)
     }
     showToast(`บันทึกการแก้ไข “${input.name}” แล้ว`)
@@ -200,6 +200,11 @@ export function saveWalletEdit(id: string, form: WalletFormState, saved: { curre
 export function closeWalletForm(saved: { current: boolean }) {
   if (saved.current) return
   closeSheet()
+}
+
+/** JJ-39: in edit, the box a user never touched is not a choice, so it cannot switch the default (it may have moved while the form was open). */
+export function withPrimaryChoice(form: WalletFormState, editing: boolean, touched: boolean): WalletFormState {
+  return editing && !touched ? { ...form, primary: false } : form
 }
 
 /** JJ-39: hint under the "ตั้งเป็นบัญชีหลัก" checkbox. */

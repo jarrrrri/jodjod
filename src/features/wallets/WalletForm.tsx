@@ -19,6 +19,7 @@ import {
   NAME_MAX,
   pickWalletKind,
   primaryHint,
+  withPrimaryChoice,
   saveWalletEdit,
   saveWalletForm,
   signedMoneyOnly,
@@ -38,19 +39,25 @@ export function WalletForm({ id }: { id?: string }) {
   const [startedNegative] = useState(() => form.base.startsWith('-'))
   const [tried, setTried] = useState(false)
   const saved = useRef(false)
+  // Only an explicit tick may switch the default: in edit, the opening value of the box is not a choice.
+  const [primaryTouched, setPrimaryTouched] = useState(false)
   const defaultWallet = useData((s) => s.accounts.find((a) => a.is_default))
   // Whoever is the default when the page opens: it may switch while the page is open, the hint follows.
   const editingIsDefault = id !== undefined && defaultWallet?.id === id
-  const set = (patch: Partial<WalletFormState>) => setForm((old) => ({ ...old, ...patch }))
+  const set = (patch: Partial<WalletFormState>) => {
+    if ('primary' in patch) setPrimaryTouched(true)
+    setForm((old) => ({ ...old, ...patch }))
+  }
+  const effective = withPrimaryChoice(form, id !== undefined, primaryTouched)
 
   function save(e: FormEvent) {
     e.preventDefault()
-    if (!(id === undefined ? saveWalletForm(form, saved) : saveWalletEdit(id, form, saved))) setTried(true)
+    if (!(id === undefined ? saveWalletForm(form, saved) : saveWalletEdit(id, effective, saved))) setTried(true)
   }
 
   return (
     <WalletFormView
-      form={form}
+      form={effective}
       editing={id !== undefined}
       editingIsDefault={editingIsDefault}
       defaultName={defaultWallet?.name ?? ''}
