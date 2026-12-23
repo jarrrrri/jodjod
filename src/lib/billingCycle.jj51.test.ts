@@ -167,4 +167,26 @@ describe('shared limit', () => {
       expect(bar.bar.normal + bar.bar.installments + bar.bar.others).toBeCloseTo(((bar.limit - free) / bar.limit) * 100, 6)
     }
   })
+
+  it('limitBar counts what the other cards of a shared limit use', () => {
+    const A = card({ id: 'A', credit_limit: 80000, initial_balance: 6000, limit_group: 'g' })
+    const B = card({ id: 'B', credit_limit: 80000, initial_balance: 2000, limit_group: 'g' })
+    const va = cycle(A, [], [], TODAY)
+    const vb = cycle(B, [plan({ card_id: 'B', total_amount: 35000, monthly_amount: 3500, total_months: 10, paid_months: 4 })], [], TODAY)
+    const pool = limitPools([va.card, vb.card]).get('g')!
+    const bar = limitBar(va.card, pool, [va, vb])
+    expect(bar.shared).toBe(true)
+    expect(bar.normal).toBe(6000)
+    expect(bar.othersUsed).toBe(vb.limitUsed)
+    expect(bar.free).toBe(freeLimit(pool, [va, vb]).free)
+    expect(bar.normal + bar.installments + bar.othersUsed + bar.free).toBe(bar.limit)
+  })
+
+  it('over the limit: free is negative and the bar stays within 100%', () => {
+    const O = card({ id: 'O', credit_limit: 20000, initial_balance: 6000 })
+    const v = cycle(O, [plan({ card_id: 'O', total_amount: 35000, monthly_amount: 3500, total_months: 10, paid_months: 4 })], [], TODAY)
+    const bar = limitBar(v.card, limitPools([v.card]).get('O'), [v])
+    expect(bar.free).toBeLessThan(0)
+    expect(bar.bar.normal + bar.bar.installments + bar.bar.others).toBeCloseTo(100)
+  })
 })

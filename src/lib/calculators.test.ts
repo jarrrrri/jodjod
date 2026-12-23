@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CreditCard, Installment, PayType, Transaction } from '../types/database'
-import { allocatePayment, cardView, cashSummary, debtParts, initialFromUsed, lastDate, limitPools, monthSummary, nextDate, payoffOrder } from './calculators'
+import { allocatePayment, cardView, cashSummary, debtParts, initialFromUsed, lastDate, monthSummary, nextDate, payoffOrder } from './calculators'
 
 const today = new Date(2026, 11, 20, 12)
 const nextMonth = new Date(2027, 0, 5, 12)
