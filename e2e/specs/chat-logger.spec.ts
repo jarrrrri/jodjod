@@ -2,7 +2,7 @@ import { test } from '../support/fixtures'
 import { baht, inc, out } from '../support/money'
 import { seed } from '../support/seed'
 
-// Flows: docs/REGRESSION.md, feature "chat-logger" (CL-1 ... CL-6).
+// Flows: docs/REGRESSION.md, feature "chat-logger" (CL-1 ... CL-8), R1 and R2.
 
 test.describe('chat-logger', () => {
   test('CL-1 app opens on the chat tab with no console errors @chat-logger @smoke', async ({ app, nav, chat }) => {

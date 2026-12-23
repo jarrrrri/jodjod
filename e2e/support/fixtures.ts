@@ -1,8 +1,12 @@
 // Playwright's fixture callback is named `use`, which the React hooks lint rule mistakes for a hook.
 /* oxlint-disable react-hooks/rules-of-hooks */
 import { test as base, expect } from '@playwright/test'
+import { Accounts } from '../pages/accounts'
+import { Auth } from '../pages/auth'
+import { Categories } from '../pages/categories'
 import { Chat } from '../pages/chat'
 import { Nav } from '../pages/nav'
+import { Wallets } from '../pages/wallets'
 import { DEMO_KEY, DEMO_SESSION_KEY, NOW, type SeedStore } from './seed'
 
 /** Console errors that are known noise. Add a RegExp here (with a comment why), never silence everything. */
@@ -21,12 +25,19 @@ export interface App {
    * With no seed the app starts with just its default wallet.
    */
   open(seed?: SeedStore): Promise<void>
+  /** Open the app with nobody logged in: the welcome / login screen. */
+  openLoggedOut(): Promise<void>
 }
 
+// Page objects: one line per screen, keep the lists below in alphabetical order so parallel additions merge cleanly.
 interface Fixtures {
+  accounts: Accounts
   app: App
-  nav: Nav
+  auth: Auth
+  categories: Categories
   chat: Chat
+  nav: Nav
+  wallets: Wallets
   /** Auto: fixed clock, no real network, fails the test on console errors. */
   guard: void
 }
@@ -64,27 +75,37 @@ export const test = base.extend<Fixtures>({
   ],
 
   app: async ({ page }, use) => {
+    // Runs before the app's own scripts on every load. The flag keeps a reload from resetting the data.
+    const prepare = (loggedIn: boolean, data: SeedStore | null) =>
+      page.addInitScript(
+        ({ key, sessionKey, loggedIn, data }) => {
+          if (localStorage.getItem('e2e:seeded')) return
+          localStorage.setItem('e2e:seeded', '1')
+          if (loggedIn) localStorage.setItem(sessionKey, '1')
+          if (data) localStorage.setItem(key, JSON.stringify(data))
+        },
+        { key: DEMO_KEY, sessionKey: DEMO_SESSION_KEY, loggedIn, data },
+      )
     await use({
       async open(seed) {
-        // Runs before the app's own scripts on every load. The flag keeps a reload from resetting the data.
-        await page.addInitScript(
-          ({ key, sessionKey, data }) => {
-            if (localStorage.getItem('e2e:seeded')) return
-            localStorage.setItem('e2e:seeded', '1')
-            localStorage.setItem(sessionKey, '1')
-            if (data) localStorage.setItem(key, JSON.stringify(data))
-          },
-          { key: DEMO_KEY, sessionKey: DEMO_SESSION_KEY, data: seed ?? null },
-        )
+        await prepare(true, seed ?? null)
         await page.goto('/')
         // The app is ready once the bottom tabs exist (past the splash screen).
         await expect(page.getByRole('navigation', { name: 'เมนูหลัก' })).toBeVisible()
       },
+      async openLoggedOut() {
+        await prepare(false, null)
+        await page.goto('/')
+      },
     })
   },
 
-  nav: async ({ page }, use) => use(new Nav(page)),
+  accounts: async ({ page }, use) => use(new Accounts(page)),
+  auth: async ({ page }, use) => use(new Auth(page)),
+  categories: async ({ page }, use) => use(new Categories(page)),
   chat: async ({ page }, use) => use(new Chat(page)),
+  nav: async ({ page }, use) => use(new Nav(page)),
+  wallets: async ({ page }, use) => use(new Wallets(page)),
 })
 
 export { expect }

@@ -50,3 +50,6 @@ test-results/
 playwright-report/
 blob-report/
 playwright/.cache/
+
+# Regression run history lives in the main checkout only
+.claude/regression-runs/

@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "junior": "node scripts/junior.mjs",
     "e2e": "playwright test",
-    "e2e:coverage": "node e2e/coverage.mjs"
+    "e2e:coverage": "node e2e/coverage.mjs",
+    "e2e:record": "node e2e/record-run.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.109.0",

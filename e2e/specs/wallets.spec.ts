@@ -1,0 +1,86 @@
+import { test } from '../support/fixtures'
+import { baht } from '../support/money'
+import { seed } from '../support/seed'
+
+// Flows: docs/REGRESSION.md, feature "wallets" (WA-1 ... WA-7), part of R3.
+
+const cash = (over = {}) => seed.wallet({ name: 'เงินสดทดสอบ', kind: 'cash', base_amount: 200, ...over })
+
+test.describe('wallets', () => {
+  test('WA-1 add a wallet with an opening balance @wallets @smoke', async ({ app, wallets }) => {
+    await app.open()
+
+    await wallets.open()
+    await wallets.add({ name: 'ออมสินทดสอบ', balance: 500 })
+
+    await wallets.expectWallet('ออมสินทดสอบ', baht(500))
+  })
+
+  test('WA-2 pay from the new wallet in the chat, only it goes down @wallets @smoke', async ({ app, nav, chat, wallets }) => {
+    await app.open()
+    await wallets.open()
+    await wallets.add({ name: 'วอลเล็ตทดสอบ', kind: 'e-Wallet', balance: 500 })
+
+    await nav.toChat()
+    await chat.payFrom('วอลเล็ตทดสอบ')
+    await chat.send('กาแฟ 65')
+
+    await chat.expectBalance('วอลเล็ตทดสอบ', baht(435))
+    await wallets.open()
+    await wallets.expectWallet('วอลเล็ตทดสอบ', baht(435))
+  })
+
+  test('WA-3 edit a wallet from its details @wallets', async ({ app, wallets }) => {
+    await app.open(seed.store({ accounts: [cash()] }))
+    await wallets.open()
+
+    await wallets.openDetail('เงินสดทดสอบ')
+    await wallets.rename('เงินสดทดสอบ', 'เงินสดใหม่')
+
+    await wallets.expectDetailTitle('เงินสดใหม่')
+  })
+
+  test('WA-4 transfer between wallets moves money, total stays the same @wallets @smoke', async ({ app, wallets }) => {
+    await app.open(seed.store({ accounts: [seed.mainWallet({ base_amount: 1000 }), cash()] }))
+    await wallets.open()
+
+    await wallets.transfer('บัญชีหลัก', 'เงินสดทดสอบ', 300)
+
+    await wallets.expectWallet('บัญชีหลัก', baht(700))
+    await wallets.expectWallet('เงินสดทดสอบ', baht(500))
+  })
+
+  test('WA-5 hide a wallet from the chat pay-from chips @wallets', async ({ app, nav, chat, wallets }) => {
+    await app.open(seed.store({ accounts: [cash()] }))
+    await nav.toChat()
+    await chat.expectPayFromChip('เงินสดทดสอบ', true)
+
+    await wallets.open()
+    await wallets.openDetail('เงินสดทดสอบ')
+    await wallets.showInChat('เงินสดทดสอบ', false)
+
+    await nav.toChat()
+    await chat.expectPayFromChip('เงินสดทดสอบ', false)
+  })
+
+  test('WA-6 delete a wallet: it leaves the list, the others stay @wallets', async ({ app, wallets }) => {
+    await app.open(seed.store({ accounts: [seed.mainWallet({ base_amount: 1000 }), cash()] }))
+    await wallets.open()
+
+    await wallets.openDetail('เงินสดทดสอบ')
+    await wallets.deleteFromDetail('เงินสดทดสอบ')
+
+    await wallets.expectNoWallet('เงินสดทดสอบ')
+    await wallets.expectWallet('บัญชีหลัก', baht(1000))
+  })
+
+  test('WA-7 the last wallet cannot be deleted (JJ-37) @wallets @smoke', async ({ app, wallets }) => {
+    // Only one wallet in use: true whatever the rules about the default wallet are.
+    await app.open(seed.store({ accounts: [seed.mainWallet({ base_amount: 100 })] }))
+    await wallets.open()
+
+    await wallets.openDetail('บัญชีหลัก')
+
+    await wallets.expectDeleteBlocked('บัญชีหลัก')
+  })
+})

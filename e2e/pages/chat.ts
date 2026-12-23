@@ -23,6 +23,11 @@ export class Chat {
     await this.page.getByRole('button', { name }).click()
   }
 
+  /** Whether the wallet is offered in the "จ่ายจาก" row. */
+  async expectPayFromChip(name: string, shown: boolean) {
+    await expect(this.page.getByRole('button', { name, exact: true })).toHaveCount(shown ? 1 : 0)
+  }
+
   /** The bubble item of a logged entry, e.g. `item('ข้าว', out(40))` (amounts from support/money.ts). */
   item(title: string, amount: string): Locator {
     return this.page.getByRole('button', { name: `แก้ไขหรือลบ ${title} ${amount}` })
@@ -50,6 +55,11 @@ export class Chat {
 
   async expectLogged(title: string, amount: string) {
     await expect(this.item(title, amount)).toBeVisible()
+  }
+
+  /** The category badge of a logged item, e.g. `expectCategory('ทรายแมว', 'สัตว์เลี้ยง')`. */
+  async expectCategory(title: string, category: string) {
+    await expect(this.page.getByRole('button', { name: new RegExp(`^แก้ไขหรือลบ ${title} `) })).toContainText(category)
   }
 
   async expectNotLogged(title: string) {

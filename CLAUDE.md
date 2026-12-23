@@ -3,6 +3,7 @@
 React (Vite) + TypeScript + Tailwind + Zustand + Supabase · `npm test` · `npm run lint` · `npm run build`
 
 - Pushing to `main` deploys to GitHub Pages immediately. Never commit or push to main directly; all work goes through a PR.
+- Regression (`/regression`, Playwright e2e) runs only when the user types it; agents never start it. Every new feature or changed flow adds or updates its flow in `docs/REGRESSION.md`; the e2e spec is optional (if skipped, `ba` opens a follow-up ticket).
 - Only `/merge` merges PRs (skill in `.claude/skills/merge`). Every other session and agent stops once its PR is open. If the user asks you to merge, run that skill.
 - Never put real data from statements or slips (names, card numbers, addresses) in code, tests or commits.
 - Write docs, tickets, the team board and commit messages in English (saves tokens). UI text stays Thai. Reply to the user in the language they write in.

@@ -13,7 +13,19 @@ npm run e2e -- --grep @smoke      # core flows only
 npm run e2e -- --grep @chat-logger  # one feature
 npm run e2e:coverage              # lists src/features folders with no spec yet
 npx playwright show-report        # HTML report after a run
+npm run e2e:record -- wallets     # run + keep the result in the history (what /regression does)
 ```
+
+`/regression` (typed by the user only): `/regression` = all, `/regression wallets` or `/regression smoke` = `--grep @<name>`, `/regression #75` = that PR in a temporary worktree. It runs `npm test`, lint, build, then `npm run e2e:record`, and reports. Skill: `.claude/skills/regression/SKILL.md`.
+
+## Results history
+
+`e2e/record-run.mjs` stores every recorded run outside git, in the **main checkout** (shared by all worktrees): `.claude/regression-runs/`.
+
+- `HISTORY.md`: one line per run (date time, branch, commit, passed/total, failed flow ids, duration, scope). Kept forever.
+- `<date>_<time>_<branch>_<sha>/`: `summary.md` (flow, title, pass/fail, reason; failures marked NEW or STILL FAILING against the previous run of the same scope, and what got fixed), `results.json`, `meta.json`, `report/` (html report with traces of failures).
+- Only the 20 newest runs keep `report/`; older runs keep their `summary.md` and `results.json`.
+- It also prints the coverage gaps (`npm run e2e:coverage`).
 
 The suite starts its own vite dev server on port 5199 with the Supabase env vars forced empty, so it always runs in demo mode (data in localStorage). Nothing real is ever called: any request to a host other than localhost fails the test (Google Fonts are answered with an empty stub).
 
@@ -48,24 +60,26 @@ Locators: `getByRole` / `getByText` with the Thai UI text first. Add `data-testi
 
 | Feature (src/features) | Spec | Status |
 |---|---|---|
-| chat-logger | e2e/specs/chat-logger.spec.ts | covered |
-| accounts | e2e/specs/accounts.spec.ts | not covered yet |
+| chat-logger | e2e/specs/chat-logger.spec.ts | covered (R1, R2) |
+| accounts | e2e/specs/accounts.spec.ts | covered (R3, investment side) |
 | ai | e2e/specs/ai.spec.ts | not covered yet |
-| auth | e2e/specs/auth.spec.ts | not covered yet |
+| auth | e2e/specs/auth.spec.ts | covered (R5) |
 | cards-and-debt | e2e/specs/cards-and-debt.spec.ts | not covered yet |
-| categories | e2e/specs/categories.spec.ts | not covered yet |
+| categories | e2e/specs/categories.spec.ts | covered (R4) |
 | loans | e2e/specs/loans.spec.ts | not covered yet |
 | monthly-summary | e2e/specs/monthly-summary.spec.ts | not covered yet |
 | qr-slip-scanner | e2e/specs/qr-slip-scanner.spec.ts | not covered yet |
 | statement-import | e2e/specs/statement-import.spec.ts | not covered yet |
 | subscriptions | e2e/specs/subscriptions.spec.ts | not covered yet |
-| wallets | e2e/specs/wallets.spec.ts | not covered yet |
+| wallets | e2e/specs/wallets.spec.ts | covered (R3) |
 
 `financial-health` is a README only and is not covered.
 
 ## Flows
 
-### chat-logger
+Ticket flow ids (JJ-45a): R1 app opens, tabs render, no console errors = CL-1. R2 chat logger = CL-2 ... CL-8. R3 wallets + accounts = WA-*, AC-*. R4 categories = CA-*. R5 auth = AU-*. R6-R12 are JJ-45b.
+
+### chat-logger (R1, R2)
 
 All flows start from a seeded store; main wallet "บัญชีหลัก" unless noted.
 
@@ -80,8 +94,53 @@ All flows start from a seeded store; main wallet "บัญชีหลัก" u
 | CL-7 | Send "ซื้อของ 200", tap "+ รับ", then "− จ่าย" | Header ฿800, then ฿1,200, then ฿800 | |
 | CL-8 | Seed one expense "ส้มตำ" ฿55 | Item shown in the chat; header -฿55 | |
 
-The app has no user-facing "undo" button; the closest flows are delete (CL-6) and the direction switch (CL-7). `src/store/data.undo.test.ts` covers the internal rollback of a failed save, which is not reachable from the UI in demo mode.
+R2 asks "undo works". The app has no user-facing undo button, so R2 is covered by delete (CL-6) and the direction switch (CL-7). `src/store/data.undo.test.ts` covers the internal rollback of a failed save, which cannot be reached from the UI in demo mode.
+
+### wallets (R3)
+
+Tab "บัญชีของฉัน" > "กระเป๋าเงิน". Nothing here asserts how the *default* wallet behaves (JJ-38 changes it); the last-wallet flow seeds a single wallet so it holds either way.
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| WA-1 | Add a bank wallet "ออมสินทดสอบ" with ฿500 | Row shows ฿500 | smoke |
+| WA-2 | Add e-Wallet ฿500, go to chat, pick it in "จ่ายจาก", send "กาแฟ 65" | Chat balance of that wallet ฿435; wallet list row ฿435 | smoke |
+| WA-3 | Open a wallet's details, "แก้ไข", rename | Details title shows the new name | |
+| WA-4 | Main ฿1,000 + cash ฿200. Row "บัญชีหลัก" > "โอน" to cash, ฿300 | Main ฿700, cash ฿500 | smoke |
+| WA-5 | Cash wallet shows in chat chips; edit it, switch off "แสดงในปุ่ม จ่ายจาก" | Chip gone from the chat | |
+| WA-6 | Main ฿1,000 + cash. Details of cash > "ลบ" > "ลบบัญชี" | Cash leaves the list; main still ฿1,000 | |
+| WA-7 | Only one wallet. Open its details | "ลบ" is disabled and "ต้องมีอย่างน้อยหนึ่งบัญชี" shows (JJ-37) | smoke |
+
+### accounts (R3, investments)
+
+Tab "บัญชีของฉัน" > "ลงทุน". Wallet transfers are WA-4; this is the buy / sell sheet (`TransferSheet`).
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| AC-1 | Add a portfolio "พอร์ตทดสอบ" with ฿10,000 | Row shows ฿10,000 | smoke |
+| AC-2 | Open a portfolio, set the value to ฿12,500 | Row shows ฿12,500 | |
+| AC-3 | Main ฿5,000, portfolio ฿10,000. "ซื้อเพิ่ม" ฿2,000 | Portfolio ฿12,000; chat balance of main ฿3,000 | smoke |
+
+### categories (R4)
+
+Opened from the avatar at the top of the chat > "หมวดหมู่".
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| CA-1 | Add category "สัตว์เลี้ยงทดสอบ" with keyword "ทรายแมว" | Row shows the keyword | smoke |
+| CA-2 | Seeded category: rename it and change its keyword | Row shows the new name and keyword; old name gone | |
+| CA-3 | Seeded category with keyword "ทรายแมว". Send "ทรายแมว 250" | Item −฿250 carries the category badge; balance down by 250 | smoke |
+| CA-4 | Open categories | App categories are listed as "แก้ไม่ได้", no edit button | |
+
+### auth (R5, demo mode)
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| AU-1 | Open logged out; tap "มีบัญชีอยู่แล้ว? เข้าสู่ระบบ" | Welcome screen with the demo-mode note; login form with email and password | smoke |
+| AU-2 | Logged out > "สมัครด้วยอีเมล", password "short" | Sign-up form shows; error "รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร" | |
+| AU-3 | Login with any email and password | App opens on the bottom tabs | smoke |
+| AU-4 | Account sheet > "ตั้งชื่อ", save a name, then "แก้ไข" and change it | The new name shows each time | |
+| AU-5 | Account sheet > "ยกเลิกบัญชีและลบข้อมูลทั้งหมด" | Red button is inert until the tick is set; then "ลบบัญชีถาวร" shows "ลบบัญชีเรียบร้อยแล้ว" and demo data is cleared; no network (any outbound request fails the test) | smoke |
 
 ### Other features
 
-Not covered yet. Add a section here (table: Id, Steps, Expected, Tags) when the spec is written.
+Not covered yet (JJ-45b: R6-R12). Add a section here (table: Id, Steps, Expected, Tags) when the spec is written.
