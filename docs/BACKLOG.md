@@ -90,6 +90,7 @@
 | JJ-67 | บั๊ก: `editPayment` แก้วันที่/ยอดจ่ายบิลแล้วไม่จัดงวดผ่อนใหม่ | **เขียนเตรียมไว้ ยังไม่ทำ** · หลัง JJ-58 merge · ขนาด M · `bug-fixer` opus |
 | JJ-68 | เทสต์ `WalletSwitchQueue.test.ts` timeout เป็นบางครั้งตอนรันทั้งชุด | **เขียนเตรียมไว้ ยังไม่ทำ** · ขนาด S · `tester` |
 | JJ-69 | ภาพประกอบหน้าล็อกอินยังมีชิปสีกุหลาบ "บิลครบในอีก 3 วัน" | **รอ PO** · ความสำคัญต่ำ · ขนาด S |
+| JJ-71 | บั๊ก: กล่องประวัติชำระบิลในรายละเอียดบัตรสีเขียวอ่อนหายไป กลายเป็นเทา | **กำลังทำ** · `fix/payment-history-green` · ขนาด S |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -1171,6 +1172,29 @@ a. Restyle the chip to a neutral colour (same text), change the text, or keep it
 **Acceptance criteria (after answer):**
 - [ ] The chip follows the PO answer; no rose/red left on the screen. `npm test`, lint, build pass.
 
+### JJ-71 · Card payment history box lost its light green (bug, regression from JJ-51)
+
+| | |
+|---|---|
+| Status | **กำลังทำ** |
+| Phase / Priority | Phase 1 · normal |
+| Size | S |
+| Owner | main session |
+| Branch | `fix/payment-history-green` |
+| Design | same look as before JJ-51 |
+| Depends on | none |
+| Likely files | `src/features/cards-and-debt/CardsTab.tsx` (`LatestBill`), `CardsTabCycle.test.tsx` |
+| Migration | none |
+
+**Now:** in the card detail, the payment history box under 🧾 บิลล่าสุด is grey. The rows also shrink to their text, so the dashed line stops short of the box edge.
+
+**Root cause:** JJ-51 (PR #101, commit `acd57fc`) rebuilt the section and moved "จ่ายแล้ว … จาก …" out of the box. The new wrapper got `bg-slate-50` and lost `flex flex-col`. The JJ-51 ticket says payment history is unchanged, so this was not intended.
+
+**Acceptance criteria:**
+- [ ] The box is light green again (background, border, text) with the classes used before JJ-51.
+- [ ] Each row fills the box width: amount and "แก้ไข/ยกเลิก" on the right, dashed line edge to edge.
+- [ ] JJ-49 behaviour (2 newest, toggle) unchanged. A unit test guards the box style. `npm test`, lint, build pass.
+
 ### Not in this round (whole revise)
 
 Payday / "ก่อนเงินเดือนเข้า" (PO 23 Dec: users may have no regular income) · red overdue alarms · late fees · exact interest calculation · new card form R16 (keep 2b) · new pay sheet R10 (keep 5e) · changes to wallets, investments or how chat records rows · "หนี้ & แผน" R14 and card sort by "หนี้ทั้งหมด" R17 (a later ticket when the PO asks) · R11 "จ่ายเร็ว ๆ นี้" (replaced by the R0 box in JJ-51).
@@ -1237,3 +1261,4 @@ Payday / "ก่อนเงินเดือนเข้า" (PO 23 Dec: users
 | 23 ธ.ค. 69 | JJ-51–JJ-53, JJ-58–JJ-64 | PO decisions: JJ-53 short card drops คงเหลือสุทธิ / เฉลี่ยใช้ต่อวัน / จำนวนรายการ; rule 8 clarified ("ยังไม่ตัดรอบบิล" in the summary = this calendar month only, a card's 🛒 = whole cycle, so they can differ); JJ-52 keeps a small "คงเหลือใน {wallet}" on the right of the chat header and removes the old red 7-day bell; JJ-51 shows "ครบกำหนด {d mon}" when the nearest due date has passed; pie total mismatch left for now (JJ-61). Opened follow-ups from tester/reviewer findings: JJ-58 (allocatePayment bug, in progress), JJ-59, JJ-60, JJ-61, JJ-62, JJ-63 (PO question), JJ-64. Note added to JJ-43 about JJ-55 |
 | 23 ธ.ค. 69 | JJ-58, JJ-50, JJ-65–JJ-69 | PO decision: a payment dated ON a card's statement day pays the bill issued that day (the one `cycleView` shows), not the previous one; paying the shown due clears it and ticks the installment period once; statement import follows the same cutoff and does not subtract a same-day payment the statement already prints. JJ-50 rule text updated (in BACKLOG-DONE). JJ-58 is in PR #107 (reviewer ready) and its scope grew (cycleView, import cutoffs, installment screens, payBillFromSlip). Opened follow-ups: JJ-65 (installment close hits all plans), JJ-66 (overpay credit not carried), JJ-67 (editPayment doesn't re-allocate), JJ-68 (flaky WalletSwitchQueue test), JJ-69 (rose chip on login illustration, PO question). JJ-56 gets a note to flip its `it.fails` |
 | 23 ธ.ค. 69 | JJ-43, JJ-44 | Design check of W13 (main session): "เทียบยอด" box is a warning only (green match / amber gap, saving allowed, disabled only with no ticked row) and a "บันทึกไว้แล้ว N รายการ" group exists. PO confirmed two separate checks: `balanceChecks` false (file read wrong) blocks saving with an error state (not in design, reuse card import errors for it, wrong password and unknown file), the W13 gap is warning only. JJ-43 finding 10/question e reworded, JJ-44 design row, review point 6 and AC updated, "design not verified" note narrowed |
+| 24 ธ.ค. 69 | JJ-71 | PO reported from a phone screenshot that the light green of the card payment history box is gone. Confirmed as a JJ-51 regression, bug ticket opened, fix started on `fix/payment-history-green` |
