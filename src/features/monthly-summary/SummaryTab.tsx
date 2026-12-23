@@ -1,11 +1,16 @@
-import { ChevronDown, ChevronRight, CreditCard, PiggyBank } from 'lucide-react'
+import { ChevronDown, ChevronRight, CreditCard } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { stillToPay } from '../../lib/billingCycle'
 import { monthSummary, type DayTotal } from '../../lib/calculators'
 import { categoryStyle } from '../../lib/categories'
 import { baht, compact, longDate, monthYear, shortMonthYear } from '../../lib/format'
-import { useData, useIncomeToCome } from '../../store/data'
+import { cardsButtonSubtitle, splitText, summaryTop, type SplitPart } from '../../lib/monthlySummary'
+import { useCycleViews, useData, useIncomeToCome, useLoanViews } from '../../store/data'
 import { openSheet, useUi } from '../../store/ui'
 import { AccountButton } from '../auth/Account'
+
+/** "สรุปบัตรทุกใบ" opens the JJ-54 page, not built yet: keep the button hidden until it ships. */
+const SHOW_ALL_CARDS = false
 
 const HEAT = ['bg-white', 'bg-amber-50', 'bg-amber-100', 'bg-amber-200', 'bg-amber-400']
 
@@ -19,8 +24,11 @@ export function SummaryTab() {
   const year = month.getFullYear()
   const index = month.getMonth()
   const toCome = useIncomeToCome()
-  const expected = back === 0 ? toCome : 0
-  const s = useMemo(() => monthSummary(transactions, year, index, today, expected), [transactions, year, index, today, expected])
+  const cycleViews = useCycleViews()
+  const loans = useLoanViews()
+  const top = useMemo(() => summaryTop(transactions, cycleViews, loans, year, index, today, toCome), [transactions, cycleViews, loans, year, index, today, toCome])
+  const toPay = useMemo(() => stillToPay(cycleViews, loans), [cycleViews, loans])
+  const s = top.summary
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 pt-[18px] pb-6">
@@ -55,45 +63,22 @@ export function SummaryTab() {
         )}
       </div>
 
-      <section className="flex shrink-0 flex-col gap-3 rounded-[20px] border border-slate-200 bg-white p-4">
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="flex min-w-0 flex-col gap-0.5 rounded-[14px] bg-emerald-50 p-3">
-            <span className="text-xs font-semibold text-emerald-700">รายรับรวม</span>
-            <span className="text-xl font-bold break-words text-emerald-800">{baht(s.income)}</span>
-            {s.toCome > 0 && <span className="text-[11px] text-emerald-700">รวมที่จะเข้าอีก {baht(s.toCome)}</span>}
-          </div>
-          <div className="flex min-w-0 flex-col gap-0.5 rounded-[14px] bg-rose-50 p-3">
-            <span className="text-xs font-semibold text-rose-700">รายจ่ายรวม</span>
-            <span className="text-xl font-bold break-words text-rose-800">{baht(s.expense)}</span>
-          </div>
-        </div>
+      <section aria-label="สรุปเดือนนี้" className="flex shrink-0 flex-col gap-2.5 rounded-[20px] border border-slate-200 bg-white p-3">
         <div className="grid grid-cols-3 gap-2">
-          <Metric label="คงเหลือสุทธิ" value={baht(s.net)} className={s.net < 0 ? 'text-rose-700' : 'text-emerald-700'} />
-          <Metric label="เฉลี่ยใช้ต่อวัน" value={baht(Math.round(s.dailyAverage))} />
-          <Metric label="จำนวนรายการ" value={`${s.count} รายการ`} />
+          <Box label="เงินเข้า" value={baht(top.income)} note={top.toCome > 0 ? `รอเข้า ${baht(top.toCome)}` : undefined} className="bg-emerald-50 text-emerald-800" />
+          <Box label="ใช้ไป" value={baht(top.spent)} className="bg-rose-50 text-rose-800" />
+          <Box label={top.box3.label} value={baht(top.box3.value)} className="bg-indigo-50 text-indigo-800" />
         </div>
-        {s.cardPaidCount > 0 && (
-          <div className="flex items-center gap-2.5 rounded-xl bg-indigo-50 px-3 py-2.5 text-indigo-800">
-            <CreditCard size={16} className="shrink-0" />
+        {top.showCards && <SplitBar parts={top.parts} />}
+        {SHOW_ALL_CARDS && top.showCards && (
+          // JJ-54 adds the page this opens.
+          <button className="flex items-center gap-2.5 rounded-xl bg-slate-50 px-3 py-2 text-left">
+            <CreditCard size={16} className="shrink-0 text-indigo-700" />
             <div className="flex min-w-0 flex-1 flex-col">
-              <span className="text-[13px] font-semibold">ชำระบัตรเครดิต {s.cardPaidCount} ครั้ง</span>
-              <span className="text-[11px] text-indigo-700">แยกจากรายจ่าย เพราะยอดที่รูดบัตรนับเป็นรายจ่ายไปแล้ว</span>
+              <span className="text-[13px] font-semibold">สรุปบัตรทุกใบ</span>
+              <span className="text-[11px] text-muted">{cardsButtonSubtitle(toPay.cards)}</span>
             </div>
-            <span className="shrink-0 text-[15px] font-bold">{baht(s.cardPaid)}</span>
-          </div>
-        )}
-        {s.transferCount > 0 && (
-          <button onClick={() => useUi.setState({ tab: 'cards', accountTab: 'wallets' })} className="flex items-center gap-2.5 rounded-xl bg-teal-50 px-3 py-2.5 text-left text-teal-800">
-            <PiggyBank size={16} className="shrink-0" />
-            <div className="flex min-w-0 flex-1 flex-col">
-              <span className="text-[13px] font-semibold">ออม/ลงทุนสุทธิ {s.transferCount} ครั้ง</span>
-              <span className="text-[11px] text-teal-700">แยกจากรายจ่าย เพราะเป็นเงินเก็บ ไม่ได้ใช้ไป</span>
-            </div>
-            <span className="shrink-0 text-[15px] font-bold">
-              {s.transferred < 0 && '−'}
-              {baht(Math.abs(s.transferred))}
-            </span>
-            <ChevronRight size={16} className="shrink-0" />
+            <ChevronRight size={16} className="shrink-0 text-slate-400" />
           </button>
         )}
       </section>
@@ -144,11 +129,33 @@ export function SummaryTab() {
   )
 }
 
-function Metric({ label, value, className = '' }: { label: string; value: string; className?: string }) {
+function Box({ label, value, note, className }: { label: string; value: string; note?: string; className: string }) {
   return (
-    <div className="flex min-w-0 flex-col gap-px">
-      <span className="text-[11px] text-muted">{label}</span>
-      <span className={`text-sm font-bold break-words ${className}`}>{value}</span>
+    <div className={`flex min-w-0 flex-col gap-0.5 rounded-[14px] px-2.5 py-2 ${className}`}>
+      <span className="text-[11px] font-semibold">{label}</span>
+      <span className="text-base leading-tight font-bold break-words">{value}</span>
+      {note && <span className="text-[10px]">{note}</span>}
+    </div>
+  )
+}
+
+const SPLIT_COLOR: Record<SplitPart['key'], string> = { cash: 'bg-amber-400', card: 'bg-indigo-500', unbilled: 'bg-indigo-200' }
+
+/** How ใช้ไป left: cash/transfer, card (billed + installments), not billed yet (current month). */
+function SplitBar({ parts }: { parts: SplitPart[] }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div role="img" aria-label={`ใช้ไปแยกตามการตัดเงิน ${splitText(parts)}`} className="flex h-2 overflow-hidden rounded-full bg-slate-100">
+        {parts.map((p) => p.percent > 0 && <span key={p.key} className={SPLIT_COLOR[p.key]} style={{ width: `${p.percent}%` }} />)}
+      </div>
+      <div aria-hidden="true" className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-700">
+        {parts.map((p) => (
+          <span key={p.key} className="flex items-center gap-1">
+            <span className={`size-2 rounded-full ${SPLIT_COLOR[p.key]}`} />
+            {p.label} <span className="font-semibold">{`${p.approx ? '~' : ''}${baht(p.value)}`}</span>
+          </span>
+        ))}
+      </div>
     </div>
   )
 }

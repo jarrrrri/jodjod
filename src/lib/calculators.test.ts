@@ -99,6 +99,23 @@ describe('cash and month', () => {
     expect(cashSummary(paid, [view(paid)], today)).toMatchObject({ cashLeft: 25000, afterCards: 25000 })
     expect(monthSummary(paid, 2026, 11, today)).toMatchObject({ income: 36000, expense: 1500, net: 34500, cardPaid: 10000, dailyAverage: 75 })
   })
+  it('leaves loan payments out of expense, days, categories and net, and counts them in loanPaid (JJ-53)', () => {
+    const loanRow = (amount: number, day: number) =>
+      tx({ category: 'ผ่อนสินเชื่อ', amount, tx_date: new Date(2026, 11, day, 9).toISOString(), metadata: { loan_id: 'l' } })
+    const list = [tx({ type: 'INCOME', category: 'รายรับ', amount: 30000 }), tx({ amount: 1000.25 }), charge(500), loanRow(6200, 20), loanRow(0.1, 5)]
+    const s = monthSummary(list, 2026, 11, today)
+    expect(s).toMatchObject({ income: 30000, expense: 1500.25, net: 28499.75, loanPaid: 6200.1, loanPaidCount: 2, count: 5 })
+    expect(s.categories.map((c) => c.category)).toEqual(['อาหาร'])
+    expect(s.categories.reduce((n, c) => n + c.percent, 0)).toBeCloseTo(100)
+    expect(s.days[19].expense).toBe(1500.25)
+    expect(s.days[4]).toMatchObject({ expense: 0, heat: 0 })
+    expect(s.days[4].transactions).toHaveLength(1)
+    expect(s.dailyAverage).toBeCloseTo(1500.25 / 20)
+  })
+  it('a loan payment in another month is not counted', () => {
+    const other = tx({ amount: 6200, tx_date: new Date(2026, 10, 28, 9).toISOString(), metadata: { loan_id: 'l' } })
+    expect(monthSummary([other], 2026, 11, today)).toMatchObject({ loanPaid: 0, loanPaidCount: 0, count: 0 })
+  })
   it('marks future days and heat', () => {
     const { days } = monthSummary([tx({ amount: 400 })], 2026, 11, today)
     expect(days[19]).toMatchObject({ isToday: true, heat: 4, isFuture: false })

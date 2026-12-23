@@ -61,12 +61,13 @@ describe('loanView', () => {
     expect([v.balance, v.paid]).toEqual([5000, 6])
   })
 
-  it('is an expense in the monthly summary', () => {
+  it('is paid debt in the monthly summary, not an expense (JJ-53)', () => {
     const t = pay(8900, today)
     expect(isLoanPayment(t)).toBe(true)
     const m = monthSummary([t], 2026, 11, today)
-    expect(m.expense).toBe(8900)
-    expect(m.categories[0].category).toBe('ผ่อนสินเชื่อ')
+    expect(m).toMatchObject({ expense: 0, net: 0, loanPaid: 8900, loanPaidCount: 1, count: 1, categories: [] })
+    expect(m.days[today.getDate() - 1]).toMatchObject({ expense: 0, heat: 0 })
+    expect(m.days[today.getDate() - 1].transactions).toEqual([t])
   })
 })
 

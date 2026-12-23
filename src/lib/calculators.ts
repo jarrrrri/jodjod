@@ -318,10 +318,19 @@ export interface DayTotal {
   isFuture: boolean
 }
 
-/** `toCome` is income expected later in the month, counted in `income` and `net`. */
+/** Same rule as `isLoanPayment` in loans.ts, kept here so this file doesn't import loans.ts back. */
+const isLoanRow = (t: Pick<Transaction, 'type' | 'metadata'>) => t.type === 'EXPENSE' && !!t.metadata.loan_id
+
+/**
+ * `toCome` is income expected later in the month, counted in `income` and `net`.
+ * Loan payments are paid debt, like card bill payments: they are left out of `expense`, the days,
+ * the categories and `net`, and counted in `loanPaid` instead (JJ-53).
+ */
 export function monthSummary(transactions: Transaction[], year: number, month: number, today: Date, toCome = 0) {
   const list = transactions.filter((t) => isSameMonth(new Date(t.tx_date), new Date(year, month, 1)))
-  const expenses = list.filter((t) => t.type === 'EXPENSE')
+  const isSpending = (t: Transaction) => t.type === 'EXPENSE' && !isLoanRow(t)
+  const expenses = list.filter(isSpending)
+  const loanPayments = list.filter(isLoanRow)
   const payments = list.filter((t) => t.type === 'CARD_BILL_PAYMENT')
   // Moves between wallets are not savings: the money stays as it was.
   const transfers = list.filter(isAccountTransfer)
@@ -336,7 +345,7 @@ export function monthSummary(transactions: Transaction[], year: number, month: n
     return {
       day: i + 1,
       income: sumBy(own.filter((t) => t.type === 'INCOME'), (t) => t.amount),
-      expense: sumBy(own.filter((t) => t.type === 'EXPENSE'), (t) => t.amount),
+      expense: sumBy(own.filter(isSpending), (t) => t.amount),
       transactions: own.sort((a, b) => a.tx_date.localeCompare(b.tx_date)),
       heat: 0,
       isToday: date.getTime() === todayStart.getTime(),
@@ -363,6 +372,8 @@ export function monthSummary(transactions: Transaction[], year: number, month: n
     count: list.length,
     cardPaid: sumBy(payments, (t) => t.amount),
     cardPaidCount: payments.length,
+    loanPaid: sumBy(loanPayments, (t) => t.amount),
+    loanPaidCount: loanPayments.length,
     /** Net amount moved into savings and investments. */
     transferred: netTransfers(transfers),
     transferCount: transfers.length,
