@@ -58,7 +58,7 @@ beforeEach(() => {
 
 describe('the form in edit mode', () => {
   it('is filled in with the wallet', () => {
-    expect(open('ew')).toEqual({ kind: 'ewallet', name: 'วอลเล็ต', institution: 'แอปตัวอย่าง', base: '700', baseTouched: false, color: 5, showInChat: false })
+    expect(open('ew')).toEqual({ kind: 'ewallet', name: 'วอลเล็ต', institution: 'แอปตัวอย่าง', base: '700', baseTouched: false, color: 5, showInChat: false, primary: false })
     const html = renderToStaticMarkup(<WalletForm id="ew" />)
     expect(html).toMatch(/aria-pressed="true"[^>]*>(?:(?!<\/button>).)*>e-Wallet</)
     for (const value of ['วอลเล็ต', 'แอปตัวอย่าง', '700']) expect(html).toContain(`value="${value}"`)
@@ -319,13 +319,13 @@ describe('the default wallet moved to savings', () => {
     const { accounts } = useData.getState()
     expect(get('main')).toMatchObject({ kind: 'save', is_default: true, show_in_chat: true, sort_order: 10 })
     expect(balance('main')).toBe(1000)
-    expect(walletGroups(accounts).map((g) => g.wallets.map((w) => w.id))).toEqual([['ew'], ['fixed', 'main']])
+    expect(walletGroups(accounts).map((g) => g.wallets.map((w) => w.id))).toEqual([['ew'], ['main', 'fixed']])
     const picked = chatWallet(accounts, null)
     expect(picked?.id).toBe('main')
     expect(chatWallets(accounts, picked).map((w) => w.id)).toEqual(['main'])
-    // Another wallet shown in the chat comes first, as spending is before savings.
+    // JJ-39: the default wallet comes first of the whole row, even in savings.
     useData.setState({ accounts: accounts.map((a) => (a.id === 'ew' ? { ...a, show_in_chat: true } : a)) })
-    expect(chatWallets(useData.getState().accounts, picked).map((w) => w.id)).toEqual(['ew', 'main'])
+    expect(chatWallets(useData.getState().accounts, picked).map((w) => w.id)).toEqual(['main', 'ew'])
   })
 })
 

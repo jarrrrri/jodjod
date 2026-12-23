@@ -14,6 +14,7 @@ import {
   WALLET_COLORS,
   WALLET_DEFAULTS,
   WALLET_KIND_LABEL,
+  nextDefaultWallet,
 } from './wallets'
 
 // All names and amounts are made up.
@@ -187,6 +188,20 @@ describe('walletGroups', () => {
       ['กระเป๋าใช้จ่าย', ['main', 'ew', 'cash']],
       ['เงินเก็บ', ['save']],
     ])
+  })
+
+  it('JJ-39: the default wallet is first in its group, the others stay in sort_order', () => {
+    const second = { ...ewallet, is_default: true }
+    const first = { ...main, is_default: false }
+    expect(walletGroups([savings, cash, fund, second, first])[0].wallets.map((w) => w.id)).toEqual(['ew', 'main', 'cash'])
+    const saveDefault = { ...savings, is_default: true }
+    const groups = walletGroups([saveDefault, cash, { ...main, is_default: false }])
+    expect(groups.map((g) => g.wallets.map((w) => w.id))).toEqual([['main', 'cash'], ['save']])
+  })
+
+  it('JJ-39: nextDefaultWallet still gives the first by sort_order after the default is removed', () => {
+    const accounts = [{ ...ewallet, is_default: true }, main, cash, savings].map((a) => ({ ...a, is_default: a.id === 'ew' }))
+    expect(nextDefaultWallet(accounts, 'ew')?.id).toBe('main')
   })
 })
 

@@ -52,6 +52,7 @@ function Details({ walletId, initialFilter = 'all' }: Props) {
         <ChevronLeft size={22} />
       </button>
       <h1 className="truncate text-lg font-bold">{wallet?.name ?? 'กระเป๋าเงิน'}</h1>
+      {wallet?.is_default && <span className="shrink-0 rounded-full bg-[#EEF2FF] px-1.5 text-[11px] font-bold text-[#3730A3]">บัญชีหลัก</span>}
       {wallet && (
         <>
           <button

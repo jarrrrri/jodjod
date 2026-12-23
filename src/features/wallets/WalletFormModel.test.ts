@@ -17,7 +17,7 @@ import {
 
 describe('wallet form kind', () => {
   it('starts as a bank account, blue, shown in the chat', () => {
-    expect(initialWalletForm()).toEqual({ kind: 'bank', name: '', institution: '', base: '', color: 0, showInChat: true })
+    expect(initialWalletForm()).toEqual({ kind: 'bank', name: '', institution: '', base: '', color: 0, showInChat: true, primary: false })
   })
 
   it('resets the colour and the chat switch to the defaults of the kind picked', () => {
@@ -74,7 +74,7 @@ describe('wallet form checks', () => {
 
 describe('wallet form input', () => {
   it('trims and converts what was typed', () => {
-    const input = toWalletInput({ kind: 'ewallet', name: ' วอลเล็ต ', institution: ' แอป ', base: '1,234.5', color: 4, showInChat: false })
+    const input = toWalletInput({ kind: 'ewallet', name: ' วอลเล็ต ', institution: ' แอป ', base: '1,234.5', color: 4, showInChat: false, primary: false })
     expect(input).toEqual({ kind: 'ewallet', name: 'วอลเล็ต', institution: 'แอป', base: 1234.5, color: 4, showInChat: false })
   })
 

@@ -166,9 +166,13 @@ export interface WalletGroup {
   wallets: Account[]
 }
 
-/** Wallets to spend from (bank, e-wallet, cash), then savings, each in `sort_order`. */
+/**
+ * Wallets to spend from (bank, e-wallet, cash), then savings, each in `sort_order`, the default
+ * wallet first in its group (JJ-39). Without it the order is `sort_order` alone, which
+ * `nextDefaultWallet` relies on: it drops the old default before asking.
+ */
 export function walletGroups(wallets: Account[]): WalletGroup[] {
-  const sorted = [...wallets].sort((a, b) => a.sort_order - b.sort_order)
+  const sorted = [...wallets].sort((a, b) => Number(b.is_default) - Number(a.is_default) || a.sort_order - b.sort_order)
   return [
     { id: 'spending', label: 'กระเป๋าใช้จ่าย', wallets: sorted.filter((w) => (SPENDING as string[]).includes(w.kind)) },
     { id: 'savings', label: 'เงินเก็บ', wallets: sorted.filter((w) => w.kind === 'save') },

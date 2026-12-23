@@ -48,6 +48,11 @@ describe('picking a wallet', () => {
     expect(chatWallets(accounts, main).map((w) => w.id)).toEqual(['main', 'ew', 'save'])
     expect(chatWallets(accounts, pocket).map((w) => w.id)).toEqual(['main', 'cash', 'ew', 'save'])
   })
+
+  it('JJ-39: the default wallet is first of the whole row, even a savings one', () => {
+    const swapped = accounts.map((a) => ({ ...a, is_default: a.id === 'save' }))
+    expect(chatWallets(swapped, undefined).map((w) => w.id)).toEqual(['save', 'main', 'ew'])
+  })
 })
 
 describe('checking the wallet holds enough', () => {

@@ -3,7 +3,7 @@ import { moneyOnly } from '../../components/ui/controls'
 import { ACCOUNT_TYPES } from '../../lib/accounts'
 import { toNumber } from '../../lib/format'
 import { findWallet, isWallet, walletBalance, WALLET_DEFAULTS } from '../../lib/wallets'
-import { addWallet, updateAccount, useData, type WalletInput } from '../../store/data'
+import { addWallet, setDefaultWallet, updateAccount, useData, type WalletInput } from '../../store/data'
 import { closeSheet, showToast } from '../../store/ui'
 import type { Account, Transaction, WalletKind } from '../../types/database'
 
@@ -23,6 +23,8 @@ export interface WalletFormState {
   baseTouched?: boolean
   color: number
   showInChat: boolean
+  /** JJ-39: "ตั้งเป็นบัญชีหลัก" ticked. Starts ticked for the wallet that is the default. */
+  primary: boolean
 }
 
 /** What each kind's tile, name and second field say. `second: null` = no second field (cash). */
@@ -43,6 +45,7 @@ export const initialWalletForm = (kind: WalletKind = 'bank'): WalletFormState =>
   base: '',
   color: WALLET_DEFAULTS[kind].color,
   showInChat: WALLET_DEFAULTS[kind].showInChat,
+  primary: false,
 })
 
 /** The form filled in with a wallet that is there already. */
@@ -54,6 +57,7 @@ export const editWalletForm = (wallet: Account, transactions: Transaction[]): Wa
   baseTouched: false,
   color: wallet.color,
   showInChat: wallet.show_in_chat,
+  primary: wallet.is_default,
 })
 
 /** Another kind starts over with that kind's colour and chat switch; what was typed stays. */
@@ -141,7 +145,16 @@ export function saveWalletForm(form: WalletFormState, saved: { current: boolean 
   saved.current = true
   const input = toWalletInput(form)
   closeSheet()
-  void addWallet(input).then((ok) => ok && showToast(`เพิ่ม “${input.name}” แล้ว`))
+  const before = new Set(useData.getState().accounts.map((a) => a.id))
+  const adding = addWallet(input)
+  // The new row is in the store at once; its id is the one that was not there before.
+  const newId = useData.getState().accounts.find((a) => !before.has(a.id))?.id
+  void adding.then(async (ok) => {
+    if (!ok) return
+    // JJ-39: added first, then made the default. If that fails the wallet stays, and the store shows its own toast.
+    if (form.primary && newId && !(await setDefaultWallet(newId))) return showToast(`เพิ่ม “${input.name}” แล้ว`)
+    showToast(form.primary ? `เพิ่ม “${input.name}” และตั้งเป็นบัญชีหลักแล้ว` : `เพิ่ม “${input.name}” แล้ว`)
+  })
   return true
 }
 
@@ -162,6 +175,7 @@ export function saveWalletEdit(id: string, form: WalletFormState, saved: { curre
     return true
   }
   const input = toWalletInput(form)
+  const oldDefault = form.primary && !wallet.is_default ? useData.getState().accounts.find((a) => a.is_default) : undefined
   void updateAccount(id, {
     kind: input.kind,
     type: input.kind === wallet.kind ? wallet.type : ACCOUNT_TYPES[input.kind][0],
@@ -170,7 +184,15 @@ export function saveWalletEdit(id: string, form: WalletFormState, saved: { curre
     value: hasNewBase(form) ? signedNumber(form.base) : undefined,
     color: input.color,
     showInChat: input.showInChat,
-  }).then((ok) => ok && showToast(`บันทึกการแก้ไข “${input.name}” แล้ว`))
+  }).then(async (ok) => {
+    if (!ok) return
+    // JJ-39: fields first, then the switch. If the switch fails the edit stays, and the store shows its own toast.
+    if (form.primary && !wallet.is_default) {
+      if (!(await setDefaultWallet(id))) return showToast(`บันทึกการแก้ไข “${input.name}” แล้ว`)
+      return showToast(oldDefault ? `ตั้ง “${input.name}” เป็นบัญชีหลักแทน “${oldDefault.name}” แล้ว` : `ตั้ง “${input.name}” เป็นบัญชีหลักแล้ว`)
+    }
+    showToast(`บันทึกการแก้ไข “${input.name}” แล้ว`)
+  })
   return true
 }
 

@@ -98,7 +98,7 @@ R2 asks "undo works". The app has no user-facing undo button, so R2 is covered b
 
 ### wallets (R3)
 
-Tab "บัญชีของฉัน" > "กระเป๋าเงิน". Nothing here asserts how the *default* wallet behaves (JJ-38 changes it); the last-wallet flow seeds a single wallet so it holds either way.
+Tab "บัญชีของฉัน" > "กระเป๋าเงิน". Rows WA-8 to WA-10 cover the default wallet (JJ-39); the others do not assert how it behaves, and the last-wallet flow seeds a single wallet so it holds either way.
 
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
@@ -109,6 +109,9 @@ Tab "บัญชีของฉัน" > "กระเป๋าเงิน". N
 | WA-5 | Cash wallet shows in chat chips; edit it, switch off "แสดงในปุ่ม จ่ายจาก" | Chip gone from the chat | |
 | WA-6 | Main ฿1,000 + cash. Details of cash > "ลบ" > "ลบบัญชี" | Cash leaves the list; main still ฿1,000 | |
 | WA-7 | Only one wallet. Open its details | "ลบ" is disabled and "ต้องมีอย่างน้อยหนึ่งบัญชี" shows (JJ-37) | smoke |
+| WA-8 | Main ฿1,000 + e-Wallet B ฿500. Details of B > "แก้ไข" > tick "ตั้งเป็นบัญชีหลัก" (chat switch turns on) > save | Toast "ตั้ง “B” เป็นบัญชีหลักแทน “…” แล้ว"; badge "บัญชีหลัก" moves to B, B is first in the list and the chat chip row ("· หลัก"); both balances unchanged (JJ-39) | smoke |
+| WA-9 | Edit the default wallet | "ตั้งเป็นบัญชีหลัก" is ticked and disabled, with the "เป็นบัญชีหลักอยู่" hint (JJ-39) | |
+| WA-10 | Add a wallet with "ตั้งเป็นบัญชีหลัก" ticked | Toast "เพิ่ม “…” และตั้งเป็นบัญชีหลักแล้ว"; it is first in its group with the badge, also in its details (JJ-39) | |
 
 ### accounts (R3, investments)
 

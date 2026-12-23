@@ -17,6 +17,8 @@ export const chatWallets = (accounts: Account[], picked: Account | undefined) =>
   walletGroups(activeWallets(accounts))
     .flatMap((g) => g.wallets)
     .filter((w) => w.show_in_chat || w.id === picked?.id)
+    // JJ-39: the default wallet first of the whole row, even when it is savings.
+    .sort((a, b) => Number(b.is_default) - Number(a.is_default))
 
 /** Money a message takes out of the wallet: its expenses. Income is always paid into a wallet. */
 export const cashSpent = (items: Pick<ParsedItem, 'amount' | 'category'>[]) =>
