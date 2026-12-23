@@ -24,7 +24,8 @@ export type Sheet =
   | { kind: 'account' }
   | { kind: 'deleteAccount' }
   | { kind: 'pins' }
-  | { kind: 'cardForm'; cardId?: string }
+  /** `focus: 'balance'` opens the form on the balance field ("ใส่ยอดบิลล่าสุด"). */
+  | { kind: 'cardForm'; cardId?: string; focus?: 'balance' }
   | { kind: 'day'; date: Date }
   | { kind: 'tx'; tx?: Transaction; slip?: Slip; date: Date }
   | { kind: 'sortCards' }

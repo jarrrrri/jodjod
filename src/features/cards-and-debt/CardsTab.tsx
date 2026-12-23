@@ -2,13 +2,15 @@ import { ArrowDownUp, Check, ChevronDown, ChevronRight, CircleAlert, CreditCard,
 import { useState, type ReactNode } from 'react'
 import { ProgressBar } from '../../components/ui/controls'
 import { CardSwatch } from '../../components/ui/Sheet'
-import { debtParts, limitPools, limitUse, payoffOrder, poolKey, round2, type CardView, type LimitPool, type LimitUse } from '../../lib/calculators'
+import type { CycleView } from '../../lib/billingCycle'
+import { debtParts, limitPools, payoffOrder, poolKey, round2, type CardView, type LimitPool } from '../../lib/calculators'
+import { bahtExact, billAmount, billsToPay, dueCountdown, estimate, limitBar, nextDueLabel } from '../../lib/cycleText'
 import { cycleLabel, monthlyCost, nextBilling, perCycle } from '../../lib/subscriptions'
 import { baht, dayMonth, monthShort, shortDate } from '../../lib/format'
 import { accountBalance } from '../../lib/accounts'
 import { loanStyle, type LoanView } from '../../lib/loans'
 import { walletsTotal } from '../../lib/wallets'
-import { changeStrategy, deleteCard, deleteTransaction, payLoan, useCardViews, useData, useLoanViews } from '../../store/data'
+import { changeStrategy, deleteCard, deleteTransaction, payLoan, useCardViews, useCycleViews, useData, useLoanViews } from '../../store/data'
 import { openSheet, useUi, type AccountTab, type DebtTab, type Sheet } from '../../store/ui'
 import { AccountList } from '../accounts/AccountList'
 import { WalletList } from '../wallets/WalletList'
@@ -107,6 +109,11 @@ function CardsList({ cards, loans }: { cards: CardView[]; loans: LoanView[] }) {
   const selectedId = useUi((s) => s.cardId)
   const selected = cards.find((c) => c.id === selectedId) ?? cards[0]
   const pools = limitPools(cards)
+  const cycles = useCycleViews()
+  const cycleOf = (c: CardView) => cycles.find((v) => v.card.id === c.id)
+  const selectedCycle = selected && cycleOf(selected)
+  const toPay = billsToPay(cycles, loans)
+  const today = useUi((s) => s.today)
   const cardDue = total(cards, (c) => c.remaining)
   const loanDue = round2(loans.reduce((n, l) => n + l.due, 0))
   const tab = useUi((s) => s.debtTab)
@@ -119,16 +126,18 @@ function CardsList({ cards, loans }: { cards: CardView[]; loans: LoanView[] }) {
   return (
     <>
       <div className="flex flex-col gap-3 px-5 pt-3">
-        <div className="flex items-center justify-between gap-2 rounded-[14px] border border-slate-200 bg-white px-3.5 py-2.5">
-          <span className="flex min-w-0 flex-col">
-            <span className="text-xs text-muted">{loans.length ? 'ต้องจ่ายบัตรและสินเชื่อเดือนนี้' : 'ต้องจ่ายบัตรเดือนนี้'}</span>
-            {loans.length > 0 && (
-              <span className="text-[11px] text-muted">
-                บัตร {baht(cardDue)} · สินเชื่อ {baht(loanDue)}
+        <div role="region" aria-label="บิลที่ยังต้องจ่าย" className="flex items-center justify-between gap-2 rounded-[14px] border border-slate-200 bg-white px-3.5 py-2.5">
+          {toPay.total > 0 ? (
+            <>
+              <span className="flex min-w-0 flex-col">
+                <span className="text-xs text-muted">บิลที่ยังต้องจ่าย (บัตร + สินเชื่อ)</span>
+                {toPay.nextDue && <span className="text-[11px] text-muted">{nextDueLabel(toPay.nextDue, today)}</span>}
               </span>
-            )}
-          </span>
-          <span className="text-lg font-bold break-words text-indigo-700">{baht(round2(cardDue + loanDue))}</span>
+              <span className="text-lg font-bold break-words text-indigo-700">{baht(toPay.total)}</span>
+            </>
+          ) : (
+            <span className="text-[13px] text-muted">ไม่มีบิลที่ยังต้องจ่าย</span>
+          )}
         </div>
       </div>
 
@@ -157,9 +166,9 @@ function CardsList({ cards, loans }: { cards: CardView[]; loans: LoanView[] }) {
               </button>
             )}
           </div>
-          <CardCarousel cards={cards} index={selected ? cards.indexOf(selected) : 0} shared={(c) => (pools.get(poolKey(c))?.cards.length ?? 0) > 1} />
-          {selected ? (
-            <CardDetail card={selected} pool={pools.get(poolKey(selected))} />
+          <CardCarousel cards={cards} index={selected ? cards.indexOf(selected) : 0} shared={(c) => (pools.get(poolKey(c))?.cards.length ?? 0) > 1} cycleOf={cycleOf} />
+          {selected && selectedCycle ? (
+            <CardDetail card={selected} cycle={selectedCycle} cycles={cycles} pool={pools.get(poolKey(selected))} />
           ) : (
             <p className="mx-4 rounded-[20px] border border-slate-200 bg-white p-5 text-center text-[13px] leading-relaxed text-muted">เพิ่มบัตรใบแรกเพื่อติดตามยอดบิล รายการผ่อน และรายจ่ายประจำ ใช้แค่เลข 4 หลักท้าย</p>
           )}
@@ -181,15 +190,6 @@ export function PinBadge({ label }: { label: string }) {
     <span className="flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold">
       <Pin size={12} /> {label}
     </span>
-  )
-}
-
-function SectionTitle({ title, right }: { title: string; right: string }) {
-  return (
-    <div className="flex items-baseline justify-between gap-2">
-      <span className="text-[13px] font-semibold text-slate-700">{title}</span>
-      <span className="shrink-0 text-xs text-muted">{right}</span>
-    </div>
   )
 }
 
@@ -231,56 +231,25 @@ function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
   )
 }
 
-function CardDetail({ card, pool }: { card: CardView; pool?: LimitPool }) {
+function CardDetail({ card, cycle, cycles, pool }: { card: CardView; cycle: CycleView; cycles: CycleView[]; pool?: LimitPool }) {
   const today = useUi((s) => s.today)
-  const [showSource, setShowSource] = useState(false)
-  const unpaid = card.remaining > 0
-  const urgent = unpaid && card.dueIn <= 3
-  const badge = card.fullyPaid
-    ? ['ชำระครบแล้ว', 'bg-emerald-50 text-emerald-700']
-    : !unpaid
-      ? ['ไม่มียอดค้าง', 'bg-slate-100 text-slate-600']
-      : [
-          `${card.paidThisMonth > 0 ? 'ชำระบางส่วน · ' : ''}${card.dueIn === 0 ? 'ครบกำหนดวันนี้' : `ครบกำหนดอีก ${card.dueIn} วัน`}`,
-          urgent ? 'bg-rose-50 text-rose-700' : card.dueIn <= 7 ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600',
-        ]
-  // Cards that share a limit use it up together.
-  const use = limitUse(card, pool)
-  const shared = use.shared
-  const otherNames = pool ? pool.cards.filter((c) => c.id !== card.id).map((c) => c.card_name).join(', ') : ''
-  const [showLimit, setShowLimit] = useState(false)
   const subsMonthly = monthlyCost(card.subscriptions)
-  const paidPercent = card.statement > 0 ? (card.paidThisMonth / card.statement) * 100 : 0
 
   return (
     <section className="mx-4 mt-1 flex shrink-0 flex-col gap-[18px] rounded-[20px] border border-slate-200 bg-white p-[18px]">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <CardSwatch color={card.card_color} className="h-5 w-[30px] rounded" />
-          <div className="flex min-w-0 flex-col">
-            <h2 className="text-[17px] leading-snug font-bold break-words">{card.card_name}</h2>
-            <span className="text-xs text-muted">
-              •••• {card.last_four_digits} · {card.interest_rate}%/ปี
-            </span>
-          </div>
+      <div className="flex min-w-0 items-center gap-2.5">
+        <CardSwatch color={card.card_color} className="h-5 w-[30px] rounded" />
+        <div className="flex min-w-0 flex-col">
+          <h2 className="text-[17px] leading-snug font-bold break-words">{card.card_name}</h2>
+          <span className="text-xs text-muted">
+            •••• {card.last_four_digits} · {card.interest_rate}%/ปี
+          </span>
         </div>
-        <span className={`rounded-2xl px-2.5 py-1 text-right text-xs font-semibold ${badge[1]}`}>{badge[0]}</span>
       </div>
 
-      <div className="flex flex-col gap-2">
-        <SectionTitle title="ยอดรูดใช้จ่ายปกติ" right={`${shared ? 'วงเงินร่วม' : 'วงเงิน'} ${baht(use.limit)}`} />
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="text-[26px] leading-tight font-bold tracking-tight">{baht(card.normal)}</span>
-          {card.chatAdded > 0 && <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">รูดเดือนนี้ {baht(card.chatAdded)}</span>}
-        </div>
-        <LimitBar use={use} open={showLimit} onToggle={() => setShowLimit(!showLimit)} />
-        {showLimit && <LimitParts use={use} otherNames={otherNames} />}
-        {shared && (
-          <span className="flex items-center gap-1.5 self-start rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">
-            <Link2 size={13} className="shrink-0" /> ใช้วงเงินร่วมกับ {otherNames}
-          </span>
-        )}
-      </div>
+      <CardLimit card={card} cycles={cycles} pool={pool} />
+      <LatestBill card={card} cycle={cycle} />
+      <ThisCycle cycle={cycle} />
 
       <Fold
         title="รายการผ่อนชำระ"
@@ -335,64 +304,6 @@ function CardDetail({ card, pool }: { card: CardView; pool?: LimitPool }) {
       </Fold>
 
       <div className="grid grid-cols-2 gap-2.5">
-        <div className="flex flex-col gap-0.5 rounded-[14px] border border-slate-200 px-3 py-2.5">
-          <span className="text-xs text-muted">วันสรุปยอดล่าสุด</span>
-          <span className="text-[15px] font-bold">{shortDate(card.statementDate)}</span>
-        </div>
-        <div className={`flex flex-col gap-0.5 rounded-[14px] border px-3 py-2.5 ${urgent ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-slate-200'}`}>
-          <span className="text-xs text-muted">วันครบกำหนดชำระ</span>
-          <span className="text-[15px] font-bold">{shortDate(card.dueDate)}</span>
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-3 border-t border-slate-100 pt-3.5">
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="flex flex-col">
-            <span className="flex items-center gap-1 text-xs text-muted">
-              ยอดที่ยังต้องชำระ
-              {/* The ::before makes the tap area larger than the icon. */}
-              <button
-                aria-expanded={showSource}
-                aria-label="ยอดนี้คำนวณมาจากอะไร"
-                onClick={() => setShowSource(!showSource)}
-                className={`relative before:absolute before:-inset-3.5 ${showSource ? 'text-indigo-600' : 'text-slate-500'}`}
-              >
-                <Info size={16} />
-              </button>
-            </span>
-            <span className="text-xl font-bold">{baht(card.remaining)}</span>
-          </div>
-          <div className="flex flex-col">
-            <span className="text-xs text-muted">ขั้นต่ำ (ประมาณ)</span>
-            <span className="text-xl font-bold text-slate-600">{baht(card.minimumDue)}</span>
-          </div>
-        </div>
-        {showSource && <BillSource card={card} />}
-        {card.payments.length > 0 && (
-          <div className="flex flex-col gap-2 rounded-[14px] border border-emerald-100 bg-emerald-50/70 p-3 text-xs text-emerald-800">
-            <div className="flex justify-between gap-2">
-              <span className="font-semibold">
-                ชำระแล้ว {baht(card.paidThisMonth)} จาก {baht(card.statement)}
-              </span>
-              <span>{Math.min(100, paidPercent).toFixed(0)}%</span>
-            </div>
-            <ProgressBar percent={paidPercent} className="h-1.5 bg-emerald-100 text-emerald-500" />
-            <PaymentHistory cardId={card.id} payments={card.payments} />
-          </div>
-        )}
-        {unpaid && (
-          <button onClick={() => openSheet({ kind: 'pay', cardId: card.id })} className="flex h-[50px] items-center justify-center gap-2 rounded-[14px] bg-indigo-600 text-[15px] font-semibold text-white">
-            <CreditCard size={18} /> ชำระบิล
-          </button>
-        )}
-        {card.fullyPaid && (
-          <div className="flex h-12 items-center justify-center gap-2 rounded-[14px] bg-emerald-50 text-[15px] font-semibold text-emerald-700">
-            <Check size={16} strokeWidth={2.6} /> ชำระครบแล้วรอบนี้
-          </div>
-        )}
-      </div>
-
-      <div className="grid grid-cols-2 gap-2.5">
         <button onClick={() => openSheet({ kind: 'cardForm', cardId: card.id })} className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700">
           <Pencil size={15} /> แก้ไขบัตร
         </button>
@@ -415,39 +326,216 @@ function CardDetail({ card, pool }: { card: CardView; pool?: LimitPool }) {
   )
 }
 
-/** Explains what the amount due is made of. */
-function BillSource({ card }: { card: CardView }) {
-  const { normal, installments, subscriptions } = card.billParts
-  const rows = [
-    ['ยอดรูดใช้จ่าย (รวมยอดค้างเดิม)', normal],
-    ['+ ยอดผ่อนชำระเดือนนี้', installments],
-    ['+ รายจ่ายประจำที่ตัดแล้วเดือนนี้', subscriptions],
-  ] as const
+/** "วงเงิน ฿X · วงเงินว่าง ฿Y" (money rule 6); a shared limit lists what each card of the pool uses (R7). */
+function CardLimit({ card, cycles, pool }: { card: CardView; cycles: CycleView[]; pool?: LimitPool }) {
+  const [open, setOpen] = useState(false)
+  const use = limitBar(card, pool, cycles)
+  const { limit, free, shared, others } = use
+  const over = free < 0
+  const word = shared ? 'วงเงินร่วม' : 'วงเงิน'
   return (
-    <div role="region" aria-label="ที่มาของยอดที่ยังต้องชำระ" className="flex flex-col gap-2 rounded-[14px] border border-slate-200 bg-slate-50 px-3.5 py-3 text-[13px] text-slate-700">
-      <span className="text-xs font-bold">ยอดนี้คำนวณจาก</span>
-      {rows.map(([label, amount]) => (
-        <div key={label} className="flex justify-between gap-2">
-          <span>{label}</span>
-          <span className="font-semibold">{baht(amount)}</span>
-        </div>
-      ))}
-      {card.paidThisMonth > 0 && (
-        <div className="flex justify-between gap-2 text-emerald-700">
-          <span>− ชำระแล้วเดือนนี้</span>
-          <span className="font-semibold">{baht(card.paidThisMonth)}</span>
+    <div className="flex flex-col gap-2">
+      <button aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full flex-col gap-2 rounded-[14px] border border-slate-200 bg-slate-50 px-3 py-2.5 text-left">
+        <span className="flex w-full items-center gap-2">
+          <span className="min-w-0 flex-1 text-[13px] text-slate-600">
+            {word} <b className="font-bold text-slate-900">{baht(limit)}</b> ·{' '}
+            <b className="font-bold text-slate-900">{over ? `เกินวงเงิน ${baht(-free)}` : `วงเงินว่าง ${baht(free)}`}</b>
+          </span>
+          <span className="shrink-0 text-xs font-semibold text-indigo-700">{open ? 'ซ่อน' : 'ดูรายละเอียด'}</span>
+          <ChevronDown size={14} strokeWidth={2.6} aria-hidden="true" className={`shrink-0 text-indigo-700 ${open ? 'rotate-180' : ''}`} />
+        </span>
+        <PartsBar
+          parts={[
+            { percent: use.bar.normal, color: LIMIT_COLORS.normal },
+            { percent: use.bar.installments, color: LIMIT_COLORS.installments },
+            { percent: use.bar.others, color: LIMIT_COLORS.others },
+          ]}
+        />
+      </button>
+      {open && (
+        <div className="flex flex-col gap-2 px-1 pt-0.5">
+          <div role="list" aria-label="วงเงินแบ่งเป็น" className="flex flex-col gap-2">
+            <PartRow color={LIMIT_COLORS.normal} label={shared ? `${card.card_name}: บิลที่ยังไม่จ่าย + ยอดรูดรอบนี้` : 'บิลที่ยังไม่จ่าย + ยอดรูดรอบนี้'} amount={baht(use.normal)} />
+            <PartRow color={LIMIT_COLORS.installments} label={shared ? `${card.card_name}: งวดผ่อนที่ยังเหลือ` : 'งวดผ่อนที่ยังเหลือ'} note="ธนาคารกันวงเงินไว้" amount={baht(use.installments)} />
+            {others.map((o) => (
+              <PartRow key={o.id} color={LIMIT_COLORS.others} label={`ใช้โดย ${o.name}`} amount={baht(o.used)} />
+            ))}
+            <div role="listitem" className="flex items-center gap-2 text-[13px] font-semibold text-slate-900">
+              <span className="size-2.5 shrink-0 rounded-[3px] border-[1.5px] border-slate-400 bg-white" />
+              <span className="flex-1">{over ? 'เกินวงเงิน' : 'วงเงินว่าง'}</span>
+              <span className="font-bold">{over ? `−${baht(-free)}` : baht(free)}</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 border-t border-dashed border-slate-300 pt-2 text-xs text-muted">
+            <span className="flex-1">รวมทุกบรรทัด = {word}</span>
+            <span className="font-bold text-slate-900">{baht(limit)}</span>
+          </div>
+          {shared && (
+            <span className="flex items-center gap-1.5 self-start rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">
+              <Link2 size={13} className="shrink-0" /> ใช้วงเงินร่วมกับ {others.map((o) => o.name).join(', ')}
+            </span>
+          )}
         </div>
       )}
-      <div className="flex justify-between gap-2 border-t border-dashed border-slate-300 pt-2 font-bold text-slate-900">
-        <span>ยอดที่ยังต้องชำระ (ประมาณ)</span>
-        <span>{baht(card.remaining)}</span>
+    </div>
+  )
+}
+
+/** An amount on the latest bill: with satang when the bill is from a statement, whole baht otherwise (no `~`). */
+const billText = (cycle: CycleView, n: number) => (cycle.exactSource === 'statement' ? bahtExact(n) : baht(n))
+
+/** 🧾 บิลล่าสุด: what the card owed on its latest statement date, and what is left of it. */
+function LatestBill({ card, cycle: v }: { card: CardView; cycle: CycleView }) {
+  const [showSource, setShowSource] = useState(false)
+  const countdown = dueCountdown(v)
+  const paidPercent = v.bill > 0 ? (v.paid / v.bill) * 100 : 0
+
+  return (
+    <section aria-label="บิลล่าสุด" className="flex flex-col gap-3 border-t border-slate-100 pt-3.5">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-[15px] font-bold">
+          <span aria-hidden="true">🧾 </span>บิลล่าสุด
+        </h3>
+        {v.exactSource === 'statement' && <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">จาก Statement</span>}
       </div>
-      <span className="text-[11px] leading-normal text-muted">ขั้นต่ำ = 8% ของยอดรูดและรายจ่ายประจำ (อย่างน้อย ฿500) + ยอดผ่อนเดือนนี้{card.paidThisMonth > 0 && ' − ที่ชำระแล้ว'}</span>
+
+      {v.state === 'noBill' ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-[13px] leading-relaxed text-slate-700">ยังไม่มีบิล บิลแรกจะออกวันที่ {shortDate(v.nextStatementDate)}</p>
+          <button onClick={() => openSheet({ kind: 'cardForm', cardId: card.id, focus: 'balance' })} className="-my-1 min-h-10 self-start text-left text-[13px] font-semibold text-indigo-700">
+            มีบิลที่ยังไม่ได้จ่ายอยู่? ใส่ยอดบิลล่าสุด ›
+          </button>
+        </div>
+      ) : (
+        <>
+          {v.state === 'paid' ? (
+            <div className="flex flex-col gap-1">
+              <span className="flex items-center gap-1.5 text-[15px] font-bold text-emerald-700">
+                <Check size={16} strokeWidth={2.6} /> จ่ายครบแล้ว {baht(v.paid)}
+              </span>
+              {v.overpaid > 0 && <span className="text-xs text-muted">จ่ายเกิน {baht(v.overpaid)} หักจากบิลรอบหน้า</span>}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="flex flex-col">
+                <span className="text-xs text-muted">ต้องจ่ายรอบนี้</span>
+                <span className="text-[22px] leading-tight font-bold tracking-tight">{billAmount(v, v.due)}</span>
+              </div>
+              {v.due > 0 && (
+                <div className="flex flex-col">
+                  <span className="text-xs text-muted">ขั้นต่ำของบิลนี้</span>
+                  <span className="text-[22px] leading-tight font-bold text-slate-600">{baht(v.minimum)}</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          <span className="text-xs text-muted">
+            บิลวันที่ {shortDate(v.statementDate)} · ครบกำหนดจ่าย {shortDate(v.dueDate)}
+            {countdown && <span className="font-semibold text-slate-600"> · {countdown}</span>}
+          </span>
+
+          {v.paid > 0 && v.state !== 'paid' && (
+            <div className="flex flex-col gap-1.5 text-xs text-slate-700">
+              <span className="font-semibold">
+                จ่ายแล้ว {baht(v.paid)} จาก {billText(v, v.bill)}
+              </span>
+              <ProgressBar percent={paidPercent} className="h-1.5 bg-slate-100 text-emerald-500" />
+            </div>
+          )}
+
+          <button aria-expanded={showSource} onClick={() => setShowSource(!showSource)} className="-my-1 flex min-h-10 items-center gap-1 self-start text-xs font-semibold text-indigo-700">
+            <Info size={14} /> ยอดนี้คำนวณจาก
+            <ChevronDown size={14} strokeWidth={2.6} aria-hidden="true" className={showSource ? 'rotate-180' : ''} />
+          </button>
+          {showSource && <BillSource cycle={v} />}
+
+          {v.due > 0 && v.interestEstimate > 0 && (
+            <span className="text-xs leading-relaxed text-muted">ถ้าจ่ายไม่เต็ม ดอกเบี้ยรอบหน้า ~{baht(v.interestEstimate)} (ประมาณ) ไม่บวกเข้ายอดหนี้ในแอป</span>
+          )}
+          {v.exactSource === 'statement' && v.importedAt && <span className="text-xs text-muted">ตรงกับใบแจ้งยอดที่นำเข้าเมื่อ {shortDate(new Date(v.importedAt))}</span>}
+        </>
+      )}
+
+      {card.payments.length > 0 && (
+        <div className="rounded-[14px] border border-slate-100 bg-slate-50 p-3 text-xs">
+          <PaymentHistory cardId={card.id} payments={card.payments} />
+        </div>
+      )}
+
+      {v.due > 0 && (
+        <button onClick={() => openSheet({ kind: 'pay', cardId: card.id })} className="flex h-[50px] items-center justify-center gap-2 rounded-[14px] bg-indigo-600 text-[15px] font-semibold text-white">
+          <CreditCard size={18} /> ชำระบิล
+        </button>
+      )}
+    </section>
+  )
+}
+
+/** "ยอดนี้คำนวณจาก" (R9): the parts of the latest bill, then what was paid on it. */
+function BillSource({ cycle: v }: { cycle: CycleView }) {
+  const b = v.breakdown
+  const from = v.previousStatementDate
+  const start = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 1)
+  const rows: [string, number, boolean][] = [
+    ['ยอดที่ใส่ไว้ตอนเพิ่มบัตร', b.typed, b.typed !== 0],
+    ['ยอดยกมาจากบิลก่อน', b.carried, b.carried !== 0],
+    [`ยอดรูด ${dayMonth(start)} – ${dayMonth(v.statementDate)}`, b.spending, true],
+    ['รายจ่ายประจำ', b.subscriptions, b.subscriptions !== 0],
+    ['งวดผ่อนในบิลนี้', b.installments, b.installments !== 0],
+    ['− จ่ายก่อนวันตัดยอด', b.payments, b.payments !== 0],
+  ]
+  return (
+    <div role="region" aria-label="ที่มาของยอดบิล" className="flex flex-col gap-2 rounded-[14px] border border-slate-200 bg-slate-50 px-3.5 py-3 text-[13px] text-slate-700">
+      {rows
+        .filter(([, , show]) => show)
+        .map(([label, amount]) => (
+          <div key={label} className="flex justify-between gap-2">
+            <span>{label}</span>
+            <span className="font-semibold">{baht(amount)}</span>
+          </div>
+        ))}
+      <div className="flex justify-between gap-2 border-t border-dashed border-slate-300 pt-2 font-bold text-slate-900">
+        <span>ยอดบิลวันที่ {dayMonth(v.statementDate)}</span>
+        <span>{billAmount(v, v.bill)}</span>
+      </div>
+      {v.paid > 0 && (
+        <>
+          <div className="flex justify-between gap-2 text-emerald-700">
+            <span>− จ่ายแล้ว</span>
+            <span className="font-semibold">{baht(v.paid)}</span>
+          </div>
+          <div className="flex justify-between gap-2 font-bold text-slate-900">
+            <span>ต้องจ่ายรอบนี้</span>
+            <span>{billAmount(v, v.due)}</span>
+          </div>
+        </>
+      )}
+      <span className="text-[11px] leading-normal text-muted">ขั้นต่ำ = 8% ของยอดรูดและรายจ่ายประจำ (อย่างน้อย ฿500) + งวดผ่อนในบิล{v.paid > 0 && ' − ที่จ่ายแล้ว'}</span>
       <div className="flex items-start gap-1.5 rounded-[10px] bg-amber-50 px-2.5 py-2 text-[11px] leading-normal text-amber-800">
         <CircleAlert size={14} className="mt-px shrink-0" />
         <span>เป็นการประมาณการจากข้อมูลที่บันทึกในแอปเท่านั้น ยอดจริงให้ยึดตามใบแจ้งยอดของธนาคาร ซึ่งอาจมีดอกเบี้ย ค่าธรรมเนียม หรือรายการที่ไม่ได้บันทึกไว้</span>
       </div>
     </div>
+  )
+}
+
+/** 🛒 ยอดรูดรอบนี้: charged after the latest statement date, not due yet. */
+function ThisCycle({ cycle: v }: { cycle: CycleView }) {
+  return (
+    <section aria-label="ยอดรูดรอบนี้" className="flex flex-col gap-1.5 border-t border-slate-100 pt-3.5">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-[15px] font-bold">
+          <span aria-hidden="true">🛒 </span>ยอดรูดรอบนี้
+        </h3>
+        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">ยังไม่ต้องจ่าย</span>
+      </div>
+      <span className="text-[22px] leading-tight font-bold tracking-tight">{estimate(v.cycleSpend)}</span>
+      <span className="text-xs text-muted">ยังเพิ่มได้จนถึงวันตัดยอด</span>
+      <span className="text-xs text-muted">
+        ตัดยอด {shortDate(v.nextStatementDate)} · ครบกำหนด {shortDate(v.nextDueDate)}
+      </span>
+    </section>
   )
 }
 
@@ -464,30 +552,6 @@ function PartsBar({ parts }: { parts: { percent: number; color: string }[] }) {
   )
 }
 
-function LimitBar({ use, open, onToggle }: { use: LimitUse; open: boolean; onToggle: () => void }) {
-  const over = use.free < 0
-  return (
-    <button aria-expanded={open} onClick={onToggle} className="flex w-full flex-col gap-2 rounded-[14px] border border-slate-200 bg-slate-50 px-3 py-2.5 text-left">
-      <span className="flex w-full items-center gap-2">
-        <span className="min-w-0 flex-1 text-xs text-slate-600">
-          {use.shared ? 'วงเงินร่วม ' : 'วงเงิน '}
-          <b className="font-bold text-slate-900">{baht(use.limit)}</b> ·{' '}
-          <span className={`font-semibold ${over ? 'text-rose-700' : 'text-emerald-700'}`}>{over ? `เกินวงเงิน ${baht(-use.free)}` : `ว่าง ${baht(use.free)}`}</span>
-        </span>
-        <span className="shrink-0 text-xs font-semibold text-indigo-700">{open ? 'ซ่อน' : 'ดูรายละเอียด'}</span>
-        <ChevronDown size={14} strokeWidth={2.6} aria-hidden="true" className={`shrink-0 text-indigo-700 ${open ? 'rotate-180' : ''}`} />
-      </span>
-      <PartsBar
-        parts={[
-          { percent: use.bar.normal, color: LIMIT_COLORS.normal },
-          { percent: use.bar.installments, color: LIMIT_COLORS.installments },
-          { percent: use.bar.others, color: LIMIT_COLORS.others },
-        ]}
-      />
-    </button>
-  )
-}
-
 function PartRow({ color, label, note, amount, className = '' }: { color: string; label: string; note?: string; amount: string; className?: string }) {
   return (
     <div role="listitem" className={`flex items-center gap-2 text-[13px] ${className}`}>
@@ -497,29 +561,6 @@ function PartRow({ color, label, note, amount, className = '' }: { color: string
         {note && <span className="text-[11px] text-muted">{note}</span>}
       </span>
       <span className="shrink-0 font-bold">{amount}</span>
-    </div>
-  )
-}
-
-function LimitParts({ use, otherNames }: { use: LimitUse; otherNames: string }) {
-  const over = use.free < 0
-  return (
-    <div className="flex flex-col gap-2 px-1 pt-0.5">
-      <div role="list" aria-label="วงเงินแบ่งเป็น" className="flex flex-col gap-2">
-        <PartRow color={LIMIT_COLORS.normal} label="รูดปกติ" amount={baht(use.normal)} />
-        <PartRow color={LIMIT_COLORS.installments} label="ผ่อนคงเหลือ" note="ธนาคารกันวงเงินไว้" amount={baht(use.installments)} />
-        {use.shared && <PartRow color={LIMIT_COLORS.others} label={`ใช้โดย ${otherNames}`} amount={baht(use.others)} />}
-        <div role="listitem" className={`flex items-center gap-2 text-[13px] ${over ? 'text-rose-700' : 'text-emerald-700'}`}>
-          <span className="size-2.5 shrink-0 rounded-[3px] border-[1.5px] border-slate-400 bg-white" />
-          <span className="flex-1">{over ? 'เกินวงเงิน' : 'ว่าง'}</span>
-          <span className="font-bold">{over ? `−${baht(-use.free)}` : baht(use.free)}</span>
-        </div>
-      </div>
-      <div className="flex items-center gap-2 border-t border-dashed border-slate-300 pt-2 text-xs text-muted">
-        <span className="flex-1">รวมทุกบรรทัด = {use.shared ? 'วงเงินร่วม' : 'วงเงิน'}</span>
-        <span className="font-bold text-slate-900">{baht(use.limit)}</span>
-      </div>
-      <span className="text-[11px] leading-normal text-muted">“ยอดรูดใช้จ่ายปกติ” ด้านบนคือยอดรูดอย่างเดียว ยอดผ่อนคงเหลือไม่รวมอยู่ในนั้น แต่ใช้วงเงินของบัตรไปแล้ว</span>
     </div>
   )
 }

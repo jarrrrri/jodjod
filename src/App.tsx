@@ -184,7 +184,7 @@ function SheetView({ sheet }: { sheet: Sheet }) {
     case 'pins':
       return <PinSheet />
     case 'cardForm':
-      return <CardForm card={card} />
+      return <CardForm card={card} focus={sheet.focus} />
     case 'sortCards':
       return <SortSheet />
     case 'day':
