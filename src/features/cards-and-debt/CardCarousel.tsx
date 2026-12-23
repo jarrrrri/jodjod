@@ -27,7 +27,9 @@ export function CardCarousel({ cards, index, shared }: { cards: CardView[]; inde
     window.clearTimeout(settle.current)
     settle.current = window.setTimeout(() => {
       const el = track.current
-      if (el) select(cards[Math.max(0, Math.min(cards.length - 1, Math.round(el.scrollLeft / STEP)))])
+      const card = el && cards[Math.max(0, Math.min(cards.length - 1, Math.round(el.scrollLeft / STEP)))]
+      // No card when the last one was deleted while the scroll settled.
+      if (card) select(card)
     }, 120)
   }
 
