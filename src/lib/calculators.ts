@@ -46,7 +46,7 @@ export const daysUntil = (date: Date, today: Date) =>
 const paymentOf = (t: Transaction) => (t.type === 'CARD_BILL_PAYMENT' ? t.metadata.payment : undefined)
 
 /** Part of a bill payment that went to installments rather than normal spending. */
-function installmentPart(t: Transaction) {
+export function installmentPart(t: Transaction) {
   const p = paymentOf(t)
   if (!p) return 0
   // These pay an installment only, whatever the final amount was.
