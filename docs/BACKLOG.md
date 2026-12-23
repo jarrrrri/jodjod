@@ -87,7 +87,7 @@
 | JJ-64 | กันเหตุจ่ายสินเชื่อด้วยบัตรถูกนับซ้ำในสรุปรายเดือน | **เขียนเตรียมไว้** · ทำเมื่อเส้นทางนี้เปิด · ขนาด S · ความสำคัญต่ำ |
 | JJ-65 | บั๊ก: `cycleView` ปิดแผนผ่อน A แล้วติ๊กงวดของแผน B ด้วย | เสร็จ (PR #114) ขึ้น prod แล้ว |
 | JJ-66 | บั๊ก: เครดิตจ่ายเกินที่ครอบคลุมทั้งบิลไม่ถูกใช้หมดในงวดถัดไป | **เขียนเตรียมไว้ ยังไม่ทำ** · หลัง JJ-58 merge · อาจเปลี่ยนโมเดลข้อมูล · ขนาด M–L · `bug-fixer` opus |
-| JJ-67 | บั๊ก: `editPayment` แก้วันที่/ยอดจ่ายบิลแล้วไม่จัดงวดผ่อนใหม่ | **เขียนเตรียมไว้ ยังไม่ทำ** · หลัง JJ-58 merge · ขนาด M · `bug-fixer` opus |
+| JJ-67 | บั๊ก: `editPayment` แก้วันที่/ยอดจ่ายบิลแล้วไม่จัดงวดผ่อนใหม่ | เสร็จ (PR #122) ขึ้น prod แล้ว |
 | JJ-68 | เทสต์ `WalletSwitchQueue.test.ts` timeout เป็นบางครั้งตอนรันทั้งชุด | เสร็จ (PR #115) ขึ้น prod แล้ว |
 | JJ-69 | ภาพประกอบหน้าล็อกอินยังมีชิปสีกุหลาบ "บิลครบในอีก 3 วัน" | **รอ PO** · ความสำคัญต่ำ · ขนาด S |
 | JJ-70 | แก้ไขรายการ: เปลี่ยนวันที่ได้ | เสร็จ (PR #118) ขึ้น prod แล้ว |
@@ -1076,32 +1076,6 @@ b. Is ±3 days the right tolerance? (Recommend yes: weekends and holidays.)
 - [ ] Installment periods covered by the credit are ticked once each.
 - [ ] The `it.fails` test flips to a normal `it`. Existing tests stay green.
 - [ ] `npm test`, lint, build pass.
-
-### JJ-67 · `editPayment` doesn't re-allocate installment periods when a bill payment changes (bug, follow-up of JJ-58)
-
-| | |
-|---|---|
-| Status | **เขียนเตรียมไว้ ยังไม่ทำ** · after JJ-58 (#107) merged |
-| Phase / Priority | Phase 1 · medium (matters more now that ticks follow the cycle) |
-| Size | M |
-| Owner | `bug-fixer` **model opus** then `tester` |
-| Branch | `fix/edit-payment-realloc` |
-| Design | none |
-| Depends on | JJ-58 merged |
-| Likely files | `src/store/data.ts` (`editPayment`), `src/lib/calculators.ts` (`allocatePayment`), tests |
-| Migration | none |
-
-**User story:** As a user who fixes the date or amount of a card bill payment I want the installment ticks to follow, so that the bill and the progress stay right.
-
-**Now:** `editPayment` changes the date or amount of a bill payment but does not re-run the installment allocation. A payment moved to another cycle keeps its tick.
-
-**Repro (fake numbers):** card bill 9,500 incl. a 3,500 period, paid in full on 5 Jan (period ticked). Edit the payment to 28 Dec (before the statement day). Expected: the 5 Jan bill is unpaid again and the tick is removed (or re-placed on the bill that payment now pays). Actual: tick stays.
-
-**Acceptance criteria:**
-- [ ] Moving a bill payment to another cycle moves or removes its installment tick.
-- [ ] Lowering the amount so the period is no longer covered removes the tick; raising it covers the period and ticks it once.
-- [ ] A payment dated on the statement day follows the JJ-58 rule.
-- [ ] Tests for the three cases above. `npm test`, lint, build pass.
 
 ### JJ-69 · Login-screen illustration still has a rose "บิลครบในอีก 3 วัน" chip (PO question, low)
 
