@@ -13,11 +13,8 @@ import {
   sliceLines, stripThink, SYSTEM_PROMPT, tail, tscErrorsFor, wantsWholeFile,
 } from './junior-lib.mjs'
 
-const OLLAMA = process.env.OLLAMA_HOST ?? 'http://localhost:11434'
-const MODEL = process.env.JUNIOR_MODEL ?? 'qwen2.5-coder:7b'
-
 // The Groq key lives in .env.local of the main checkout, so every worktree finds it.
-// Only GROQ_* values are read from it; Vite never exposes non-VITE_ values to the app.
+// Only GROQ_*, OLLAMA_HOST and JUNIOR_* values are read from it; Vite never exposes non-VITE_ values to the app.
 function mainCheckoutEnv() {
   try {
     const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim()
@@ -26,6 +23,10 @@ function mainCheckoutEnv() {
   } catch { return {} }
 }
 const fileEnv = mainCheckoutEnv()
+const OLLAMA = process.env.OLLAMA_HOST ?? fileEnv.OLLAMA_HOST ?? 'http://localhost:11434'
+const MODEL = process.env.JUNIOR_MODEL ?? fileEnv.JUNIOR_MODEL ?? 'qwen2.5-coder:7b'
+// Thinking models (qwen3.5) spend minutes reasoning on CPU for no better edits; JUNIOR_THINK=1 turns it back on.
+const THINK = (process.env.JUNIOR_THINK ?? fileEnv.JUNIOR_THINK) === '1'
 const GROQ_KEY = process.env.GROQ_API_KEY ?? fileEnv.GROQ_API_KEY ?? ''
 const GROQ_MODEL = process.env.GROQ_MODEL ?? fileEnv.GROQ_MODEL ?? 'openai/gpt-oss-120b'
 const GROQ_URL = `${process.env.GROQ_BASE_URL ?? 'https://api.groq.com/openai/v1'}/chat/completions`
@@ -118,6 +119,7 @@ async function askOllama(prompt) {
     body: JSON.stringify({
       model: MODEL,
       stream: false,
+      think: THINK,
       options: { temperature: 0, num_ctx: 24_576 },
       messages: messages(prompt),
     }),
