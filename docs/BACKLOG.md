@@ -64,7 +64,7 @@
 | JJ-40 | บัค: ปิด "แสดงในปุ่มจ่ายจาก" แล้ว กระเป๋ายังแสดงในแชท | เสร็จ (PR #87) ขึ้น prod แล้ว · ข้อสังเกตจาก reviewer (ยังไม่แก้): กระเป๋าที่เลือกค้างไว้ในเครื่องอื่นจะกลับมาถูกเลือกหลังเปิดสวิตช์คืนแล้วรีโหลด |
 | JJ-41 | ชำระบิลบัตร: เลือกได้ว่าจ่ายจากกระเป๋าไหน หรือเงินสด | เสร็จ (PR #63) ขึ้น prod แล้ว |
 | JJ-42 | นำเข้า Statement บัญชีธนาคาร 1/3: ตัวอ่าน SCB, KBank (ไทย/อังกฤษ) | เสร็จ (PR #93) ขึ้น prod แล้ว · ยังไม่มีหน้าจอ (JJ-44) · หลายหน้า / เดือนว่าง / SCB อังกฤษ ยังไม่ได้ลองกับไฟล์จริง |
-| JJ-43 | นำเข้า Statement บัญชีธนาคาร 2/3: จับคู่กระเป๋า เช็กซ้ำ บันทึก + migration `0013` | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ทำหลัง JJ-38 (JJ-42 เสร็จแล้ว) · มีคำถาม PO ข้อ e · ขนาด L · `feature-dev` opus |
+| JJ-43 | นำเข้า Statement บัญชีธนาคาร 2/3: จับคู่กระเป๋า เช็กซ้ำ บันทึก + migration `0013` | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ทำหลัง JJ-38 (JJ-42 เสร็จแล้ว) · PO ตอบข้อ e แล้ว (ยอดไม่ตรง = ห้ามบันทึก) · ขนาด L · `feature-dev` opus |
 | JJ-44 | นำเข้า Statement บัญชีธนาคาร 3/3: หน้าจอจากแชท (B1–B4) และหน้ากระเป๋า (B5) | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ทำหลัง JJ-43, JJ-39, JJ-37 · ขนาด L · `feature-dev` sonnet · PO ตอบ a–d แล้ว (ตามที่แนะนำ) · ดีไซน์ B1–B5 |
 | JJ-45 | Regression e2e (Playwright) ทั้งแอป + /regression · แยก 45a (เครื่องมือ, skill, กฎ, R1–R5) และ 45b (R6–R12) | 45a เสร็จ (PR #78) ขึ้น prod แล้ว · 45b (R6–R12 + WA-8–WA-10 ของ JJ-39) พร้อมทำ · **รอ PO สั่งเริ่ม** · `tester` sonnet · รันเฉพาะเมื่อผู้ใช้พิมพ์ `/regression` · ฟีเจอร์ใหม่ทุกตัวต้องเพิ่มโฟลว์ใน `docs/REGRESSION.md` |
 | JJ-46 | ช่องกรอกจำนวนเงินทุกช่อง: ใส่ `,` ระหว่างพิมพ์ และเติม `.00` เมื่อออกจากช่อง | เปิดไว้ ยังไม่ต้องทำ · รอ PO สั่งเริ่ม · enhancement · ขนาด M · `feature-dev` opus |
@@ -538,7 +538,7 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 7. **Trap: the same `BankLine.key` can appear twice in one statement.** `key` is `date|time|amountSatang|balanceSatang`, so +100, -100, +100 in the same minute gives rows 1 and 3 the same key (same balance too). So `done` must compare per-key counts, not a `Set`: for each key, rows flagged `done` = number of saved rows with `metadata.statement.line === key` in this wallet; the first N rows with that key are `done`, the rest are new. A first import with the repeated key saves both rows; re-import saves 0.
 8. **Look up only inside the matched wallet.** `key` has no bank or account, so two accounts can share a key. Count saved rows with that key only among transactions owned by the target wallet (`owns`), never across all wallets.
 9. **File fingerprint is not enough.** `fingerprint` differs between the Thai and English copy of one statement, so a file-level check misses that case; only row keys catch it. Do not rely on `fingerprint` to skip rows.
-10. **`balanceChecks === false` means keys and signs may be wrong** (a row mis-split or a sign misread breaks the running balance, and the key uses that balance). Recommendation: `buildBankRows` / `importBankStatement` refuse to save and return a reason; JJ-44 shows a clear error (see question e). Design B1-B5 shows only a `balanceChecks` warning in review, not a blocking state, so this needs the PO's call.
+10. **`balanceChecks === false` means keys and signs may be wrong** (a row mis-split or a sign misread breaks the running balance, and the key uses that balance). **PO decided (23 Dec 2026, question e): block saving.** `buildBankRows` / `importBankStatement` refuse to save and return a reason; JJ-44 shows a clear error instead of review.
 6. **Trap: same money in two wallets.** A transfer from wallet A to wallet B shows as "out" in A's statement and "in" in B's. Importing both as `EXPENSE` + `INCOME` inflates spending and income. Point 3 `self` + `dup` against wallet transfers catches most of it; question c decides what a ticked `self` row becomes.
 
 **Acceptance criteria:**
@@ -549,7 +549,7 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 - [ ] Duplicate check compares per-key counts (import count minus saved count), covered by the test above, not a `Set`
 - [ ] Lookup is per wallet: a saved row with the same key in another wallet does not mark a row `done`
 - [ ] TH copy imported after the EN copy of the same statement (different `fingerprint`, same keys) saves 0 rows
-- [ ] `balanceChecks === false`: behaviour per answer to question e (recommended: nothing saved, clear error), with a test
+- [ ] `balanceChecks === false`: nothing is saved and a reason is returned (PO answer e), with a test
 - [ ] `importBankStatement` writes `account_id = walletId` on every row, right types/methods, `metadata.statement.line = key`; wallet balance follows example 5 to the satang
 - [ ] Unknown wallet gets bank + last4 saved; a different saved pair is never overwritten
 - [ ] Wallet totals and monthly summary (`walletsTotal`, `monthFlowAll`) include the imported rows; card balances unchanged except by `pay` rows
@@ -559,7 +559,7 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 **Out of scope (noted):** screens (JJ-44) · editing an imported row's wallet in bulk · auto-adjusting `base_amount` of an existing wallet (question d) · e-wallet top-ups (direct debit to an e-wallet company) saved as wallet transfers: saved as expenses this round.
 
 **Questions to answer first** (a-d shared with JJ-44, see there):
-- e. When `balanceChecks` is false, block saving entirely (recommended: keys and signs can't be trusted, so wrong rows or double saves) or only warn and let the user save anyway? Design B1-B5 shows only a warning today.
+- e. When `balanceChecks` is false, block saving entirely (recommended: keys and signs can't be trusted, so wrong rows or double saves) or only warn and let the user save anyway? Design B1-B5 shows only a warning today. **Answer (PO, 23 Dec 2026): block saving.**
 
 ### JJ-44 · Bank statement import screens: from chat (B1–B4) and from wallet detail (B5)
 
@@ -584,7 +584,7 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 3. **Path 2, from wallet detail, 3 steps:** add "นำเข้า Statement บัญชี" on `WalletDetail` (W2, placement per design; only for kinds in point 2). Opens the import at pick file with that wallet, skipping pick account (B5).
 4. **"เปลี่ยน" on pick file** (both paths, as revised on the design page): changes the account (path 1: back to step 1; path 2: opens the same picker). Keep file and password if already chosen.
 5. **After reading:** `walletMatch` = `'other'` → warn before review that the file is another account (show bank + masked last 4), offer to switch to `owner` if there is one or go back. Copy from the design; if the design has none, ask the PO, don't invent.
-6. **Review:** same layout as card review (W12–W13): summary (opening, in, out, closing, `balanceChecks` warning), rows with flag labels from JJ-43, tick/untick, `RowEditor` (title, category, amount locked like card import; card picker for `pay` rows). Whole file already imported → banner like card's "นำเข้าไฟล์นี้แล้ว".
+6. **Review:** same layout as card review (W12–W13): summary (opening, in, out, closing). `balanceChecks` false → no review and no save: show an error state instead (PO decision on JJ-43 question e; not in design B1-B5, add it), rows with flag labels from JJ-43, tick/untick, `RowEditor` (title, category, amount locked like card import; card picker for `pay` rows). Whole file already imported → banner like card's "นำเข้าไฟล์นี้แล้ว".
 7. **After saving (both paths):** go to that wallet's detail (`openWalletDetail(walletId)`) so the new rows show. Toast per design. (Question a may change path 1.)
 8. Split shared step components out of `StatementPage.tsx` instead of copying 600 lines; card import behaviour and tests must not change.
 
@@ -808,3 +808,4 @@ Source: the three minor, non-blocking notes in the reviewer's re-review of PR #8
 | 23 ธ.ค. 69 | JJ-45b, JJ-39 | Added the JJ-39 regression flows WA-8 to WA-10 (rows already in `docs/REGRESSION.md`) to JJ-45b scope, extending `e2e/specs/wallets.spec.ts`. JJ-45b stays ready, now marked รอ PO สั่งเริ่ม. The "visual check vs W14" note on JJ-39 is kept as is, no ticket |
 | 23 ธ.ค. 69 | JJ-49 | PO asked for a new enhancement: card payment history in the card detail shows only the 2 latest entries (newest on top), the rest behind a toggle "ดูประวัติการชำระทั้งหมด (อีก N รายการ) ⌄" / "ซ่อนรายการเก่า ⌃". Design E1/E2 ready. Size S, no migration, not started (รอ PO สั่งเริ่ม). Current order is store order (oldest first), so the ticket requires an explicit newest-first sort |
 | 23 ธ.ค. 69 | JJ-43 | Added JJ-42 reviewer notes: same `BankLine.key` twice in one statement (per-key counts, not a Set), lookup per wallet only, TH/EN copies caught by row keys not `fingerprint`, `balanceChecks` false handling. New PO question e (block saving or only warn). JJ-42 marked done in the dependency note |
+| 23 ธ.ค. 69 | JJ-43, JJ-44 | PO answered JJ-43 question e: `balanceChecks` false blocks saving; JJ-44 review shows an error state instead (not in design) |
