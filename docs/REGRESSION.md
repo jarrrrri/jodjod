@@ -209,6 +209,7 @@ Seed: the JJ-50 worked example moved to the e2e clock (cards A statement 3 / due
 | AS-7 | Card with a bill past its due date | Row at the top of (ค), grey "ครบกำหนดไปแล้ว N วัน" | |
 | AS-8 | Summary, pick a past month, open the page | (ค), (ง) and "ยังไม่ตัดรอบบิล" hidden; (จ) shows that month's spending | |
 | AS-9 | Tap back on the page | Back on the monthly summary at the same month as before | |
+| AS-10 | Card with charges this month, delete the card, open the page | (จ) shows one "บัตรที่ลบแล้ว" row with those charges before "รวมทุกใบ" (no statement/due/bill lines); "รวมทุกใบ" still = รูดบัตร + งวดผ่อน + ยังไม่ตัดรอบบิล of (ข) | |
 
 ### Other features
 

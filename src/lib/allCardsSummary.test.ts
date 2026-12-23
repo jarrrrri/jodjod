@@ -114,7 +114,11 @@ describe('allCardsSummary, edge cases', () => {
 
   it('no cards: empty lists', () => {
     const s = allCardsSummary([], example, 2026, 11, TODAY)
-    expect(s).toMatchObject({ bills: [], nextStatements: [], perCard: [], perCardTotal: 0 })
+    expect(s).toMatchObject({ bills: [], nextStatements: [], perCard: [] })
+    // Card rows left behind count as "บัตรที่ลบแล้ว", so รวมทุกใบ still matches (ข).
+    expect(s.deletedCards).toBe(5400)
+    expect(s.perCardTotal).toBe(s.split.billed + s.split.installments + s.split.unbilled)
+    expect(allCardsSummary([], [], 2026, 11, TODAY)).toMatchObject({ deletedCards: 0, perCardTotal: 0 })
     expect(s.split.cash).toBe(5000)
   })
 
@@ -240,14 +244,26 @@ describe('allCardsSummary, tester additions (JJ-54)', () => {
     const orphan = (amount: number, date: string) => tx({ amount, tx_date: date, payment_method: 'CREDIT_CARD', card_id: null })
     const rows = [...example, orphan(600, at(11, 6))]
 
-    it('documents today: (ข) billed counts the orphan, per-card rows do not', () => {
+    it('(ข) billed counts the orphan; it gets its own "บัตรที่ลบแล้ว" row outside the per-card rows', () => {
       const s = allCardsSummary(views([A, B, C], rows), rows, 2026, 11, TODAY)
       expect(s.split.billed).toBe(700 + 600)
-      expect(s.perCardTotal).toBe(2500 + 2500 + 400)
+      expect(s.perCard.map((r) => r.spend)).toEqual([2500, 2500, 400])
+      expect(s.deletedCards).toBe(600)
+      expect(s.perCardTotal).toBe(2500 + 2500 + 400 + 600)
     })
 
-    // BUG (JJ-54 acceptance: "รวมทุกใบ" equals billed + installments + unbilled of (ข)).
-    it.fails('รวมทุกใบ equals billed + installments + unbilled even with an orphan card charge', () => {
+    it('an unknown card_id counts as a deleted card too; other months and cash rows do not', () => {
+      const more = [...rows, charge('GONE', 50, at(11, 9)), orphan(70, at(10, 9)), tx({ amount: 30, tx_date: at(11, 9) })]
+      const s = allCardsSummary(views([A, B, C], more), more, 2026, 11, TODAY)
+      expect(s.deletedCards).toBe(650)
+      expect(s.perCardTotal).toBe(sum(s))
+    })
+
+    it('no deleted card rows: deletedCards 0', () => {
+      expect(allCardsSummary(views([A, B, C], example), example, 2026, 11, TODAY).deletedCards).toBe(0)
+    })
+
+    it('รวมทุกใบ equals billed + installments + unbilled even with an orphan card charge', () => {
       const s = allCardsSummary(views([A, B, C], rows), rows, 2026, 11, TODAY)
       expect(s.perCardTotal).toBe(sum(s))
     })

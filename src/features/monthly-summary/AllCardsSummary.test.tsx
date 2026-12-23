@@ -127,6 +127,17 @@ describe('AllCardsSummary, states', () => {
     expect(render()).not.toContain('บัตรเอ')
   })
 
+  it('a deleted card\'s charges show as one "บัตรที่ลบแล้ว" row before รวมทุกใบ', () => {
+    const orphan = tx({ amount: 600, tx_date: at(11, 6), payment_method: 'CREDIT_CARD', card_id: null })
+    useData.setState({ transactions: [...example, orphan] })
+    const s = section(render(), 'แต่ละใบใช้ไปเท่าไหร่เดือนนี้')
+    expect(s).toContain('บัตรซี ฿400 ตัดยอดวันที่ 10 · ครบกำหนดวันที่ 25 ยอดรูดรอบนี้ ~฿400 ยังไม่มีบิล บัตรที่ลบแล้ว ฿600 รวมทุกใบ ฿6,000')
+  })
+
+  it('no deleted card rows: no "บัตรที่ลบแล้ว" row', () => {
+    expect(render()).not.toContain('บัตรที่ลบแล้ว')
+  })
+
   it('past month: no (ค), (ง) or "ยังไม่ตัดรอบบิล"', () => {
     const html = render(2026, 10)
     expect(html).not.toContain('ต้องจ่ายวันไหน')

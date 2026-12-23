@@ -117,7 +117,7 @@ export function AllCardsSummaryView({ summary: s, title, onBack }: { summary: Su
       )}
 
       {/* (จ) */}
-      {s.perCard.length > 0 && (
+      {(s.perCard.length > 0 || s.deletedCards > 0) && (
         <Card title={s.isCurrent ? 'แต่ละใบใช้ไปเท่าไหร่เดือนนี้' : 'แต่ละใบใช้ไปเท่าไหร่เดือนนั้น'}>
           {s.perCard.map(({ view: v, spend }) => (
             <div key={v.card.id} className="flex flex-col gap-1 border-t border-slate-100 py-2 first:border-t-0">
@@ -145,6 +145,12 @@ export function AllCardsSummaryView({ summary: s, title, onBack }: { summary: Su
               )}
             </div>
           ))}
+          {s.deletedCards > 0 && (
+            <div className="flex items-center justify-between gap-2 border-t border-slate-100 py-2">
+              <span className="truncate text-sm font-semibold text-slate-600">บัตรที่ลบแล้ว</span>
+              <span className="shrink-0 text-sm font-bold">{baht(s.deletedCards)}</span>
+            </div>
+          )}
           <div className="flex items-center justify-between border-t border-slate-200 pt-2 text-sm font-bold">
             <span>รวมทุกใบ</span>
             <span>{baht(s.perCardTotal)}</span>

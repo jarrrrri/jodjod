@@ -33,6 +33,9 @@ export interface AllCardsSummary {
   nextStatements: CycleView[]
   /** (จ) Every card, most spent first, and the total of all of them. */
   perCard: CardMonthRow[]
+  /** Card charges of the month whose card is gone (`card_id` null or unknown): one "บัตรที่ลบแล้ว" row, 0 when none. */
+  deletedCards: number
+  /** Sum of the rows: every card's `spend` + `deletedCards`. */
   perCardTotal: number
 }
 
@@ -55,6 +58,15 @@ export function allCardsSummary(cycleViews: CycleView[], transactions: Transacti
       return { view, spend: round2(s.billed + s.installments + s.unbilled) }
     })
     .sort((a, b) => b.spend - a.spend)
+  // A deleted card's rows keep their history with `card_id` null: `monthSpendSplit` counts them as billed.
+  const known = new Set(cycleViews.map((v) => v.card.id))
+  const deletedCards = monthSpendSplit(
+    transactions.filter((t) => t.payment_method === 'CREDIT_CARD' && !(t.card_id && known.has(t.card_id))),
+    [],
+    year,
+    month,
+    today,
+  ).billed
 
   return {
     isCurrent: isSameMonth(new Date(year, month, 1), today),
@@ -77,6 +89,7 @@ export function allCardsSummary(cycleViews: CycleView[], transactions: Transacti
     bills: cycleViews.filter((v) => v.state !== 'noBill').sort(byTime((v) => v.dueDate)),
     nextStatements: [...cycleViews].sort(byTime((v) => v.nextStatementDate)),
     perCard,
-    perCardTotal: round2(perCard.reduce((sum, r) => sum + r.spend, 0)),
+    deletedCards,
+    perCardTotal: round2(perCard.reduce((sum, r) => sum + r.spend, 0) + deletedCards),
   }
 }
