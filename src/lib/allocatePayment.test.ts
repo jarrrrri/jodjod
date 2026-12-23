@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest'
 import type { CreditCard, Installment, PayType, Transaction } from '../types/database'
 import { cycleView } from './billingCycle'
 import { allocatePayment, cardView } from './calculators'
+import { planRows } from './statement/installments'
+import type { Statement } from './statement/types'
 
 const day = (d: number, m = 11, y = 2026) => new Date(y, m, d, 12)
 const card = (over: Partial<CreditCard>): CreditCard => ({
@@ -130,5 +132,22 @@ describe('allocatePayment by billing cycle (JJ-58)', () => {
     rows.push(pay(C, [p], rows, 1000, 'full', day(5)))
     rows.push(pay(C, [p], rows, 1000, 'full', day(6)))
     expect(rows.map((t) => t.metadata.payment?.installment_amount)).toEqual([1000, 1000, 0])
+  })
+
+  it('statement import agrees: a period paid on the statement day is that statement\'s period', () => {
+    // Statement day 10, plan ฿1,000 x 10 with 5 paid. Paying the shown ฿1,000 on 10 Dec ticks period 6;
+    // importing the 10 Dec statement (006/010) then finds nothing to change.
+    const C = card({ statement_day: 10, due_day: 25 })
+    const p = plan({ monthly_amount: 1000, total_amount: 10000, paid_months: 5 })
+    const on = day(10)
+    const due = cycle(C, [p], [], on).due
+    expect(due).toBe(1000)
+    const rows = [pay(C, [p], [], due, 'full', on)]
+    const v = cardView(C, [p], [], rows, on)
+    expect(v.installments[0].paid).toBe(6)
+    const s: Statement = { fingerprint: 'fp', bank: 'ttb', statementDate: '2026-12-10', cards: [{ last4: '0000', previousBalance: null, totalBalance: 1000, balanceChecks: null, lines: [
+      { txDate: '2026-12-01', postDate: '2026-12-01', description: 'FAKE IPP 0001 006/010', amount: 1000, kind: 'installment', installment: { period: 6, of: 10, part: 'principal' } },
+    ] }] }
+    expect(planRows(s, [v], rows)[0]).toMatchObject({ status: 'ok', target: 6, paidMonths: 5 })
   })
 })

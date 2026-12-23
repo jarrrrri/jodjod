@@ -112,6 +112,16 @@ describe('normalFromStatement', () => {
     const s = statement([line({ kind: 'installment', amount: 1500 })], 12000)
     expect(normalFromStatement(s, 0, cardView(card, [], [], [], today), [], true)).toBe(10500)
   })
+
+  it('a payment on the statement day pays the statement; a charge that day is already on it (JJ-58)', () => {
+    const s = statement([line({ amount: 500 })], 12000)
+    const at = (d: number, h: number) => new Date(2026, 11, d, h).toISOString()
+    const pay = (date: string) => tx({ type: 'CARD_BILL_PAYMENT', amount: 1000, tx_date: date, payment_method: 'CASH_TRANSFER', metadata: { payment: { pay_type: 'custom', installment_amount: 0, installments: [] } } })
+    const v = cardView(card, [], [], [], today)
+    expect(normalFromStatement(s, 0, v, [pay(at(10, 0))])).toBe(11000)
+    expect(normalFromStatement(s, 0, v, [pay(at(9, 23))])).toBe(12000)
+    expect(normalFromStatement(s, 0, v, [tx({ amount: 300, tx_date: at(10, 22) })])).toBe(12000)
+  })
 })
 
 describe('buildRows: installment plans', () => {

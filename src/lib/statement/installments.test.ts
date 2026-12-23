@@ -435,8 +435,10 @@ describe('paidAfterStatement and the bill already paid in the app', () => {
     expect(planRows(dec, [{ installments: [v] }], txs)[0]).toMatchObject({ target: 5, paidMonths: 4, status: 'ok' })
   })
 
-  it('a payment on the statement day itself is before the cut', () => {
-    expect(paidAfterStatement('2026-12-25', [payment('2026-12-25', ['i1'], 23)]).size).toBe(0)
+  it('a payment on the statement day itself pays that bill (JJ-58); the day before does not', () => {
+    expect([...paidAfterStatement('2026-12-25', [payment('2026-12-25', ['i1'], 0)])]).toEqual(['i1'])
+    expect([...paidAfterStatement('2026-12-25', [payment('2026-12-25', ['i1'], 23)])]).toEqual(['i1'])
+    expect(paidAfterStatement('2026-12-25', [payment('2026-12-24', ['i1'], 23)]).size).toBe(0)
   })
 
   it('a payment after the statement date paid this bill: target is period', () => {

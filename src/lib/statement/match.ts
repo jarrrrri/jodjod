@@ -122,16 +122,17 @@ export const importedBefore = (statement: Statement, transactions: Transaction[]
 /**
  * The card's normal spending once its balance follows the statement: the statement's balance, less
  * the installment periods it bills (the app counts those apart, if the card has installments), plus
- * what the app has on the card after the statement date. `tracksInstallments`: whether the app
+ * what the app has on the card after the statement date (payments: from the statement day on). `tracksInstallments`: whether the app
  * counts the card's installments apart once saved; by default, when the card has open ones.
  */
 export function normalFromStatement(statement: Statement, index: number, card: CardView, transactions: Transaction[], tracksInstallments = card.installments.some((i) => !i.closed)) {
   const sc = statement.cards[index]
+  // Charges of the statement day are on the statement; payments of that day pay it (JJ-58).
   const after = dayOf(statement.statementDate).getTime()
-  const later = transactions.filter((t) => t.card_id === card.id && new Date(t.tx_date).getTime() > after + DAY / 2)
-  const charged = later.filter((t) => t.type === 'EXPENSE').reduce((n, t) => n + t.amount, 0)
-  const paid = later
-    .filter((t) => t.type === 'CARD_BILL_PAYMENT')
+  const own = transactions.filter((t) => t.card_id === card.id)
+  const charged = own.filter((t) => t.type === 'EXPENSE' && new Date(t.tx_date).getTime() > after + DAY / 2).reduce((n, t) => n + t.amount, 0)
+  const paid = own
+    .filter((t) => t.type === 'CARD_BILL_PAYMENT' && new Date(t.tx_date).getTime() >= after - DAY / 2)
     .reduce((n, t) => n + t.amount - (t.metadata.payment?.pay_type?.startsWith('installment') ? t.amount : (t.metadata.payment?.installment_amount ?? 0)), 0)
   const installments = tracksInstallments ? sc.lines.filter((l) => l.kind === 'installment').reduce((n, l) => n + l.amount, 0) : 0
   return round2(sc.totalBalance - installments + charged - paid)

@@ -110,19 +110,18 @@ export interface PlanMatch {
   on: boolean
 }
 
-const DAY = 86_400_000
-
 /**
- * Installments with a period paid in the app after the statement date, i.e. the bill this
- * statement prints was already paid in the app. A payment on the statement day itself or before
- * paid an earlier bill. "After" ends the statement day at local midnight, as `normalFromStatement` does.
+ * Installments with a period paid in the app from the statement day on, i.e. the bill this
+ * statement prints was already paid in the app. A payment on the statement day itself pays that
+ * bill (JJ-58, as in `allocatePayment` and `cycleView`); one before it paid an earlier bill. The cut is
+ * the local midnight that opens the statement day.
  */
 export function paidAfterStatement(statementDate: string, transactions: Transaction[]): Set<string> {
-  const after = new Date(`${statementDate}T12:00:00`).getTime() + DAY / 2
+  const from = new Date(`${statementDate}T00:00:00`).getTime()
   const ids = new Set<string>()
   for (const t of transactions) {
     const payment = t.type === 'CARD_BILL_PAYMENT' ? t.metadata.payment : undefined
-    if (!payment || new Date(t.tx_date).getTime() <= after) continue
+    if (!payment || new Date(t.tx_date).getTime() < from) continue
     for (const i of payment.installments ?? []) if (i.periods > 0) ids.add(i.id)
   }
   return ids
