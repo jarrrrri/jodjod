@@ -8,9 +8,7 @@ import { cardsButtonSubtitle, splitText, summaryTop, type SplitPart } from '../.
 import { useCycleViews, useData, useIncomeToCome, useLoanViews } from '../../store/data'
 import { openSheet, useUi } from '../../store/ui'
 import { AccountButton } from '../auth/Account'
-
-/** "สรุปบัตรทุกใบ" opens the JJ-54 page, not built yet: keep the button hidden until it ships. */
-const SHOW_ALL_CARDS = false
+import { AllCardsSummary } from './AllCardsSummary'
 
 const HEAT = ['bg-white', 'bg-amber-50', 'bg-amber-100', 'bg-amber-200', 'bg-amber-400']
 
@@ -20,6 +18,7 @@ export function SummaryTab() {
   const today = useUi((s) => s.today)
   const [back, setBack] = useState(0) // months before the current one
   const [open, setOpen] = useState(false)
+  const [allCards, setAllCards] = useState(false) // "สรุปบัตรทุกใบ" page (JJ-54) open
   const month = new Date(today.getFullYear(), today.getMonth() - back, 1)
   const year = month.getFullYear()
   const index = month.getMonth()
@@ -29,6 +28,9 @@ export function SummaryTab() {
   const top = useMemo(() => summaryTop(transactions, cycleViews, loans, year, index, today, toCome), [transactions, cycleViews, loans, year, index, today, toCome])
   const toPay = useMemo(() => stillToPay(cycleViews, loans), [cycleViews, loans])
   const s = top.summary
+
+  // Back keeps `back`, so the summary shows the same month again.
+  if (allCards) return <AllCardsSummary year={year} month={index} onBack={() => setAllCards(false)} />
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 pt-[18px] pb-6">
@@ -70,9 +72,8 @@ export function SummaryTab() {
           <Box label={top.box3.label} value={baht(top.box3.value)} className="bg-indigo-50 text-indigo-800" />
         </div>
         {top.showCards && <SplitBar parts={top.parts} />}
-        {SHOW_ALL_CARDS && top.showCards && (
-          // JJ-54 adds the page this opens.
-          <button className="flex items-center gap-2.5 rounded-xl bg-slate-50 px-3 py-2 text-left">
+        {top.showCards && (
+          <button onClick={() => setAllCards(true)} className="flex items-center gap-2.5 rounded-xl bg-slate-50 px-3 py-2 text-left">
             <CreditCard size={16} className="shrink-0 text-indigo-700" />
             <div className="flex min-w-0 flex-1 flex-col">
               <span className="text-[13px] font-semibold">สรุปบัตรทุกใบ</span>

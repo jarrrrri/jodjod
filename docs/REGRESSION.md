@@ -181,7 +181,7 @@ JJ-51 flows use the JJ-50 worked example (fake data): today 20 Dec 2569; card A 
 
 ### monthly-summary (JJ-53, no spec yet)
 
-Tab "สรุปรายเดือน". MS-1 uses the JJ-50 worked example (today 20 Dec 2569: cards A, B, C, cash ฿5,000, car loan ฿6,200 unpaid). The "สรุปบัตรทุกใบ" button is hidden (`SHOW_ALL_CARDS = false`) until JJ-54 ships; MS-7 applies then.
+Tab "สรุปรายเดือน". MS-1 uses the JJ-50 worked example (today 20 Dec 2569: cards A, B, C, cash ฿5,000, car loan ฿6,200 unpaid). The "สรุปบัตรทุกใบ" button opens the JJ-54 page (AS-* below).
 
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
@@ -191,7 +191,7 @@ Tab "สรุปรายเดือน". MS-1 uses the JJ-50 worked example (
 | MS-4 | Loan only (no card); pay the loan ฿6,200 this month | Box 3 "จ่ายหนี้ + เก็บ" ฿6,200; ใช้ไป and the categories do not include the loan payment; no split bar | |
 | MS-5 | Recurring salary ฿30,000 due later this month, ฿2,000 income received | เงินเข้า ฿2,000 with "รอเข้า ฿30,000"; with nothing to come the "รอเข้า" line is hidden | |
 | MS-6 | MS-1, switch to last month | Split shows only "จ่ายสด/โอน" and "รูดบัตร" (no "ยังไม่ตัดรอบบิล"); no "รอเข้า" | |
-| MS-7 | (after JJ-54) MS-1, look at the button; then pay card A in full | "สรุปบัตรทุกใบ" with "บิลที่ยังต้องจ่าย ฿10,000 · ครบถัดไป 23 ธ.ค."; after paying "ไม่มีบิลที่ยังต้องจ่าย" | |
+| MS-7 | MS-1, look at the button; then pay card A in full | "สรุปบัตรทุกใบ" with "บิลที่ยังต้องจ่าย ฿10,000 · ครบถัดไป 23 ธ.ค."; after paying "ไม่มีบิลที่ยังต้องจ่าย" | |
 | MS-8 | 390×844 screen, open the summary with cards | At least half of the calendar shows without scrolling | |
 
 ### monthly-summary · สรุปบัตรทุกใบ (JJ-54, no spec yet)
