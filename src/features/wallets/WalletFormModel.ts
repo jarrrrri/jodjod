@@ -179,3 +179,10 @@ export function closeWalletForm(saved: { current: boolean }) {
   if (saved.current) return
   closeSheet()
 }
+
+/** JJ-39: hint under the "ตั้งเป็นบัญชีหลัก" checkbox. */
+export function primaryHint({ editingIsDefault, checked, defaultName }: { editingIsDefault: boolean; checked: boolean; defaultName: string }): string {
+  if (editingIsDefault) return 'บัญชีนี้เป็นบัญชีหลักอยู่ ถ้าจะเปลี่ยน ให้ไปแก้ไขบัญชีอื่นแล้วติ๊กตั้งเป็นบัญชีหลักแทน'
+  if (checked) return `จะเปลี่ยนบัญชีหลักจาก “${defaultName}” มาเป็นบัญชีนี้ ตอนจดในแชทจะเลือกบัญชีนี้ไว้ให้ก่อน`
+  return `บัญชีหลักตอนนี้คือ “${defaultName}” บัญชีหลักจะถูกเลือกไว้ก่อนตอนจดในแชท และขึ้นเป็นอันดับแรก`
+}
