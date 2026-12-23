@@ -229,6 +229,42 @@ export function allocatePayment(card: CardView, amount: number, payType: PayType
   }
 }
 
+/**
+ * How bill payment `t` is split once it is `amount` on `date` (JJ-67): as if it were made then, with
+ * the other payments as they are. Null keeps the split it has:
+ * - neither the amount nor the day changed;
+ * - it pays one plan only ("ผ่อนเดือนนี้แล้ว", "ปิดยอดผ่อน"), so its periods stay whatever the amount;
+ * - it came from a statement, whose periods are counted in the plan's `paid_months`.
+ */
+export function reallocatePayment(
+  t: Transaction,
+  amount: number,
+  date: Date,
+  card: CreditCard,
+  installments: Installment[],
+  transactions: Transaction[],
+): PaymentDetails | null {
+  const before = paymentOf(t)
+  if (!before || t.metadata.statement || before.pay_type === 'installment' || before.pay_type === 'installment_close') return null
+  if (amount === t.amount && startOfDay(date).getTime() === startOfDay(new Date(t.tx_date)).getTime()) return null
+
+  const had = new Set(before.installments.map((i) => i.id))
+  // A plan added after the payment was recorded has it in `paid_months` already.
+  const plans = installments.filter((i) => had.has(i.id) || i.created_at <= t.created_at)
+  // Periods of deleted plans can't be worked out again. They stay while the money covers them, or
+  // their part would turn into a payment of normal spending.
+  const gone = before.installments.filter((e) => !installments.some((i) => i.id === e.id))
+  const known = sumBy(before.installments, (e) => (installments.find((i) => i.id === e.id)?.monthly_amount ?? 0) * e.periods)
+  const goneAmount = gone.length ? Math.max(0, round2(before.installment_amount - known)) : 0
+  const keepGone = gone.length > 0 && goneAmount <= amount
+
+  const others = transactions.filter((o) => o.id !== t.id)
+  const split = allocatePayment(cardView(card, plans, [], others, date), keepGone ? round2(amount - goneAmount) : amount, before.pay_type)
+  return keepGone
+    ? { ...split, installment_amount: round2(split.installment_amount + goneAmount), installments: [...gone, ...split.installments] }
+    : split
+}
+
 /** One debt in the payoff order: a card or a loan. */
 export type PayoffItem =
   | { kind: 'card'; id: string; name: string; rate: number; balance: number; card: CardView }

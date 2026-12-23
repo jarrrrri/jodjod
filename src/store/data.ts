@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import { CONSENT_VERSION } from '../lib/consent'
 import type { ImportRow } from '../lib/statement/match'
 import { cycleView, type CycleView } from '../lib/billingCycle'
-import { allocatePayment, cardView, monthIncome, round2, type CardView, type InstallmentView } from '../lib/calculators'
+import { allocatePayment, cardView, monthIncome, reallocatePayment, round2, type CardView, type InstallmentView } from '../lib/calculators'
 import { switchDirection } from '../lib/direction'
 import { cleanName } from '../lib/displayName'
 import { baht } from '../lib/format'
@@ -294,16 +294,25 @@ export async function setDirection(items: Transaction[], income: boolean) {
 
 /**
  * A bill payment stays a bill payment of the same card, and a transfer one of the same account.
+ * The installment periods a bill payment ticks follow its new amount and day.
  * `walletId`: the wallet a bill payment now comes from; left out, it stays as it was.
  */
-export const editPayment = (id: string, input: { title: string; amount: number; date: Date; walletId?: string | null }) =>
-  updateTx(id, {
+export function editPayment(id: string, input: { title: string; amount: number; date: Date; walletId?: string | null }) {
+  const { cards, installments, transactions } = useData.getState()
+  const before = find(transactions, id)
+  const card = find(cards, before?.card_id ?? '')
+  const payment = before && card && reallocatePayment(before, input.amount, input.date, card, installments, transactions)
+  // An edit still being saved may fail: this one then has to carry the split its amount goes with.
+  const splitUnsaved = txEdits.some((e) => e.id === id && 'metadata' in e.patch)
+  return updateTx(id, {
     item_title: input.title,
     amount: input.amount,
     tx_date: input.date.toISOString(),
     ...(input.walletId !== undefined && { account_id: input.walletId }),
+    ...(before && (payment || splitUnsaved) && { metadata: { ...before.metadata, ...(payment && { payment }) } }),
     is_edited: true,
   })
+}
 
 export function deleteTransaction(id: string) {
   const before = find(useData.getState().transactions, id)

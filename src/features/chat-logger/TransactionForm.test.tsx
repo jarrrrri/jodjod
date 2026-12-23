@@ -611,12 +611,12 @@ describe('JJ-70: changing the date', () => {
     ['an income', tx({ type: 'INCOME', category: 'รายรับ' })],
     ['a move between wallets', move()],
     ['a loan instalment', tx({ metadata: { loan_id: 'l' } })],
+    ['a bill payment (JJ-67)', tx({ type: 'CARD_BILL_PAYMENT', card_id: 'c1' })],
   ])('can be done on %s, starting from its own day', (_, t) => {
     expect(dayField(<TransactionForm tx={t} date={date} />)).toContain('value="2026-12-20"')
   })
 
-  it('is not offered on a bill payment (JJ-67), nor when adding on a day of the calendar', () => {
-    expect(dayField(<TransactionForm tx={tx({ type: 'CARD_BILL_PAYMENT', card_id: 'c1' })} date={date} />)).toBeUndefined()
+  it('is not offered when adding on a day of the calendar', () => {
     expect(dayField(<TransactionForm date={date} />)).toBeUndefined()
   })
 

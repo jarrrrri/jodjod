@@ -39,8 +39,7 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
   const [title, setTitle] = useState(tx?.item_title ?? slip?.payee ?? '')
   const [amount, setAmount] = useState(String(tx?.amount ?? slip?.amount ?? ''))
   const [day, setDay] = useState(dateInput(date))
-  // A bill payment keeps its day: the installment periods it paid would not follow it to another bill (JJ-67).
-  const canPickDay = !!slip || (!!tx && !isPayment)
+  const canPickDay = !!slip || !!tx
   const [time, setTime] = useState(timeOf(tx || slip ? date : new Date()))
   // A slip doesn't say what the money was for, so the user has to pick.
   const [picked, setPicked] = useState<CategoryRef | null>(tx ?? (slip ? null : builtIn('อาหาร')))
@@ -94,7 +93,7 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
         if (saved) showToast(`บันทึก ${baht(value)} ลงวันที่ ${shortDate(when)} แล้ว`)
       })
     } else if (!tx) void addTransaction(input)
-    else if (isPayment) void editPayment(tx.id, input)
+    else if (isPayment) void editPayment(tx.id, input).then(moved)
     // Their wallets are not picked here, so they are left as they are.
     else if (isTransfer || isLoan) void editPayment(tx.id, { ...input, walletId: undefined }).then(moved)
     else void editTransaction(tx.id, input).then(moved)
@@ -172,7 +171,7 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
           <>
             <PayFromChips accounts={accounts} walletId={payFrom} onPick={(id) => setMethod(pickWallet(id))} savedId={tx.account_id} />
             <p className="rounded-xl bg-indigo-50 px-3 py-2.5 text-[13px] leading-relaxed text-indigo-800">
-              ชำระบัตร {tx.card_name_snapshot} แก้ยอดหรือกระเป๋าที่จ่ายแล้ว ยอดค้างของบัตรและยอดในกระเป๋าจะคำนวณใหม่ให้
+              ชำระบัตร {tx.card_name_snapshot} แก้ยอด วันที่ หรือกระเป๋าที่จ่ายแล้ว ยอดค้างของบัตร งวดผ่อน และยอดในกระเป๋าจะคำนวณใหม่ให้
             </p>
           </>
         ) : isLoan ? (
