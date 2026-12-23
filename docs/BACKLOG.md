@@ -514,7 +514,7 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 | Owner | `feature-dev` **model opus** (money, migration) then `tester` (opus) checks balances before reviewer |
 | Branch | `feat/bank-statement-import-data` |
 | Design | none for this part (W11–W13 rows/flags are shown in JJ-44) |
-| Depends on | **JJ-38** (rows with `account_id = null` mean "the default wallet" until JJ-38 makes switching safe; imported rows must not drift. Same files: `src/store/data.ts`, `src/lib/wallets.ts`, migrations) · ~~JJ-42~~ done (PR #93: `BankStatement`, `BankLine`, `parseBankStatement` in `src/lib/bankStatement/`) · related, not blocking: JJ-10 (duplicate warning in chat, waiting on design), JJ-40 |
+| Depends on | **JJ-38** (rows with `account_id = null` mean "the default wallet" until JJ-38 makes switching safe; imported rows must not drift. Same files: `src/store/data.ts`, `src/lib/wallets.ts`, migrations) · ~~JJ-42~~ done (PR #93: `BankStatement`, `BankLine`, `readBankStatement` (file) / `parseBankLines` (lines) in `src/lib/bankStatement/`) · related, not blocking: JJ-10 (duplicate warning in chat, waiting on design), JJ-40 |
 | Likely files | new migration `0013_wallet_statement_account.sql` (**re-check the number per CLAUDE.md at start**: JJ-38 plans 0012), `src/types/database.ts` (`Account`), new `src/lib/bankStatement/match.ts` + test, `src/store/data.ts` (new `importBankStatement`), `src/services/accountService.ts`, `src/lib/db.ts` (demo) |
 
 **User story:** As a user I want the imported rows to land in the right wallet, without the ones I already wrote down, so that my wallet balance matches the bank.
