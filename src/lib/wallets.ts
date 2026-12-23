@@ -54,7 +54,7 @@ export const WALLET_DEFAULTS: Record<WalletKind, { color: number; showInChat: bo
 }
 
 /** Does a row paid by transfer or cash belong to `w`? No account_id: the default wallet's. */
-const owns = (w: Wallet, id: string | null | undefined) => (id == null ? w.is_default : id === w.id)
+export const owns = (w: Wallet, id: string | null | undefined) => (id == null ? w.is_default : id === w.id)
 
 /**
  * How much the row adds to (or takes from) the wallet. A deposit or withdrawal moves money between

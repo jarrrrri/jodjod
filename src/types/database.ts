@@ -208,6 +208,10 @@ export interface Account {
    * its rows are not counted as the default wallet's. Missing before migration 0010.
    */
   archived_at?: string | null
+  /** JJ-43: the bank (`BankCode`) whose statements belong to this wallet; with `account_last4` it tells the account. Missing before migration 0013. */
+  statement_bank?: string | null
+  /** Last 4 digits of that account, never the whole number. */
+  account_last4?: string | null
   created_at: string
 }
 

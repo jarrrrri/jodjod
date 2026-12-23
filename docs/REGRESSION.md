@@ -213,6 +213,23 @@ Seed: the JJ-50 worked example moved to the e2e clock (cards A statement 3 / due
 | AS-9 | Tap back on the page | Back on the monthly summary at the same month as before | |
 | AS-10 | Card with charges this month, delete the card, open the page | (จ) shows one "บัตรที่ลบแล้ว" row with those charges before "รวมทุกใบ" (no statement/due/bill lines); "รวมทุกใบ" still = รูดบัตร + งวดผ่อน + ยังไม่ตัดรอบบิล of (ข) | |
 
+### bank-statement-import · data layer (JJ-43, no spec yet, no screen until JJ-44)
+
+The data layer has no screen yet: it is covered by unit tests (`src/lib/bankStatement/match.test.ts`, `src/store/data.bank.test.ts`). Once JJ-44 adds the screens, run these flows by hand or in e2e with a fake statement (never a real one). Needs migration 0013.
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| BS-1 | Wallet with 2,500.00; import a fake statement (opening 2,500.00, in 1,000.00, out 750.50), all rows ticked | Wallet shows 2,749.50; every saved row is in this wallet, also when it is the default wallet | |
+| BS-2 | BS-1 with an extra 450.50 out row, left unticked | Wallet shows 3,200.00 | |
+| BS-3 | Import the same file again, then the other-language copy of it | Every row marked "นำเข้าแล้ว", nothing new saved, balance unchanged | |
+| BS-4 | Statement with the same time/amount/balance on two rows (+100, -100, +100 in one minute) | First import saves all three; re-import saves none | |
+| BS-5 | Row with the same amount within 3 days as an item typed in chat (also for the default wallet) | Row starts unticked "อาจบันทึกไว้แล้ว"; leaving it unticked keeps the balance | |
+| BS-6 | Row naming a card in the app (e.g. "CARDX" or "SCB credit card") | Ticked "ชำระบัตร", saved as a bill payment on that card, not an expense; a plain "SCB" transfer is not | |
+| BS-7 | Row to the account holder's own name | Unticked "อาจเป็นการโอนระหว่างบัญชีตัวเอง"; ticked with the other wallet chosen it is saved as a wallet transfer, not income/expense | |
+| BS-8 | Wallet with no bank saved, import; then import another account's file into it | First import remembers bank + last 4; the second does not overwrite them | |
+| BS-9 | File whose running balance does not add up (`balanceChecks` false) | Nothing saved, an error is shown | |
+| BS-10 | Saving fails (offline) | No rows and no bank/last-4 change stay in the wallet, error toast | |
+
 ### Other features
 
 Not covered yet (JJ-45b: R6-R12). Add a section here (table: Id, Steps, Expected, Tags) when the spec is written.

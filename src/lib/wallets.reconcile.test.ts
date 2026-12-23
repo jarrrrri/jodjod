@@ -114,6 +114,15 @@ describe('JJ-55 W1 month flow reconciles with the monthly summary', () => {
     }
   })
 
+  it('JJ-43: rows imported from a bank statement (account_id set on the default wallet too) still match', () => {
+    const statement = { fp: 'fp-fake', line: 'k', at: '', period: '2026-12-15' }
+    const rows = fixture.map((t) =>
+      t.type === 'TRANSFER' || t.payment_method === 'CREDIT_CARD' ? t : { ...t, account_id: t.account_id ?? 'main', metadata: { ...t.metadata, statement } },
+    )
+    expect(monthFlowAll(accounts, rows, today)).toMatchObject({ in: w1.in, out: w1.out, transfer: w1.transfer })
+    expect(monthFlowAll(accounts, rows, today)).toMatchObject({ in: summarySide(rows).in, out: summarySide(rows).out })
+  })
+
   it('a different month matches too', () => {
     const nov = new Date(2026, 10, 15, 12)
     const flow = monthFlowAll(accounts, fixture, nov)

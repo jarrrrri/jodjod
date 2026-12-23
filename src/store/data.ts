@@ -2,6 +2,8 @@ import { useMemo } from 'react'
 import { create } from 'zustand'
 import { CONSENT_VERSION } from '../lib/consent'
 import type { ImportRow } from '../lib/statement/match'
+import { buildBankRows, walletMatch, type BankRow } from '../lib/bankStatement/match'
+import type { BankStatement } from '../lib/bankStatement/types'
 import { cycleView, type CycleView } from '../lib/billingCycle'
 import { allocatePayment, cardView, monthIncome, round2, type CardView, type InstallmentView } from '../lib/calculators'
 import { switchDirection } from '../lib/direction'
@@ -473,6 +475,99 @@ export function importStatement(input: StatementImport) {
       await Promise.all([...patches].map(([id, p]) => cardService.updateCard(id, p)))
     },
   ).then((ok) => (ok ? items.length : null))
+}
+
+export interface BankStatementImport {
+  statement: BankStatement
+  walletId: string
+  rows: BankRow[]
+}
+
+export type BankImportResult = { ok: true; saved: number } | { ok: false; reason: string }
+
+/**
+ * JJ-43: saves the ticked rows of a bank statement in the wallet, as one chat message. Income and
+ * interest are INCOME, money out is EXPENSE (both paid by transfer), card payments CARD_BILL_PAYMENT,
+ * and a `self` row with another wallet chosen a wallet TRANSFER. Every row has `account_id = walletId`
+ * (never null, even for the default wallet) except a transfer into the wallet, which is stored like
+ * `recordWalletTransfer` does (its source is the other wallet). A wallet with no saved bank + last 4
+ * gets the file's. A file whose numbers don't add up is refused, and rows already saved here are
+ * dropped again (a double tap or a second device can't save them twice). All of it is taken back if
+ * saving fails.
+ */
+export async function importBankStatement(input: BankStatementImport): Promise<BankImportResult> {
+  const { accounts, cards, categories, transactions } = useData.getState()
+  const { statement } = input
+  const wallet = findWallet(accounts, input.walletId)
+  if (!wallet) return { ok: false, reason: 'ไม่พบบัญชีนี้' }
+  const fresh = buildBankRows(statement, wallet, { transactions, cards, custom: categories })
+  if (!fresh.ok) return fresh
+  const done = new Set(fresh.rows.filter((r) => r.flag === 'done').map((r) => r.id))
+
+  const message_id = newId()
+  const meta = (line: string) => ({ fp: statement.fingerprint, line, at: new Date().toISOString(), period: statement.periodTo })
+  const items: NewTransaction[] = []
+  for (const r of input.rows) {
+    if (!r.on || done.has(r.id)) continue
+    const base = {
+      id: newId(),
+      tx_date: new Date(`${r.date}T12:00:00`).toISOString(),
+      item_title: r.title,
+      amount: r.amount,
+      card_id: null,
+      card_name_snapshot: null,
+      account_id: wallet.id,
+      is_edited: false,
+    }
+    const metadata = { message_id, item_index: items.length, statement: meta(r.line.key) }
+    const other = r.toWalletId && r.toWalletId !== wallet.id ? findWallet(accounts, r.toWalletId) : undefined
+    // The other wallet was deleted meanwhile: never save a transfer as income or spending.
+    if (r.toWalletId && r.toWalletId !== wallet.id && !other) continue
+    const card = !r.income && r.cardId ? find(cards, r.cardId) : undefined
+    if (other) {
+      items.push({
+        ...base,
+        type: 'TRANSFER',
+        category: TRANSFER_CATEGORY,
+        category_id: null,
+        payment_method: 'CASH_TRANSFER',
+        account_id: r.income ? other.id : wallet.id,
+        to_account_id: r.income ? wallet.id : other.id,
+        metadata: { ...metadata, transfer: 'wallet' },
+      })
+    } else if (card) {
+      items.push({
+        ...base,
+        type: 'CARD_BILL_PAYMENT',
+        category: PAYMENT_CATEGORY,
+        category_id: null,
+        payment_method: 'CASH_TRANSFER',
+        card_id: card.id,
+        card_name_snapshot: card.card_name,
+        metadata: { ...metadata, payment: { pay_type: 'custom', installment_amount: 0, installments: [] } },
+      })
+    } else {
+      items.push({ ...base, type: r.income ? 'INCOME' : 'EXPENSE', category: r.category.category, category_id: r.category.category_id ?? null, payment_method: 'CASH_TRANSFER', metadata })
+    }
+  }
+  if (!items.length) return { ok: true, saved: 0 }
+
+  // Remember which bank account the wallet is; never replace a different one.
+  const match = walletMatch(statement, wallet, accounts)
+  const patch: Partial<Account> | null = match.status === 'unknown' && !match.owner && /^[0-9]{4}$/.test(statement.accountLast4) ? { statement_bank: statement.bank, account_last4: statement.accountLast4 } : null
+  const rows = items.map((i) => ({ ...i, ...serverFields() }))
+  const ids = new Set(items.map((i) => i.id))
+  const old = { statement_bank: wallet.statement_bank ?? null, account_last4: wallet.account_last4 ?? null }
+  const ok = await commit(
+    (d) => ({ transactions: [...d.transactions, ...rows], accounts: patch ? patched(d.accounts, wallet.id, patch) : d.accounts }),
+    (d) => ({ transactions: d.transactions.filter((t) => !ids.has(t.id)), accounts: patch ? patched(d.accounts, wallet.id, old) : d.accounts }),
+    async () => {
+      // The wallet first: if it fails nothing is half saved, and a bank remembered for nothing is harmless.
+      if (patch) await accountService.updateAccount(wallet.id, patch)
+      await transactionService.addTransactions(items)
+    },
+  )
+  return ok ? { ok: true, saved: items.length } : { ok: false, reason: 'บันทึกไม่สำเร็จ' }
 }
 
 // Cards ---------------------------------------------------------------------

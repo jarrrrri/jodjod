@@ -171,7 +171,8 @@ export function cycleView(card: CardView, transactions: Transaction[], today: Da
   const state: CycleState =
     bill === 0 ? (paid > 0 ? 'paid' : 'noBill') : due === 0 ? 'paid' : startOfDay(today) > dueDate ? 'overdue' : paid > 0 ? 'partial' : 'unpaid'
 
-  const imported = own.find((t) => t.metadata.statement?.period === dateInput(statementDate))
+  // Only card statement rows (no account_id): a bill paid from a bank statement import has one (JJ-43).
+  const imported = own.find((t) => t.account_id == null && t.metadata.statement?.period === dateInput(statementDate))
   const chatInBill = upTo(charges, statementDate).some((t) => !t.metadata.statement)
   const exactSource = imported ? 'statement' : chatInBill ? null : 'typed'
 
