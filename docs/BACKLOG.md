@@ -517,7 +517,7 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 
 > **All three tickets: เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม.** Answers JJ-31 PO question 4 ("when to open the bank statement ticket"): design B1–B5 exists (23 Dec 2026) and sample files are in `example data/account-statement/`.
 > Order: **JJ-42** (parser, done) · **JJ-43** (data + migration, after JJ-38) · **JJ-44** (screens, after JJ-43, JJ-39 and JJ-37). Split so each ships alone and no two touch the same file at once.
-> Design not verified by BA: the canvas (https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ, row "เปิดนำเข้า Statement บัญชีธนาคาร") could not be opened from the BA's tools. Tickets follow the PO's note of 23 Dec 2026. Whoever takes JJ-44 must open B1–B5, W10, W10b, W10c, W11–W13, W2 first and report anything that differs.
+> Design (canvas https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ, file `project/Wallet.dc.html`, row "เปิดนำเข้า Statement บัญชีธนาคาร"): board W13 verified by the main session on 23 Dec 2026 (see JJ-44 review). The BA still cannot open the canvas, so whoever takes JJ-44 compares the other screens (B1–B5, W10, W10b, W10c, W11, W12, W2) and reports anything that differs.
 
 ### JJ-43 · Bank statement import: wallet matching, duplicate check, save (migration 0013)
 
@@ -553,7 +553,7 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 7. **Trap: the same `BankLine.key` can appear twice in one statement.** `key` is `date|time|amountSatang|balanceSatang`, so +100, -100, +100 in the same minute gives rows 1 and 3 the same key (same balance too). So `done` must compare per-key counts, not a `Set`: for each key, rows flagged `done` = number of saved rows with `metadata.statement.line === key` in this wallet; the first N rows with that key are `done`, the rest are new. A first import with the repeated key saves both rows; re-import saves 0.
 8. **Look up only inside the matched wallet.** `key` has no bank or account, so two accounts can share a key. Count saved rows with that key only among transactions owned by the target wallet (`owns`), never across all wallets.
 9. **File fingerprint is not enough.** `fingerprint` differs between the Thai and English copy of one statement, so a file-level check misses that case; only row keys catch it. Do not rely on `fingerprint` to skip rows.
-10. **`balanceChecks === false` means keys and signs may be wrong** (a row mis-split or a sign misread breaks the running balance, and the key uses that balance). **PO decided (23 Dec 2026, question e): block saving.** `buildBankRows` / `importBankStatement` refuse to save and return a reason; JJ-44 shows a clear error instead of review.
+10. **`balanceChecks === false` means keys and signs may be wrong** (a row mis-split or a sign misread breaks the running balance, and the key uses that balance). **PO decided (23 Dec 2026, question e): block saving.** This is a file-integrity check (the parser read the file wrong), separate from the W13 "เทียบยอด" box, which compares the bank's closing balance with the app balance from the rows the user ticked and is only a warning (JJ-44). `buildBankRows` / `importBankStatement` refuse to save and return a reason; JJ-44 shows an error state instead of review (not in the design).
 6. **Trap: same money in two wallets.** A transfer from wallet A to wallet B shows as "out" in A's statement and "in" in B's. Importing both as `EXPENSE` + `INCOME` inflates spending and income. Point 3 `self` + `dup` against wallet transfers catches most of it; question c decides what a ticked `self` row becomes.
 
 **Acceptance criteria:**
@@ -576,7 +576,7 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 **Out of scope (noted):** screens (JJ-44) · editing an imported row's wallet in bulk · auto-adjusting `base_amount` of an existing wallet (question d) · e-wallet top-ups (direct debit to an e-wallet company) saved as wallet transfers: saved as expenses this round.
 
 **Questions to answer first** (a-d shared with JJ-44, see there):
-- e. When `balanceChecks` is false, block saving entirely (recommended: keys and signs can't be trusted, so wrong rows or double saves) or only warn and let the user save anyway? Design B1-B5 shows only a warning today. **Answer (PO, 23 Dec 2026): block saving.**
+- e. When `balanceChecks` is false (the parser read the file wrong: running balance chain broken or printed totals don't match), block saving entirely (recommended: keys and signs can't be trusted, so wrong rows or double saves) or only warn? This is about file integrity only, not the W13 "เทียบยอด" box (gap from the user's own ticking, warning only, see JJ-44). **Answer (PO, 23 Dec 2026): block saving.**
 
 ### JJ-44 · Bank statement import screens: from chat (B1–B4) and from wallet detail (B5)
 
@@ -587,7 +587,7 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 | Size | L |
 | Owner | `feature-dev` sonnet (UI; money logic is in JJ-43) then `tester` |
 | Branch | `feat/bank-statement-import-ui` |
-| Design | B1–B5 (new row "เปิดนำเข้า Statement บัญชีธนาคาร"), reusing W10 (pick account), W10b (add account), W10c (pick file), W11–W13 (read, review), W2 (wallet detail button). **Not verified by BA, open the canvas first** |
+| Design | B1–B5 (new row "เปิดนำเข้า Statement บัญชีธนาคาร"), reusing W10 (pick account), W10b (add account), W10c (pick file), W11–W13 (read, review), W2 (wallet detail button). **W13 "ตรวจรายการ: ใหม่ / บันทึกแล้ว / โอน / จ่ายบัตร + เทียบยอด" verified by the main session on 23 Dec 2026.** The other screens are not verified by the BA: the dev compares them with the canvas first and reports differences. No design for the `balanceChecks` false, wrong password and unknown file states |
 | Depends on | **JJ-43** (`buildBankRows`, `importBankStatement`, `walletMatch`) · **JJ-39** (add-account step reuses `WalletForm`) · **JJ-37** (edits `WalletDetail.tsx` too) |
 | Likely files | `src/features/statement-import/attachFeatures.ts`, `AttachSheet.tsx` (+ test), new `BankStatementPage.tsx` (+ test), shared steps split out of `StatementPage.tsx` (`PickStep`, `LoadStep`, row list), `RowEditor.tsx`, `src/features/wallets/WalletDetail.tsx` (+ test), `src/store/ui.ts` (new sheet kind) |
 
@@ -601,7 +601,10 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 3. **Path 2, from wallet detail, 3 steps:** add "นำเข้า Statement บัญชี" on `WalletDetail` (W2, placement per design; only for kinds in point 2). Opens the import at pick file with that wallet, skipping pick account (B5).
 4. **"เปลี่ยน" on pick file** (both paths, as revised on the design page): changes the account (path 1: back to step 1; path 2: opens the same picker). Keep file and password if already chosen.
 5. **After reading:** `walletMatch` = `'other'` → warn before review that the file is another account (show bank + masked last 4), offer to switch to `owner` if there is one or go back. Copy from the design; if the design has none, ask the PO, don't invent.
-6. **Review:** same layout as card review (W12–W13): summary (opening, in, out, closing). `balanceChecks` false → no review and no save: show an error state instead (PO decision on JJ-43 question e; not in design B1-B5, add it), rows with flag labels from JJ-43, tick/untick, `RowEditor` (title, category, amount locked like card import; card picker for `pay` rows). Whole file already imported → banner like card's "นำเข้าไฟล์นี้แล้ว".
+6. **Review (W13, verified):** same layout as card review: summary (opening, in, out, closing), rows with flag labels from JJ-43 in groups (ใหม่ / โอน / จ่ายบัตร), tick/untick, `RowEditor` (title, category, amount locked like card import; card picker for `pay` rows). Whole file already imported → banner like card's "นำเข้าไฟล์นี้แล้ว".
+   - **"เทียบยอด" box** compares the bank's closing balance with the app balance computed from the rows the user ticked. Match → green "ยอดตรงกับธนาคาร". Mismatch → amber "ต่างจากธนาคาร ฿X เช็กรายการที่ติ๊กออกหรือติ๊กเพิ่ม". Warning only: saving stays allowed on amber; the save button is disabled only when no row is ticked. (This is question d's "show the difference".)
+   - **Group "บันทึกไว้แล้ว N รายการ"** with the sub-text "ยอดและวันที่ตรงกับในแอป จึงไม่นำเข้าซ้ำ" lists rows already saved (`done`/`dup`); they are not imported again.
+   - **Error states (not in design, separate from the เทียบยอด box):** `balanceChecks === false` (file read wrong, PO decision on JJ-43 question e) → no review, no save, an error state with a way back to pick file. Wrong PDF password, locked file and unknown/unsupported file: reuse the card import handling (`ERRORS` in `StatementPage.tsx`: `locked`, `wrong`, `unknown_bank`, `not_pdf`, `no_lines`). Reuse the card error UI as is; flag to the PO that a design is needed if it doesn't fit. Copy trap: `unknown_bank` today lists only card banks ("รองรับ ttb, UOB, CardX และกรุงศรี"); the bank flow needs its own supported list (SCB, KBank), copy from the PO.
 7. **After saving (both paths):** go to that wallet's detail (`openWalletDetail(walletId)`) so the new rows show. Toast per design. (Question a may change path 1.)
 8. Split shared step components out of `StatementPage.tsx` instead of copying 600 lines; card import behaviour and tests must not change.
 
@@ -611,9 +614,14 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 - [ ] Path 2 button on wallet detail (bank/save kinds) opens pick file with that wallet, 3 steps
 - [ ] "เปลี่ยน" changes the account in both paths
 - [ ] Wrong-account file is caught before review (`'other'`)
+- [ ] "เทียบยอด" box: ticked rows' app balance equals the bank's closing balance → green "ยอดตรงกับธนาคาร"; otherwise amber "ต่างจากธนาคาร ฿X เช็กรายการที่ติ๊กออกหรือติ๊กเพิ่ม" with the right X; it updates when rows are ticked/unticked
+- [ ] Saving is allowed while the box is amber; the save button is disabled only when no row is ticked
+- [ ] Group "บันทึกไว้แล้ว N รายการ" with "ยอดและวันที่ตรงกับในแอป จึงไม่นำเข้าซ้ำ" lists already-saved rows and they are not imported again
+- [ ] `balanceChecks === false` shows an error state (no review, no save, can go back), with a test; a file with a correct chain but an amber box still saves
+- [ ] Wrong password, locked file and unknown/unsupported file show the card import's error handling (bank-specific supported list for `unknown_bank`), with tests
 - [ ] Review shows flags, flagged rows unticked, re-importing the same file or its other-language copy marks every row "นำเข้าแล้ว"
 - [ ] Saving lands on the wallet detail with the new rows and the balance from JJ-43 example 5
-- [ ] Locked PDF asks for the password; wrong password and cancel behave like card import
+- [ ] Locked PDF asks for the password; cancel behaves like card import
 - [ ] Card statement import tests still pass; new tests for both paths (React Testing Library, fake statement objects, no real data)
 - [ ] `npm test`, `npm run lint`, `npm run build` pass; tried in the browser with one real file per bank (nothing from it in the PR)
 
@@ -1196,3 +1204,4 @@ Payday / "ก่อนเงินเดือนเข้า" (PO 23 Dec: users
 | 23 ธ.ค. 69 | JJ-43, JJ-44 | PO answered JJ-43 question e: `balanceChecks` false blocks saving; JJ-44 review shows an error state instead (not in design) |
 | 23 ธ.ค. 69 | JJ-56, JJ-57 | Added two follow-ups from the JJ-50 reviewer: JJ-56 (plan created after the statement date adds a period to the cut bill) and JJ-57 (bill still "~" after an all-duplicate or date-shifted statement import, needs a migration). Both after JJ-50, waiting for PO go-ahead and answers |
 | 23 ธ.ค. 69 | JJ-51–JJ-53, JJ-58–JJ-64 | PO decisions: JJ-53 short card drops คงเหลือสุทธิ / เฉลี่ยใช้ต่อวัน / จำนวนรายการ; rule 8 clarified ("ยังไม่ตัดรอบบิล" in the summary = this calendar month only, a card's 🛒 = whole cycle, so they can differ); JJ-52 keeps a small "คงเหลือใน {wallet}" on the right of the chat header and removes the old red 7-day bell; JJ-51 shows "ครบกำหนด {d mon}" when the nearest due date has passed; pie total mismatch left for now (JJ-61). Opened follow-ups from tester/reviewer findings: JJ-58 (allocatePayment bug, in progress), JJ-59, JJ-60, JJ-61, JJ-62, JJ-63 (PO question), JJ-64. Note added to JJ-43 about JJ-55 |
+| 23 ธ.ค. 69 | JJ-43, JJ-44 | Design check of W13 (main session): "เทียบยอด" box is a warning only (green match / amber gap, saving allowed, disabled only with no ticked row) and a "บันทึกไว้แล้ว N รายการ" group exists. PO confirmed two separate checks: `balanceChecks` false (file read wrong) blocks saving with an error state (not in design, reuse card import errors for it, wrong password and unknown file), the W13 gap is warning only. JJ-43 finding 10/question e reworded, JJ-44 design row, review point 6 and AC updated, "design not verified" note narrowed |
