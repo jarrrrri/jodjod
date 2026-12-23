@@ -48,18 +48,31 @@ beforeEach(() => {
 })
 
 describe('WalletList', () => {
-  it('opens only the first row when the tab is shown', () => {
+  it('shows every row closed when the tab is shown', () => {
     const html = render()
-    expect(expanded(html)).toEqual(['true', 'false', 'false'])
+    expect(expanded(html)).toEqual(['false', 'false', 'false'])
     // The first row of the spending group, in sort order, is the default wallet.
     expect(html.indexOf('บัญชีหลัก')).toBeLessThan(html.indexOf('วอลเล็ต'))
-    expect(html.match(/ดูรายละเอียดทั้งหมด/g)).toHaveLength(1)
+    expect(html).not.toContain('ดูรายละเอียดทั้งหมด')
+    expect(html).not.toContain('จ่ายออก')
+    expect(html).toContain('สรุปกระเป๋าเงิน')
+    expect(html).toContain('เพิ่มบัญชีธนาคาร / วอลเล็ต / เงินสด')
+  })
+
+  it('closes every row again on a new visit (state is not kept)', () => {
+    render()
+    expect(expanded(render())).toEqual(['false', 'false', 'false'])
   })
 
   it('keeps at most one row open: another row replaces it, the open one closes', () => {
     expect(toggleRow('main', 'ew')).toBe('ew')
     expect(toggleRow('ew', 'ew')).toBeNull()
     expect(toggleRow(null, 'sv')).toBe('sv')
+  })
+
+  it('opens the tapped row when all rows start closed', () => {
+    expect(toggleRow(null, 'main')).toBe('main')
+    expect(toggleRow(toggleRow(null, 'main'), 'main')).toBeNull()
   })
 
   it('groups wallets, leaves out investments, and hides an empty group', () => {
@@ -173,10 +186,10 @@ const aCard = { id: 'c1', user_id: 'u', bank_name: 'ธนาคารตัว�
 const aLoan = { id: 'l1', user_id: 'u', type: 'personal', name: 'สินเชื่อทดลอง', lender: null, base_balance: 0, monthly_amount: 1000, due_day: 25, interest_rate: null, total_months: null, paid_months: 0, sort_order: 0, created_at: '' }
 
 describe('WalletList edge cases', () => {
-  it('works with only the main wallet: one open row, add row, no savings group', () => {
+  it('works with only the main wallet: one closed row, add row, no savings group', () => {
     useData.setState({ accounts: [main] })
     const html = render()
-    expect(expanded(html)).toEqual(['true'])
+    expect(expanded(html)).toEqual(['false'])
     expect(html).toContain('aria-label="กระเป๋าใช้จ่าย"')
     expect(html).not.toContain('aria-label="เงินเก็บ"')
     expect(html).toContain('เพิ่มบัญชีธนาคาร / วอลเล็ต / เงินสด')
@@ -192,10 +205,10 @@ describe('WalletList edge cases', () => {
     expect(html).toContain('฿0')
   })
 
-  it('opens the first row of the savings group when it is the only group', () => {
+  it('keeps the savings row closed when savings is the only group', () => {
     useData.setState({ accounts: [saved] })
     const html = render()
-    expect(expanded(html)).toEqual(['true'])
+    expect(expanded(html)).toEqual(['false'])
     expect(html).not.toContain('เพิ่มบัญชีธนาคาร / วอลเล็ต / เงินสด')
   })
 
