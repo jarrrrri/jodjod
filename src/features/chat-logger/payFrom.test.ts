@@ -44,7 +44,21 @@ describe('picking a wallet', () => {
     expect(chatWallet([], null)).toBeUndefined()
   })
 
-  it('shows wallets set to show in the chat, spending first, and the one picked even if hidden', () => {
+  it('JJ-40: a picked wallet set to not show in the chat counts as not picked; the default wallet stays even when hidden', () => {
+    expect(chatWallet(accounts, 'cash')?.id).toBe('main')
+    const hiddenMain = accounts.map((a) => (a.id === 'main' ? { ...a, show_in_chat: false } : a))
+    expect(chatWallet(hiddenMain, 'main')?.id).toBe('main')
+    expect(chatWallets(hiddenMain, chatWallet(hiddenMain, null)).map((w) => w.id)).toEqual(['main', 'ew', 'save'])
+  })
+
+  it('JJ-40: the next message is saved to the default wallet, not the hidden one picked', async () => {
+    const { addTransactions } = await import('../../services/transactionService')
+    vi.mocked(addTransactions).mockClear()
+    await saveChatMessage('ข้าว 40', [food(40)], { cardId: null, walletId: 'cash' }, new Date(), {})
+    expect(vi.mocked(addTransactions).mock.calls[0][0][0].account_id).toBe('main')
+  })
+
+  it('shows wallets set to show in the chat, spending first, and the one given even if hidden', () => {
     expect(chatWallets(accounts, main).map((w) => w.id)).toEqual(['main', 'ew', 'save'])
     expect(chatWallets(accounts, pocket).map((w) => w.id)).toEqual(['main', 'cash', 'ew', 'save'])
   })

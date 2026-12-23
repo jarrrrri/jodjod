@@ -141,11 +141,13 @@ describe('ChatTab edge cases', () => {
     expect(payRow(html).match(/aria-pressed="true"[^>]*>(.*?)<\/button>/s)?.[1]).toContain('บัญชีหลัก')
   })
 
-  it('keeps showing a wallet that is picked even when it is set to not show in the chat', () => {
+  it('JJ-40: a picked wallet set to not show in the chat is dropped; the default wallet is selected and in the header', () => {
     useUi.setState({ chatWalletId: 'save' })
-    const row = payRow(render())
-    expect(row).toContain('เงินเก็บ')
-    expect(row.match(/aria-pressed="true"[^>]*>(.*?)<\/button>/s)?.[1]).toContain('เงินเก็บ')
+    const html = render()
+    expect(payRow(html)).not.toContain('เงินเก็บ')
+    expect(payRow(html).match(/aria-pressed="true"[^>]*>(.*?)<\/button>/s)?.[1]).toContain('บัญชีหลัก')
+    expect(html).toContain('คงเหลือใน บัญชีหลัก')
+    expect(html).not.toContain('คงเหลือใน เงินเก็บ')
   })
 
   it('does not show a wallet set to not show in the chat when another is picked', () => {

@@ -24,7 +24,7 @@ vi.stubGlobal('localStorage', {
   removeItem: (k: string) => void memory.delete(k),
 })
 
-const { archiveWallet, logMessage, setDefaultWallet, useData } = await import('../../store/data')
+const { archiveWallet, logMessage, setDefaultWallet, updateAccount, useData } = await import('../../store/data')
 const { useUi } = await import('../../store/ui')
 const { monthFlowAll, walletBalance, walletLabel, walletOf, walletsTotal } = await import('../../lib/wallets')
 const { chatWallet, loadPickedWallet, savePickedWallet } = await import('../chat-logger/payFrom')
@@ -183,6 +183,43 @@ describe('setDefaultWallet', () => {
     await setDefaultWallet('b')
     expect([useUi.getState().chatWalletId, loadPickedWallet()]).toEqual([null, null])
     expect(chatWallet(useData.getState().accounts, null)?.id).toBe('b')
+  })
+})
+
+describe('JJ-40: a wallet switched out of the chat is forgotten as the pick', () => {
+  const shown = { ...b, show_in_chat: true }
+  const change = (showInChat: boolean) => updateAccount('b', { kind: 'ewallet', type: 'e-Wallet', name: 'ใบบี', institution: '', color: 0, showInChat })
+  const pick = () => {
+    useData.setState({ accounts: [main, shown, fund] })
+    useUi.setState({ chatWalletId: 'b' })
+    savePickedWallet('b')
+  }
+
+  it('clears the pick (store and device) once the switch-off is saved; switching on again does not select it', async () => {
+    pick()
+    expect(await change(false)).toBe(true)
+    expect([useUi.getState().chatWalletId, loadPickedWallet()]).toEqual([null, null])
+    await change(true)
+    expect(chatWallet(useData.getState().accounts, useUi.getState().chatWalletId)?.id).toBe('main')
+  })
+
+  it('offline: the switch and the pick come back as before', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(accountService.updateAccount).mockRejectedValueOnce(new Error('offline'))
+    pick()
+    expect(await change(false)).toBe(false)
+    expect(get('b').show_in_chat).toBe(true)
+    expect([useUi.getState().chatWalletId, loadPickedWallet()]).toEqual(['b', 'b'])
+    expect(chatWallet(useData.getState().accounts, 'b')?.id).toBe('b')
+  })
+
+  it('hiding changes no balance or row', async () => {
+    useData.setState({ transactions: [tx({ account_id: 'b' })] })
+    pick()
+    const before = [balance('b'), balance('main'), total()]
+    await change(false)
+    expect([balance('b'), balance('main'), total()]).toEqual(before)
+    expect(rows()).toHaveLength(1)
   })
 })
 
