@@ -1,21 +1,25 @@
-import { ArrowLeftRight, ArrowUp, Bell, Check, ChevronRight, CircleAlert, CircleCheck, CreditCard, FileText, LoaderCircle, Mic, Minus, Pencil, PiggyBank, Plus, Repeat, Sparkles, X } from 'lucide-react'
+import { ArrowLeftRight, ArrowUp, Bell, Check, ChevronRight, CircleAlert, CircleCheck, CreditCard, FileText, Info, LoaderCircle, Mic, Minus, Pencil, PiggyBank, Plus, Repeat, Sparkles, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CardSwatch } from '../../components/ui/Sheet'
 import { CategoryBadge } from '../../components/ui/CategoryBadge'
 import { accountBalance } from '../../lib/accounts'
+import type { CycleView } from '../../lib/billingCycle'
 import { round2, type CardView } from '../../lib/calculators'
 import { baht, dateInput, shortDate, signed, timeOf } from '../../lib/format'
-import { isArchived, walletBalance, walletColor, walletsTotal } from '../../lib/wallets'
+import { isArchived, walletBalance, walletColor } from '../../lib/wallets'
 import { keywordsAreSure, mayHaveAmount, parseMessage, type ParsedItem } from '../../lib/multiParser'
 import { aiConsent } from '../../lib/consent'
 import { recurringCandidate } from '../../lib/subscriptions'
 import { isDemo } from '../../lib/supabase'
 import { askAi } from '../../services/aiService'
-import { setDirection, useCardViews, useData, whenSaved } from '../../store/data'
+import { setDirection, useCardViews, useCycleViews, useData, whenSaved } from '../../store/data'
 import { openSheet, showToast, useUi } from '../../store/ui'
 import type { Account, Transaction, TxMetadata } from '../../types/database'
 import { useRecorder } from '../ai/useRecorder'
 import { AccountButton } from '../auth/Account'
+import { BillAskRow } from './BillAskRow'
+import { billToAsk, leftLabel, paidInFullLine } from './billAsk'
+import { useLeftToSpend } from './billActions'
 import { sourceLabel } from './sourceLabel'
 import { amountLabel, chatWallet, chatWallets, loadPickedWallet, messageWalletBalances, saveChatMessage, savePickedWallet, signedAmount, walletsOfItems, type ChatTarget } from './payFrom'
 
@@ -70,6 +74,8 @@ export function ChatTab() {
   const userId = useData((s) => s.user?.id ?? null)
   const today = useUi((s) => s.today)
   const cards = useCardViews()
+  const cycles = useCycleViews()
+  const ask = billToAsk(cycles)
   const [unread, setUnread] = useState<Group[]>([]) // messages without an amount; never saved
   const [waiting, setWaiting] = useState<Waiting[]>([])
   const [limit, setLimit] = useState(PAGE)
@@ -96,6 +102,9 @@ export function ChatTab() {
   }, [lastId, waiting.length])
 
   const shown = groups.slice(-limit)
+  const todayKey = today.toDateString()
+  // Above today's messages; at the end of the feed when there are none yet.
+  const askAtEnd = !shown.some((g) => g.at.toDateString() === todayKey)
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <Summary cards={cards} />
@@ -105,7 +114,7 @@ export function ChatTab() {
             ดูรายการก่อนหน้า
           </button>
         )}
-        {groups.length === 0 && (
+        {groups.length === 0 && !ask && (
           <div className="m-auto flex max-w-64 flex-col gap-1 text-center">
             <p className="font-semibold">เริ่มจดรายการแรก</p>
             <p className="text-[13px] leading-relaxed text-muted">พิมพ์หลายรายการในข้อความเดียวได้ เช่น “ข้าว 40, กาแฟ 65” หรือจดรายรับ “เงินเดือน 30000”</p>
@@ -118,14 +127,16 @@ export function ChatTab() {
             <div key={g.id} className="flex shrink-0 flex-col gap-4">
               {newDay && (
                 <div className="self-center rounded-full bg-slate-200/80 px-3 py-0.5 text-[11px] text-slate-600">
-                  {day === today.toDateString() && 'วันนี้ · '}
+                  {day === todayKey && 'วันนี้ · '}
                   {shortDate(g.at)}
                 </div>
               )}
-              <MessageGroup group={g} cards={cards} isLast={g.id === lastId} balances={balances.get(g.id)} />
+              {newDay && day === todayKey && ask && <BillAskRow key={ask.card.id} view={ask} />}
+              <MessageGroup group={g} cards={cards} cycles={cycles} isLast={g.id === lastId} balances={balances.get(g.id)} />
             </div>
           )
         })}
+        {askAtEnd && ask && <BillAskRow key={ask.card.id} view={ask} />}
         {waiting.map((w) => (
           <div key={w.id} role="status" className="flex shrink-0 flex-col gap-2">
             {w.text !== null && <div className="max-w-[80%] self-end rounded-[18px] rounded-br bg-slate-500 px-3.5 py-2 text-[15px] leading-normal break-words whitespace-pre-wrap text-white">{w.text}</div>}
@@ -159,7 +170,7 @@ function Summary({ cards }: { cards: CardView[] }) {
   const chatWalletId = useUi((s) => s.chatWalletId)
   const wallet = chatWallet(accounts, chatWalletId)
   const balance = useMemo(() => (wallet ? walletBalance(wallet, transactions) : 0), [wallet, transactions])
-  const total = useMemo(() => walletsTotal(accounts, transactions), [accounts, transactions])
+  const left = useLeftToSpend()
   const due = cards.filter((c) => c.remaining > 0 && c.dueIn <= 7).sort((a, b) => a.dueIn - b.dueIn)
   return (
     <header className="flex shrink-0 flex-col gap-2.5 border-b border-slate-200 bg-white px-5 py-3.5">
@@ -180,13 +191,15 @@ function Summary({ cards }: { cards: CardView[] }) {
         <AccountButton />
       </div>
       <div className="flex items-end justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate text-xs text-muted">คงเหลือใน {wallet?.name ?? 'บัญชีหลัก'}</span>
-          <span className={`text-[28px] leading-tight font-bold tracking-tight ${balance < 0 ? 'text-rose-700' : ''}`}>{baht(balance)}</span>
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-0.5">
-          <span className="text-xs text-muted">ทุกกระเป๋ารวม</span>
-          <span className={`font-bold ${total < 0 ? 'text-rose-700' : 'text-slate-800'}`}>{baht(total)}</span>
+        <button onClick={() => openSheet({ kind: 'leftToSpend' })} aria-label={`เหลือใช้ได้ ${leftLabel(left.value)} ดูวิธีคิด`} className="flex min-w-0 flex-col items-start gap-0.5 text-left">
+          <span className="flex items-center gap-1 text-xs text-muted">
+            เหลือใช้ได้ <Info size={13} className="shrink-0" />
+          </span>
+          <span className="text-[28px] leading-tight font-bold tracking-tight">{leftLabel(left.value)}</span>
+        </button>
+        <div className="flex min-w-0 flex-col items-end gap-0.5">
+          <span className="max-w-full truncate text-xs text-muted">คงเหลือใน {wallet?.name ?? 'บัญชีหลัก'}</span>
+          <span className={`font-bold ${balance < 0 ? 'text-rose-700' : 'text-slate-800'}`}>{baht(balance)}</span>
         </div>
       </div>
     </header>
@@ -194,11 +207,11 @@ function Summary({ cards }: { cards: CardView[] }) {
 }
 
 /** `balances`: each wallet the message was paid from or into, and its balance just after the message. */
-type GroupProps = { group: Group; cards: CardView[]; isLast: boolean; balances?: Map<string, number> }
+type GroupProps = { group: Group; cards: CardView[]; cycles: CycleView[]; isLast: boolean; balances?: Map<string, number> }
 
-function MessageGroup({ group, cards, isLast, balances }: GroupProps) {
+function MessageGroup({ group, cards, cycles, isLast, balances }: GroupProps) {
   if (group.items[0]?.metadata.statement) return <ImportGroup group={group} cards={cards} />
-  return <PlainGroup group={group} cards={cards} isLast={isLast} balances={balances} />
+  return <PlainGroup group={group} cards={cards} cycles={cycles} isLast={isLast} balances={balances} />
 }
 
 const IMPORT_SHOWN = 5
@@ -251,7 +264,7 @@ function ImportGroup({ group, cards }: { group: Group; cards: CardView[] }) {
   )
 }
 
-function PlainGroup({ group, cards, isLast, balances }: GroupProps) {
+function PlainGroup({ group, cards, cycles, isLast, balances }: GroupProps) {
   const { items, text, at } = group
   const payment = items[0]?.type === 'CARD_BILL_PAYMENT' ? items[0] : null
   const transfer = items[0]?.type === 'TRANSFER' ? items[0] : null
@@ -270,6 +283,8 @@ function PlainGroup({ group, cards, isLast, balances }: GroupProps) {
   const recurring = items.some((t) => t.metadata.subscription_id)
   const cardOf = (t: Transaction) => cards.find((c) => c.id === t.card_id)
   const payCard = payment && cardOf(payment)
+  // The latest bill paid off in full (JJ-52), by the chat row or PaySheet alike.
+  const paidInFull = payment && paidInFullLine(payment, cycles, transactions)
   return (
     <div className="flex flex-col gap-2">
       {text !== null && (
@@ -378,7 +393,11 @@ function PlainGroup({ group, cards, isLast, balances }: GroupProps) {
               </div>
             ))}
             {isLast && <SuggestRecurring group={group} />}
-            {payCard && (
+            {paidInFull ? (
+              <Note className="bg-emerald-50 text-emerald-800" icon={<CircleCheck size={14} className="shrink-0" />}>
+                {paidInFull}
+              </Note>
+            ) : payCard && (
               <Note className="bg-indigo-50 text-indigo-800" icon={<Minus size={14} className="shrink-0" />}>
                 หักออกจากยอดบัตร {payCard.card_name} แล้ว · {payCard.remaining > 0 ? `ยังต้องชำระอีก ${baht(payCard.remaining)}` : 'ชำระครบแล้ว'}
               </Note>

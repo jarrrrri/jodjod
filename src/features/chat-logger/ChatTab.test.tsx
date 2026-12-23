@@ -46,13 +46,13 @@ beforeEach(() => {
 })
 
 describe('ChatTab pay from a wallet', () => {
-  it('shows the wallet picked and all wallets in the header, instead of the cash left', () => {
+  it('shows "เหลือใช้ได้" of all wallets and the wallet picked in the header, instead of the cash left', () => {
     useUi.setState({ chatWalletId: 'ew' })
     const html = render()
     expect(html).toContain('คงเหลือใน วอลเล็ต')
     expect(html).toContain('฿300')
-    expect(html).toContain('ทุกกระเป๋ารวม')
-    expect(html).toContain('฿6,300')
+    expect(html).toContain('เหลือใช้ได้')
+    expect(html).toContain('~฿6,300')
     expect(html).not.toContain('เงินสดคงเหลือเดือนนี้')
   })
 

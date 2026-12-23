@@ -323,11 +323,11 @@ const addPayment = (
   title: string,
   amount: number,
   payment: PaymentDetails,
-  { walletId = null, date = new Date(), slip }: { walletId?: string | null; date?: Date; slip?: TxMetadata['slip'] } = {},
+  { walletId = null, date = new Date(), slip, id = newId() }: { walletId?: string | null; date?: Date; slip?: TxMetadata['slip']; id?: string } = {},
 ) =>
   addTransactions([
     {
-      id: newId(),
+      id,
       tx_date: date.toISOString(),
       type: 'CARD_BILL_PAYMENT',
       category: PAYMENT_CATEGORY,
@@ -353,6 +353,15 @@ export const PAY_LABEL: Record<PayType, string> = {
 
 export const payBill = (card: CardView, amount: number, type: 'min' | 'custom' | 'full', walletId: string | null = null) =>
   addPayment(card, `ชำระบัตร ${card.card_name} (${PAY_LABEL[type]})`, amount, allocatePayment(card, amount, type), { walletId })
+
+/**
+ * "จ่ายเต็มบิลแล้ว" in the chat: the same row as PaySheet "เต็มบิล", for `amount` (what is left of the
+ * latest bill). `id` is the new row's, so the toast can undo it.
+ */
+export function payFullBill(card: CardView, amount: number, walletId: string | null = null) {
+  const id = newId()
+  return { id, saved: addPayment(card, `ชำระบัตร ${card.card_name} (${PAY_LABEL.full})`, amount, allocatePayment(card, amount, 'full'), { walletId, id }) }
+}
 
 /** A bill payment read from a slip, on the slip's date. */
 export function payBillFromSlip(card: CardView, amount: number, date: Date, ref?: string, walletId: string | null = null) {
