@@ -66,6 +66,7 @@
 | JJ-43 | นำเข้า Statement บัญชีธนาคาร 2/3: จับคู่กระเป๋า เช็กซ้ำ บันทึก + migration `0013` | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ทำหลัง JJ-38 และ JJ-42 · ขนาด L · `feature-dev` opus |
 | JJ-44 | นำเข้า Statement บัญชีธนาคาร 3/3: หน้าจอจากแชท (B1–B4) และหน้ากระเป๋า (B5) | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ทำหลัง JJ-43, JJ-39, JJ-37 · ขนาด L · `feature-dev` sonnet · PO ตอบ a–d แล้ว (ตามที่แนะนำ) · ดีไซน์ B1–B5 |
 | JJ-45 | Regression e2e (Playwright) ทั้งแอป + /regression · แยก 45a (เครื่องมือ, skill, กฎ, R1–R5) และ 45b (R6–R12) | พร้อมทำ · รวมขนาด L (45a M, 45b M ทำหลัง 45a) · `feature-dev` sonnet · รันเฉพาะเมื่อผู้ใช้พิมพ์ `/regression` · ฟีเจอร์ใหม่ทุกตัวต้องเพิ่มโฟลว์ใน `docs/REGRESSION.md` |
+| JJ-46 | ช่องกรอกจำนวนเงินทุกช่อง: ใส่ `,` ระหว่างพิมพ์ และเติม `.00` เมื่อออกจากช่อง | เปิดไว้ ยังไม่ต้องทำ · รอ PO สั่งเริ่ม · enhancement · ขนาด M · `feature-dev` opus |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -407,6 +408,91 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 - Statement ของ CardX (`bank: 'cardx'`) กรอกธนาคารเป็น `CardX` แทน `SCB`
 - วงเงินร่วมจับกลุ่มด้วย `bank_name` บัตร CardX จึงแชร์วงเงินได้แค่กับบัตร CardX ด้วยกัน
 - บัตร CardX ที่บันทึกเป็น `SCB` ไว้แล้ว: ไม่ย้ายให้อัตโนมัติ ผู้ใช้เปลี่ยนเองในฟอร์มแก้ไขบัตร (ถ้า PO อยากให้ย้ายให้ ต้องคุยกันก่อน เพราะแยกไม่ได้แน่ว่าบัตร SCB ใบไหนเป็น CardX)
+
+### JJ-46 · ช่องกรอกจำนวนเงินทุกช่อง: ใส่ `,` ให้ระหว่างพิมพ์ และเติม `.00` เมื่อออกจากช่อง (enhancement)
+
+| | |
+|---|---|
+| Status | **Opened, not to be started yet** · waiting for the PO to start it |
+| Type / size | Enhancement · M (small helper, but 13 inputs in 11 files to change and test) |
+| Owner | `feature-dev` opus (a wrong format silently saves a wrong amount) |
+| Branch | `feat/money-input-format` |
+| Design | none, looks stay the same. PO screenshot: `ยอดที่ใช้ไป` in "แก้ไขบัตร" shows `100000` |
+| Migration | none |
+| Depends on | nothing. Shares files with JJ-39 (`WalletForm.tsx`), JJ-01 (`InstallmentSheets.tsx`) and other form tickets: don't run in parallel |
+| Files likely touched | new: `src/components/ui/MoneyField.tsx`, a pure formatter in `src/lib/` + tests · edit: the 11 form files below, `WalletFormModel.ts` if the minus handling moves, `docs/REGRESSION.md` (once JJ-45a is merged) |
+
+**User story:** As a user I want the amount I type to get its thousands separators as I type, so I can see at once whether it is 10,000 or 100,000.
+
+**Now:** every money input only filters characters with `moneyOnly` (`src/components/ui/controls.tsx`). It keeps commas the user types but never adds any, and the decimal keypad on iOS has no comma key. Saved amounts are filled in with `String(number)`, so also without commas.
+
+**Expected (PO):**
+1. **While typing:** commas appear at once, with the keyboard still open. No tap elsewhere needed.
+2. **When the user leaves the field** (✓ / hide keyboard, tap elsewhere, next field = `blur`): it is completed to 2 decimals.
+
+| User does | Field shows |
+|---|---|
+| types `2` → `2` → `0` → `0` | `2` → `22` → `220` → `2,200` |
+| then hides the keyboard | `2,200.00` |
+| types `1000`, hides the keyboard | `1,000.00` |
+| types `1234567` | `1,234,567` |
+| deletes the last digit of `2,200` | `220` |
+| types `1000.5`, hides the keyboard | `1,000.5` → `1,000.50` |
+| types `1000.` (still typing) | `1,000.` (the dot must not disappear) |
+| leaves the field empty | stays empty, the placeholder shows, **not** `0.00` |
+
+**In scope: all 13 money inputs**
+
+| # | Screen | Field | File (`src/features/`) |
+|---|---|---|---|
+| 1 | เพิ่ม/แก้ไขบัตร | วงเงิน / วงเงินร่วม | `cards-and-debt/CardForm.tsx` |
+| 2 | เพิ่ม/แก้ไขบัตร | ยอดที่ใช้ไป | `cards-and-debt/CardForm.tsx` |
+| 3 | รายการผ่อนในบัตร | ยอดต่องวด | `cards-and-debt/InstallmentSheets.tsx` |
+| 4 | ชำระบิลบัตร | ระบุเอง (raw `<input>`) | `cards-and-debt/PaySheet.tsx` |
+| 5 | เพิ่ม/แก้ไขรายการ, จากสลิป | จำนวนเงิน | `chat-logger/TransactionForm.tsx` |
+| 6 | สินเชื่อ | ยอดคงเหลือ / เงินต้นคงเหลือ | `loans/LoanSheets.tsx` |
+| 7 | สินเชื่อ | ค่างวด / เดือน | `loans/LoanSheets.tsx` |
+| 8 | แก้ไขรายการจาก Statement | ยอดเงิน | `statement-import/RowEditor.tsx` |
+| 9 | รายการประจำ | ยอดต่อเดือน / ปี / รอบ | `subscriptions/SubscriptionForm.tsx` |
+| 10 | เงินเข้า / จ่ายออก / โอน | จำนวนเงิน + quick amount buttons | `wallets/WalletFlowSheet.tsx` |
+| 11 | เพิ่ม/แก้ไขกระเป๋า | ยอดเงินตอนนี้ (raw `<input>`, may be negative when editing) | `wallets/WalletForm.tsx` |
+| 12 | บัญชีเงินออม / พอร์ตลงทุน | ยอดเงินตอนนี้ / มูลค่าพอร์ต | `accounts/AccountForm.tsx` |
+| 13 | ฝาก / ถอน | จำนวนเงิน | `accounts/TransferSheet.tsx` |
+
+**Not money, must not change:** interest rates (`CardForm` ดอกเบี้ย, `LoanSheets` ดอกเบี้ย; both use `moneyOnly` today), เลข 4 หลักท้าย, days, number of installments, months per cycle. The chat text box is free text and also stays as it is.
+
+**Approach:** one shared money input that does the formatting, used by all 13, instead of formatting in each form. Don't change `moneyOnly` itself: the interest rate fields use it. `toNumber` already ignores commas, so validation, calculations and what is saved stay the same.
+
+**Watch out for:**
+- **Caret:** reformatting a controlled input can send the caret to the end. Typing or deleting in the middle must keep it next to the same digit. Backspace right after a comma must not get stuck.
+- **`WalletForm`:** `baseTouched` decides whether a new balance is saved. Formatting on blur or on opening must not set it, or just opening and leaving the field writes a balance adjustment.
+- **Minus:** saved balances can be negative (overdrawn wallet, overpaid card). Formatting must never drop the minus and turn `-500` into `500`. `WalletForm` in edit mode still accepts a typed minus: `-1,500.00`.
+- **`PaySheet`:** the box is only 124px wide with a ฿ in front; `100,000.00` has to be readable.
+- **Save without blur** (Enter / submit while the field has focus) saves the same amount.
+- **Amounts set by code** (saved value, slip, statement, quick amount buttons, picking a shared limit) must be formatted too, not only typed ones.
+
+**Acceptance criteria:**
+- [ ] All rows of the "Expected" table hold in all 13 inputs, on add and on edit
+- [ ] Opening a form with a saved amount shows it formatted (`100000` → `100,000.00`), and saving without changes leaves the data unchanged
+- [ ] The saved number equals what was typed; no amount changes because of formatting (test up to at least `999,999,999.99`)
+- [ ] At most one dot and 2 decimals can be typed; pasting `฿1,234.50` gives `1,234.50`
+- [ ] Editing in the middle and backspacing over a comma keep the caret in place
+- [ ] Opening a wallet for editing, tapping the balance and leaving it creates no balance adjustment; negative balances keep their minus
+- [ ] Interest rates, last 4 digits, days and installment counts behave as before
+- [ ] The decimal keypad still opens (`inputMode="decimal"`, `type` is not `number`), and labels and error messages still work
+- [ ] No cut-off text at 375px width with `9,999,999.99`, also in the `PaySheet` box
+- [ ] Unit tests for the formatter (typing steps, delete, decimals, empty, paste, negative) and at least one test per form
+- [ ] Checked in a real browser on all 13 inputs, and on iOS Safari (simulator or phone) for the ✓ button and the caret
+- [ ] `docs/REGRESSION.md` flows that enter an amount are updated (JJ-45 standing rule, once it is merged)
+- [ ] `npm test`, `npm run lint`, `npm run build` pass
+
+**junior can do:** table tests of the pure formatter.
+
+**Out of scope:** how amounts are shown outside inputs (`baht()` still hides `.00`), the chat text box, number formats of other locales.
+
+**Questions for PO (non-blocking, defaults chosen):**
+1. Tapping a field that shows `1,000.00` again: default hides the `.00` while editing (`1,000`), so more digits can be typed right away, and puts it back on leaving. Real satang such as `.50` stay.
+2. A third decimal: default ignores the key press (today `1.239` is accepted and rounded to 1.24 on save).
 
 ---
 
@@ -989,3 +1075,4 @@ Split in two so one session never carries the whole app: **JJ-45a** builds the t
 | 23 ธ.ค. 69 | JJ-42, JJ-43, JJ-44 | PO designed the bank account statement import (B1–B5: from chat 4 steps, from wallet detail 3 steps, after saving go to the wallet) and asked for tickets, prepared only, not to be started. Split into parser (JJ-42, SCB + KBank TH/EN from the sample files) → data + migration 0013 (JJ-43, after JJ-38) → screens (JJ-44, after JJ-39, JJ-37). Answers JJ-31 question 4. 4 PO questions open on JJ-44 (a–d). Design canvas not opened by BA |
 | 23 ธ.ค. 69 | JJ-45 | PO approved Playwright for an on-demand regression suite (R1–R8 in demo mode) + user-typed `/regression` skill. Never run by agents, hooks or CI. Ready |
 | 23 ธ.ค. 69 | JJ-45 | PO ขยายขอบเขตเป็นทั้งแอป (กระเป๋า/บัญชี, หมวดหมู่, สแกนสลิป, auth, AI แบบ mock) แยกเป็น 45a (เครื่องมือ + R1–R5) และ 45b (R6–R12) รวมขนาด L · กฎถาวร: ฟีเจอร์ใหม่ทุกตัวต้องเพิ่มโฟลว์ใน `docs/REGRESSION.md` |
+| 23 ธ.ค. 69 | JJ-46 | PO asked for thousands commas while typing in every money input, and `.00` once the keyboard is hidden. Opened as an enhancement, size M (13 inputs), not to be started yet |

@@ -56,16 +56,18 @@ const XFER_DETAIL = 'โอนระหว่างกระเป๋า · ไ�
 /**
  * The other side of a transfer, from this wallet's point of view. A wallet transfer goes from
  * `account_id` (none: the default wallet) to `to_account_id`; an old deposit goes from the default
- * wallet into `account_id`, a withdrawal the other way.
+ * wallet (or `to_account_id`, once pinned) into `account_id`, a withdrawal the other way.
  */
 function transferTitle(wallet: Account, t: Transaction, effect: number, accounts: Account[], main: Account | undefined) {
   const byId = (id: string | null | undefined) => (id == null ? undefined : accounts.find((a) => a.id === id))
+  // A deposit or withdrawal names its wallet side once the default wallet has changed (JJ-38).
+  const side = t.to_account_id == null ? main : byId(t.to_account_id)
   const [from, to] =
     t.metadata.transfer === 'wallet'
       ? [t.account_id == null ? main : byId(t.account_id), byId(t.to_account_id)]
       : t.metadata.transfer === 'withdraw'
-        ? [byId(t.account_id), main]
-        : [main, byId(t.account_id)]
+        ? [byId(t.account_id), side]
+        : [side, byId(t.account_id)]
   const outgoing = effect < 0
   const other = outgoing ? to : from
   if (!other || other.id === wallet.id) return t.item_title

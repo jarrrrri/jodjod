@@ -5,7 +5,7 @@ import type { Account, Transaction } from '../../types/database'
 
 // Nothing is saved anywhere: the services only record what they were given.
 vi.mock('../../lib/supabase', () => ({ supabase: null, isDemo: true }))
-vi.mock('../../services/accountService', () => ({ addAccount: vi.fn(), deleteAccount: vi.fn(), updateAccount: vi.fn(), archiveAccount: vi.fn(), listAccounts: vi.fn(async () => []) }))
+vi.mock('../../services/accountService', () => ({ addAccount: vi.fn(), deleteAccount: vi.fn(), updateAccount: vi.fn(), archiveAccount: vi.fn(), archiveWallet: vi.fn(), setDefaultWallet: vi.fn(), listAccounts: vi.fn(async () => []) }))
 vi.mock('../../services/transactionService', () => ({ addTransactions: vi.fn(), updateTransaction: vi.fn(), deleteTransaction: vi.fn(), listTransactions: vi.fn(async () => []) }))
 
 // A browser history of our own: go() fires popstate on the next tick, like a browser.
@@ -90,6 +90,8 @@ beforeEach(() => {
   vi.mocked(accountService.archiveAccount).mockReset()
   vi.mocked(accountService.updateAccount).mockReset()
   vi.mocked(accountService.deleteAccount).mockReset()
+  vi.mocked(accountService.archiveWallet).mockReset()
+  vi.mocked(accountService.setDefaultWallet).mockReset()
   memory.clear()
   entries = [null]
   at = 0
@@ -205,11 +207,16 @@ describe('the sheet', () => {
     expect(html).toContain('>ลบบัญชี</button>')
   })
 
-  it('has one button and no delete for the default wallet', () => {
+  it('asks before deleting the default wallet too, naming the one that takes its place (JJ-38)', () => {
     const html = render(<WalletDeleteSheet walletId="main" />)
-    expect(text(html)).toContain('|ลบ “บัญชีหลัก” ไม่ได้|นี่เป็นบัญชีหลัก รายการที่ไม่ได้เลือกกระเป๋าจะนับเข้าใบนี้ ถ้าไม่ได้ใช้แล้ว แก้ชื่อหรือยอดแทนได้|เข้าใจแล้ว|')
-    // The backdrop is a button too.
-    expect(html.match(/<button/g)).toHaveLength(2)
+    expect(text(html)).toContain(
+      '|ลบ “บัญชีหลัก” ?|ยอดคงเหลือ |฿1,000| จะหายไปจากยอดรวมทุกกระเป๋า|รายการที่เคยจดไว้ยังนับอยู่ในสรุปรายเดือน|“ใบบี” จะเป็นบัญชีหลักแทน รายการที่ไม่ได้เลือกกระเป๋าจะนับเข้าใบนี้|ลบแล้วกู้คืนไม่ได้| โอนเงินไปกระเป๋าอื่นก่อน|ยกเลิก|ลบบัญชี|',
+    )
+    expect(text(html)).not.toContain('เข้าใจแล้ว')
+  })
+
+  it('has no default-wallet line for another wallet', () => {
+    expect(render(<WalletDeleteSheet walletId="b" />)).not.toContain('จะเป็นบัญชีหลักแทน')
   })
 
   it('opens the transfer sheet in its place with the whole balance and no destination', async () => {
@@ -287,13 +294,14 @@ describe('deleteWallet', () => {
     expect(get('b')).toMatchObject({ name: 'ใบบี', archived_at: expect.any(String) })
   })
 
-  it('refuses the default wallet, an investment and one that is gone', async () => {
+  it('refuses an investment and one that is gone', async () => {
     set(useData, { accounts: [main, b, wallet({ id: 'fund', kind: 'invest', type: 'หุ้น' })] })
-    for (const id of ['main', 'fund', 'gone']) {
+    for (const id of ['fund', 'gone']) {
       expect(await archiveWallet(id)).toBe(false)
       expect(await deleteWallet(id)).toBe(false)
     }
     expect(accountService.archiveAccount).not.toHaveBeenCalled()
+    expect(accountService.archiveWallet).not.toHaveBeenCalled()
     expect(useData.getState().accounts.some((a) => a.archived_at)).toBe(false)
   })
 })

@@ -137,8 +137,8 @@ export interface TxMetadata {
   /** Set on items recorded automatically on a recurring item's day. */
   subscription_id?: string
   /**
-   * Set on a TRANSFER. `deposit`: from the default wallet into `account_id`; `withdraw`: back out
-   * of it. `wallet`: from the wallet `account_id` to the wallet `to_account_id`.
+   * Set on a TRANSFER. `deposit`: from the default wallet (or `to_account_id`) into `account_id`;
+   * `withdraw`: back out of it. `wallet`: from the wallet `account_id` to the wallet `to_account_id`.
    */
   transfer?: 'deposit' | 'withdraw' | 'wallet'
   /** Set on a loan payment (category LOAN_CATEGORY). */
@@ -164,7 +164,10 @@ export interface Transaction {
    * Missing on rows saved before it existed.
    */
   account_id?: string | null
-  /** The wallet a 'wallet' TRANSFER goes to; null once it is deleted. */
+  /**
+   * The wallet a 'wallet' TRANSFER goes to; null once it is deleted. On a deposit or withdrawal, its
+   * wallet side once the default wallet has changed (JJ-38); null: the default wallet.
+   */
   to_account_id?: string | null
   is_edited: boolean
   metadata: TxMetadata
@@ -195,7 +198,10 @@ export interface Account {
   color: number
   /** Offered as "จ่ายจาก" in the chat. */
   show_in_chat: boolean
-  /** "บัญชีหลัก": one per user, made by the database. Cannot be deleted. */
+  /**
+   * "บัญชีหลัก": one per user, made by the database. Moved to another wallet only by
+   * `set_default_wallet` / `archive_wallet` (migration 0012, store `setDefaultWallet`), never by an update.
+   */
   is_default: boolean
   /**
    * When the user deleted the wallet; null: in use. The row stays so its history keeps its name and

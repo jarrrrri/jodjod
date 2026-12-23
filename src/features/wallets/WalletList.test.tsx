@@ -302,7 +302,7 @@ describe('Net worth and the other tabs', () => {
   })
 
   it('does not count an investment as a wallet, and does not count the same money twice', () => {
-    useData.setState({ accounts: [main, { ...fund, base_amount: 400 }], transactions: [tx({ type: 'TRANSFER', amount: 100, account_id: 'main', to_account_id: 'fund', metadata: { transfer: 'deposit' } })] })
+    useData.setState({ accounts: [main, { ...fund, base_amount: 400 }], transactions: [tx({ type: 'TRANSFER', amount: 100, account_id: 'fund', metadata: { transfer: 'deposit' } })] })
     const html = renderToStaticMarkup(<CardsTab />)
     expect(netOf(html)).toBe('฿1,400')
   })
