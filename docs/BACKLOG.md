@@ -92,6 +92,7 @@
 | JJ-69 | ภาพประกอบหน้าล็อกอินยังมีชิปสีกุหลาบ "บิลครบในอีก 3 วัน" | **รอ PO** · ความสำคัญต่ำ · ขนาด S |
 | JJ-70 | แก้ไขรายการ: เปลี่ยนวันที่ได้ | **กำลังทำ · PO สั่งด่วน** · branch `feat/edit-transaction-date` · ขนาด S · main session |
 | JJ-71 | บั๊ก: กล่องประวัติชำระบิลในรายละเอียดบัตรสีเขียวอ่อนหายไป กลายเป็นเทา | **กำลังทำ** · `fix/payment-history-green` · ขนาด S |
+| JJ-72 | บั๊ก: รายการประจำยังขึ้น "โอน/เงินสด" แทนชื่อบัญชีหลัก | **พร้อมทำ** · หลัง PR #116 merge · ขนาด S · ไม่มี migration |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -1224,6 +1225,40 @@ a. Restyle the chip to a neutral colour (same text), change the text, or keep it
 - [ ] Each row fills the box width: amount and "แก้ไข/ยกเลิก" on the right, dashed line edge to edge.
 - [ ] JJ-49 behaviour (2 newest, toggle) unchanged. A unit test guards the box style. `npm test`, lint, build pass.
 
+### JJ-72 · Recurring items still say "โอน/เงินสด" instead of the default wallet (bug)
+
+| | |
+|---|---|
+| Status | **พร้อมทำ** · after PR #116 (JJ-46) is merged |
+| Phase / Priority | Phase 1 · normal |
+| Size | S |
+| Owner | `bug-fixer` or main session, then `tester` |
+| Branch | `fix/recurring-default-wallet` |
+| Design | none; same chip look as "จ่ายจาก" in `PayFromChips.tsx` |
+| Depends on | PR #116 (also edits `SubscriptionForm.tsx`) |
+| Likely files | `src/features/subscriptions/SubscriptionForm.tsx`, `SubscriptionsPage.tsx`, new tests, `docs/REGRESSION.md` |
+| Migration | none |
+
+**User story:** As a user with wallets I want a recurring item that is not on a card to show my default wallet, so that I know which money it comes out of.
+
+**Now:** in "แก้ไขรายการประจำ" the first "จ่ายด้วย" chip is a fixed green "โอน/เงินสด", and the list badge says the same. Chat and card bill payments already name the wallet.
+
+**Root cause:** the recurring screens were not updated when wallets came in. The text is hard-coded and `Subscription` has no wallet field. Balances are right: `dueCharges` saves the row with no `account_id`, which `walletOf` / `walletEffect` count as the default wallet's. This is a display bug only.
+
+**Acceptance criteria:**
+- [ ] Form, money out: the non-card chip shows the default wallet's name and colour. It is selected for a new item opened without a card and for a saved item with no `card_id`.
+- [ ] Form hints name the wallet too: the line under the chips and the "บันทึกอัตโนมัติ" text (now "หักจากเงินสดคงเหลือ").
+- [ ] Form, money in: "บันทึกเป็นรายรับเข้าบัญชี/เงินสด" names the default wallet.
+- [ ] List: the badge of a non-card item (out and in) and the "รอบยาวที่จะตัดเร็ว ๆ นี้" line name the default wallet.
+- [ ] After the default wallet is switched or renamed, all of these follow the new one, for old items too.
+- [ ] No wallet loaded: falls back to today's text. A long wallet name truncates and does not overflow at 375px.
+- [ ] Items on a card look and save as before. Saved data does not change (`card_id` null, no `account_id`), and no balance moves.
+- [ ] Unit tests for the above, flow added to `docs/REGRESSION.md`. `npm test`, lint, build pass.
+
+**Out of scope:** choosing another wallet per recurring item. It needs a new column (migration), `dueCharges` saving `account_id`, and rules for a deleted wallet and for switching the default. The same fixed text in `InstallmentSheets.tsx` and `DaySheet.tsx`.
+
+**PO question (does not block):** should a recurring item be able to use a wallet other than the default? If yes, open a follow-up ticket.
+
 ### Not in this round (whole revise)
 
 Payday / "ก่อนเงินเดือนเข้า" (PO 23 Dec: users may have no regular income) · red overdue alarms · late fees · exact interest calculation · new card form R16 (keep 2b) · new pay sheet R10 (keep 5e) · changes to wallets, investments or how chat records rows · "หนี้ & แผน" R14 and card sort by "หนี้ทั้งหมด" R17 (a later ticket when the PO asks) · R11 "จ่ายเร็ว ๆ นี้" (replaced by the R0 box in JJ-51).
@@ -1292,3 +1327,4 @@ Payday / "ก่อนเงินเดือนเข้า" (PO 23 Dec: users
 | 23 ธ.ค. 69 | JJ-43, JJ-44 | Design check of W13 (main session): "เทียบยอด" box is a warning only (green match / amber gap, saving allowed, disabled only with no ticked row) and a "บันทึกไว้แล้ว N รายการ" group exists. PO confirmed two separate checks: `balanceChecks` false (file read wrong) blocks saving with an error state (not in design, reuse card import errors for it, wrong password and unknown file), the W13 gap is warning only. JJ-43 finding 10/question e reworded, JJ-44 design row, review point 6 and AC updated, "design not verified" note narrowed |
 | 24 ธ.ค. 69 | JJ-70 | PO asked to change the date in "แก้ไขรายการ", urgent. Card bill payments are left out until JJ-67 |
 | 24 ธ.ค. 69 | JJ-71 | PO reported from a phone screenshot that the light green of the card payment history box is gone. Confirmed as a JJ-51 regression, bug ticket opened, fix started on `fix/payment-history-green` |
+| 24 ธ.ค. 69 | JJ-72 | PO reported from phone screenshots that recurring items are still tagged "โอน/เงินสด"; they should at least default to the main wallet. Confirmed as display only, balances already use the default wallet. Bug ticket opened |
