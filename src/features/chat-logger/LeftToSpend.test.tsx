@@ -99,6 +99,12 @@ describe('header "เหลือใช้ได้"', () => {
     expect(header).not.toContain('เงินเดือน')
   })
 
+  it('has no red bill bell any more: the "paid?" row replaces it (PO 23 Dec)', () => {
+    const header = headerOf(render())
+    expect(header).not.toContain('ครบในอีก')
+    expect(header).not.toContain('rose')
+  })
+
   it('shows a negative amount as ~−฿X, not in red', () => {
     useData.setState({ accounts: [{ ...main, base_amount: 1000 }] })
     const header = headerOf(render())

@@ -1,4 +1,4 @@
-import { ArrowLeftRight, ArrowUp, Bell, Check, ChevronRight, CircleAlert, CircleCheck, CreditCard, FileText, Info, LoaderCircle, Mic, Minus, Pencil, PiggyBank, Plus, Repeat, Sparkles, X } from 'lucide-react'
+import { ArrowLeftRight, ArrowUp, Check, ChevronRight, CircleAlert, CircleCheck, CreditCard, FileText, Info, LoaderCircle, Mic, Minus, Pencil, PiggyBank, Plus, Repeat, Sparkles, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CardSwatch } from '../../components/ui/Sheet'
 import { CategoryBadge } from '../../components/ui/CategoryBadge'
@@ -107,7 +107,7 @@ export function ChatTab() {
   const askAtEnd = !shown.some((g) => g.at.toDateString() === todayKey)
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <Summary cards={cards} />
+      <Summary />
       <div ref={feed} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
         {groups.length > limit && (
           <button onClick={() => setLimit(limit + PAGE)} className="h-10 shrink-0 self-center rounded-full bg-white px-4 text-[13px] font-semibold text-indigo-700">
@@ -164,30 +164,17 @@ export function ChatTab() {
   )
 }
 
-function Summary({ cards }: { cards: CardView[] }) {
+function Summary() {
   const transactions = useData((s) => s.transactions)
   const accounts = useData((s) => s.accounts)
   const chatWalletId = useUi((s) => s.chatWalletId)
   const wallet = chatWallet(accounts, chatWalletId)
   const balance = useMemo(() => (wallet ? walletBalance(wallet, transactions) : 0), [wallet, transactions])
   const left = useLeftToSpend()
-  const due = cards.filter((c) => c.remaining > 0 && c.dueIn <= 7).sort((a, b) => a.dueIn - b.dueIn)
   return (
     <header className="flex shrink-0 flex-col gap-2.5 border-b border-slate-200 bg-white px-5 py-3.5">
       <div className="flex min-h-10 items-center gap-2">
         <h1 className="flex-1 text-[15px] font-semibold whitespace-nowrap text-slate-600">แชทจดบันทึก</h1>
-        {due[0] && (
-          <button
-            onClick={() => useUi.setState({ tab: 'cards', cardId: due[0].id })}
-            className="flex h-10 min-w-0 items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-700"
-          >
-            <Bell size={15} className="shrink-0" />
-            <span className="truncate">
-              บิล {due[0].bank_name === 'อื่นๆ' ? due[0].card_name : due[0].bank_name} {due[0].dueIn === 0 ? 'ครบวันนี้' : `ครบในอีก ${due[0].dueIn} วัน`}
-              {due.length > 1 && ` · +${due.length - 1}`}
-            </span>
-          </button>
-        )}
         <AccountButton />
       </div>
       <div className="flex items-end justify-between gap-3">
