@@ -19,6 +19,7 @@ Steps
 4. Report back: what you added, which files, any migration, and what's not done yet.
 
 Rules
+- Never edit `docs/BACKLOG.md` or `docs/BACKLOG-DONE.md`, and never merge a PR. `/merge` does both.
 - Work only on a `feat/<short-name>` branch. Never commit or push to main.
 - Stay in the given scope. If you find an unrelated bug, note it in the report; don't fix it.
 

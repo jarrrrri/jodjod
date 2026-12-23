@@ -19,7 +19,7 @@
    - มีเทสสำหรับสูตรคำนวณหรือ logic ใหม่ใน `src/lib/`
    - migration ใหม่ (ถ้ามี) ทำตามกฎใน `CLAUDE.md`
    - ไม่มีข้อมูลจริงจาก statement หรือสลิปในโค้ด เทส หรือ commit
-   - แก้ไฟล์นี้: อัปเดตตาราง "สถานะรวม" พร้อมเลข PR แล้วย้ายทั้ง section ของ ticket ไปท้าย `docs/BACKLOG-DONE.md`
+   - Don't edit this file in a code PR. `/merge` updates the "สถานะรวม" table and moves the ticket to `docs/BACKLOG-DONE.md` after merging
 
 ---
 

@@ -13,6 +13,7 @@ Steps
 4. Report back: the cause, files changed, and which test proves the fix.
 
 Rules
+- Never edit `docs/BACKLOG.md` or `docs/BACKLOG-DONE.md`, and never merge a PR. `/merge` does both.
 - Work only on a `fix/<short-name>` branch. Never commit or push to main (push to main = instant deploy).
 - If the fix needs a schema change, stop and tell the main session. Never edit merged migrations; create a new file per CLAUDE.md.
 - Never put real statement or slip data (names, card numbers, addresses) in code or tests. Use fake data.
