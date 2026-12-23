@@ -56,8 +56,8 @@
 | JJ-36 | ลบบัตรได้ แม้เป็นบัตรใบสุดท้าย | **รอ PO สั่งเริ่ม** · change request ของ MVP v1 · ขนาด S |
 | JJ-37 | กระเป๋าเงินต้องเหลืออย่างน้อยหนึ่งใบ: ปุ่มลบ disable พร้อมคำอธิบาย (enhancement ของ JJ-24) | เสร็จ (PR #71) ขึ้น prod แล้ว · enhancement ของ JJ-24 |
 | JJ-38 | สลับบัญชีหลักโดยยอดไม่เพี้ยน + ลบบัญชีหลักได้ (change request ของ JJ-24) | เสร็จ (PR #75) ขึ้น prod แล้ว · `0012_switch_default_wallet.sql` รันแล้ว · ฝาก/ถอนคงชนิดเดิม ผูก `to_account_id` (PO ยืนยัน) · follow-up เล็ก 3 ข้อจาก reviewer ยังไม่มีตั๋ว |
-| JJ-47 | JJ-38 follow-ups: pins ตกตอน replay, sign-out ระหว่างบันทึก, ลบกระเป๋าไม่ผ่าน `archive_wallet` | **PO สั่งแล้ว · กำลังทำ** · ทำก่อน JJ-39 · ขนาด S–M · `feature-dev` opus · ไม่มี migration |
-| JJ-39 | ตั้งเป็นบัญชีหลักในฟอร์มกระเป๋า + ป้าย + บัญชีหลักขึ้นก่อน | **รอ PO สั่งเริ่ม** · ทำหลัง JJ-38 · ขนาด M · `feature-dev` sonnet · ดีไซน์ W6, W14 |
+| JJ-47 | JJ-38 follow-ups: pins ตกตอน replay, sign-out ระหว่างบันทึก, ลบกระเป๋าไม่ผ่าน `archive_wallet` | เสร็จ (PR #81) ขึ้น prod แล้ว · แก้บัคที่ tester/reviewer เจอเพิ่ม (show_in_chat หลัง replay, แถวเพิ่มระหว่างรอ) · follow-up เล็ก 3 ข้อจาก reviewer ยังไม่มีตั๋ว |
+| JJ-39 | ตั้งเป็นบัญชีหลักในฟอร์มกระเป๋า + ป้าย + บัญชีหลักขึ้นก่อน | **PO สั่งเริ่มแล้ว** · JJ-38, JJ-47 เสร็จแล้ว · ทำหลัง JJ-38 · ขนาด M · `feature-dev` sonnet · ดีไซน์ W6, W14 |
 | JJ-30 | ฟอร์มบัตร: เพิ่ม CardX เป็นผู้ออกบัตรแยกจาก SCB | รอ enhance · ยังไม่ต้องทำ |
 | JJ-31 | หน้าแนบไฟล์ตามดีไซน์ใหม่: อ่านและบันทึกสลิปในชีต + เมนูใบเสร็จ / Statement บัญชีธนาคาร (ปิดไว้ก่อน) | เสร็จ (PR #56) ขึ้น prod แล้ว · ส่วนผลอ่านสลิปสะอาดยังไม่ได้ลองในเบราว์เซอร์ |
 | JJ-35 | หน้ากระเป๋าเงิน: ไม่กางแถวแรกให้เอง | เสร็จ (PR #69) ขึ้น prod แล้ว · change request ของ JJ-14 |
@@ -409,43 +409,6 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 - Statement ของ CardX (`bank: 'cardx'`) กรอกธนาคารเป็น `CardX` แทน `SCB`
 - วงเงินร่วมจับกลุ่มด้วย `bank_name` บัตร CardX จึงแชร์วงเงินได้แค่กับบัตร CardX ด้วยกัน
 - บัตร CardX ที่บันทึกเป็น `SCB` ไว้แล้ว: ไม่ย้ายให้อัตโนมัติ ผู้ใช้เปลี่ยนเองในฟอร์มแก้ไขบัตร (ถ้า PO อยากให้ย้ายให้ ต้องคุยกันก่อน เพราะแยกไม่ได้แน่ว่าบัตร SCB ใบไหนเป็น CardX)
-
-### JJ-47 · JJ-38 follow-ups: pins lost in replay, sign-out mid-save, wallet delete not via `archive_wallet` (bug)
-
-| | |
-|---|---|
-| Status | **PO สั่งแล้ว · กำลังทำ** · fix before JJ-39 starts |
-| Type / size | Bug (three edge cases found by the reviewer on PR #75) · S–M |
-| Owner | `feature-dev` opus (store, money) → `tester` → `reviewer` |
-| Branch | `fix/jj47-default-switch-edges` |
-| Design | none |
-| Migration | none (`0012` is already on Supabase) |
-| Depends on | JJ-38 (merged, PR #75). Blocks JJ-39 (same store area) |
-| Files likely touched | `src/store/data.ts`, its tests (file:line refs below are from the reviewer at commit `c29a8c4`) |
-
-**User story:** As a user I want switching the main account and deleting accounts to stay correct even when saves fail, I sign out mid-save, or I delete the account being switched away from, so that balances and the single default account never go wrong.
-
-**Now (three edge cases, none damages server data today):**
-1. **Pins dropped during replay.** In the resettle loop's else branch (`o.pins = noPins()` and the final `move(waiting, null)`), a queued switch that does not move the default in a replay loses its pins. If a later `archive_wallet` then returns a different next default than the client guessed, a second resettle replays that switch as moving, but it has no pins.
-   - Scenario: switch S1 fails; an archive of default O is queued; the server picks U where the client picked T; a switch to T is queued after it. The server pins rows to U, but the client leaves them null, so they count to T until reload.
-2. **Sign-out mid-save** (`data.ts` around 952 and 1030). `saveSwitch` clears the whole pending list when a save fails after the user changed, including the new user's switches. The archive-follow step runs even when the user has changed, and could mark all of the new user's accounts as not default.
-3. **Wallet delete not always via `archive_wallet`.** If a switch A→B fails while the user deletes A, the client thinks A is not the default and uses a plain `archiveAccount` update. The server refuses it (0010 check `accounts_default_not_archived_check`), so no data damage, but the client briefly shows an archived default and two error toasts.
-
-**Findings / suggested fix:**
-1. Keep the pins (with a null target) on switches that do not move the default during replay, so a later replay that makes them moving still has them.
-2. Store a `userId` on each pending switch. On a failed save after the user changed, clear only that user's entries. Skip the archive-follow step when the user has changed.
-3. Route every wallet archive through the `archive_wallet` RPC (with the demo-mode emulation) so the server decides the next default. No plain `archiveAccount` update for wallets.
-
-**Acceptance criteria:**
-- [ ] Scenario 1 has a test: S1 fails, archive of O queued with server picking U (client guessed T), switch to T queued after. Rows end up pinned to U, not counted to T.
-- [ ] Scenario 2 has a test: sign out mid-save with a failing save. The new user's pending switches survive, and none of the new user's accounts is marked not default.
-- [ ] Scenario 3 has a test: switch A→B fails, A is deleted. The archive goes through `archive_wallet` (and the demo emulation), no plain `archiveAccount`, no archived default shown, one toast at most.
-- [ ] Balances are unchanged in all three scenarios.
-- [ ] Exactly one default on the client in every ordering of these operations.
-- [ ] No migration added.
-- [ ] Existing tests pass: `npm test`, `npm run lint`, `npm run build`.
-
-**Out of scope (noted):** anything beyond these three items, UI changes, JJ-39.
 
 ### JJ-46 · ช่องกรอกจำนวนเงินทุกช่อง: ใส่ `,` ให้ระหว่างพิมพ์ และเติม `.00` เมื่อออกจากช่อง (enhancement)
 

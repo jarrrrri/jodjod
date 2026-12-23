@@ -1426,3 +1426,42 @@ const openId = picked === undefined ? (groups[0]?.wallets[0]?.id ?? null) : pick
 **junior ได้:** เฉพาะบรรทัดข้อความในชีตลบ `WalletDeleteSheet.tsx:39-47` หลัง dev ส่ง prop/ตัวแปร `nextName` มาแล้ว ("เพิ่ม `{wallet.is_default && nextName && <p>“{nextName}” จะเป็นบัญชีหลักแทน รายการที่ไม่ได้เลือกกระเป๋าจะนับเข้าใบนี้</p>}` ก่อน `<p>ลบแล้วกู้คืนไม่ได้</p>`") ที่เหลือห้ามส่ง (migration, `src/store/data*`, `src/lib/wallets.ts` ที่นับเงิน, `src/lib/db.ts`)
 
 **ไม่อยู่ในขอบเขต (รู้ไว้):** หน้าจอ "ตั้งเป็นบัญชีหลัก" ป้าย และลำดับบัญชีหลักขึ้นก่อน (JJ-39) · เลิกเขียน `account_id = null` ตอนจดในแชท (ไม่จำเป็นเพราะฟังก์ชันแปลงแถวตอนสลับ) · กู้คืนกระเป๋าที่ลบ · บัตรเครดิต (JJ-36) · พอร์ตลงทุน
+
+---
+
+### JJ-47 · JJ-38 follow-ups: pins lost in replay, sign-out mid-save, wallet delete not via `archive_wallet` (bug)
+
+| | |
+|---|---|
+| Status | เสร็จ (PR #81) ขึ้น prod แล้ว (23 ธ.ค. 69) · no migration |
+| Type / size | Bug (three edge cases found by the reviewer on PR #75) · S–M |
+| Owner | `feature-dev` opus (store, money) → `tester` → `reviewer` |
+| Branch | `fix/jj47-default-switch-edges` |
+| Design | none |
+| Migration | none (`0012` is already on Supabase) |
+| Depends on | JJ-38 (merged, PR #75). Blocks JJ-39 (same store area) |
+| Files likely touched | `src/store/data.ts`, its tests (file:line refs below are from the reviewer at commit `c29a8c4`) |
+
+**User story:** As a user I want switching the main account and deleting accounts to stay correct even when saves fail, I sign out mid-save, or I delete the account being switched away from, so that balances and the single default account never go wrong.
+
+**Now (three edge cases, none damages server data today):**
+1. **Pins dropped during replay.** In the resettle loop's else branch (`o.pins = noPins()` and the final `move(waiting, null)`), a queued switch that does not move the default in a replay loses its pins. If a later `archive_wallet` then returns a different next default than the client guessed, a second resettle replays that switch as moving, but it has no pins.
+   - Scenario: switch S1 fails; an archive of default O is queued; the server picks U where the client picked T; a switch to T is queued after it. The server pins rows to U, but the client leaves them null, so they count to T until reload.
+2. **Sign-out mid-save** (`data.ts` around 952 and 1030). `saveSwitch` clears the whole pending list when a save fails after the user changed, including the new user's switches. The archive-follow step runs even when the user has changed, and could mark all of the new user's accounts as not default.
+3. **Wallet delete not always via `archive_wallet`.** If a switch A→B fails while the user deletes A, the client thinks A is not the default and uses a plain `archiveAccount` update. The server refuses it (0010 check `accounts_default_not_archived_check`), so no data damage, but the client briefly shows an archived default and two error toasts.
+
+**Findings / suggested fix:**
+1. Keep the pins (with a null target) on switches that do not move the default during replay, so a later replay that makes them moving still has them.
+2. Store a `userId` on each pending switch. On a failed save after the user changed, clear only that user's entries. Skip the archive-follow step when the user has changed.
+3. Route every wallet archive through the `archive_wallet` RPC (with the demo-mode emulation) so the server decides the next default. No plain `archiveAccount` update for wallets.
+
+**Acceptance criteria:**
+- [ ] Scenario 1 has a test: S1 fails, archive of O queued with server picking U (client guessed T), switch to T queued after. Rows end up pinned to U, not counted to T.
+- [ ] Scenario 2 has a test: sign out mid-save with a failing save. The new user's pending switches survive, and none of the new user's accounts is marked not default.
+- [ ] Scenario 3 has a test: switch A→B fails, A is deleted. The archive goes through `archive_wallet` (and the demo emulation), no plain `archiveAccount`, no archived default shown, one toast at most.
+- [ ] Balances are unchanged in all three scenarios.
+- [ ] Exactly one default on the client in every ordering of these operations.
+- [ ] No migration added.
+- [ ] Existing tests pass: `npm test`, `npm run lint`, `npm run build`.
+
+**Out of scope (noted):** anything beyond these three items, UI changes, JJ-39.
