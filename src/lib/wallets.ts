@@ -144,6 +144,16 @@ export function walletGroups(wallets: Account[]): WalletGroup[] {
   ]
 }
 
+/**
+ * The wallets a card bill can be paid from: those set to show in "จ่ายจาก", and the default wallet.
+ * `savedId`, the wallet a saved payment came from, is listed too, even when hidden or deleted.
+ */
+export function payWallets(accounts: Account[], savedId?: string | null): Account[] {
+  const active = walletGroups(activeWallets(accounts)).flatMap((g) => g.wallets)
+  const deleted = accounts.filter((a) => a.id === savedId && isWallet(a) && isArchived(a))
+  return [...active.filter((w) => w.show_in_chat || w.is_default || w.id === savedId), ...deleted]
+}
+
 export type SpendCheck =
   | { status: 'ok' }
   /** More than the wallet holds: not allowed. */

@@ -9,6 +9,7 @@ import { addTransaction, deleteTransaction, editPayment, editTransaction, payBil
 import { closeSheet, openSheet, showToast } from '../../store/ui'
 import { EXPENSE_CATEGORIES, INCOME_CATEGORY, type CustomCategory, type Transaction } from '../../types/database'
 import type { Slip } from '../qr-slip-scanner/readSlip'
+import { PayFromChips } from '../wallets/PayFromChips'
 import { deletedWallet, methodInput, pickCard, pickedWalletId, pickWallet, resolveMethod, startMethod, walletChoices } from './payMethod'
 
 const builtIn = (category: CategoryRef['category']): CategoryRef => ({ category, category_id: null })
@@ -62,6 +63,9 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
   const goneWallet = deletedWallet(tx, accounts)
   const walletId = income || method.cardId === null ? pickedWalletId(method, tx, accounts) : undefined
 
+  // A bill is paid from a wallet, never by card.
+  const payFrom = pickedWalletId(method, tx, accounts)
+
   const value = toNumber(amount)
   const valid = (title.trim() !== '' || !!(asPayment && billCard)) && value > 0 && day !== ''
 
@@ -78,7 +82,7 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
     if (h !== date.getHours() || m !== date.getMinutes()) when.setHours(h, m, 0, 0)
     closeSheet()
     if (slip && paying) {
-      void payBillFromSlip(billCard, value, when, slip.ref).then((saved) => {
+      void payBillFromSlip(billCard, value, when, slip.ref, payFrom).then((saved) => {
         if (saved) showToast(`บันทึกการชำระบัตร ${billCard.card_name} ${baht(value)} แล้ว`)
       })
       return
@@ -91,7 +95,9 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
         if (saved) showToast(`บันทึก ${baht(value)} ลงวันที่ ${shortDate(when)} แล้ว`)
       })
     } else if (!tx) void addTransaction(input)
-    else if (isPayment || isTransfer || isLoan) void editPayment(tx.id, input)
+    else if (isPayment) void editPayment(tx.id, input)
+    // Their wallets are not picked here, so they are left as they are.
+    else if (isTransfer || isLoan) void editPayment(tx.id, { ...input, walletId: undefined })
     else void editTransaction(tx.id, input)
   }
 
@@ -156,13 +162,20 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
           </div>
         )}
         {paying ? (
-          <p className="rounded-xl bg-indigo-50 px-3 py-2.5 text-[13px] leading-relaxed text-indigo-800">
-            โอนจากบัญชีไปชำระบัตร {billCard.card_name} ยอดค้างของบัตรจะลดลง และไม่นับเป็นรายจ่ายซ้ำ
-          </p>
+          <>
+            {/* A wallet hidden from the list may have been picked under "รายจ่าย": keep it in sight. */}
+            <PayFromChips accounts={accounts} walletId={payFrom} onPick={(id) => setMethod(pickWallet(id))} savedId={payFrom} />
+            <p className="rounded-xl bg-indigo-50 px-3 py-2.5 text-[13px] leading-relaxed text-indigo-800">
+              โอนจากบัญชีไปชำระบัตร {billCard.card_name} ยอดค้างของบัตรจะลดลง และไม่นับเป็นรายจ่ายซ้ำ
+            </p>
+          </>
         ) : isPayment ? (
-          <p className="rounded-xl bg-indigo-50 px-3 py-2.5 text-[13px] leading-relaxed text-indigo-800">
-            ชำระบัตร {tx.card_name_snapshot} ด้วยโอน/เงินสด แก้ยอดแล้วยอดค้างของบัตรจะคำนวณใหม่ให้
-          </p>
+          <>
+            <PayFromChips accounts={accounts} walletId={payFrom} onPick={(id) => setMethod(pickWallet(id))} savedId={tx.account_id} />
+            <p className="rounded-xl bg-indigo-50 px-3 py-2.5 text-[13px] leading-relaxed text-indigo-800">
+              ชำระบัตร {tx.card_name_snapshot} แก้ยอดหรือกระเป๋าที่จ่ายแล้ว ยอดค้างของบัตรและยอดในกระเป๋าจะคำนวณใหม่ให้
+            </p>
+          </>
         ) : isLoan ? (
           <p className="rounded-xl bg-orange-50 px-3 py-2.5 text-[13px] leading-relaxed text-orange-900">
             ค่างวด {loan?.name ?? 'สินเชื่อที่ลบแล้ว'} · รายจ่ายหมวดผ่อนสินเชื่อ จ่ายด้วยโอน/เงินสด แก้ยอดแล้วเงินต้นคงเหลือจะคำนวณใหม่ให้

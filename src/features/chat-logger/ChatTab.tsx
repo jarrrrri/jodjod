@@ -261,8 +261,8 @@ function PlainGroup({ group, cards, isLast, balances }: GroupProps) {
   const account = accounts.find((a) => a.id === transfer?.account_id)
   const toWallet = accounts.find((a) => a.id === transfer?.to_account_id)
   const transactions = useData((s) => s.transactions)
-  // The wallets the message was paid from or into; bill payments and transfers say so in their own note.
-  const paidFrom = payment || transfer ? [] : walletsOfItems(items, accounts)
+  // The wallets the message was paid from or into; transfers say so in their own note.
+  const paidFrom = transfer ? [] : walletsOfItems(items, accounts)
   const methods = [...new Map(items.map((t) => [t.payment_method === 'CREDIT_CARD' ? (t.card_id ?? t.card_name_snapshot) : 'cash', t])).values()]
   const charged = methods.filter((t) => t.payment_method === 'CREDIT_CARD')
   const allIncome = items.every((t) => t.type === 'INCOME')
@@ -335,6 +335,9 @@ function PlainGroup({ group, cards, isLast, balances }: GroupProps) {
                     ? `${transfer.metadata.transfer === 'withdraw' ? 'บวกกลับเข้าเงินสด' : 'หักจากเงินสดคงเหลือ'} · ${account.name} ${isArchived(account) ? '(ลบแล้ว)' : `ตอนนี้ ${baht(accountBalance(account, transactions))}`}`
                     : 'บัญชีนี้ถูกลบแล้ว ยอดนี้ยังนับในเงินสดคงเหลือ'}
               </Note>
+            ) : payment && paidFrom.length ? (
+              // Nothing to switch or name here: only the line above the wallet.
+              <div className="border-t border-slate-100" />
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
                 {!payment && !recurring && !loanPaid && (

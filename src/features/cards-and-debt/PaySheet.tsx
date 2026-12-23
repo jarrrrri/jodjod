@@ -4,14 +4,23 @@ import { moneyOnly } from '../../components/ui/controls'
 import { OnCard, Sheet } from '../../components/ui/Sheet'
 import { round2, type CardView } from '../../lib/calculators'
 import { baht, shortDate, toNumber } from '../../lib/format'
-import { payBill } from '../../store/data'
+import { checkSpend, findWallet } from '../../lib/wallets'
+import { payBill, useData } from '../../store/data'
 import { closeSheet, showToast } from '../../store/ui'
+import { pickedWalletId } from '../chat-logger/payMethod'
+import { PayFromChips } from '../wallets/PayFromChips'
 
 type Type = 'min' | 'custom' | 'full'
 
 export function PaySheet({ card }: { card: CardView }) {
   const [type, setType] = useState<Type>('full')
   const [custom, setCustom] = useState('')
+  const accounts = useData((s) => s.accounts)
+  const transactions = useData((s) => s.transactions)
+  const [pickedWallet, setPickedWallet] = useState<string | null>(null)
+  // The default wallet until one is picked, and again if the one picked is deleted from another device.
+  const walletId = pickedWalletId({ cardId: null, walletId: pickedWallet }, undefined, accounts)
+  const wallet = findWallet(accounts, walletId)
   const typed = toNumber(custom)
   const amount = type === 'full' ? card.remaining : type === 'min' ? card.minimumDue : typed > 0 ? typed : 0
   const tooMuch = amount > card.remaining
@@ -25,11 +34,14 @@ export function PaySheet({ card }: { card: CardView }) {
         ? `ส่วนที่เหลือ ${baht(round2(card.remaining - amount))} อาจถูกคิดดอกเบี้ย ${card.interest_rate}% ต่อปี`
         : ''
 
+  // Only a warning, as in the chat: the balance in the app may be behind the real one.
+  const spend = wallet && valid ? checkSpend(wallet, amount, transactions) : undefined
+
   function confirm(e: FormEvent) {
     e.preventDefault()
     if (!valid) return
     closeSheet()
-    void payBill(card, amount, type).then((saved) => {
+    void payBill(card, amount, type, walletId).then((saved) => {
       if (saved) showToast(`บันทึกการชำระ ${baht(amount)} แล้ว`)
     })
   }
@@ -84,9 +96,11 @@ export function PaySheet({ card }: { card: CardView }) {
             {warning}
           </div>
         )}
+        <PayFromChips accounts={accounts} walletId={walletId} onPick={setPickedWallet} />
+        {spend && spend.status !== 'ok' && <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-[13px] leading-relaxed break-words text-amber-800">{spend.message}</p>}
         <div className="flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-xs leading-relaxed text-slate-600">
           <Info size={16} className="mt-px shrink-0" />
-          กดยืนยันแล้ว แอปจะบันทึกรายการ “ชำระบัตรเครดิต” ของวันนี้ให้อัตโนมัติ (จ่ายจากโอน/เงินสด) แอปไม่ได้โอนเงินให้ ต้องชำระกับธนาคารเอง
+          กดยืนยันแล้ว แอปจะบันทึกรายการ “ชำระบัตรเครดิต” ของวันนี้ให้อัตโนมัติ {wallet && `และหักยอดจาก ${wallet.name} `}แอปไม่ได้โอนเงินให้ ต้องชำระกับธนาคารเอง
         </div>
         <button disabled={!valid} className="h-[52px] rounded-[14px] bg-indigo-600 text-[15px] font-semibold text-white disabled:bg-slate-200 disabled:text-slate-600">
           {valid ? `ยืนยันชำระ ${baht(amount)}` : 'ระบุยอดที่จะชำระ'}

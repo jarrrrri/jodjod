@@ -67,6 +67,18 @@ describe('ChatTab pay from a wallet', () => {
     expect(row).toMatch(/aria-pressed="true"[^>]*border-violet-600/)
   })
 
+  it('shows the wallet a card bill was paid from and what it held after', () => {
+    const bill = { type: 'CARD_BILL_PAYMENT', category: 'ชำระบัตรเครดิต', item_title: 'ชำระบัตร', card_id: 'c1', amount: 100 } as const
+    useData.setState({ transactions: [tx({ ...bill, account_id: 'ew' })] })
+    const html = render()
+    expect(html).toContain('จ่ายจาก วอลเล็ต')
+    expect(html).toContain('เหลือ ฿200')
+    expect(html).not.toContain('โอน/เงินสด')
+    // Paid before a wallet could be picked: the default wallet's money.
+    useData.setState({ transactions: [tx(bill)] })
+    expect(render()).toContain('จ่ายจาก บัญชีหลัก')
+  })
+
   it('shows the wallet a message was paid from and what it held after', () => {
     useData.setState({ transactions: [tx({ account_id: 'ew', amount: 100, metadata: { message_id: 'm1', message_text: 'ข้าว 100' } })] })
     const html = render()
