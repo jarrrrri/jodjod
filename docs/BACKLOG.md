@@ -61,7 +61,7 @@
 | JJ-31 | หน้าแนบไฟล์ตามดีไซน์ใหม่: อ่านและบันทึกสลิปในชีต + เมนูใบเสร็จ / Statement บัญชีธนาคาร (ปิดไว้ก่อน) | PR #56 รอ merge · ส่วนผลอ่านสลิปสะอาดยังไม่ได้ลองในเบราว์เซอร์ |
 | JJ-35 | หน้ากระเป๋าเงิน: ไม่กางแถวแรกให้เอง | พร้อมทำ · ยังไม่แจกงาน · change request ของ JJ-14 |
 | JJ-40 | บัค: ปิด "แสดงในปุ่มจ่ายจาก" แล้ว กระเป๋ายังแสดงในแชท | เปิดไว้ ยังไม่ต้องทำ · รอ PO สั่งเริ่ม · ขนาด S |
-| JJ-41 | ชำระบิลบัตร: เลือกได้ว่าจ่ายจากกระเป๋าไหน หรือเงินสด | PR #63 รอ merge · ขนาด M |
+| JJ-41 | ชำระบิลบัตร: เลือกได้ว่าจ่ายจากกระเป๋าไหน หรือเงินสด | เสร็จ (PR #63) ขึ้น prod แล้ว |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -344,37 +344,6 @@ const openId = picked === undefined ? (groups[0]?.wallets[0]?.id ?? null) : pick
 - [ ] Default wallet with the switch off: its chip still shows while it is the one in use
 - [ ] A card picked as the payer stays picked
 - [ ] Earlier transactions and wallet balances do not change; the hidden wallet stays on the wallet page and in "ทุกกระเป๋ารวม"
-
----
-
-### JJ-41 · Card bill payment: choose the wallet it is paid from
-| | |
-|---|---|
-| สถานะ | PR #63, waiting for merge · started by the PO on 23 Dec 2026 |
-| Type / size | Enhancement (MVP pay sheet, JJ-18, JJ-26) · M |
-| Branch | `feat/card-payment-wallet` |
-| Files | `PaySheet.tsx`, `TransactionForm.tsx`, `ChatTab.tsx`, new `wallets/PayFromChips.tsx`, `src/lib/wallets.ts` (`payWallets`), `src/store/data.ts` (`addPayment`, `payBill`, `payBillFromSlip`, `editPayment`) |
-| Migration | none (`transactions.account_id` exists since 0007) |
-
-**Reported (PO, 23 Dec 2026, iPhone):** paying a card bill only says "โอน/เงินสด". With several wallets, nothing says which one the money came from, and the edit sheet has no way to choose.
-
-**Cause:** `addPayment` saved no `account_id`, which counts as the default wallet's money. So the default wallet was charged every time, without the app saying so.
-
-**Rules**
-- The list "จ่ายจาก" holds the wallets set to "แสดงในปุ่มจ่ายจาก" plus the default wallet. Cash is a wallet of kind เงินสด. Cards and investments are never listed.
-- When editing, the wallet the payment came from is listed too, even if hidden or deleted ("(ลบแล้ว)").
-- A new payment starts on the default wallet.
-- Pay sheet: paying more than the wallet holds shows a warning and is still allowed, as in the chat. The slip and edit forms show no warning.
-
-**Acceptance criteria**
-- [x] Pay sheet: pick a wallet; the payment is saved to it and only its balance goes down
-- [x] Edit sheet of a bill payment: change the wallet; the old one gets the money back, the new one pays, the card's debt does not change
-- [x] Slip that pays an own card: same list
-- [x] Chat card of the payment shows "จ่ายจาก {wallet}" and the balance after it, not "โอน/เงินสด"
-- [x] Old payments without a wallet show the default wallet, and saving them unchanged does not write one
-- [x] Saving fails: the wallet and balances go back
-
-**Out of scope:** picking the wallet on the one-tap installment buttons (ผ่อนเดือนนี้แล้ว, ปิดยอดทั้งหมด) and for payments imported from a statement: they start on the default wallet and can be changed in the edit sheet. Loan instalments (ค่างวดสินเชื่อ) still have no picker at all.
 
 ---
 
