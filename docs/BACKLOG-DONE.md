@@ -1075,3 +1075,34 @@ ticket นี้มี 2 ส่วนใน branch เดียว ทำส่�
 - [x] เทส `payoffOrder` ครอบคลุม: บัตรอย่างเดียว, บัตร + สินเชื่อปน, ดอกเท่ากัน, สินเชื่อยอดคงเหลือ 0 ไม่ถูกนับ, ทั้งสองโหมด
 
 **ไม่อยู่ในขอบเขต (รู้ไว้):** สินเชื่อรถไทยมักแจ้งเป็นดอกเบี้ยแบบ flat ซึ่งดูต่ำกว่าดอกจริง (effective) ประมาณเกือบเท่าตัว รอบนี้ให้เรียงตามตัวเลขที่ผู้ใช้กรอก ไม่ต้องแปลงอัตรา ถ้าจะทำทีหลังให้เปิด ticket ใหม่
+
+---
+
+### JJ-41 · Card bill payment: choose the wallet it is paid from
+| | |
+|---|---|
+| สถานะ | **Done** (PR #63), on prod 23 Dec 2026 |
+| Type / size | Enhancement (MVP pay sheet, JJ-18, JJ-26) · M |
+| Branch | `feat/card-payment-wallet` |
+| Files | `PaySheet.tsx`, `TransactionForm.tsx`, `ChatTab.tsx`, new `wallets/PayFromChips.tsx`, `src/lib/wallets.ts` (`payWallets`), `src/store/data.ts` (`addPayment`, `payBill`, `payBillFromSlip`, `editPayment`) |
+| Migration | none (`transactions.account_id` exists since 0007) |
+
+**Reported (PO, 23 Dec 2026, iPhone):** paying a card bill only says "โอน/เงินสด". With several wallets, nothing says which one the money came from, and the edit sheet has no way to choose.
+
+**Cause:** `addPayment` saved no `account_id`, which counts as the default wallet's money. So the default wallet was charged every time, without the app saying so.
+
+**Rules**
+- The list "จ่ายจาก" holds the wallets set to "แสดงในปุ่มจ่ายจาก" plus the default wallet. Cash is a wallet of kind เงินสด. Cards and investments are never listed.
+- When editing, the wallet the payment came from is listed too, even if hidden or deleted ("(ลบแล้ว)").
+- A new payment starts on the default wallet.
+- Pay sheet: paying more than the wallet holds shows a warning and is still allowed, as in the chat. The slip and edit forms show no warning.
+
+**Acceptance criteria**
+- [x] Pay sheet: pick a wallet; the payment is saved to it and only its balance goes down
+- [x] Edit sheet of a bill payment: change the wallet; the old one gets the money back, the new one pays, the card's debt does not change
+- [x] Slip that pays an own card: same list
+- [x] Chat card of the payment shows "จ่ายจาก {wallet}" and the balance after it, not "โอน/เงินสด"
+- [x] Old payments without a wallet show the default wallet, and saving them unchanged does not write one
+- [x] Saving fails: the wallet and balances go back
+
+**Out of scope:** picking the wallet on the one-tap installment buttons (ผ่อนเดือนนี้แล้ว, ปิดยอดทั้งหมด) and for payments imported from a statement: they start on the default wallet and can be changed in the edit sheet. Loan instalments (ค่างวดสินเชื่อ) still have no picker at all.
