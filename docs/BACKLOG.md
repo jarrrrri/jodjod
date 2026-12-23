@@ -55,9 +55,9 @@
 | JJ-34 | บัค: ฟอร์มรายการ เมื่อกระเป๋าหรือบัตรถูกลบขณะเปิดค้างไว้ และชื่อบัตรยาวล้นชิป | เสร็จ (PR #53) ขึ้น prod แล้ว |
 | JJ-36 | ลบบัตรได้ แม้เป็นบัตรใบสุดท้าย | **รอ PO สั่งเริ่ม** · change request ของ MVP v1 · ขนาด S |
 | JJ-37 | กระเป๋าเงินต้องเหลืออย่างน้อยหนึ่งใบ: ปุ่มลบ disable พร้อมคำอธิบาย (enhancement ของ JJ-24) | เสร็จ (PR #71) ขึ้น prod แล้ว · enhancement ของ JJ-24 |
-| JJ-38 | สลับบัญชีหลักโดยยอดไม่เพี้ยน + ลบบัญชีหลักได้ (change request ของ JJ-24) | เสร็จ (PR #75) ขึ้น prod แล้ว · `0012_switch_default_wallet.sql` รันแล้ว · ฝาก/ถอนคงชนิดเดิม ผูก `to_account_id` (PO ยืนยัน) · follow-up เล็ก 3 ข้อจาก reviewer ยังไม่มีตั๋ว |
-| JJ-47 | JJ-38 follow-ups: pins ตกตอน replay, sign-out ระหว่างบันทึก, ลบกระเป๋าไม่ผ่าน `archive_wallet` | เสร็จ (PR #81) ขึ้น prod แล้ว · แก้บัคที่ tester/reviewer เจอเพิ่ม (show_in_chat หลัง replay, แถวเพิ่มระหว่างรอ) · follow-up เล็ก 3 ข้อจาก reviewer ยังไม่มีตั๋ว |
-| JJ-39 | ตั้งเป็นบัญชีหลักในฟอร์มกระเป๋า + ป้าย + บัญชีหลักขึ้นก่อน | เสร็จ (PR #83) ขึ้น prod แล้ว · regression WA-8–WA-10 (ยังไม่มี e2e spec) · ยังไม่ได้ดูหน้าตาในเบราว์เซอร์เทียบ W14 |
+| JJ-38 | สลับบัญชีหลักโดยยอดไม่เพี้ยน + ลบบัญชีหลักได้ (change request ของ JJ-24) | เสร็จ (PR #75) ขึ้น prod แล้ว · `0012_switch_default_wallet.sql` รันแล้ว · ฝาก/ถอนคงชนิดเดิม ผูก `to_account_id` (PO ยืนยัน) · follow-up เล็ก 3 ข้อจาก reviewer เปิดเป็น JJ-48 แล้ว (รอ PO สั่งเริ่ม) |
+| JJ-47 | JJ-38 follow-ups: pins ตกตอน replay, sign-out ระหว่างบันทึก, ลบกระเป๋าไม่ผ่าน `archive_wallet` | เสร็จ (PR #81) ขึ้น prod แล้ว · แก้บัคที่ tester/reviewer เจอเพิ่ม (show_in_chat หลัง replay, แถวเพิ่มระหว่างรอ) · follow-up เล็ก 3 ข้อจาก reviewer เปิดเป็น JJ-48 แล้ว (รอ PO สั่งเริ่ม) |
+| JJ-39 | ตั้งเป็นบัญชีหลักในฟอร์มกระเป๋า + ป้าย + บัญชีหลักขึ้นก่อน | เสร็จ (PR #83) ขึ้น prod แล้ว · regression WA-8–WA-10 ยังไม่มี e2e spec (อยู่ใน JJ-45b) · ยังไม่ได้ดูหน้าตาในเบราว์เซอร์เทียบ W14 |
 | JJ-30 | ฟอร์มบัตร: เพิ่ม CardX เป็นผู้ออกบัตรแยกจาก SCB | รอ enhance · ยังไม่ต้องทำ |
 | JJ-31 | หน้าแนบไฟล์ตามดีไซน์ใหม่: อ่านและบันทึกสลิปในชีต + เมนูใบเสร็จ / Statement บัญชีธนาคาร (ปิดไว้ก่อน) | เสร็จ (PR #56) ขึ้น prod แล้ว · ส่วนผลอ่านสลิปสะอาดยังไม่ได้ลองในเบราว์เซอร์ |
 | JJ-35 | หน้ากระเป๋าเงิน: ไม่กางแถวแรกให้เอง | เสร็จ (PR #69) ขึ้น prod แล้ว · change request ของ JJ-14 |
@@ -66,8 +66,9 @@
 | JJ-42 | นำเข้า Statement บัญชีธนาคาร 1/3: ตัวอ่าน SCB, KBank (ไทย/อังกฤษ) | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ขนาด M · `feature-dev` opus · ไม่ขึ้นกับตั๋วอื่น |
 | JJ-43 | นำเข้า Statement บัญชีธนาคาร 2/3: จับคู่กระเป๋า เช็กซ้ำ บันทึก + migration `0013` | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ทำหลัง JJ-38 และ JJ-42 · ขนาด L · `feature-dev` opus |
 | JJ-44 | นำเข้า Statement บัญชีธนาคาร 3/3: หน้าจอจากแชท (B1–B4) และหน้ากระเป๋า (B5) | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ทำหลัง JJ-43, JJ-39, JJ-37 · ขนาด L · `feature-dev` sonnet · PO ตอบ a–d แล้ว (ตามที่แนะนำ) · ดีไซน์ B1–B5 |
-| JJ-45 | Regression e2e (Playwright) ทั้งแอป + /regression · แยก 45a (เครื่องมือ, skill, กฎ, R1–R5) และ 45b (R6–R12) | 45a เสร็จ (PR #78) ขึ้น prod แล้ว · 45b (R6–R12) พร้อมทำ · `tester` sonnet · รันเฉพาะเมื่อผู้ใช้พิมพ์ `/regression` · ฟีเจอร์ใหม่ทุกตัวต้องเพิ่มโฟลว์ใน `docs/REGRESSION.md` |
+| JJ-45 | Regression e2e (Playwright) ทั้งแอป + /regression · แยก 45a (เครื่องมือ, skill, กฎ, R1–R5) และ 45b (R6–R12) | 45a เสร็จ (PR #78) ขึ้น prod แล้ว · 45b (R6–R12 + WA-8–WA-10 ของ JJ-39) พร้อมทำ · **รอ PO สั่งเริ่ม** · `tester` sonnet · รันเฉพาะเมื่อผู้ใช้พิมพ์ `/regression` · ฟีเจอร์ใหม่ทุกตัวต้องเพิ่มโฟลว์ใน `docs/REGRESSION.md` |
 | JJ-46 | ช่องกรอกจำนวนเงินทุกช่อง: ใส่ `,` ระหว่างพิมพ์ และเติม `.00` เมื่อออกจากช่อง | เปิดไว้ ยังไม่ต้องทำ · รอ PO สั่งเริ่ม · enhancement · ขนาด M · `feature-dev` opus |
+| JJ-48 | JJ-47 reviewer follow-ups: toast ลบหลังเปลี่ยนผู้ใช้, P0002 บนบัญชีหลัก, test sweep ไม่เริ่มจากบัญชีที่แสดงในแชท | **เปิดไว้ ยังไม่ต้องทำ · รอ PO สั่งเริ่ม** · priority ต่ำ · ขนาด S · `bug-fixer` opus (แตะ `data.ts`) |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -838,14 +839,14 @@ Split in two so one session never carries the whole app: **JJ-45a** builds the t
 
 | | |
 |---|---|
-| Status | Ready (JJ-45a merged in PR #78) · owner `tester` |
+| Status | Ready (JJ-45a merged in PR #78) · **รอ PO สั่งเริ่ม** · owner `tester` |
 | Phase / priority | Tooling · medium |
 | Size | M |
 | Owner | `feature-dev` sonnet · fixed-flow specs can go to junior |
 | Branch | `test/regression-e2e-2` |
 | Design | none |
 | Depends on | JJ-45a (same `e2e/` folder and `docs/REGRESSION.md`) |
-| Files likely touched | new: `e2e/*.spec.ts`, `e2e/fixtures/*` · edit: `docs/REGRESSION.md` |
+| Files likely touched | new: `e2e/*.spec.ts`, `e2e/fixtures/*` · edit: `e2e/specs/wallets.spec.ts` (WA-8–WA-10), `docs/REGRESSION.md` |
 
 **Flows in 45b:**
 - R6 cards & debt: add card, pay card (PaySheet), limit / shared limit display
@@ -855,8 +856,10 @@ Split in two so one session never carries the whole app: **JJ-45a** builds the t
 - R10 qr-slip-scanner: feed a **fake** slip image or text through `readSlip`/`parseSlip` path, result sheet (`SlipResult`) shows amount, saves as an expense
 - R11 AI (mocked): consent sheet appears first time, accepting then a text entry gets the intercepted fake `ai-parse` response and fills the draft; declining keeps manual entry working; privacy page opens
 - R12 monthly summary renders totals for seeded data from R2/R6–R8
+- Extra (JJ-39): WA-8 to WA-10 from `docs/REGRESSION.md`, added to the existing `e2e/specs/wallets.spec.ts`: WA-8 tick "ตั้งเป็นบัญชีหลัก" on a non-default wallet and save (toast, badge moves, first in list and chat chips, balances unchanged), WA-9 default wallet's checkbox ticked and disabled with the hint, WA-10 add a wallet with the box ticked (toast, first in its group with badge). These rows already exist; only the spec is missing.
 
 **Acceptance criteria:**
+- [ ] `wallets.spec.ts` covers WA-8, WA-9, WA-10 (smoke tag on WA-8 as in `docs/REGRESSION.md`) and passes
 - [ ] `npm run e2e` passes locally on main for R1–R12, demo mode, total < ~4 min
 - [ ] R11 never sends a real request (route guard from 45a stays on, fake response comes from `page.route`)
 - [ ] Fake statement and slip fixtures, no real names, card numbers, merchants or amounts; amounts add up
@@ -869,6 +872,52 @@ Split in two so one session never carries the whole app: **JJ-45a** builds the t
 
 **Questions for PO (non-blocking, defaults chosen):**
 1. Standing rule: should the new feature's PR also include the Playwright spec, or only the `docs/REGRESSION.md` flow? Default: doc flow required, spec optional (ticket for `ba` if skipped).
+
+### JJ-48 · JJ-47 reviewer follow-ups: delete toast after user change, P0002 on a default wallet, test sweeps never start with a shown non-default
+
+| | |
+|---|---|
+| Status | **รอ PO สั่งเริ่ม** (opened only, nobody starts it now) |
+| Phase / priority | Polish · low (no data damage in any of the three; see impact per item) |
+| Size | S |
+| Owner | `bug-fixer` opus (item 2 touches `src/store/data.ts` default/pins logic, money-adjacent) → `tester` → `reviewer`. Item 1 and 3 alone would be sonnet |
+| Branch | `fix/jj48-delete-followups` |
+| Design | none |
+| Migration | none |
+| Depends on | JJ-47 (merged, PR #81). Do not run in parallel with another ticket editing `src/store/data.ts` |
+| Likely files | `src/features/wallets/WalletDeleteModel.ts` (+ its test), `src/store/data.ts` (`archiveWallet`), `src/features/wallets/WalletSwitchQueue.test.ts` |
+
+**User story:** As a user I want the wallet delete and default-switch flows to stay correct in rare multi-device and sign-out cases, so that I never see a message or a default account that does not match the server.
+
+Source: the three minor, non-blocking notes in the reviewer's re-review of PR #81 (board entry "2026-12-23 13:42 · reviewer · fix/jj47-default-switch-edges"). Checked against the code on `main` at `cd51bf3`.
+
+**Item 1 · Delete toast names the old user's wallet after a user change (pre-existing, UX only)**
+- **Now:** `deleteWallet` in `WalletDeleteModel.ts` awaits `archiveWallet(id)`. The store returns `saved` even when the user signed out meanwhile (`archiveWallet` in `data.ts` returns `settled(s)` on `userChanged(s)`). Then `deleteWallet` runs the `chatWalletId` / `loadPickedWallet` clean-up and `showToast("ลบ “<old wallet>” แล้ว …")` on the next user's session.
+- **Impact:** a different user (or the login screen) sees a toast naming the previous user's wallet. Cosmetic, but it leaks a wallet name across sessions on a shared device. The clean-up compares by id, so it cannot touch the new user's data in practice.
+- **Fix:** capture `useData.getState().user?.id` before the await; after it, if the user differs, return without clean-up or toast.
+
+**Item 2 · P0002 on a default wallet leaves the local default and pins as a guess until reload**
+- **Now:** `accountService.archiveWallet` maps P0002 (wallet already archived or deleted elsewhere) to `null`. In `data.ts` `archiveWallet`, `moved` is then null, so the store only does `settled(s)` and keeps the client's guess (`s.newId`, rows pinned to it). If the wallet was the default and another device already archived it, the server has already moved the default (maybe to a different wallet than the local `nextDefaultWallet`) and pinned the null rows there.
+- **Impact:** low. Needs two devices, the same default wallet deleted on both, and the two devices disagreeing on the next default. No server data damage. Until reload this device may show a different default badge and count unpinned rows to the wrong wallet.
+- **Fix (to confirm with the dev, keep it small):** on P0002 for a wallet that was the default locally, reload the user's accounts and transactions from the server (the existing load path) instead of trusting the guess. Non-default wallets: no change.
+
+**Item 3 · Test gap: the ordering sweeps never start with a shown non-default wallet**
+- **Now:** in `WalletSwitchQueue.test.ts` the `WALLETS` fixture has only `main` with `show_in_chat: true`; `b`, `c`, `s` all start hidden (the `wallet` helper defaults to `show_in_chat: false`). The "every ordering of 3 queued operations" and "400 random sequences of 4" sweeps therefore never cover a non-default that already shows in the chat when it becomes the default (or is deleted) and is restored by a failed save. This is a coverage gap only; no known bug.
+- **Fix:** run the show_in_chat sweeps (at least the exhaustive three-operation one and the random one) over a second fixture where `b` (and/or `c`) starts with `show_in_chat: true`. If this finds a real bug, stop and write it as a new ticket for the PO.
+
+**Acceptance criteria:**
+- [ ] Item 1 test: user changes while `archiveWallet` is pending. No success toast, `chatWalletId` and the picked wallet of the new user untouched.
+- [ ] Item 1 unchanged when the user stays: same toast text as today (including "เป็นบัญชีหลักแทน").
+- [ ] Item 2 test: the default wallet is deleted, the server answers P0002 and its state has a different default than the client guessed. After the save settles the store default, pins and balances equal the server, without a reload. Exactly one default.
+- [ ] Item 2: P0002 on a non-default wallet behaves as today (gone, no error toast).
+- [ ] Item 3: the exhaustive and random sweeps also run with a shown non-default start state and pass; they still check one default, balances kept, and the default always shown.
+- [ ] No migration. Balances unchanged in every scenario. `npm test`, `npm run lint`, `npm run build` pass.
+
+**junior can do:** the second fixture and the sweep loop re-run for item 3 (tests only, `--ref` the existing sweep in `WalletSwitchQueue.test.ts`).
+
+**Out of scope (noted):** any UI change, JJ-39, other JJ-38 / JJ-47 behaviour, syncing the store with other devices in real time.
+
+---
 
 ## บันทึกการเปลี่ยนแปลงจาก PO
 
@@ -921,3 +970,5 @@ Split in two so one session never carries the whole app: **JJ-45a** builds the t
 | 23 ธ.ค. 69 | JJ-45 | PO ขยายขอบเขตเป็นทั้งแอป (กระเป๋า/บัญชี, หมวดหมู่, สแกนสลิป, auth, AI แบบ mock) แยกเป็น 45a (เครื่องมือ + R1–R5) และ 45b (R6–R12) รวมขนาด L · กฎถาวร: ฟีเจอร์ใหม่ทุกตัวต้องเพิ่มโฟลว์ใน `docs/REGRESSION.md` |
 | 23 ธ.ค. 69 | JJ-46 | PO asked for thousands commas while typing in every money input, and `.00` once the keyboard is hidden. Opened as an enhancement, size M (13 inputs), not to be started yet |
 | 23 ธ.ค. 69 | JJ-47 | PO ordered a fix for three minor edge cases the reviewer found in JJ-38 (pins in replay, sign-out mid-save, wallet delete via `archive_wallet`), before JJ-39 starts. Status: in progress, no migration |
+| 23 ธ.ค. 69 | JJ-48 | PO asked for tickets only, nobody starts now. Opened JJ-48 for the reviewer's 3 minor follow-ups from PR #81 (delete toast after a user change, P0002 on a default wallet archived elsewhere, test sweeps never starting with a shown non-default). Low priority, size S, no migration. JJ-38 and JJ-47 status rows now point to it |
+| 23 ธ.ค. 69 | JJ-45b, JJ-39 | Added the JJ-39 regression flows WA-8 to WA-10 (rows already in `docs/REGRESSION.md`) to JJ-45b scope, extending `e2e/specs/wallets.spec.ts`. JJ-45b stays ready, now marked รอ PO สั่งเริ่ม. The "visual check vs W14" note on JJ-39 is kept as is, no ticket |
