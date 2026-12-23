@@ -93,6 +93,7 @@
 | JJ-70 | แก้ไขรายการ: เปลี่ยนวันที่ได้ | **กำลังทำ · PO สั่งด่วน** · branch `feat/edit-transaction-date` · ขนาด S · main session |
 | JJ-71 | บั๊ก: กล่องประวัติชำระบิลในรายละเอียดบัตรสีเขียวอ่อนหายไป กลายเป็นเทา | **กำลังทำ** · `fix/payment-history-green` · ขนาด S |
 | JJ-72 | บั๊ก: รายการประจำยังขึ้น "โอน/เงินสด" แทนชื่อบัญชีหลัก | **พร้อมทำ** · หลัง PR #116 merge · ขนาด S · ไม่มี migration |
+| JJ-73 | รายการประจำ: เลือกกระเป๋าได้ ทั้งรายจ่ายและรายรับ | **พร้อมทำ** · หลัง JJ-72 merge · ขนาด M · `feature-dev` opus · มี migration (น่าจะ `0014`) |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -1255,9 +1256,88 @@ a. Restyle the chip to a neutral colour (same text), change the text, or keep it
 - [ ] Items on a card look and save as before. Saved data does not change (`card_id` null, no `account_id`), and no balance moves.
 - [ ] Unit tests for the above, flow added to `docs/REGRESSION.md`. `npm test`, lint, build pass.
 
-**Out of scope:** choosing another wallet per recurring item. It needs a new column (migration), `dueCharges` saving `account_id`, and rules for a deleted wallet and for switching the default. The same fixed text in `InstallmentSheets.tsx` and `DaySheet.tsx`.
+**Out of scope:** choosing another wallet per recurring item (JJ-73, done after this ticket). The same fixed text in `InstallmentSheets.tsx` and `DaySheet.tsx`.
 
-**PO question (does not block):** should a recurring item be able to use a wallet other than the default? If yes, open a follow-up ticket.
+**PO question, answered 24 Dec 2026:** a recurring item can use a wallet other than the default, for money out and money in. See JJ-73. This ticket stays display only.
+
+### JJ-73 · Choose which wallet a recurring item uses, money out and money in (feature)
+
+| | |
+|---|---|
+| Status | **พร้อมทำ** · after JJ-72 is merged |
+| Phase / Priority | Phase 1 · normal |
+| Size | M |
+| Owner | `feature-dev` (opus: migration + money), then `tester`, `reviewer` |
+| Branch | `feat/recurring-wallet` |
+| Design | none; same chips and labels as "จ่ายด้วย" / "เข้ากระเป๋า" in `TransactionForm.tsx` |
+| Depends on | JJ-72 (same two screens), which waits for PR #116. JJ-43 (`feat/bank-statement-import-data`) also edits `src/types/database.ts`, `src/store/data.ts` and `docs/REGRESSION.md`: don't work on both at once |
+| Likely files | new migration, `src/types/database.ts`, `src/services/subscriptionService.ts`, `src/lib/subscriptions.ts` (+test), `src/store/data.ts`, `src/store/ui.ts`, `src/lib/db.ts`, `SubscriptionForm.tsx`, `SubscriptionsPage.tsx`, `ChatTab.tsx` (`SuggestRecurring`), `e2e/support/seed.ts`, `docs/REGRESSION.md` |
+| Migration | yes, probably `0014` (main is at 0012, JJ-43 holds 0013). Recheck when starting, local branches too: the JJ-43 branch is not on origin |
+
+**User story:** As a user with several wallets I want to pick the wallet of each recurring item, so that YouTube comes out of my e-Wallet and my salary goes into my bank account without fixing the row every month.
+
+**Decided by PO (24 Dec 2026):** the user can choose the wallet, for recurring expenses and for recurring income.
+
+**Now:** `Subscription` has `card_id` but no wallet. `dueCharges` (`src/lib/subscriptions.ts`) creates the row without `account_id`, so every non-card item counts as the default wallet's (`walletOf` / `walletEffect`). The only way out is to edit each recorded row by hand.
+
+**Rules**
+
+1. **Schema.** `subscriptions.account_id uuid`, nullable, same name as on `transactions`. `null` = the default wallet at the time of recording, so existing rows behave as now and need no backfill.
+   - FK as in 0007: `(account_id, user_id)` → `accounts (id, user_id)` `on delete set null (account_id)`, plus an index on `account_id`.
+   - Check `subscriptions_card_or_wallet`: `card_id is null or account_id is null`. It allows a wallet for both kinds; `subscriptions_income_no_card` (0006) stays.
+   - No new table: the RLS policy "own subscriptions" and the `user_id` cascade from 0001 already cover the column. `begin/commit`, `if not exists`, `drop constraint if exists` before each add.
+2. **Migration not applied yet.** Merging deploys at once, so apply it before `/merge`; say so in the PR. As a safety net, read with `account_id ?? null` in `listSubscriptions`, and send `account_id` only when it matters: leave it out of an insert when null and out of an update when unchanged. Then only choosing a non-default wallet fails (normal "บันทึกไม่สำเร็จ" toast and rollback).
+3. **One resolver.** Add a pure helper in `src/lib/subscriptions.ts`, e.g. `subscriptionWallet(sub, accounts)`: `findWallet(accounts, sub.account_id)`, else the default wallet. The form, list, "รอบยาว" box and JJ-72's texts all use it.
+4. **Recording.** `dueCharges` takes `accounts` and always writes the `account_id` key: the chosen wallet's id if it is in use, else `null`; `null` for card items. Same for `EXPENSE` and `INCOME`. `billSubscriptions` passes `accounts`.
+5. **Choices.** Use `walletChoices` (`src/features/chat-logger/payMethod.ts`: every wallet in use, spending first, then savings) for both kinds, **not** `payWallets`. `payWallets` hides wallets with `show_in_chat` off, which savings wallets are by default, so a salary into savings could not be picked. That switch is only about the chat's "จ่ายจาก" row, and `TransactionForm` already ignores it for both kinds.
+   - Money out: "จ่ายด้วย" = wallets, then cards; exactly one is active. Picking a card clears the wallet and the reverse.
+   - Money in: chips labelled "เข้ากระเป๋า" (existing wording in `TransactionForm`), wallets only.
+   - Switching รายจ่าย / รายรับ keeps the picked wallet; coming from a card, income starts on the default wallet.
+6. **Saving the default.** Picking the default wallet's chip saves `null`, so the item keeps following "บัญชีหลัก" (as JJ-72 promises). Exception: if the saved `account_id` is already that wallet and the user didn't change it, leave it.
+7. **Default wallet switched.** Items with `null` follow the new default; items with a chosen wallet stay on it. `pinDefaultRows` and `set_default_wallet` need no change.
+8. **Chosen wallet deleted** (soft delete, no undo). The next charge and all screens use the default wallet. Never record into a deleted wallet: `walletsTotal` leaves it out, so the money would vanish from "เหลือใช้ได้". The resolver handles this, so `archive_wallet` needs no change. The form opens on the default wallet, without a "(ลบแล้ว)" chip (it is about future charges), and saving stores `null`.
+9. **Chosen wallet hidden from chat.** No effect: still listed, still used.
+10. **Not enough money.** Record anyway and let the balance go below zero, as the default wallet does today. The real charge has happened; skipping it would lose it, as `billed_through` moves on. No `checkSpend` block.
+11. **Editing the wallet** changes charges not recorded yet, including missed dates recorded on the next open. Rows already recorded stay; the user can change them one by one in "แก้ไขรายการ".
+
+**Where the choice must be followed (read in code)**
+
+| Place | Change |
+|---|---|
+| `SubscriptionForm.tsx` | picker for both kinds; the hint under the chips, the "บันทึกอัตโนมัติ" text and JJ-72's income line name the picked wallet |
+| `SubscriptionsPage.tsx` list badge and "รอบยาว" box | resolver instead of the default wallet: name and colour, "จะตัดจาก …" / "จะเข้า …" |
+| `SuggestRecurring` in `ChatTab.tsx` + `SubscriptionDraft` in `store/ui.ts` | add `walletId` to the draft from the chat row's `account_id`, for out and in. Chat rows name the default wallet's id too; rule 6 turns that into `null` |
+| `src/lib/db.ts` (demo) | `remove('accounts')` must null `subscriptions.account_id`, like the FK. Demo needs nothing else |
+| `e2e/support/seed.ts` | new field in `subscription()` |
+| Duplicate check in `dueCharges` | **keep ignoring the wallet**: a charge typed by hand from another wallet is still the same charge. `chargeId` stays the same |
+| `leftToSpend`, `recurringUnpaid`, `incomeToCome` | none: they work on the total of all wallets |
+| Wallet balance, detail, month flow, chat bubble "จ่ายจาก / เข้า {wallet}" | none: they read the row's `account_id` |
+| Card statement matching (`src/lib/statement/match.ts`), `CardsTab.tsx` | none: card items only |
+| Bank statement matching (JJ-43 branch) | none: it compares rows per wallet with `walletEffect`, so it gets more accurate |
+
+**Acceptance criteria:**
+- [ ] Migration follows rule 1 and is safe to run twice. A row with both a card and a wallet is refused; a wallet on `kind = 'in'` is accepted; another user's wallet is refused.
+- [ ] Expense: with main wallet ฿1,000 and e-Wallet ฿500, a ฿179 item on the e-Wallet recorded on its day leaves e-Wallet ฿321 and main ฿1,000. The row is an `EXPENSE` with the e-Wallet's `account_id`.
+- [ ] Income: a ฿30,000 salary into a savings wallet that is hidden from chat can be picked under "เข้ากระเป๋า", and on its day is recorded as `INCOME` with that wallet's `account_id`. Main does not change.
+- [ ] The form reopens on the saved wallet. Switching between wallet and card, or out and in, never saves both a card and a wallet.
+- [ ] List badge (out and in) and "รอบยาว" line show the chosen wallet's name and colour; long names truncate at 375px.
+- [ ] Existing items and items on the default wallet keep `account_id` null, and follow the default after a switch. Items on a chosen wallet don't move.
+- [ ] Chosen wallet deleted: list, form and the next charge use the default wallet. Rows recorded before keep the deleted wallet.
+- [ ] Wallet with too little money: the charge is still recorded and the balance goes negative.
+- [ ] Changing the wallet leaves recorded rows as they are and applies to the next charge. An item already typed by hand this month, from any wallet, is not recorded twice.
+- [ ] "ตั้งเป็นรายการประจำ" from a chat message starts on that message's wallet, for out and in.
+- [ ] "เหลือใช้ได้" is the same whichever wallet is chosen.
+- [ ] Without the new column, the list loads, and items on a card or the default wallet can still be added and edited.
+- [ ] Unit tests: resolver and `dueCharges` (chosen / null / deleted wallet, out and in, card item, typed by hand from another wallet, catch-up of two months), form save rules (rules 5, 6, 8), list badge, service payload (rule 2), demo delete. `npm test`, lint, build pass.
+- [ ] `docs/REGRESSION.md`: flows for an expense on an e-Wallet, income into a hidden savings wallet, deleting the chosen wallet, switching the default. E2e spec optional; if skipped, `ba` opens a follow-up.
+
+**junior can do:** the `dueCharges` / resolver tests in `src/lib/subscriptions.test.ts`.
+
+**Out of scope (noted):** moving past rows to the new wallet · a low-balance warning before a recurring charge · the wallet name in the "บันทึก … แล้ว" toast · `dueCharges` skipping the second of two items with the same name in one month (happens today; may show up more once the same service is on two wallets).
+
+**PO questions (do not block, build the default):**
+- a. Picking the current "บัญชีหลัก" means "follow whichever wallet is the default" (default, rule 6). Or should it stay on that exact wallet after the default is switched?
+- b. When deleting a wallet that recurring items use, should the confirm sheet say they will move to the default wallet, e.g. "รายการประจำ 2 รายการที่ใช้กระเป๋านี้จะเปลี่ยนไปใช้บัญชีหลัก"? Default: no extra line this round, as the copy is not in the design. Recommended: add it.
 
 ### Not in this round (whole revise)
 
@@ -1328,3 +1408,4 @@ Payday / "ก่อนเงินเดือนเข้า" (PO 23 Dec: users
 | 24 ธ.ค. 69 | JJ-70 | PO asked to change the date in "แก้ไขรายการ", urgent. Card bill payments are left out until JJ-67 |
 | 24 ธ.ค. 69 | JJ-71 | PO reported from a phone screenshot that the light green of the card payment history box is gone. Confirmed as a JJ-51 regression, bug ticket opened, fix started on `fix/payment-history-green` |
 | 24 ธ.ค. 69 | JJ-72 | PO reported from phone screenshots that recurring items are still tagged "โอน/เงินสด"; they should at least default to the main wallet. Confirmed as display only, balances already use the default wallet. Bug ticket opened |
+| 24 ธ.ค. 69 | JJ-73, JJ-72 | PO decided that the user can choose the wallet of a recurring item, for recurring expenses and also for recurring income. Opened JJ-73 (size M, migration), after JJ-72, which stays display only and has its PO question answered |
