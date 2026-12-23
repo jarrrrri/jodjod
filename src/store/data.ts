@@ -737,7 +737,11 @@ export function updateAccount(id: string, input: AccountChange) {
     // A wallet deleted while this was being saved stays deleted.
     (d) => ({ accounts: d.accounts.map((a) => (a.id === id ? { ...before, archived_at: a.archived_at } : a)) }),
     () => accountService.updateAccount(id, patch),
-  )
+  ).then((saved) => {
+    // JJ-40: a wallet switched out of the chat is forgotten as the pick, so switching it back on does not select it again.
+    if (saved && input.showInChat === false) forgetPickedDefault(id)
+    return saved
+  })
 }
 
 /**
