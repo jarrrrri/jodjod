@@ -272,9 +272,9 @@ describe('JJ-38 through the store: nothing the user sees moves', () => {
     const before = await seen()
     await setDefaultWallet('b')
     expect(await deleteWallet('main')).toBe(true)
-    // main was not the default any more: an ordinary delete, nothing moves.
-    expect(accountService.archiveAccount).toHaveBeenCalledWith('main', expect.any(String))
-    expect(accountService.archiveWallet).not.toHaveBeenCalled()
+    // main was not the default any more: nothing moves, but archive_wallet still decides (JJ-47).
+    expect(accountService.archiveWallet).toHaveBeenCalledWith('main', expect.any(String))
+    expect(accountService.archiveAccount).not.toHaveBeenCalled()
     expect(useUi.getState().toast).toBe('ลบ “บัญชีหลัก” แล้ว')
     const after = await seen()
     expect(after.balances).toEqual(before.balances)
@@ -403,5 +403,137 @@ describe('JJ-38 queued switches', () => {
     expect(rice().account_id).toBe('main')
     expect([get('b').show_in_chat, get('c').show_in_chat]).toEqual([false, true])
     expect([balance('b'), balance('c'), total()]).toEqual([before.b, before.c, before.b + before.c])
+  })
+})
+
+// JJ-47: follow-ups to JJ-38 found in review. Same wallets as above: main (default), b, c, an investment.
+describe('JJ-47 queued switch edges', () => {
+  const c = wallet({ id: 'c', kind: 'cash', type: 'เงินสด', name: 'ใบซี', base_amount: 0, sort_order: 3, show_in_chat: false })
+  const defaults = () => useData.getState().accounts.filter((a) => a.is_default).map((a) => a.id)
+  const active = () => useData.getState().accounts.filter((a) => a.kind !== 'invest' && !a.archived_at).map((a) => a.id)
+  const row = (id: string) => rows().find((t) => t.id === id)!
+  /** A save that answers only when told to. */
+  const later = <T,>() => {
+    let answer!: (v: T) => void
+    let fail!: (e: Error) => void
+    const promise = new Promise<T>((ok, no) => ((answer = ok), (fail = no)))
+    return { promise, answer, fail }
+  }
+  const flush = () => new Promise((r) => setTimeout(r, 0))
+
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    useData.setState({ accounts: [main, b, c, fund], transactions: [tx({ id: 'rice', amount: 300 })] })
+  })
+
+  it('a switch that moved nothing in one replay keeps its rows: a second replay pins them as the server does', async () => {
+    // main -> c fails; main is deleted (the store guesses b next); a row is added; c -> b.
+    // The server: main stays, archive_wallet picks c (not b) and pins rice to main, then c -> b pins the new row to c.
+    vi.mocked(accountService.setDefaultWallet).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce()
+    vi.mocked(accountService.archiveWallet).mockResolvedValueOnce('c')
+    const first = setDefaultWallet('c')
+    const removed = archiveWallet('main')
+    useData.setState((d) => ({ transactions: [...d.transactions, tx({ id: 'tea', amount: 40 })] }))
+    const before = { b: balance('b'), c: balance('c') }
+    const second = setDefaultWallet('b')
+    expect([await first, await removed, await second]).toEqual([false, true, true])
+    expect(defaults()).toEqual(['b'])
+    expect(row('rice').account_id).toBe('main')
+    expect(row('tea').account_id).toBe('c')
+    expect({ b: balance('b'), c: balance('c') }).toEqual(before)
+  })
+
+  it('a save that fails after sign-out drops only that user\'s switches: the new user\'s failed switch is still taken back', async () => {
+    const old = later<void>()
+    vi.mocked(accountService.setDefaultWallet).mockReturnValueOnce(old.promise).mockRejectedValueOnce(new Error('offline'))
+    const first = setDefaultWallet('b')
+    const v1 = wallet({ id: 'v1', user_id: 'v', is_default: true, sort_order: 0, base_amount: 100 })
+    const v2 = wallet({ id: 'v2', user_id: 'v', sort_order: 1, show_in_chat: false })
+    useData.setState({ user: { id: 'v' } as never, accounts: [v1, v2], transactions: [tx({ id: 'mine', user_id: 'v', amount: 30 })] })
+    const balances = () => [balance('v1'), balance('v2')]
+    const before = balances()
+    const second = setDefaultWallet('v2')
+    old.fail(new Error('offline'))
+    expect([await first, await second]).toEqual([false, false])
+    expect(defaults()).toEqual(['v1'])
+    expect(get('v2').show_in_chat).toBe(false)
+    expect(row('mine').account_id).toBeNull()
+    expect(balances()).toEqual(before)
+  })
+
+  it('archive_wallet answering after sign-out does not touch the next user\'s default', async () => {
+    const answer = later<string | null>()
+    vi.mocked(accountService.archiveWallet).mockReturnValueOnce(answer.promise)
+    const removed = archiveWallet('main')
+    const v1 = wallet({ id: 'v1', user_id: 'v', is_default: true, sort_order: 0 })
+    const v2 = wallet({ id: 'v2', user_id: 'v', sort_order: 1 })
+    useData.setState({ user: { id: 'v' } as never, accounts: [v1, v2], transactions: [] })
+    // The server picked another wallet than the store guessed: the store would follow it, but not for v.
+    answer.answer('c')
+    expect(await removed).toBe(true)
+    expect(defaults()).toEqual(['v1'])
+    // The next switch of v starts clean.
+    vi.mocked(accountService.setDefaultWallet).mockRejectedValueOnce(new Error('offline'))
+    expect(await setDefaultWallet('v2')).toBe(false)
+    expect(defaults()).toEqual(['v1'])
+  })
+
+  it('deleting the old default while the switch away from it fails goes through archive_wallet: no archived default, one toast', async () => {
+    const switching = later<void>()
+    const removing = later<string | null>()
+    vi.mocked(accountService.setDefaultWallet).mockReturnValueOnce(switching.promise)
+    vi.mocked(accountService.archiveWallet).mockReturnValueOnce(removing.promise)
+    const before = { b: balance('b'), c: balance('c') }
+    const switched = setDefaultWallet('b')
+    const removed = archiveWallet('main')
+    expect(accountService.archiveAccount).not.toHaveBeenCalled()
+    switching.fail(new Error('offline'))
+    expect(await switched).toBe(false)
+    // Replayed as the server will run it: main was the default there, so deleting it moves the default.
+    expect(defaults()).toEqual(['b'])
+    expect(get('main').archived_at).toEqual(expect.any(String))
+    expect(row('rice').account_id).toBe('main')
+    removing.answer('b')
+    expect(await removed).toBe(true)
+    await flush()
+    expect(accountService.archiveWallet).toHaveBeenCalledWith('main', expect.any(String))
+    expect(accountService.archiveAccount).not.toHaveBeenCalled()
+    expect(defaults()).toEqual(['b'])
+    expect(get('b').show_in_chat).toBe(true)
+    expect({ b: balance('b'), c: balance('c') }).toEqual(before)
+    expect(useUi.getState().toast).toBe('บันทึกไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่')
+  })
+
+  it('the same, with archive_wallet picking c: the store follows the server', async () => {
+    vi.mocked(accountService.setDefaultWallet).mockRejectedValueOnce(new Error('offline'))
+    vi.mocked(accountService.archiveWallet).mockResolvedValueOnce('c')
+    const before = { b: balance('b'), c: balance('c') }
+    expect(await Promise.all([setDefaultWallet('b'), archiveWallet('main')])).toEqual([false, true])
+    expect(defaults()).toEqual(['c'])
+    expect(row('rice').account_id).toBe('main')
+    expect([get('b').show_in_chat, get('c').show_in_chat]).toEqual([false, true])
+    expect({ b: balance('b'), c: balance('c') }).toEqual(before)
+  })
+
+  // main -> b, then delete main, each saved or not; when main is the default on the server, archive_wallet returns b.
+  it.each([
+    [true, true],
+    [true, false],
+    [false, true],
+    [false, false],
+  ])('switch saved %s, delete saved %s: one default, never a deleted one, every balance as before', async (switchOk, deleteOk) => {
+    if (switchOk) vi.mocked(accountService.setDefaultWallet).mockResolvedValueOnce()
+    else vi.mocked(accountService.setDefaultWallet).mockRejectedValueOnce(new Error('offline'))
+    if (deleteOk) vi.mocked(accountService.archiveWallet).mockResolvedValueOnce(switchOk ? null : 'b')
+    else vi.mocked(accountService.archiveWallet).mockRejectedValueOnce(new Error('offline'))
+    const before: Record<string, number> = { main: balance('main'), b: balance('b'), c: balance('c') }
+    expect(await Promise.all([setDefaultWallet('b'), archiveWallet('main')])).toEqual([switchOk, deleteOk])
+    const [one, ...more] = defaults()
+    expect(more).toEqual([])
+    expect(active()).toContain(one)
+    expect(one).toBe(switchOk || deleteOk ? 'b' : 'main')
+    expect(active().includes('main')).toBe(!deleteOk)
+    for (const id of active()) expect(balance(id)).toBe(before[id])
+    expect(row('rice').account_id).toBe(switchOk || deleteOk ? 'main' : null)
   })
 })
