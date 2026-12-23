@@ -4,7 +4,7 @@ import { ProgressBar } from '../../components/ui/controls'
 import { CardSwatch } from '../../components/ui/Sheet'
 import type { CycleView } from '../../lib/billingCycle'
 import { debtParts, limitPools, payoffOrder, poolKey, round2, type CardView, type LimitPool } from '../../lib/calculators'
-import { bahtExact, billAmount, billsToPay, dueCountdown, estimate, limitBar } from '../../lib/cycleText'
+import { bahtExact, billAmount, billsToPay, dueCountdown, estimate, limitBar, nextDueLabel } from '../../lib/cycleText'
 import { cycleLabel, monthlyCost, nextBilling, perCycle } from '../../lib/subscriptions'
 import { baht, dayMonth, monthShort, shortDate } from '../../lib/format'
 import { accountBalance } from '../../lib/accounts'
@@ -113,6 +113,7 @@ function CardsList({ cards, loans }: { cards: CardView[]; loans: LoanView[] }) {
   const cycleOf = (c: CardView) => cycles.find((v) => v.card.id === c.id)
   const selectedCycle = selected && cycleOf(selected)
   const toPay = billsToPay(cycles, loans)
+  const today = useUi((s) => s.today)
   const cardDue = total(cards, (c) => c.remaining)
   const loanDue = round2(loans.reduce((n, l) => n + l.due, 0))
   const tab = useUi((s) => s.debtTab)
@@ -130,7 +131,7 @@ function CardsList({ cards, loans }: { cards: CardView[]; loans: LoanView[] }) {
             <>
               <span className="flex min-w-0 flex-col">
                 <span className="text-xs text-muted">บิลที่ยังต้องจ่าย (บัตร + สินเชื่อ)</span>
-                {toPay.nextDue && <span className="text-[11px] text-muted">ครบถัดไป {dayMonth(toPay.nextDue)}</span>}
+                {toPay.nextDue && <span className="text-[11px] text-muted">{nextDueLabel(toPay.nextDue, today)}</span>}
               </span>
               <span className="text-lg font-bold break-words text-indigo-700">{baht(toPay.total)}</span>
             </>

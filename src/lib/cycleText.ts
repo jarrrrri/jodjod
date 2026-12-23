@@ -1,7 +1,7 @@
 import type { CycleView } from './billingCycle'
 import { freeLimit, stillToPay } from './billingCycle'
-import { round2, type CardView, type LimitPool } from './calculators'
-import { baht } from './format'
+import { daysUntil, round2, type CardView, type LimitPool } from './calculators'
+import { baht, dayMonth } from './format'
 import type { LoanView } from './loans'
 
 /**
@@ -50,6 +50,15 @@ export function billsToPay(cycleViews: CycleView[], loans: LoanView[]) {
     loans: toPay.loans.total,
     nextDue: dates.length ? new Date(Math.min(...dates.map((d) => d.getTime()))) : null,
   }
+}
+
+/**
+ * Date line of the top box: "ครบถัดไป 23 ธ.ค." for today or later, "ครบกำหนด 23 ธ.ค." when the
+ * nearest due date has already passed (an overdue card or loan; PO, JJ-51). '' with no date.
+ */
+export function nextDueLabel(nextDue: Date | null, today: Date) {
+  if (!nextDue) return ''
+  return `${daysUntil(nextDue, today) < 0 ? 'ครบกำหนด' : 'ครบถัดไป'} ${dayMonth(nextDue)}`
 }
 
 /**

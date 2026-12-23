@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { CreditCard, Installment, Loan, PayType, Transaction } from '../types/database'
 import { cycleView, freeLimit } from './billingCycle'
 import { allocatePayment, cardView, limitPools, limitUse, poolKey } from './calculators'
-import { billsToPay, carouselLabel, dueCountdown, limitBar } from './cycleText'
+import { billsToPay, carouselLabel, dueCountdown, limitBar, nextDueLabel } from './cycleText'
 import { loanView } from './loans'
 
 const at = (m: number, day: number, y = 2026) => new Date(y, m, day, 12).toISOString()
@@ -118,14 +118,20 @@ describe('cycleText edge cases', () => {
     expect(billsToPay([], [loanView(loan(), [], today)])).toMatchObject({ total: 6200, cards: 0, loans: 6200, nextDue: new Date(2026, 11, 28) })
   })
 
-  // Dev note: "ครบถัดไป" is the nearest due date among unpaid bills, so with an overdue card it is a
-  // date in the past (26 Dec shows "ครบถัดไป 23 ธ.ค."). The ticket says "nearest due date among them",
-  // so this is as written, but "ถัดไป" (next) reads wrong for a past date. Flagged to the PO; this
-  // test pins today's behaviour.
-  it('overdue card: nextDue is the past due date (23 Dec on 26 Dec)', () => {
+  // nextDue is the nearest due date among unpaid bills, past or not; a past one reads "ครบกำหนด" (PO).
+  it('overdue card: nextDue is the past due date (23 Dec on 26 Dec), labelled "ครบกำหนด"', () => {
     const today = new Date(2026, 11, 26, 12)
     const v = cycle(card({ initial_balance: 5000 }), [], [], today)
-    expect(billsToPay([v], [loanView(loan(), [], today)]).nextDue).toEqual(new Date(2026, 11, 23))
+    const { nextDue } = billsToPay([v], [loanView(loan(), [], today)])
+    expect(nextDue).toEqual(new Date(2026, 11, 23))
+    expect(nextDueLabel(nextDue, today)).toBe('ครบกำหนด 23 ธ.ค.')
+  })
+  it('nextDueLabel: "ครบถัดไป" for today or later, nothing without a date', () => {
+    const today = new Date(2026, 11, 23, 18)
+    expect(nextDueLabel(new Date(2026, 11, 23), today)).toBe('ครบถัดไป 23 ธ.ค.')
+    expect(nextDueLabel(new Date(2026, 11, 28), today)).toBe('ครบถัดไป 28 ธ.ค.')
+    expect(nextDueLabel(new Date(2026, 11, 22), today)).toBe('ครบกำหนด 22 ธ.ค.')
+    expect(nextDueLabel(null, today)).toBe('')
   })
 })
 

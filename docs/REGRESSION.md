@@ -166,7 +166,7 @@ JJ-51 flows use the JJ-50 worked example (fake data): today 20 Dec 2569; card A 
 | CD-10 | noBill: select card C | 🧾 "ยังไม่มีบิล บิลแรกจะออกวันที่ 10 ม.ค. 70", link "มีบิลที่ยังไม่ได้จ่ายอยู่? ใส่ยอดบิลล่าสุด ›" opens the card form with the "ยอดที่ใช้ไป" field focused; no "ชำระบิล"; 🛒 ~฿400 | |
 | CD-11 | partial: card A, "ชำระบิล", "ระบุเอง" ฿4,000, confirm | PaySheet "ตามยอด" showed ฿10,000 and "ขั้นต่ำ" ฿800 before; after: "จ่ายแล้ว ฿4,000 จาก ฿10,000", "ต้องจ่ายรอบนี้ ~฿6,000", carousel "จ่าย ~฿6,000", top box ฿12,200 | |
 | CD-12 | paid: card B | 🧾 "จ่ายครบแล้ว ฿3,000"; no minimum, no "ชำระบิล"; 🛒 ~฿2,500, "ตัดยอด 24 ธ.ค. 69 · ครบกำหนด 10 ม.ค. 70". Paying ฿12,000 on A instead shows "จ่ายเกิน ฿2,000 หักจากบิลรอบหน้า" | |
-| CD-13 | overdue: today 26 Dec, card A unpaid | Due line grey "ครบกำหนดไปแล้ว 3 วัน"; nothing red on the card detail or carousel | |
+| CD-13 | overdue: today 26 Dec, card A unpaid | Due line grey "ครบกำหนดไปแล้ว 3 วัน"; nothing red on the card detail or carousel; top box date reads "ครบกำหนด 23 ธ.ค." (not "ครบถัดไป"); on 23 Dec it reads "ครบถัดไป 23 ธ.ค." | |
 | CD-14 | statement: import a statement for card A's 3 Dec statement date | Bill shows with satang and no `~` (e.g. ฿10,000.00), tag "จาก Statement", "ตรงกับใบแจ้งยอดที่นำเข้าเมื่อ {date}" | |
 | CD-15 | shared limit: two cards in one limit group, open each | Both headers show "วงเงินร่วม ฿X · วงเงินว่าง ฿Y" with the same Y; "ดูรายละเอียด" lists this card's parts, "ใช้โดย {other card}" and วงเงินว่าง; lines add up to the limit | |
 | CD-16 | No card bills due and no loans | Top box "ไม่มีบิลที่ยังต้องจ่าย"; delete the card shown in detail: back to the first card, totals drop | |

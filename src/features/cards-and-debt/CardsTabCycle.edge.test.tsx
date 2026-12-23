@@ -104,10 +104,14 @@ describe('dates', () => {
     expect(section(html, 'ยอดรูดรอบนี้')).toContain('ตัดยอด 28 ก.พ. 70')
   })
 
-  // Dev note, flagged: "ครบถัดไป" is the nearest due date of unpaid bills, so with A overdue it shows
-  // 23 ธ.ค. on 26 Dec, a past date under a "next" label. Matches the ticket wording; pins current behaviour.
-  it('overdue A: top box "ครบถัดไป 23 ธ.ค." on 26 Dec (past date)', () => {
-    expect(box(show('A', { today: new Date(2026, 11, 26, 12) }))).toContain('ครบถัดไป 23 ธ.ค.')
+  // PO: a nearest due date already passed reads "ครบกำหนด", not "ครบถัดไป".
+  it('overdue A: top box "ครบกำหนด 23 ธ.ค." on 26 Dec (past date)', () => {
+    const html = box(show('A', { today: new Date(2026, 11, 26, 12) }))
+    expect(html).toContain('ครบกำหนด 23 ธ.ค.')
+    expect(html).not.toContain('ครบถัดไป')
+  })
+  it('due today: top box keeps "ครบถัดไป 23 ธ.ค."', () => {
+    expect(box(show('A', { today: new Date(2026, 11, 23, 12) }))).toContain('ครบถัดไป 23 ธ.ค.')
   })
 })
 
