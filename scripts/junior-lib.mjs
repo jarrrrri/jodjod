@@ -41,8 +41,30 @@ export function checkPaths(paths) {
   return null
 }
 
+// Reference files leave the machine too: refuse secrets, real statement data and paths outside the project.
+const PRIVATE_REFS = [/(^|\/)\.env/, /^statement/, /^example data\//, /^\.claude\//, /\.pdf$/i]
+
+export function checkRefs(refs) {
+  for (const r of refs) {
+    const { path: p, start, end } = parseTarget(r ?? '')
+    if (!p) return '--ref ต้องตามด้วยชื่อไฟล์'
+    if (start !== undefined && (start < 1 || end < start)) return `ช่วงบรรทัดไม่ถูกต้อง: ${r}`
+    if (p.startsWith('/') || p.split('/').includes('..')) return `ใช้ path แบบ relative ในโปรเจกต์เท่านั้น: ${p}`
+    if (PRIVATE_REFS.some((re) => re.test(p.replace(/^(\.\/)+/, '')))) return `ไฟล์นี้ห้ามส่งเป็น --ref: ${p}`
+  }
+  return null
+}
+
+// Lines start..end (1-based, inclusive), or everything when there is no range.
+export const sliceLines = (content, { start, end }) =>
+  start === undefined ? content : content.split('\n').slice(start - 1, end).join('\n')
+
+// Names a TS/JS file exports. Sent with a line range, which otherwise hides where a name is imported from.
+export const exportsOf = (content) =>
+  [...content.matchAll(/^export\s+(?:default\s+)?(?:async\s+)?(?:const|let|function|class|interface|type|enum)\s+(\w+)/gm)].map((m) => m[1])
+
 export const SYSTEM_PROMPT = `You are a careful junior developer on a React + TypeScript + Tailwind + Zustand app (Vite, vitest + @testing-library/react).
-UI text is Thai. Keep the existing code style, imports and naming. Make the smallest change that does the task. Do not refactor, rename or reformat unrelated code. Do not add dependencies.
+UI text is Thai. Keep the existing code style, imports and naming. Make the smallest change that does the task. Do not refactor, rename or reformat unrelated code. Do not add dependencies. Import types with: import type { X } from '...' (tsc rejects a plain import of a type).
 
 Reply ONLY with edit blocks, no explanation. Format, repeated as needed:
 
@@ -55,8 +77,13 @@ replacement lines
 
 Rules:
 - SEARCH must copy the current file exactly, including indentation, and match only one place. Keep it short: just the lines that change plus 1-2 lines around them.
-- To create a new file, use an empty SEARCH section.
 - Only edit the files listed as editable.
+
+For a file marked WHOLE FILE, do not use SEARCH/REPLACE. Reply with the complete file, keeping everything already in it that the task does not change:
+
+=== FILE: path/to/file.test.ts
+every line of the file
+=== END
 
 For an EDITABLE RANGE, do not use SEARCH/REPLACE. Reply with the whole new text of that range:
 
@@ -66,9 +93,101 @@ every line of the range, changed where needed
 
 Lines shown as CONTEXT are for reading only and must not be repeated in the range.`
 
+// Added only when a test file is being written: the mistakes small models kept making in real runs.
+export const TEST_RULES = `TEST FILE RULES:
+- Import everything you use from 'vitest' (describe, it, expect, vi, ...). There are no globals.
+- Import every type and function you use from the file that exports it (see "exports" of each reference), and nothing else: tsc fails on unused imports. Do not import React.
+- Do not use @testing-library/jest-dom or its matchers (toBeInTheDocument, ...).
+- Types must pass strict tsc.
+Example:
+import { describe, expect, it } from 'vitest'
+import { double } from './double'
+
+describe('double', () => {
+  it.each([[1, 2], [0, 0]])('double(%s) is %s', (n, want) => {
+    expect(double(n)).toBe(want)
+  })
+})
+`
+
+export const isTestFile = (path) => /\.test\.[mc]?[jt]sx?$/.test(path)
+
+// New files and test files are answered as a whole file; other existing files only through SEARCH/REPLACE,
+// so a weak model cannot drop code by leaving lines out.
+export const wantsWholeFile = (path, original) => !original?.trim() || isTestFile(path)
+
+const countTests = (text) => (text.match(/^\s*(it|test)\b[.(]/gm) ?? []).length
+
+// Read a whole-file answer: "=== FILE:" + code, a fenced block, or one block with an empty SEARCH.
+// Returns the file text, or null when the answer is something else (prose, a partial edit, cut off).
+export function parseWholeFile(text, path) {
+  const edits = parseEdits(text)
+  if (edits.length > 0) {
+    return edits.length === 1 && edits[0].path === path && edits[0].search.trim() === '' ? edits[0].replace + '\n' : null
+  }
+  if (/^(<<<<<<< SEARCH|>>>>>>> REPLACE)/m.test(text)) return null
+  const heads = [...text.matchAll(/^=== FILE:\s*(.+?)\s*$/gm)]
+  if (heads.length > 1 || (heads[0] && heads[0][1].replace(/^`|`$/g, '') !== path)) return null
+  const body = heads[0] ? text.slice(heads[0].index + heads[0][0].length) : text
+  const fences = [...body.matchAll(/^```\w*[ \t]*\n([\s\S]*?)^```[ \t]*$/gm)]
+  if (fences.length > 1 || (!heads[0] && fences.length === 0)) return null
+  const code = (fences[0]?.[1] ?? body.replace(/^```.*$/gm, '').replace(/^=== END[ \t]*$[\s\S]*/m, ''))
+    .replace(/^=== END[ \t]*$/gm, '').trim()
+  return code === '' ? null : code + '\n'
+}
+
+// Error message when a whole-file answer would lose tests the file had before the run, else null.
+export function lostTests(path, original, next) {
+  const before = countTests(original ?? ''), after = countTests(next)
+  return after < before ? `${path}: เทสต์เดิมหายไป (เดิม ${before} เหลือ ${after}) ต้องเก็บเทสต์เดิมไว้ครบ` : null
+}
+
+const SUSPECT = [
+  [/@ts-(ignore|expect-error|nocheck)/, 'ปิดการตรวจ type'],
+  [/\bas (any|never)\b|as unknown as/, 'บังคับ type'],
+  [/\b(it|test|describe)\.(skip|only|todo|fails)\b/, 'ข้ามเทสต์หรือรันบางตัว'],
+  [/(eslint|oxlint)-disable/, 'ปิด lint'],
+]
+
+// Things lint, tsc and vitest let through but a reviewer should look at. Only lines junior added are reported.
+export function findWarnings(path, original, next) {
+  const old = new Set((original ?? '').split('\n').map((l) => l.trim()))
+  const lines = next.split('\n')
+  const out = []
+  lines.forEach((l, i) => {
+    if (old.has(l.trim())) return
+    for (const [re, why] of SUSPECT) if (re.test(l)) out.push(`${path}:${i + 1} ${why}: ${l.trim().slice(0, 100)}`)
+  })
+  if (isTestFile(path)) {
+    const starts = lines.flatMap((l, i) => (/^\s*(it|test)\b[.(]/.test(l) ? [i] : []))
+    starts.forEach((s, k) => {
+      if (old.has(lines[s].trim()) || /\.todo\b/.test(lines[s])) return
+      if (!/\bexpect\b/.test(lines.slice(s, starts[k + 1]).join('\n'))) out.push(`${path}:${s + 1} เทสต์ไม่มี expect: ${lines[s].trim().slice(0, 100)}`)
+    })
+  }
+  return out
+}
+
+// What a reviewer needs from a new file: for tests, only the cases (imports and helpers are counted, not shown).
+export function reviewText(path, content, max = 8000) {
+  let lines = content.trimEnd().split('\n')
+  let note = ''
+  if (isTestFile(path)) {
+    const first = lines.findIndex((l) => /^(describe|it|test)\b[.(]/.test(l))
+    if (first > 0) {
+      note = `(ไม่แสดงบรรทัด 1-${first}: import และ helper)\n`
+      lines = lines.slice(first)
+    }
+    lines = lines.filter((l) => !/^\s*(\}\)?;?)?\s*$/.test(l))
+  }
+  const text = lines.join('\n')
+  return note + (text.length <= max ? text : `${text.slice(0, max)}\n... ยาวเกิน อ่านที่เหลือใน ${path}`)
+}
+
 export function buildPrompt(task, editFiles, refFiles, feedback) {
   const parts = [`TASK:\n${task}\n`]
-  for (const f of refFiles) parts.push(`--- REFERENCE (read only): ${f.path}\n${f.content}\n`)
+  if (editFiles.some((f) => isTestFile(f.path))) parts.push(TEST_RULES)
+  for (const f of refFiles) parts.push(`--- REFERENCE (read only): ${f.path}\n${f.exports?.length ? `(${f.path.replace(/:\d+-\d+$/, '')} exports: ${f.exports.join(', ')})\n` : ''}${f.content}\n`)
   for (const f of editFiles) {
     if (f.start !== undefined) {
       const lines = f.content.split('\n')
@@ -79,9 +198,10 @@ export function buildPrompt(task, editFiles, refFiles, feedback) {
       parts.push(`--- CONTEXT after (read only): ${f.path}:${f.end + 1}-${to}\n${lines.slice(f.end, to).join('\n')}\n`)
       continue
     }
+    const how = f.whole ? ' (WHOLE FILE)' : ''
     parts.push(f.content === null
-      ? `--- EDITABLE (new file, does not exist yet): ${f.path}\n`
-      : `--- EDITABLE: ${f.path}\n${f.content}\n`)
+      ? `--- EDITABLE${how} (new file, does not exist yet): ${f.path}\n`
+      : `--- EDITABLE${how}: ${f.path}\n${f.content}\n`)
   }
   if (feedback) parts.push(`YOUR LAST ATTEMPT FAILED. The files above are the current state after your last edits. Fix this:\n${feedback}\n`)
   return parts.join('\n')

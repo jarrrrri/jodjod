@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  applyEdit, buildPrompt, checkPaths, parseEdits, parseEnv, retryAfterSecs, stripThink, tail,
+  applyEdit, buildPrompt, checkPaths, checkRefs, exportsOf, findWarnings, lostTests, parseEdits, parseEnv, parseWholeFile, retryAfterSecs,
+  reviewText, sliceLines, stripThink, tail,
+  wantsWholeFile,
 } from './junior-lib.mjs'
 
 describe('checkPaths', () => {
@@ -51,6 +53,105 @@ describe('parseEdits', () => {
   })
   it('returns nothing for prose', () => {
     expect(parseEdits('Sure! Here is the change.')).toEqual([])
+  })
+})
+
+describe('parseWholeFile', () => {
+  const p = 'src/a.test.ts'
+  const code = "import { it } from 'vitest'\n\nit('a', () => {})"
+  it.each([
+    ['header and END', `=== FILE: ${p}\n${code}\n=== END`],
+    ['header only', `=== FILE: ${p}\n${code}`],
+    ['header and fence', `=== FILE: ${p}\n\`\`\`typescript\n${code}\n\`\`\``],
+    ['fence around everything', `\`\`\`\n=== FILE: ${p}\n${code}\n=== END\n\`\`\``],
+    ['prose and one fence', `Here it is:\n\`\`\`ts\n${code}\n\`\`\`\nDone.`],
+    ['empty SEARCH block', `=== FILE: ${p}\n<<<<<<< SEARCH\n=======\n${code}\n>>>>>>> REPLACE`],
+    ['prose after END', `=== FILE: ${p}\n${code}\n=== END\nHope this helps`],
+  ])('reads %s', (_, reply) => {
+    expect(parseWholeFile(reply, p)).toBe(code + '\n')
+  })
+  it.each([
+    ['prose', 'Sure! Here is the change.'],
+    ['another file', `=== FILE: src/b.ts\n${code}`],
+    ['two files', `=== FILE: ${p}\n${code}\n=== FILE: src/b.ts\n${code}`],
+    ['a partial edit', `=== FILE: ${p}\n<<<<<<< SEARCH\na\n=======\nb\n>>>>>>> REPLACE`],
+    ['a block that was cut off', `=== FILE: ${p}\n<<<<<<< SEARCH\n=======\n${code}`],
+    ['an empty file', `=== FILE: ${p}\n=== END`],
+  ])('refuses %s', (_, reply) => {
+    expect(parseWholeFile(reply, p)).toBeNull()
+  })
+})
+
+describe('checkRefs and sliceLines', () => {
+  it('accepts source, forbidden-to-edit files and ticket ranges', () => {
+    expect(checkRefs(['src/lib/calculators.ts', 'docs/BACKLOG.md:10-20'])).toBeNull()
+  })
+  it.each(['.env.local', './.env.local', '.claude/team-board.md', 'statement/a.txt', 'example data/x.csv', 'docs/x.pdf'])('refuses private %s', (r) => {
+    expect(checkRefs([r])).toMatch(/ห้ามส่ง/)
+  })
+  it('refuses bad ranges, a missing name and paths outside the project', () => {
+    expect(checkRefs(['a.md:9-3'])).toMatch(/ช่วงบรรทัด/)
+    expect(checkRefs([undefined])).toMatch(/ชื่อไฟล์/)
+    expect(checkRefs(['../x.ts'])).toMatch(/relative/)
+    expect(checkRefs(['src/../../x.ts'])).toMatch(/relative/)
+  })
+  it('lists exports and shows them with a ranged reference', () => {
+    const names = exportsOf('export type A = 1\ninterface B {}\nexport interface C {}\nexport async function d() {}\nexport const e = 1\n')
+    expect(names).toEqual(['A', 'C', 'd', 'e'])
+    const p = buildPrompt('t', [], [{ path: 'src/x.ts:3-4', content: 'L3', exports: names }], null)
+    expect(p).toContain('REFERENCE (read only): src/x.ts:3-4\n(src/x.ts exports: A, C, d, e)\nL3\n')
+  })
+  it('cuts the range', () => {
+    expect(sliceLines('a\nb\nc', { start: 2, end: 3 })).toBe('b\nc')
+    expect(sliceLines('a\nb', {})).toBe('a\nb')
+  })
+})
+
+describe('findWarnings', () => {
+  it('reports only what junior added', () => {
+    const old = '// @ts-ignore\nit.skip("old", f)'
+    const next = `${old}\nconst a = b as any\nit.only('x', () => { expect(a).toBe(1) })`
+    const w = findWarnings('a.test.ts', old, next)
+    expect(w).toHaveLength(2)
+    expect(w[0]).toMatch(/a\.test\.ts:3 บังคับ type/)
+    expect(w[1]).toMatch(/:4 ข้ามเทสต์/)
+  })
+  it('reports tests without expect, in test files only', () => {
+    const text = "it('a', () => {\n  run()\n})\nit.each([[1]])('b', (n) => {\n  expect(n).toBe(1)\n})\n"
+    expect(findWarnings('a.test.ts', null, text)).toEqual([expect.stringMatching(/a\.test\.ts:1 เทสต์ไม่มี expect/)])
+    expect(findWarnings('a.ts', null, text)).toEqual([])
+  })
+})
+
+describe('reviewText', () => {
+  const file = "import { it } from 'vitest'\nconst help = 1\n\ndescribe('d', () => {\n  it('a', () => {\n    expect(help).toBe(1)\n  })\n})\n"
+  it('shows only the cases of a test file and says what is hidden', () => {
+    expect(reviewText('a.test.ts', file)).toBe("(ไม่แสดงบรรทัด 1-3: import และ helper)\ndescribe('d', () => {\n  it('a', () => {\n    expect(help).toBe(1)")
+  })
+  it('shows other files in full, up to the limit', () => {
+    expect(reviewText('a.ts', 'x\n\ny\n')).toBe('x\n\ny')
+    expect(reviewText('a.ts', 'abcdef', 3)).toMatch(/^abc\n.*a\.ts$/)
+  })
+})
+
+describe('whole-file rules', () => {
+  it('allows new, empty and test files but not existing source files', () => {
+    expect(wantsWholeFile('src/a.ts', null)).toBe(true)
+    expect(wantsWholeFile('src/a.ts', '\n')).toBe(true)
+    expect(wantsWholeFile('src/a.test.tsx', 'x')).toBe(true)
+    expect(wantsWholeFile('src/a.ts', 'x')).toBe(false)
+  })
+  it('refuses an answer that drops existing tests', () => {
+    const two = "it('a', f)\n  it.each([])('b', f)\n"
+    expect(lostTests('a.test.ts', two, "it('a', f)\n")).toMatch(/เดิม 2 เหลือ 1/)
+    expect(lostTests('a.test.ts', two, two + "test('c', f)\n")).toBeNull()
+    expect(lostTests('a.test.ts', null, "it('a', f)\n")).toBeNull()
+  })
+  it('marks whole files and adds the vitest rules only for test files', () => {
+    const test = buildPrompt('t', [{ path: 'a.test.ts', content: null, whole: true }], [], null)
+    expect(test).toContain('EDITABLE (WHOLE FILE) (new file, does not exist yet): a.test.ts')
+    expect(test).toContain('TEST FILE RULES')
+    expect(buildPrompt('t', [{ path: 'a.ts', content: 'A' }], [], null)).not.toContain('TEST FILE RULES')
   })
 })
 
