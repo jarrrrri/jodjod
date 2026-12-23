@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CreditCard, Installment, Loan, PayType, Transaction } from '../types/database'
 import { cycleView, freeLimit } from './billingCycle'
-import { allocatePayment, cardView, limitPools, limitUse, poolKey } from './calculators'
+import { allocatePayment, cardView, limitPools, poolKey } from './calculators'
 import { billsToPay, carouselLabel, dueCountdown, limitBar, nextDueLabel } from './cycleText'
 import { loanView } from './loans'
 
@@ -142,7 +142,6 @@ describe('shared limit', () => {
     const v = cycle(G1, [], [], TODAY)
     const pool = limitPools([v.card]).get(poolKey(G1))!
     expect(pool.cards).toHaveLength(1)
-    expect(limitUse(v.card, pool).shared).toBe(false)
     expect(freeLimit(pool, [v])).toEqual({ limit: 50000, used: 7000, free: 43000 })
   })
 

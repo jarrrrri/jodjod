@@ -269,33 +269,6 @@ export function limitPools(cards: CardView[]) {
   return pools
 }
 
-/** How a card's credit limit is used: the parts add up to `limit` (`free` is negative when over it). */
-export interface LimitUse {
-  limit: number
-  shared: boolean
-  normal: number
-  installments: number
-  /** Used by the other cards that share the limit. */
-  others: number
-  free: number
-  /** Bar widths in percent, never more than 100 together. */
-  bar: { normal: number; installments: number; others: number }
-}
-
-export function limitUse(card: CardView, pool?: LimitPool): LimitUse {
-  const shared = !!pool && pool.cards.length > 1
-  const limit = shared ? pool.limit : card.credit_limit
-  const normal = card.normal
-  const installments = card.instRemain
-  const others = shared ? round2(pool.owed - card.owed) : 0
-  const free = round2(limit - normal - installments - others)
-  const pct = (n: number) => (limit > 0 ? (n / limit) * 100 : 0)
-  const barNormal = Math.min(limit, normal)
-  const barInst = Math.min(Math.max(0, limit - barNormal), installments)
-  const barOthers = Math.min(Math.max(0, limit - barNormal - barInst), others)
-  return { limit, shared, normal, installments, others, free, bar: { normal: pct(barNormal), installments: pct(barInst), others: pct(barOthers) } }
-}
-
 /** What the user owes across cards and loans, split the way the debt tab shows it. */
 export function debtParts(cards: CardView[], loanBalances: number[]) {
   const normal = sumBy(cards, (c) => Math.max(0, c.normalSigned))
