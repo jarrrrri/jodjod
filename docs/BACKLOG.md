@@ -65,6 +65,7 @@
 | JJ-42 | นำเข้า Statement บัญชีธนาคาร 1/3: ตัวอ่าน SCB, KBank (ไทย/อังกฤษ) | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ขนาด M · `feature-dev` opus · ไม่ขึ้นกับตั๋วอื่น |
 | JJ-43 | นำเข้า Statement บัญชีธนาคาร 2/3: จับคู่กระเป๋า เช็กซ้ำ บันทึก + migration `0013` | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ทำหลัง JJ-38 และ JJ-42 · ขนาด L · `feature-dev` opus |
 | JJ-44 | นำเข้า Statement บัญชีธนาคาร 3/3: หน้าจอจากแชท (B1–B4) และหน้ากระเป๋า (B5) | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ทำหลัง JJ-43, JJ-39, JJ-37 · ขนาด L · `feature-dev` sonnet · รอ PO ตอบ 4 ข้อ (a–d) · ดีไซน์ B1–B5 |
+| JJ-45 | Regression e2e (Playwright) + /regression | พร้อมทำ · ขนาด M · `feature-dev` sonnet · รันเฉพาะเมื่อผู้ใช้พิมพ์ `/regression` |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -949,6 +950,56 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 - c. A row that looks like a transfer between the user's own accounts (counterparty = account holder): what happens? **Recommended:** unticked with a flag like "อาจเป็นการโอนระหว่างบัญชีตัวเอง"; if the user ticks it, the row editor lets them pick the other wallet and it is saved as a wallet transfer (not income/expense). Copy needs PO/design.
 - d. Statement closing balance ≠ app balance of that wallet at the period end: show it, fix it, or ignore? **Recommended:** show the difference on the review/done step only, no automatic change this round; exception: a wallet just added in this flow (B3) with no rows yet gets `base_amount` = statement opening balance on save, so it ends exactly at the closing balance. Copy needs PO/design.
 
+### JJ-45 · On-demand regression: Playwright e2e suite + `/regression` skill (tooling)
+
+| | |
+|---|---|
+| Status | Ready · PO approved Playwright (23 Dec 69) |
+| Phase / priority | Tooling · medium |
+| Size | M |
+| Owner | `feature-dev` sonnet (no money logic, migration, RLS or auth changes; tests only drive the UI) · e2e specs for fixed flows can go to junior |
+| Branch | `test/regression-e2e` |
+| Design | none |
+| Depends on | nothing |
+| Files likely touched | new: `playwright.config.ts`, `e2e/*.spec.ts`, `e2e/fixtures/*` (fake data only), `docs/REGRESSION.md`, `.claude/skills/regression/SKILL.md` · edit: `package.json` (devDep `@playwright/test`, script `e2e`), `.gitignore` (`test-results/`, `playwright-report/`), vitest config only if needed to exclude `e2e/`, `CLAUDE.md` (one line) |
+
+**User story:** As PO I want to run a regression check of the main user flows only when I decide to, so I can catch breakage before or after merges without paying for it on every PR.
+
+**Rule (PO):** regression runs **only when the user types `/regression`**. No agent, skill (`/merge`, `/pm`), hook or CI job starts it on its own. It is not part of the normal flow.
+
+**Now:** vitest unit tests only (`npm test`, ~1100 tests), run by `.github/workflows/checks.yml` on every PR. Nothing checks real screens/flows end to end.
+
+**Approach:**
+1. Playwright (`@playwright/test`, Chromium only, mobile viewport e.g. iPhone 13) against the `vite` dev server via `webServer` in `playwright.config.ts`.
+2. Run in **demo mode** (`isDemo` in `src/lib/supabase.ts`: no `VITE_SUPABASE_*` env → localStorage DB `jodjai:demo`). Force it in `webServer.env` by blanking the Supabase vars so a dev's `.env` never makes e2e hit real Supabase. No test account, no network to Supabase. Each test starts with clean storage.
+3. Flows (one spec each; names in `docs/REGRESSION.md` with steps + expected result):
+   - R1 app opens, all bottom nav tabs render without console errors
+   - R2 chat logger: log an expense and an income, wallet balance updates, undo works
+   - R3 wallets: add, edit, pay from it; last wallet cannot be deleted (JJ-37)
+   - R4 cards & debt: add card, pay card (PaySheet), limit/shared limit display
+   - R5 loans: add loan, appears in payoff order
+   - R6 subscriptions: add, shows in monthly summary
+   - R7 statement import: import a **fake** CardX / Krungsri statement fixture (built from existing parser test fixtures, no real data), rows matched and saved
+   - R8 monthly summary renders totals for seeded data
+   Locators by Thai UI text / roles (`getByRole`, `getByText`); add `data-testid` only where no stable text exists.
+4. `npm run e2e` = `playwright test`. Not part of `npm test`; vitest must not pick up `e2e/`.
+5. `.claude/skills/regression/SKILL.md` with frontmatter `disable-model-invocation: true` (user-typed only). Args: none = all; an area (`/regression statement`) = `--grep`; a PR number (`/regression #70`) = run in a temp worktree of that PR branch. Steps: board entry → `npm test`, `npm run lint`, `npm run build` → `npx playwright install chromium` if missing → `npm run e2e` → report table (flow, pass/fail, 1-line reason) + path to `playwright-report/` → board entry done. On failure: read trace/log, explain likely cause, suggest a ticket for `ba`. **Never fixes code, commits or opens PRs.**
+6. `CLAUDE.md`: add "Regression (`/regression`) runs only when the user types it; agents never start it."
+7. Do **not** add e2e to `checks.yml`.
+
+**Acceptance criteria:**
+- [ ] `npm run e2e` passes locally on main for R1–R8, demo mode, no Supabase env, total < ~3 min
+- [ ] Breaking a flow on purpose (e.g. hide the save button) makes the matching spec fail with a readable message
+- [ ] `npm test` unchanged (does not run e2e); `npm run lint` and `npm run build` pass; CI unchanged
+- [ ] `/regression` exists, not auto-invoked (`disable-model-invocation: true`), supports all / area / PR args, writes board entries, edits no code
+- [ ] `docs/REGRESSION.md` lists every flow with steps and expected results
+- [ ] No real statement/slip data in fixtures (fake names, card numbers, amounts)
+- [ ] `test-results/`, `playwright-report/` gitignored
+
+**Junior:** after the dev writes R2 as the pattern, R5/R6 specs can go to junior with `--ref e2e/chat.spec.ts`.
+
+**Out of scope:** prod or real Supabase, visual snapshot diffs, other browsers, CI integration.
+
 ## บันทึกการเปลี่ยนแปลงจาก PO
 
 | วันที่ | เรื่อง | การเปลี่ยนแปลง |
@@ -996,3 +1047,4 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 | 23 ธ.ค. 69 | JJ-41 | PO asked to choose the wallet (or cash) a credit card bill is paid from, when paying and when editing. Started right away |
 | 23 ธ.ค. 69 | JJ-21, JJ-38 | JJ-21 merged and deployed on the PO's order (PR #61). It took migration 0011, so JJ-38 now plans 0012 |
 | 23 ธ.ค. 69 | JJ-42, JJ-43, JJ-44 | PO designed the bank account statement import (B1–B5: from chat 4 steps, from wallet detail 3 steps, after saving go to the wallet) and asked for tickets, prepared only, not to be started. Split into parser (JJ-42, SCB + KBank TH/EN from the sample files) → data + migration 0013 (JJ-43, after JJ-38) → screens (JJ-44, after JJ-39, JJ-37). Answers JJ-31 question 4. 4 PO questions open on JJ-44 (a–d). Design canvas not opened by BA |
+| 23 ธ.ค. 69 | JJ-45 | PO approved Playwright for an on-demand regression suite (R1–R8 in demo mode) + user-typed `/regression` skill. Never run by agents, hooks or CI. Ready |
