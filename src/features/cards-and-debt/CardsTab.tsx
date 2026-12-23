@@ -380,7 +380,7 @@ function CardLimit({ card, cycles, pool }: { card: CardView; cycles: CycleView[]
   )
 }
 
-/** The amount of the latest bill: with satang from a statement, `~` when built from chat rows. */
+/** An amount on the latest bill: with satang when the bill is from a statement, whole baht otherwise (no `~`). */
 const billText = (cycle: CycleView, n: number) => (cycle.exactSource === 'statement' ? bahtExact(n) : baht(n))
 
 /** 🧾 บิลล่าสุด: what the card owed on its latest statement date, and what is left of it. */
