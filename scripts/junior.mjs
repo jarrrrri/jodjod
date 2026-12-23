@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path'
 import {
   applyEdit, applyRange, buildPrompt, checkPaths, checkRefs, exportsOf, findWarnings, lostTests, MAX_CONTEXT_CHARS, MAX_WHOLE_FILE_LINES,
   parseEdits, parseEnv, parseRanges, parseTarget, parseWholeFile, RANGE_CONTEXT_LINES, retryAfterSecs, reviewText,
-  sliceLines, stripThink, SYSTEM_PROMPT, tail, wantsWholeFile,
+  sliceLines, stripThink, SYSTEM_PROMPT, tail, tscErrorsFor, wantsWholeFile,
 } from './junior-lib.mjs'
 
 const OLLAMA = process.env.OLLAMA_HOST ?? 'http://localhost:11434'
@@ -126,22 +126,45 @@ async function askOllama(prompt) {
   return (await res.json()).message.content
 }
 
-function run(cmd, args) {
+// Run a command; null when it passes, else its output (full when raw, else the tail).
+function run(cmd, args, raw = false) {
   try {
     execFileSync(cmd, args, { stdio: 'pipe', encoding: 'utf8' })
     return null
   } catch (e) {
-    return tail(`${e.stdout ?? ''}\n${e.stderr ?? ''}`)
+    const out = `${e.stdout ?? ''}\n${e.stderr ?? ''}`
+    return raw ? out : tail(out)
   }
 }
 
+const codeOf = (paths) => paths.filter((p) => /\.(m?[jt]sx?)$/.test(p))
+const tsc = () => run('npx', ['tsc', '-p', 'tsconfig.app.json', '--noEmit'], true)
+
+// Before calling the model: the tree must already pass tsc, and the existing target files must pass lint.
+// Otherwise every check after junior's edit fails on errors it is not allowed to fix.
+function preflight(paths, original) {
+  const existing = codeOf(paths).filter((p) => original[p] !== null)
+  const lint = existing.length ? run('npx', ['oxlint', ...existing]) : null
+  if (lint) return `oxlint:\n${lint}`
+  const types = tsc()
+  return types ? `tsc:\n${tail(types)}` : null
+}
+
 // Lint, type-check and run the tests related to the changed files.
+// Returns null when all pass, else { text } to send back, with outside: true when
+// only files junior may not edit fail tsc (no point asking again).
 function check(paths) {
-  const code = paths.filter((p) => /\.(m?[jt]sx?)$/.test(p))
+  const code = codeOf(paths)
   if (code.length === 0) return null
-  return run('npx', ['oxlint', ...code])
-    ?? run('npx', ['tsc', '-p', 'tsconfig.app.json', '--noEmit'])
-    ?? run('npx', ['vitest', 'related', '--run', '--passWithNoTests', ...code])
+  const lint = run('npx', ['oxlint', ...code])
+  if (lint) return { text: lint }
+  const types = tsc()
+  if (types) {
+    const mine = tscErrorsFor(types, code)
+    return mine ? { text: tail(mine) } : { text: `tsc fails outside the edited files:\n${tail(types)}`, outside: true }
+  }
+  const tests = run('npx', ['vitest', 'related', '--run', '--passWithNoTests', ...code])
+  return tests ? { text: tests } : null
 }
 
 // Ask the model to edit one target and apply its answer. Returns an error message or null.
@@ -240,6 +263,13 @@ async function main() {
     process.exit(2)
   }
 
+  const dirty = preflight(paths, original)
+  if (dirty) {
+    console.log('JUNIOR: REFUSED · working tree มี error อยู่ก่อนแล้ว แก้ error เดิมก่อนเรียก junior (worktree ใหม่ที่ยังไม่ได้ npm ci ก็ขึ้นแบบนี้)')
+    console.log(tail(dirty, 1500))
+    process.exit(2)
+  }
+
   let feedback = null
   let ok = false
   let attempt = 0
@@ -268,8 +298,12 @@ async function main() {
       feedback = errors.join('\n\n')
       pending = stillPending
     } else {
-      feedback = check(paths)
-      if (!feedback) { ok = true; break }
+      const failed = check(paths)
+      if (!failed) { ok = true; break }
+      feedback = failed.text
+      // Junior may not edit the failing files: stop now. attempt++ so FAIL reports this round.
+      // Junior may not edit the failing files: stop now. attempt++ so FAIL counts this round.
+      if (failed.outside) { writeLog(`\n##### feedback ${attempt}\n${feedback}\n`); attempt++; break }
       pending = [...targets]
     }
     writeLog(`\n##### feedback ${attempt}\n${feedback}\n`)

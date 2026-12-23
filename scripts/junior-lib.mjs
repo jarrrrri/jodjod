@@ -299,3 +299,18 @@ export function retryAfterSecs(header) {
 export function stripThink(text) {
   return text.replace(/<think>[\s\S]*?<\/think>\s*/g, '')
 }
+
+// From tsc output, keep only the errors in the given files (with their indented continuation lines).
+// Returns the kept text, or null when no error is in those files.
+export function tscErrorsFor(output, paths) {
+  const want = new Set(paths.map((p) => p.replace(/^\.\//, '')))
+  const kept = []
+  let keep = false
+  for (const line of (output ?? '').split('\n')) {
+    const m = line.match(/^(.+?)\(\d+,\d+\): error /)
+    if (m) keep = want.has(m[1].replace(/^\.\//, ''))
+    else if (!/^\s/.test(line)) keep = false
+    if (keep) kept.push(line)
+  }
+  return kept.length ? kept.join('\n') : null
+}

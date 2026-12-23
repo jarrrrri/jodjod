@@ -37,10 +37,12 @@ npm run junior -- "task" <file or line range>... [--ref <read-only file or range
 - At most 3 files per task, one range per file.
 - New files and `*.test.*` files are answered as a whole file (code fences and a missing `=== END` are fine). An answer that leaves an existing test file with fewer tests is rejected. Other existing files still need SEARCH/REPLACE or a line range.
 - Test files get extra prompt rules (import from vitest, no unused imports, no jest-dom), so the task need not repeat them.
+- **Always pass the ticket's test criteria as `--ref`** (the acceptance item that lists the cases). Without it junior writes a couple of generic cases (JJ-49: 2 of ~10 required).
 - **Don't retype cases a ticket already lists.** Point at them: `npm run junior -- "write vitest tests for payoffOrder covering the acceptance criteria in the reference" src/lib/payoffOrder.test.ts --ref docs/BACKLOG.md:120-131 --ref src/lib/calculators.ts`. `.env*`, `.claude/`, PDFs and real statement folders are refused as `--ref`.
 - A ranged `--ref` also sends the list of names that file exports, so imports still resolve. Include the range that defines each type the test must build.
 - Pass only the `--ref` files needed: smaller requests hit the Groq limit less often.
-- The script sends one file at a time, writes the result, then runs `oxlint`, `tsc` and `vitest related`. On failure it sends the errors back to qwen for up to `--retries` rounds (default 2). This costs no Claude tokens.
+- **Before calling junior, your own code must pass `tsc`** (and lint for the files junior edits). The script checks this first and stops with `JUNIOR: REFUSED · working tree มี error อยู่ก่อนแล้ว` if not, so no rounds are wasted. A fresh worktree without `npm ci` fails this too (missing `@playwright/test` types). Typical cause: you call junior for tests before cleaning up the component you just changed (JJ-49: leftover unused imports in `CardsTab.tsx` made all 3 rounds fail).
+- The script sends one file at a time, writes the result, then runs `oxlint`, `tsc` and `vitest related`. On failure it sends the errors back to the model for up to `--retries` rounds (default 2). Only tsc errors in the files junior edits are sent back; if tsc fails only in other files, the run stops at once with `FAIL`. This costs no Claude tokens.
 - If it still fails, the script restores all original files (pass `--keep` to keep them for inspection) and prints only the last problem and the log path.
 
 The first output line is one of
