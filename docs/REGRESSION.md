@@ -180,6 +180,7 @@ JJ-51 flows use the JJ-50 worked example (fake data): today 20 Dec 2569; card A 
 | CD-16 | No card bills due and no loans | Top box "ไม่มีบิลที่ยังต้องจ่าย"; delete the card shown in detail: back to the first card, totals drop | |
 | CD-17 | Card statement day 25, due day 10, typed balance ฿6,000, plan ฿3,500/month (4/10 paid). Today 28 Dec: "ชำระบิล" ฿4,000. On 5 Jan: "ตามยอด" (JJ-58) | 5 Jan PaySheet "ตามยอด" shows ฿5,500; after paying: "จ่ายครบแล้ว ฿9,500", plan 5/10 (not 6/10); plan sheet "งวดนี้จ่ายแล้ว", no "ผ่อนเดือนนี้แล้ว" button | |
 | CD-18 | Statement day 5, plan ฿1,000/month, the 5 Nov bill paid on 20 Nov. On 5 Dec (statement day) pay the shown ฿1,000 (JJ-58) | Bill "จ่ายครบแล้ว" that day; plan +1 period; on 5 Jan the bill shows ฿1,000 again (not 0) | |
+| CD-19 | Card with plan A (฿3,500/month, remaining ฿21,000) and plan B (฿1,000/month), both billed this cycle. Close plan A early (JJ-65), then pay the shown amount | After closing A the bill still shows ฿1,000 due (B's period); after paying it: "จ่ายครบแล้ว", B +1 period (once), A closed | |
 
 ### monthly-summary (JJ-53, no spec yet)
 
