@@ -1,6 +1,7 @@
 import type { Transaction } from '../types/database'
 import { monthSpendSplit, stillToPay, type CycleView } from './billingCycle'
 import { isSameMonth, round2 } from './calculators'
+import { nextDueLabel } from './cycleText'
 
 /**
  * View model of the "สรุปบัตรทุกใบ" page (JJ-54). Only picks, sorts and groups what JJ-50
@@ -23,7 +24,8 @@ export interface AllCardsSummary {
     firstDue: Date | null
     lastDue: Date | null
     /** The nearest bill (cards due that same day added up). */
-    next: { date: Date; amount: number } | null
+    /** `label`: "ครบถัดไป {d mon}", or "ครบกำหนด {d mon}" when that date has passed (PO 23 Dec). */
+    next: { date: Date; amount: number; label: string } | null
   }
   /** (ข) Spending of the month by how it leaves: `total` = "ใช้ไป" of the summary. */
   split: ReturnType<typeof monthSpendSplit>
@@ -78,6 +80,7 @@ export function allCardsSummary(cycleViews: CycleView[], transactions: Transacti
       next: next
         ? {
             date: next,
+            label: nextDueLabel(next, today),
             amount: stillToPay(
               cycleViews.filter((v) => v.dueDate.getTime() === next.getTime()),
               [],

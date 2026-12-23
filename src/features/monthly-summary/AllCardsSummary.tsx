@@ -58,7 +58,7 @@ export function AllCardsSummaryView({ summary: s, title, onBack }: { summary: Su
             </span>
             {s.toPay.next && (
               <span className="text-[13px] font-semibold text-indigo-800">
-                ครบถัดไป {dayMonth(s.toPay.next.date)} {baht(s.toPay.next.amount)}
+                {s.toPay.next.label} {baht(s.toPay.next.amount)}
               </span>
             )}
           </>

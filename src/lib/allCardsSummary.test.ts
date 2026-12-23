@@ -44,7 +44,7 @@ describe('allCardsSummary, worked example', () => {
   const s = allCardsSummary(views([A, B, C], example), example, 2026, 11, TODAY)
 
   it('(ก) ฿10,000 still to pay, 1 card, due 23 Dec; next 23 Dec ฿10,000', () => {
-    expect(s.toPay).toEqual({ total: 10000, count: 1, firstDue: new Date(2026, 11, 23), lastDue: new Date(2026, 11, 23), next: { date: new Date(2026, 11, 23), amount: 10000 } })
+    expect(s.toPay).toEqual({ total: 10000, count: 1, firstDue: new Date(2026, 11, 23), lastDue: new Date(2026, 11, 23), next: { date: new Date(2026, 11, 23), amount: 10000, label: 'ครบถัดไป 23 ธ.ค.' } })
   })
   it('(ข) 5,000 / 700 / 0 / ~4,700, total ฿10,400', () => {
     expect(s.split).toEqual({ cash: 5000, billed: 700, installments: 0, unbilled: 4700, total: 10400 })
@@ -90,6 +90,8 @@ describe('allCardsSummary, edge cases', () => {
     const s = allCardsSummary(views([A, D], example, late), example, 2026, 11, late)
     expect(names(s.bills)).toEqual(['D', 'A'])
     expect(s.bills[0]).toMatchObject({ state: 'overdue', dueIn: -9 })
+    // PO 23 Dec: a past nearest due date reads "ครบกำหนด", as in the cards tab.
+    expect(s.toPay.next?.label).toBe('ครบกำหนด 15 ธ.ค.')
   })
 
   it('two cards due the same day: next bill adds both', () => {
@@ -218,7 +220,7 @@ describe('allCardsSummary, tester additions (JJ-54)', () => {
     const s = allCardsSummary(views([X], rows, d30), rows, 2026, 11, d30)
     expect(s.bills[0]).toMatchObject({ due: 900, dueDate: new Date(2027, 0, 15) })
     expect(s.nextStatements[0].nextStatementDate).toEqual(new Date(2027, 0, 28))
-    expect(s.toPay.next).toEqual({ date: new Date(2027, 0, 15), amount: 900 })
+    expect(s.toPay.next).toEqual({ date: new Date(2027, 0, 15), amount: 900, label: 'ครบถัดไป 15 ม.ค.' })
   })
 
   it('statement day 31 in a short month still groups and sorts', () => {
