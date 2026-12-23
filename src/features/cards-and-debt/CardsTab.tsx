@@ -2,9 +2,9 @@ import { ArrowDownUp, Check, ChevronDown, ChevronRight, CircleAlert, CreditCard,
 import { useState, type ReactNode } from 'react'
 import { ProgressBar } from '../../components/ui/controls'
 import { CardSwatch } from '../../components/ui/Sheet'
-import { freeLimit, type CycleView } from '../../lib/billingCycle'
-import { debtParts, limitPools, limitUse, payoffOrder, poolKey, round2, type CardView, type LimitPool } from '../../lib/calculators'
-import { bahtExact, billAmount, billsToPay, dueCountdown, estimate } from '../../lib/cycleText'
+import type { CycleView } from '../../lib/billingCycle'
+import { debtParts, limitPools, payoffOrder, poolKey, round2, type CardView, type LimitPool } from '../../lib/calculators'
+import { bahtExact, billAmount, billsToPay, dueCountdown, estimate, limitBar } from '../../lib/cycleText'
 import { cycleLabel, monthlyCost, nextBilling, perCycle } from '../../lib/subscriptions'
 import { baht, dayMonth, monthShort, shortDate } from '../../lib/format'
 import { accountBalance } from '../../lib/accounts'
@@ -328,13 +328,9 @@ function CardDetail({ card, cycle, cycles, pool }: { card: CardView; cycle: Cycl
 /** "วงเงิน ฿X · วงเงินว่าง ฿Y" (money rule 6); a shared limit lists what each card of the pool uses (R7). */
 function CardLimit({ card, cycles, pool }: { card: CardView; cycles: CycleView[]; pool?: LimitPool }) {
   const [open, setOpen] = useState(false)
-  const own: LimitPool = pool ?? { limit: card.credit_limit, owed: card.owed, cards: [card] }
-  const { limit, free } = freeLimit(own, cycles)
-  // Only for the bar's widths; the amounts shown come from the billing cycle.
-  const use = limitUse(card, pool)
-  const shared = use.shared
+  const use = limitBar(card, pool, cycles)
+  const { limit, free, shared, others } = use
   const over = free < 0
-  const others = shared ? cycles.filter((v) => v.card.id !== card.id && own.cards.some((c) => c.id === v.card.id)) : []
   const word = shared ? 'วงเงินร่วม' : 'วงเงิน'
   return (
     <div className="flex flex-col gap-2">
@@ -360,8 +356,8 @@ function CardLimit({ card, cycles, pool }: { card: CardView; cycles: CycleView[]
           <div role="list" aria-label="วงเงินแบ่งเป็น" className="flex flex-col gap-2">
             <PartRow color={LIMIT_COLORS.normal} label={shared ? `${card.card_name}: บิลที่ยังไม่จ่าย + ยอดรูดรอบนี้` : 'บิลที่ยังไม่จ่าย + ยอดรูดรอบนี้'} amount={baht(use.normal)} />
             <PartRow color={LIMIT_COLORS.installments} label={shared ? `${card.card_name}: งวดผ่อนที่ยังเหลือ` : 'งวดผ่อนที่ยังเหลือ'} note="ธนาคารกันวงเงินไว้" amount={baht(use.installments)} />
-            {others.map((v) => (
-              <PartRow key={v.card.id} color={LIMIT_COLORS.others} label={`ใช้โดย ${v.card.card_name}`} amount={baht(v.limitUsed)} />
+            {others.map((o) => (
+              <PartRow key={o.id} color={LIMIT_COLORS.others} label={`ใช้โดย ${o.name}`} amount={baht(o.used)} />
             ))}
             <div role="listitem" className="flex items-center gap-2 text-[13px] font-semibold text-slate-900">
               <span className="size-2.5 shrink-0 rounded-[3px] border-[1.5px] border-slate-400 bg-white" />
@@ -375,7 +371,7 @@ function CardLimit({ card, cycles, pool }: { card: CardView; cycles: CycleView[]
           </div>
           {shared && (
             <span className="flex items-center gap-1.5 self-start rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">
-              <Link2 size={13} className="shrink-0" /> ใช้วงเงินร่วมกับ {others.map((v) => v.card.card_name).join(', ')}
+              <Link2 size={13} className="shrink-0" /> ใช้วงเงินร่วมกับ {others.map((o) => o.name).join(', ')}
             </span>
           )}
         </div>

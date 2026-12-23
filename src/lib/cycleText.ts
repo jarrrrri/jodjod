@@ -1,6 +1,6 @@
 import type { CycleView } from './billingCycle'
-import { stillToPay } from './billingCycle'
-import { round2 } from './calculators'
+import { freeLimit, stillToPay } from './billingCycle'
+import { round2, type CardView, type LimitPool } from './calculators'
 import { baht } from './format'
 import type { LoanView } from './loans'
 
@@ -49,5 +49,34 @@ export function billsToPay(cycleViews: CycleView[], loans: LoanView[]) {
     cards: toPay.cards.total,
     loans: toPay.loans.total,
     nextDue: dates.length ? new Date(Math.min(...dates.map((d) => d.getTime()))) : null,
+  }
+}
+
+/**
+ * The card detail's limit line and bar, all from the same figures as `freeLimit` (each card's
+ * `limitUsed`), so the bar and "วงเงินว่าง" always agree. `pool` missing: the card alone.
+ */
+export function limitBar(card: CardView, pool: LimitPool | undefined, cycleViews: CycleView[]) {
+  const own: LimitPool = pool ?? { limit: card.credit_limit, owed: card.owed, cards: [card] }
+  const { limit, free } = freeLimit(own, cycleViews)
+  const shared = own.cards.length > 1
+  const normal = Math.max(0, card.normalSigned)
+  const installments = card.instRemain
+  const ids = new Set(own.cards.map((c) => c.id))
+  const others = cycleViews.filter((v) => v.card.id !== card.id && ids.has(v.card.id))
+  const othersUsed = round2(others.reduce((n, v) => n + v.limitUsed, 0))
+  const pct = (n: number) => (limit > 0 ? (n / limit) * 100 : 0)
+  const barNormal = Math.min(limit, normal)
+  const barInst = Math.min(Math.max(0, limit - barNormal), installments)
+  const barOthers = Math.min(Math.max(0, limit - barNormal - barInst), othersUsed)
+  return {
+    limit,
+    shared,
+    normal,
+    installments,
+    others: others.map((v) => ({ id: v.card.id, name: v.card.card_name, used: v.limitUsed })),
+    othersUsed,
+    free,
+    bar: { normal: pct(barNormal), installments: pct(barInst), others: pct(barOthers) },
   }
 }

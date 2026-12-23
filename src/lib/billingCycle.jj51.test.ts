@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { CreditCard, Installment, Loan, PayType, Transaction } from '../types/database'
 import { cycleView, freeLimit } from './billingCycle'
 import { allocatePayment, cardView, limitPools, limitUse, poolKey } from './calculators'
-import { billsToPay, carouselLabel, dueCountdown } from './cycleText'
+import { billsToPay, carouselLabel, dueCountdown, limitBar } from './cycleText'
 import { loanView } from './loans'
 
 const at = (m: number, day: number, y = 2026) => new Date(y, m, day, 12).toISOString()
@@ -141,11 +141,9 @@ describe('shared limit', () => {
     expect(freeLimit(pool, [v])).toEqual({ limit: 50000, used: 7000, free: 43000 })
   })
 
-  // Dev note: the bar under "วงเงินว่าง" comes from `limitUse`, whose "others" is pool.owed − card.owed,
-  // and `owed` nets a credit balance against installment periods (max(0, normal + instRemain)), while
-  // `freeLimit` uses limitUsed = max(0, normal) + instRemain. With an overpaid card holding a plan in a
-  // shared pool the bar shows ฿2,000 less used than the number next to it. Display-only.
-  it('documents: shared pool with a credit balance, bar (limitUse) and number (freeLimit) disagree by the credit', () => {
+  // The card detail's bar comes from `limitBar` (cycleText), built on the same `limitUsed` figures as
+  // `freeLimit`, so it agrees with "วงเงินว่าง" even when a card of the pool holds a credit balance.
+  it('shared pool with a credit balance: the bar and วงเงินว่าง agree', () => {
     const G1 = card({ id: 'G1', credit_limit: 50000, initial_balance: 7000, limit_group: 'g' })
     const G2 = card({ id: 'G2', credit_limit: 50000, initial_balance: 0, limit_group: 'g' })
     const insts = [plan({ card_id: 'G2' })]
@@ -157,8 +155,12 @@ describe('shared limit', () => {
     expect(v2.card.normalSigned).toBe(-2000)
     const pool = limitPools([v1.card, v2.card]).get('g')!
     const free = freeLimit(pool, [v1, v2]).free
-    const bar = limitUse(v1.card, pool)
     expect(free).toBe(50000 - 7000 - 17500)
-    expect(bar.free).toBe(free + 2000)
+    for (const v of [v1, v2]) {
+      const bar = limitBar(v.card, pool, [v1, v2])
+      expect(bar.free).toBe(free)
+      expect(bar.normal + bar.installments + bar.othersUsed + bar.free).toBe(bar.limit)
+      expect(bar.bar.normal + bar.bar.installments + bar.bar.others).toBeCloseTo(((bar.limit - free) / bar.limit) * 100, 6)
+    }
   })
 })
