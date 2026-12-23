@@ -240,19 +240,21 @@ describe('JJ-47 queued switches and deletes against the server model', () => {
     expect(initial).toMatchObject({ main: 1000 - 300 + 1234.5 - 250 - 60 - 100 + 30.75, b: 500 + 60 - 40, c: 75.25, s: 2000 })
   })
 
-  it('every ordering of 3 queued operations, every save outcome: one default, balances kept, the store ends as the server', async () => {
+  // Heavy (1,728 runs of the real store), so it gets its own timeout: the default 5 s is too tight when the whole suite runs in parallel (JJ-68).
+  // show = true also checks show_in_chat against the server and that the default is always shown.
+  it('every ordering of 3 queued operations, every save outcome: one default, balances kept, show_in_chat and the store end as the server', { timeout: 60_000 }, async () => {
     let runs = 0
     for (const x of three) for (const y of three) for (const z of three) {
       for (const saves of bits(3)) {
         await reset()
-        await run([x, y, z], saves)
+        await run([x, y, z], saves, true)
         runs++
       }
     }
     expect(runs).toBe(6 ** 3 * 8)
   })
 
-  it('400 random sequences of 4 operations, rows added between them, some saves answered before the next', async () => {
+  it('400 random sequences of 4 operations, rows added between them, some saves answered before the next', { timeout: 60_000 }, async () => {
     const pick = random(47)
     const kinds: Op[] = [...three, { kind: 'switch', id: 's' }, { kind: 'delete', id: 's' }, { kind: 'add' }, { kind: 'gap' }]
     for (let r = 0; r < 400; r++) {
@@ -290,22 +292,7 @@ describe('JJ-47 bugs: show_in_chat after a replay', () => {
     expect(get('c').show_in_chat).toBe(true)
   })
 
-  it('every ordering of 3 queued operations: show_in_chat as the server has it, the default always shown', async () => {
-    const ops: Op[] = [
-      { kind: 'switch', id: 'b' },
-      { kind: 'switch', id: 'c' },
-      { kind: 'switch', id: 'main' },
-      { kind: 'delete', id: 'main' },
-      { kind: 'delete', id: 'b' },
-      { kind: 'delete', id: 'c' },
-    ]
-    for (const x of ops) for (const y of ops) for (const z of ops) {
-      for (const saves of bits(3)) {
-        await reset()
-        await run([x, y, z], saves, true)
-      }
-    }
-  })
+  // "Every ordering of 3" with show_in_chat checked lives in the first describe (run with show = true), not repeated here.
 
   it('switches to c, b, d, b fail, ok, ok, fail: b stays shown, as the first switch to b showed it on the server', async () => {
     // The second switch to b keeps b's value from before the first one only while the first one moves nothing.
@@ -321,7 +308,7 @@ describe('JJ-47 bugs: show_in_chat after a replay', () => {
     matchesServer('c b d b', true)
   })
 
-  it('400 random sequences of 4 operations: show_in_chat as the server has it, the default always shown', async () => {
+  it('400 random sequences of 4 operations: show_in_chat as the server has it, the default always shown', { timeout: 60_000 }, async () => {
     const pick = random(4747)
     const kinds: Op[] = [...three, { kind: 'switch', id: 's' }, { kind: 'delete', id: 's' }, { kind: 'add' }, { kind: 'gap' }]
     for (let r = 0; r < 400; r++) {

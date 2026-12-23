@@ -85,11 +85,13 @@
 | JJ-62 | หนี้ & แผน และรายการสินเชื่อยังใช้ "คงเหลือ" และยอดตามเดือนปฏิทิน | **รอ PO/ดีไซน์ (R14)** · ขนาด M |
 | JJ-63 | จ่ายยอดรูดล่วงหน้าจากแท็บบัตรไม่ได้แล้ว | **รอ PO ตอบคำถาม** · ขนาด S–M |
 | JJ-64 | กันเหตุจ่ายสินเชื่อด้วยบัตรถูกนับซ้ำในสรุปรายเดือน | **เขียนเตรียมไว้** · ทำเมื่อเส้นทางนี้เปิด · ขนาด S · ความสำคัญต่ำ |
-| JJ-65 | บั๊ก: `cycleView` ปิดแผนผ่อน A แล้วติ๊กงวดของแผน B ด้วย | **เขียนเตรียมไว้ ยังไม่ทำ** · หลัง JJ-58 merge · ขนาด M · `bug-fixer` opus |
+| JJ-65 | บั๊ก: `cycleView` ปิดแผนผ่อน A แล้วติ๊กงวดของแผน B ด้วย | เสร็จ (PR #114) ขึ้น prod แล้ว |
 | JJ-66 | บั๊ก: เครดิตจ่ายเกินที่ครอบคลุมทั้งบิลไม่ถูกใช้หมดในงวดถัดไป | **เขียนเตรียมไว้ ยังไม่ทำ** · หลัง JJ-58 merge · อาจเปลี่ยนโมเดลข้อมูล · ขนาด M–L · `bug-fixer` opus |
 | JJ-67 | บั๊ก: `editPayment` แก้วันที่/ยอดจ่ายบิลแล้วไม่จัดงวดผ่อนใหม่ | **เขียนเตรียมไว้ ยังไม่ทำ** · หลัง JJ-58 merge · ขนาด M · `bug-fixer` opus |
-| JJ-68 | เทสต์ `WalletSwitchQueue.test.ts` timeout เป็นบางครั้งตอนรันทั้งชุด | **เขียนเตรียมไว้ ยังไม่ทำ** · ขนาด S · `tester` |
+| JJ-68 | เทสต์ `WalletSwitchQueue.test.ts` timeout เป็นบางครั้งตอนรันทั้งชุด | เสร็จ (PR #115) ขึ้น prod แล้ว |
 | JJ-69 | ภาพประกอบหน้าล็อกอินยังมีชิปสีกุหลาบ "บิลครบในอีก 3 วัน" | **รอ PO** · ความสำคัญต่ำ · ขนาด S |
+| JJ-70 | แก้ไขรายการ: เปลี่ยนวันที่ได้ | เสร็จ (PR #118) ขึ้น prod แล้ว |
+| JJ-71 | บั๊ก: กล่องประวัติชำระบิลในรายละเอียดบัตรสีเขียวอ่อนหายไป กลายเป็นเทา | เสร็จ (PR #119) ขึ้น prod แล้ว |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -1045,36 +1047,6 @@ b. Is ±3 days the right tolerance? (Recommend yes: weekends and holidays.)
 - [ ] `monthSpendSplit` excludes `isLoanPayment` rows from the card parts (billed, installments, unbilled) as it does from cash/transfer.
 - [ ] A test with a loan payment row paid by card: ใช้ไป excludes it, box 3 includes it once.
 
-### JJ-65 · `cycleView` installment close puts the whole close amount against all billed periods across plans (bug, follow-up of JJ-58)
-
-| | |
-|---|---|
-| Status | **เขียนเตรียมไว้ ยังไม่ทำ** · after JJ-58 (#107) merged |
-| Phase / Priority | Phase 1 · high (money) |
-| Size | M |
-| Owner | `bug-fixer` **model opus** then `tester` |
-| Branch | `fix/installment-close-per-plan` |
-| Design | none |
-| Depends on | JJ-58 merged (same files) |
-| Likely files | `src/lib/billingCycle.ts` (`cycleView`), `src/lib/allocatePayment.edge.test.ts`, `src/lib/billingCycle.test.ts` |
-| Migration | none |
-
-**User story:** As a user with two installment plans on one card I want closing plan A to affect only plan A, so that plan B's period is still due.
-
-**Now:** `cycleView` applies an `installment_close` payment amount against all billed periods across plans.
-
-**Repro (fake numbers):** card with plan A (remaining 21,000, billed period 3,500) and plan B (฿1,000 per month, billed period 1,000). Close plan A with 21,000. Expected: B's ฿1,000 period still due, B ticked only when paid. Actual: B's period is also counted paid (`due` 0 instead of 1,000) and B is never ticked.
-
-**Findings / suggested fix:** an `installment_close` payment carries a plan id in its metadata; allocate it to that plan's periods only, then allocate the normal bill payments over the remaining periods. An `it.fails` test already exists on `fix/allocate-payment-cycle` in `src/lib/allocatePayment.edge.test.ts`.
-
-**Acceptance criteria:**
-- [ ] Repro above: after closing A, `due` includes B's 1,000 and B's period is not paid.
-- [ ] Paying B's 1,000 afterwards gives `due` 0 and ticks B once.
-- [ ] The `it.fails` test flips to a normal `it` and passes. Existing tests stay green, none edited to fit.
-- [ ] `npm test`, lint, build pass.
-
-**Out of scope (noted):** JJ-66 (credit carry-over), JJ-67 (editPayment).
-
 ### JJ-66 · Credit that covers whole bills is never used up by later periods (bug, follow-up of JJ-58)
 
 | | |
@@ -1128,26 +1100,6 @@ b. Is ±3 days the right tolerance? (Recommend yes: weekends and holidays.)
 - [ ] Lowering the amount so the period is no longer covered removes the tick; raising it covers the period and ticks it once.
 - [ ] A payment dated on the statement day follows the JJ-58 rule.
 - [ ] Tests for the three cases above. `npm test`, lint, build pass.
-
-### JJ-68 · Flaky `WalletSwitchQueue.test.ts` times out under full-suite load (tester)
-
-| | |
-|---|---|
-| Status | **เขียนเตรียมไว้ ยังไม่ทำ** |
-| Phase / Priority | low |
-| Size | S |
-| Owner | `tester` |
-| Branch | `test/wallet-switch-queue-timeout` |
-| Design | none |
-| Depends on | none |
-| Likely files | `src/features/wallets/WalletSwitchQueue.test.ts` |
-| Migration | none |
-
-**Now:** the test takes about 5.7 s in a full `npm test` run against the 5 s limit and fails by timeout. Alone it passes.
-
-**Acceptance criteria:**
-- [ ] Find the slow part (heavy setup, real timers, many renders) and fix it; if it can't be cheaper, raise the timeout for that test only, with a comment why.
-- [ ] 3 consecutive full `npm test` runs pass. No global timeout change.
 
 ### JJ-69 · Login-screen illustration still has a rose "บิลครบในอีก 3 วัน" chip (PO question, low)
 
@@ -1237,3 +1189,5 @@ Payday / "ก่อนเงินเดือนเข้า" (PO 23 Dec: users
 | 23 ธ.ค. 69 | JJ-51–JJ-53, JJ-58–JJ-64 | PO decisions: JJ-53 short card drops คงเหลือสุทธิ / เฉลี่ยใช้ต่อวัน / จำนวนรายการ; rule 8 clarified ("ยังไม่ตัดรอบบิล" in the summary = this calendar month only, a card's 🛒 = whole cycle, so they can differ); JJ-52 keeps a small "คงเหลือใน {wallet}" on the right of the chat header and removes the old red 7-day bell; JJ-51 shows "ครบกำหนด {d mon}" when the nearest due date has passed; pie total mismatch left for now (JJ-61). Opened follow-ups from tester/reviewer findings: JJ-58 (allocatePayment bug, in progress), JJ-59, JJ-60, JJ-61, JJ-62, JJ-63 (PO question), JJ-64. Note added to JJ-43 about JJ-55 |
 | 23 ธ.ค. 69 | JJ-58, JJ-50, JJ-65–JJ-69 | PO decision: a payment dated ON a card's statement day pays the bill issued that day (the one `cycleView` shows), not the previous one; paying the shown due clears it and ticks the installment period once; statement import follows the same cutoff and does not subtract a same-day payment the statement already prints. JJ-50 rule text updated (in BACKLOG-DONE). JJ-58 is in PR #107 (reviewer ready) and its scope grew (cycleView, import cutoffs, installment screens, payBillFromSlip). Opened follow-ups: JJ-65 (installment close hits all plans), JJ-66 (overpay credit not carried), JJ-67 (editPayment doesn't re-allocate), JJ-68 (flaky WalletSwitchQueue test), JJ-69 (rose chip on login illustration, PO question). JJ-56 gets a note to flip its `it.fails` |
 | 23 ธ.ค. 69 | JJ-43, JJ-44 | Design check of W13 (main session): "เทียบยอด" box is a warning only (green match / amber gap, saving allowed, disabled only with no ticked row) and a "บันทึกไว้แล้ว N รายการ" group exists. PO confirmed two separate checks: `balanceChecks` false (file read wrong) blocks saving with an error state (not in design, reuse card import errors for it, wrong password and unknown file), the W13 gap is warning only. JJ-43 finding 10/question e reworded, JJ-44 design row, review point 6 and AC updated, "design not verified" note narrowed |
+| 24 ธ.ค. 69 | JJ-70 | PO asked to change the date in "แก้ไขรายการ", urgent. Card bill payments are left out until JJ-67 |
+| 24 ธ.ค. 69 | JJ-71 | PO reported from a phone screenshot that the light green of the card payment history box is gone. Confirmed as a JJ-51 regression, bug ticket opened, fix started on `fix/payment-history-green` |
