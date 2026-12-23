@@ -302,12 +302,14 @@ export function editPayment(id: string, input: { title: string; amount: number; 
   const before = find(transactions, id)
   const card = find(cards, before?.card_id ?? '')
   const payment = before && card && reallocatePayment(before, input.amount, input.date, card, installments, transactions)
+  // An edit still being saved may fail: this one then has to carry the split its amount goes with.
+  const splitUnsaved = txEdits.some((e) => e.id === id && 'metadata' in e.patch)
   return updateTx(id, {
     item_title: input.title,
     amount: input.amount,
     tx_date: input.date.toISOString(),
     ...(input.walletId !== undefined && { account_id: input.walletId }),
-    ...(payment && { metadata: { ...before.metadata, payment } }),
+    ...(before && (payment || splitUnsaved) && { metadata: { ...before.metadata, ...(payment && { payment }) } }),
     is_edited: true,
   })
 }
