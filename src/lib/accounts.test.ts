@@ -36,7 +36,7 @@ describe('accounts', () => {
   it('takes deposits out of cash without counting them as spending', () => {
     const month = [tx({ type: 'INCOME', category: 'รายรับ', amount: 30000 }), tx({ amount: 500 }), transfer(5000, 'deposit'), transfer(1000, 'withdraw')]
     expect(cashSummary(month, [], today)).toMatchObject({ income: 30000, cashLeft: 25500 })
-    expect(monthSummary(month, 2026, 11, today)).toMatchObject({ income: 30000, expense: 500, net: 29500, transferred: 4000, transferCount: 2 })
+    expect(monthSummary(month, 2026, 11, today)).toMatchObject({ income: 30000, expense: 500, transferred: 4000 })
     expect(monthSummary(month, 2026, 11, today).days[19].expense).toBe(500)
   })
 })

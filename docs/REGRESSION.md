@@ -179,6 +179,21 @@ JJ-51 flows use the JJ-50 worked example (fake data): today 20 Dec 2569; card A 
 | CD-15 | shared limit: two cards in one limit group, open each | Both headers show "วงเงินร่วม ฿X · วงเงินว่าง ฿Y" with the same Y; "ดูรายละเอียด" lists this card's parts, "ใช้โดย {other card}" and วงเงินว่าง; lines add up to the limit | |
 | CD-16 | No card bills due and no loans | Top box "ไม่มีบิลที่ยังต้องจ่าย"; delete the card shown in detail: back to the first card, totals drop | |
 
+### monthly-summary (JJ-53, no spec yet)
+
+Tab "สรุปรายเดือน". MS-1 uses the JJ-50 worked example (today 20 Dec 2569: cards A, B, C, cash ฿5,000, car loan ฿6,200 unpaid). The "สรุปบัตรทุกใบ" button is hidden (`SHOW_ALL_CARDS = false`) until JJ-54 ships; MS-7 applies then.
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| MS-1 | Worked example, open the summary (case 3) | Boxes เงินเข้า · ใช้ไป ฿10,400 · "จ่ายหนี้ + เก็บ" ฿3,000 (B's payment); split bar "จ่ายสด/โอน ฿5,000 · รูดบัตร ฿700 · ยังไม่ตัดรอบบิล ~฿4,700" | smoke |
+| MS-2 | No card, no loan; spend ฿500 cash, deposit ฿2,000 to savings | Box 3 "เก็บเงิน" ฿2,000; no split bar, no "สรุปบัตรทุกใบ" | |
+| MS-3 | One card, no loan | Box 3 "จ่ายบัตร + เก็บ"; split bar shows | |
+| MS-4 | Loan only (no card); pay the loan ฿6,200 this month | Box 3 "จ่ายหนี้ + เก็บ" ฿6,200; ใช้ไป and the categories do not include the loan payment; no split bar | |
+| MS-5 | Recurring salary ฿30,000 due later this month, ฿2,000 income received | เงินเข้า ฿2,000 with "รอเข้า ฿30,000"; with nothing to come the "รอเข้า" line is hidden | |
+| MS-6 | MS-1, switch to last month | Split shows only "จ่ายสด/โอน" and "รูดบัตร" (no "ยังไม่ตัดรอบบิล"); no "รอเข้า" | |
+| MS-7 | (after JJ-54) MS-1, look at the button; then pay card A in full | "สรุปบัตรทุกใบ" with "บิลที่ยังต้องจ่าย ฿10,000 · ครบถัดไป 23 ธ.ค."; after paying "ไม่มีบิลที่ยังต้องจ่าย" | |
+| MS-8 | 390×844 screen, open the summary with cards | At least half of the calendar shows without scrolling | |
+
 ### Other features
 
 Not covered yet (JJ-45b: R6-R12). Add a section here (table: Id, Steps, Expected, Tags) when the spec is written.

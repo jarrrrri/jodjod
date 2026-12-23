@@ -318,14 +318,23 @@ export interface DayTotal {
   isFuture: boolean
 }
 
-/** `toCome` is income expected later in the month, counted in `income` and `net`. */
-export function monthSummary(transactions: Transaction[], year: number, month: number, today: Date, toCome = 0) {
+/** Same rule as `isLoanPayment` in loans.ts, kept here so this file doesn't import loans.ts back. */
+const isLoanRow = (t: Pick<Transaction, 'type' | 'metadata'>) => t.type === 'EXPENSE' && !!t.metadata.loan_id
+
+/**
+ * `income` is the month's INCOME rows only; income still to come is never added in (JJ-53).
+ * Loan payments are paid debt, like card bill payments: they are left out of `expense`, the days,
+ * and the categories, and counted in `loanPaid` instead (JJ-53).
+ */
+export function monthSummary(transactions: Transaction[], year: number, month: number, today: Date) {
   const list = transactions.filter((t) => isSameMonth(new Date(t.tx_date), new Date(year, month, 1)))
-  const expenses = list.filter((t) => t.type === 'EXPENSE')
+  const isSpending = (t: Transaction) => t.type === 'EXPENSE' && !isLoanRow(t)
+  const expenses = list.filter(isSpending)
+  const loanPayments = list.filter(isLoanRow)
   const payments = list.filter((t) => t.type === 'CARD_BILL_PAYMENT')
   // Moves between wallets are not savings: the money stays as it was.
   const transfers = list.filter(isAccountTransfer)
-  const income = round2(sumBy(list.filter((t) => t.type === 'INCOME'), (t) => t.amount) + toCome)
+  const income = sumBy(list.filter((t) => t.type === 'INCOME'), (t) => t.amount)
   const expense = sumBy(expenses, (t) => t.amount)
   const total = daysInMonth(year, month)
   const todayStart = startOfDay(today)
@@ -336,7 +345,7 @@ export function monthSummary(transactions: Transaction[], year: number, month: n
     return {
       day: i + 1,
       income: sumBy(own.filter((t) => t.type === 'INCOME'), (t) => t.amount),
-      expense: sumBy(own.filter((t) => t.type === 'EXPENSE'), (t) => t.amount),
+      expense: sumBy(own.filter(isSpending), (t) => t.amount),
       transactions: own.sort((a, b) => a.tx_date.localeCompare(b.tx_date)),
       heat: 0,
       isToday: date.getTime() === todayStart.getTime(),
@@ -353,19 +362,13 @@ export function monthSummary(transactions: Transaction[], year: number, month: n
     byCategory.set(key, { key, category: t.category, category_id: t.category_id, amount: round2(entry.amount + t.amount), count: entry.count + 1 })
   }
 
-  const elapsed = isSameMonth(today, new Date(year, month, 1)) ? today.getDate() : total
   return {
     income,
-    toCome,
     expense,
-    net: round2(income - expense),
-    dailyAverage: expense / elapsed,
-    count: list.length,
     cardPaid: sumBy(payments, (t) => t.amount),
-    cardPaidCount: payments.length,
+    loanPaid: sumBy(loanPayments, (t) => t.amount),
     /** Net amount moved into savings and investments. */
     transferred: netTransfers(transfers),
-    transferCount: transfers.length,
     days,
     categories: [...byCategory.values()]
       .map((entry) => ({ ...entry, percent: (entry.amount / expense) * 100 }))
