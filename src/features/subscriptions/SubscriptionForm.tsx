@@ -5,6 +5,7 @@ import { MoneyField } from '../../components/ui/MoneyField'
 import { CardSwatch, Sheet } from '../../components/ui/Sheet'
 import { categoryStyle, customRef, type CategoryRef } from '../../lib/categories'
 import { baht, dateInput, monthShort, toNumber } from '../../lib/format'
+import { defaultWallet, recurringWalletName, walletColor } from '../../lib/wallets'
 import { cycleLabel, defaultCategory, earliestMonth, monthFromIndex, monthIndex, nextBilling } from '../../lib/subscriptions'
 import { addSubscription, deleteSubscription, updateSubscription, useData } from '../../store/data'
 import { closeSheet, openSheet, useUi, type SubscriptionDraft } from '../../store/ui'
@@ -63,6 +64,9 @@ export function SubscriptionForm({ cardId: initialCard, id, type, draft }: { car
   const month = Math.max(pickedMonth, firstMonth)
   const valid = name.trim() !== '' && amount > 0 && day >= 1 && day <= 31 && cycleOk
   const income = kind === 'in'
+  const accounts = useData((st) => st.accounts)
+  const wallet = defaultWallet(accounts)
+  const walletName = recurringWalletName(accounts)
   const options = choices(kind, ownCategories)
   // A category deleted meanwhile falls back to the one it was saved with.
   const picked = options.find((c) => sameRef(c, category)) ?? { category: category.category, category_id: null }
@@ -102,7 +106,7 @@ export function SubscriptionForm({ cardId: initialCard, id, type, draft }: { car
     ? `แอปจะไม่บันทึกให้ ต้องพิมพ์ในแชทเองเมื่อ${income ? 'เงินเข้า' : 'จ่ายแล้ว'}`
     : income
       ? `ถึงวันเงินเข้า แอปจะบันทึกเป็นรายรับให้เอง ยอดไม่ตรงแตะแก้ในแชทได้`
-      : `ถึงวันตัดเงิน แอปจะบันทึกเป็นรายจ่ายและ${cardId ? 'บวกเข้ายอดบัตรที่เลือก' : 'หักจากเงินสดคงเหลือ'}ให้เอง`
+      : `ถึงวันตัดเงิน แอปจะบันทึกเป็นรายจ่ายและ${cardId ? 'บวกเข้ายอดบัตรที่เลือก' : (wallet ? `หักจาก ${walletName}` : 'หักจากเงินสดคงเหลือ')}ให้เอง`
 
   const remove =
     item &&
@@ -213,7 +217,7 @@ export function SubscriptionForm({ cardId: initialCard, id, type, draft }: { car
               <Switch on={shift} label="ตรงเสาร์-อาทิตย์ ให้บันทึกวันศุกร์ก่อนหน้า" onClick={() => setShift(!shift)} />
             </div>
             <span className="flex items-center gap-2 text-xs text-emerald-700">
-              <span className="size-2 shrink-0 rounded-full bg-emerald-500" /> บันทึกเป็นรายรับเข้าบัญชี/เงินสด
+              <span className="size-2 shrink-0 rounded-full bg-emerald-500" /> <span className="min-w-0 truncate">{wallet ? `บันทึกเป็นรายรับเข้า ${walletName}` : 'บันทึกเป็นรายรับเข้าบัญชี/เงินสด'}</span>
             </span>
           </>
         ) : (
@@ -221,7 +225,7 @@ export function SubscriptionForm({ cardId: initialCard, id, type, draft }: { car
             <span className="text-[13px] font-semibold text-slate-700">จ่ายด้วย</span>
             <div className="flex flex-wrap gap-2">
               <Chip active={cardId === null} onClick={() => setCardId(null)}>
-                <CardSwatch color="#10B981" /> โอน/เงินสด
+                <CardSwatch color={wallet ? walletColor(wallet).fg : '#10B981'} /> <span className="min-w-0 truncate">{walletName}</span>
               </Chip>
               {cards.map((c) => (
                 <Chip key={c.id} active={cardId === c.id} onClick={() => setCardId(c.id)}>
@@ -229,7 +233,7 @@ export function SubscriptionForm({ cardId: initialCard, id, type, draft }: { car
                 </Chip>
               ))}
             </div>
-            <span className="text-xs text-muted">{cardId ? 'ยอดนี้จะถูกรวมในยอดที่ต้องชำระของบัตรที่เลือก' : 'จ่ายด้วยโอน/เงินสด จะไม่ถูกรวมในยอดบัตรเครดิต'}</span>
+            <span className="text-xs text-muted">{cardId ? 'ยอดนี้จะถูกรวมในยอดที่ต้องชำระของบัตรที่เลือก' : (wallet ? `จ่ายจาก ${walletName} จะไม่ถูกรวมในยอดบัตรเครดิต` : 'จ่ายด้วยโอน/เงินสด จะไม่ถูกรวมในยอดบัตรเครดิต')}</span>
           </div>
         )}
         <div className={`flex items-center gap-3 rounded-[14px] border px-3.5 py-3 ${auto ? 'border-indigo-200 bg-indigo-50' : 'border-slate-200 bg-slate-50'}`}>
