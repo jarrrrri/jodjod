@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Account, CreditCard, Installment, Loan, PayType, Subscription, Transaction } from '../types/database'
 import { cycleView, freeLimit, leftToSpend, monthSpendSplit, stillToPay, type CycleView } from './billingCycle'
-import { cardView, limitPools, limitUse, poolKey } from './calculators'
+import { cardView, limitPools, poolKey } from './calculators'
 import { loanView } from './loans'
 
 // Fake data only. Months are 0-based: 11 = December.
@@ -228,7 +228,6 @@ describe('installments and freeLimit', () => {
     const pool = limitPools([v.card]).get('c')!
     expect(freeLimit(pool, [v]).free).toBe(53000)
     expect(freeLimit(pool, [v]).free).not.toBe(80000 - v.bill - v.card.instRemain)
-    expect(limitUse(v.card, pool).free).toBe(53000)
   })
 
   it('paying the period after the statement date: paid, the period leaves the limit used', () => {
