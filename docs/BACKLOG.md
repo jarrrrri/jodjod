@@ -117,9 +117,10 @@
 | JJ-94 | ทรัพย์สินสุทธิในหน้าบัญชีของฉันนับหนี้บัตรไม่เหมือนยอดหนี้รวม (หักเครดิตกับผ่อน) | เสร็จ (PR #183) ขึ้น prod แล้ว |
 | JJ-95 | เพิ่ม unit test ตรงให้ `newCardSpending` (ตอนนี้ทดสอบทางอ้อมอย่างเดียว) | พร้อมทำ · ขนาด S · test only · `junior-dev` ได้ |
 | JJ-96 | หน้ารายการทั้งหมด: จัดชิปกรองให้อยู่กลาง | เสร็จ (PR #185) ขึ้น prod แล้ว |
-| JJ-97 | ลบบัตร: pop-up แจ้งว่ารายการที่บันทึกไว้ไม่ถูกลบ มีปุ่ม "ดูรายการที่ผูกกับบัตรนี้" | บล็อก: รอดีไซน์จาก PO |
+| JJ-97 | ลบบัตร: pop-up แจ้งว่ารายการที่บันทึกไว้ไม่ถูกลบ มีปุ่ม "ดูรายการที่ผูกกับบัตรนี้" | พร้อมทำ (ดีไซน์ D1–D3 แล้ว) |
 | JJ-98 | หน้ารายการทั้งหมด: ส่วนหัวเป็นแถบพื้นขาวเดียว สรุป 3 คอลัมน์ ตามดีไซน์ | พร้อมทำ · ขนาด S · `bug-fixer` |
 | JJ-99 | หน้ารายการทั้งหมด: กลุ่มวันเป็นการ์ดขาวมุมมน + เครื่องหมาย − หน้ารายจ่าย | พร้อมทำ (หลัง JJ-98) · ขนาด S · `bug-fixer` |
+| JJ-100 | หน้ารายการที่ผูกกับบัตร: เลือกหลายรายการแล้วลบทีเดียว | รอ JJ-97 |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -396,45 +397,78 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 
 | | |
 |---|---|
-| Status | **Blocked: waiting for design** (PO is making it) |
+| Status | **Ready** (design D1–D3 approved by PO 24 Dec) |
 | Phase / Priority | Enhance (follow-up of JJ-82, PR #156) |
-| Size | M (estimate; confirm after the design) |
+| Size | M |
 | Owner | `feature-dev` |
 | Branch | `feat/card-delete-popup` |
-| Depends on | PO design |
-| Likely files | `src/features/cards-and-debt/CardsTab.tsx`, `src/lib/deletedLabel.ts` (`cardDeleteBody`), `src/components/ui/ConfirmDialog.tsx` or a new dialog, a list of the card's transactions (new), `docs/REGRESSION.md` (CD-5, SD-1, SD-2, SD-6) |
+| Depends on | none. JJ-100 (multi-select delete) builds on this |
+| Design | claude.ai artifact "Design" (slug `cc4346fd-7b81-4968-93a9-ceb48cd0f395`), frames D1, D2, D2b, D3 (`project/DelCard*.dc.html`; logic in `project/Main.dc.html`, search `dc2`) |
+| Likely files | `src/features/cards-and-debt/CardsTab.tsx`, `src/lib/deletedLabel.ts` (`cardDeleteBody`, `linkedCount`), a new card-delete dialog (keep `src/components/ui/ConfirmDialog.tsx` unchanged), a new linked-transactions screen, `docs/REGRESSION.md` (CD-5, SD-1, SD-2, SD-6) |
 
 **User story:** As a user deleting a card I want a pop-up that clearly says my recorded transactions will not be deleted with it, so that I can look at them and delete the ones I don't want before I delete the card.
 
-**Now:** "ลบบัตร" already opens the shared `ConfirmDialog` with "ยกเลิก" / "ลบเลย". Its body (`cardDeleteBody`) packs the linked count, the plans sentence and the debt sentence into one paragraph, and there is no way to see the linked transactions.
+**Now:** "ลบบัตร" opens the shared `ConfirmDialog` with "ยกเลิก" / "ลบเลย". Its body (`cardDeleteBody`) packs the linked count, the plans sentence and the debt sentence into one paragraph, and there is no way to see the linked transactions.
 
-**Requested by PO (24 Dec):** the new pop-up replaces the current message and has 3 actions:
+**Design (D1–D3), decided with PO 24 Dec:**
+- **D2 pop-up:** trash icon, title as today, then a list of effect lines, each with a mark:
+  - ✓ (green) `รายการที่บันทึกด้วยบัตรนี้ {n} รายการยังอยู่ในประวัติและสรุปรายเดือน` (only when n > 0)
+  - ✕ (red) `รายการผ่อน {a} รายการ และ รายจ่ายประจำ {b} รายการของบัตรนี้จะถูกลบด้วย` (each part only when > 0; line hidden when both are 0)
+  - ✕ (red) `ยอดค้าง {amount} ของบัตรนี้จะไม่นับในหนี้บัตรอีก` (only when the card owes > 0; PO-delegated decision: the design always shows it, we hide it at 0)
+  - Screen readers get "ยังอยู่: " / "จะถูกลบ: " before each line (the marks are `aria-hidden`).
+  - Stacked full-width buttons: "ยืนยัน ลบบัตร" (red), "ดูรายการที่ผูกกับบัตรนี้ ({n})" (indigo, only when n > 0), "ยกเลิก ไม่ลบ".
+- **D2b:** card with no linked transactions: no ✓ line, no view button.
+- **D3 linked list:** full screen over the card page. Header: back arrow, `รายการที่ผูกกับบัตร {card name}`, sub-line `{n} รายการ · รวม {sum}`. Blue note: `ถ้าลบบัตร รายการเหล่านี้ยังอยู่ในประวัติและสรุปรายเดือน · แตะรายการเพื่อแก้ไขหรือลบก่อนได้`. Rows grouped by day, newest first, across every month, each day with its total; row = name, category chip, time, amount, chevron. Bottom bar: "ไม่ลบบัตร" and "ลบบัตรนี้" (red).
+- **Linked rows rule (PO decision 24 Dec):** every row counted by `linkedCount(transactions, 'card', id)`, income rows (refunds, cashback) included. The design mock leaves income out; we don't, so the count in the pop-up, the list and the existing count always agree.
 
-1. **Confirm delete:** deletes the card. Linked transactions stay, as in JJ-82.
-2. **"ดูรายการที่ผูกกับบัตรนี้":** opens the transactions linked to this card, where the user can delete them before deleting the card.
-3. **"ยกเลิก":** closes the pop-up, nothing is deleted.
+**Acceptance criteria:**
+- [ ] "ลบบัตร" opens the new pop-up (D2) in place of the current message.
+- [ ] Effect lines show and hide by the rules above (✓ only with linked rows, plans line only with plans, debt line only with debt > 0).
+- [ ] "ยืนยัน ลบบัตร" deletes the card with the same result as today (JJ-82): linked rows stay, plans deleted, rollback when saving fails.
+- [ ] "ยกเลิก ไม่ลบ", tapping the backdrop and Escape close the pop-up; nothing changes.
+- [ ] "ดูรายการที่ผูกกับบัตรนี้ ({n})" closes the pop-up and opens D3; opening it deletes nothing. Hidden when n = 0 (D2b).
+- [ ] D3 shows every linked row of this card from every month and no other card's rows; header count and sum match the rows.
+- [ ] Tapping a row opens the existing edit form (`TransactionForm.tsx`); deleting there removes the row from D3 and updates the count and sum; editing it to another card also removes it.
+- [ ] D3 with no rows left shows `ไม่มีรายการที่ผูกกับบัตรนี้แล้ว` / `ลบบัตรได้เลย ไม่มีรายการไหนได้รับผลกระทบ`.
+- [ ] D3 back arrow and "ลบบัตรนี้" return to the pop-up (with the new count); "ไม่ลบบัตร" returns to the card page with no pop-up.
+- [ ] Other confirm dialogs (`ConfirmDialog` users: accounts, wallets, loans, transactions) look and work as before.
+- [ ] Unit tests for the effect-line rules and the linked-row filter; `docs/REGRESSION.md` flows updated; `npm test`, `npm run lint` and `npm run build` pass.
 
-**Findings:**
-- "รายการทั้งหมด" (`AllTransactions.tsx`) shows one month at a time and filters by kind only, so it cannot show a card's rows as it is. The list here needs every month of one card.
-- Linked rows are those counted by `linkedCount(transactions, 'card', id)`. The list must use the same rule so that the count and the list agree.
-- Tapping a row can reuse the existing edit form and its delete confirm (`TransactionForm.tsx`).
-- `ConfirmDialog` is shared by other deletes; those must not change.
+**Out of scope:** selecting several rows to delete at once (JJ-100); the same pop-up for accounts, wallets and loans; restoring a deleted card.
 
-**Draft acceptance criteria (finalize with the design):**
-- [ ] "ลบบัตร" opens the new pop-up in place of the current message; it says that recorded transactions are not deleted with the card.
-- [ ] Confirm deletes the card with the same result as today (JJ-82), including rollback when saving fails.
-- [ ] "ดูรายการที่ผูกกับบัตรนี้" shows all transactions of this card from every month, and only this card's. Opening it deletes nothing.
-- [ ] A transaction can be deleted from that list; the list and the linked count update.
-- [ ] "ยกเลิก" closes the pop-up and changes nothing.
-- [ ] Other confirm dialogs look and work as before.
-- [ ] `docs/REGRESSION.md` flows updated; `npm test`, `npm run lint` and `npm run build` pass.
+---
 
-**To settle in the design:**
-1. The current message also warns that the card's installments and recurring items **are** deleted and that its debt leaves the total. Keep this in the new pop-up? (BA suggests yes: this data is really lost.)
-2. Card with no linked transactions: hide the "ดูรายการ" button and the "transactions stay" line? (BA suggests yes.)
-3. Look of the list (page or sheet), and where back goes: to the pop-up or to the card.
+### JJ-100 · Linked-transactions list: select and delete several rows at once
 
-**Out of scope:** deleting all linked transactions at once; the same pop-up for accounts, wallets and loans; restoring a deleted card.
+| | |
+|---|---|
+| Status | Ready after JJ-97 merges |
+| Phase / Priority | Enhance (PO added to the JJ-97 design, 24 Dec) |
+| Size | S–M |
+| Owner | `feature-dev` |
+| Branch | `feat/card-tx-multi-delete` |
+| Depends on | JJ-97 |
+| Design | same artifact as JJ-97, frame D3 (select mode in `project/Main.dc.html`, search `ctSel`) |
+| Likely files | the JJ-97 linked-transactions screen, the transaction delete in the data store (a batch delete with rollback), `docs/REGRESSION.md` |
+
+**User story:** As a user cleaning up a card before deleting it I want to tick several transactions and delete them together, so that I don't have to open and delete them one by one.
+
+**Design:**
+- Under the note, a row with a "ลบหลายรายการ" button (right). Tapping it enters select mode; the button becomes "ยกเลิก" and the left side shows `เลือกแล้ว ({k}) รายการ`.
+- In select mode each row shows a checkbox instead of the chevron; tapping a row toggles it (no edit form). The note becomes `ติ๊กรายการที่ต้องการลบ เลือกได้หลายรายการ`, or `เลือกแล้ว {k} รายการ · รวม {sum}` once something is ticked.
+- The bottom bar becomes "เลือกทั้งหมด" / "ไม่เลือกเลย" (toggle) and "ลบ {k} รายการ" (red; grey and disabled as "ลบรายการ" when k = 0).
+- "ลบ {k} รายการ" opens a confirm: title `ลบ {k} รายการ?`, body `รวม {sum} · รายการจะหายจากประวัติและสรุปรายเดือน กู้คืนไม่ได้`, buttons "ยกเลิก" / "ลบเลย".
+
+**Acceptance criteria:**
+- [ ] Select mode enters and leaves as above; leaving clears the selection. The button is hidden when the list is empty.
+- [ ] Ticking, "เลือกทั้งหมด" and "ไม่เลือกเลย" update the count and sum.
+- [ ] "ลบเลย" deletes exactly the ticked rows, all or none: if saving fails, every row comes back and an error shows.
+- [ ] After the delete: select mode ends, the list, header count, sum and the pop-up count update; balances and monthly summaries are recalculated as for a single delete.
+- [ ] "ยกเลิก" in the confirm deletes nothing and keeps the selection.
+- [ ] Leaving D3 (back, "ลบบัตรนี้") clears select mode.
+- [ ] Unit tests for selection and batch delete with rollback; `docs/REGRESSION.md` updated; `npm test`, `npm run lint`, `npm run build` pass.
+
+**Out of scope:** multi-select in "รายการทั้งหมด" or other lists; undo after delete.
 
 ---
 
@@ -1359,3 +1393,4 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 | 24 ธ.ค. 69 | JJ-97 | PO request (enhance): deleting a card shows a pop-up saying recorded transactions stay, with confirm, "ดูรายการที่ผูกกับบัตรนี้" (view and delete them first) and cancel; replaces the current message. PO makes the design. |
 | 24 ธ.ค. 69 | JJ-98 | PO report: the summary header of "รายการทั้งหมด" does not match the design (white band). Cause: title row, summary pill and chips sit on the gray page background (JJ-79 built a separate pill). Ticket: one white band, 3-column summary. Day cards and minus sign listed as possible follow-up |
 | 24 ธ.ค. 69 | JJ-99 | PO confirmed both design items: day groups as white rounded bordered cards on gray, and "−" on expense amounts. Split from JJ-98. `kindSign` is only used by the all-transactions list, so it changes there (expense only; loan, bill payment and wallet stay unsigned) |
+| 24 ธ.ค. 69 | JJ-97, JJ-100 | PO design D1–D3 done. JJ-97 ready. Multi-select delete in the list was added by PO on purpose: split into JJ-100 so JJ-97 stays M. PO: list includes income rows (same rule as `linkedCount`). Delegated: debt line hidden at 0. |
