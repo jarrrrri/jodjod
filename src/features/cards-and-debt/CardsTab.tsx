@@ -19,8 +19,6 @@ import { AccountButton } from '../auth/Account'
 import { CardCarousel } from './CardCarousel'
 import { PaymentHistory } from './PaymentHistory'
 
-const total = (cards: CardView[], pick: (c: CardView) => number) => round2(cards.reduce((sum, c) => sum + pick(c), 0))
-
 const ACCOUNT_TABS: { id: AccountTab; label: string; add: string }[] = [
   { id: 'wallets', label: 'กระเป๋าเงิน', add: 'เพิ่มบัญชี / วอลเล็ต' },
   { id: 'cards', label: 'บัตร & สินเชื่อ', add: 'เพิ่มบัตร & สินเชื่อ' },
@@ -41,7 +39,8 @@ export function CardsTab() {
   const accounts = useData((s) => s.accounts)
   const transactions = useData((s) => s.transactions)
   const invested = round2(accounts.filter((a) => a.kind === 'invest' && !isArchived(a)).reduce((n, a) => n + accountBalance(a, transactions), 0))
-  const owed = round2(total(cards, (c) => c.owed) + loans.reduce((n, l) => n + l.balance, 0))
+  // JJ-94: card debt counted like the debt total (credit is not netted against installments left).
+  const owed = debtParts(cards, loans.map((l) => l.balance)).total
   const net = round2(walletsTotal(accounts, transactions) + invested - owed)
   const tab = ACCOUNT_TABS.find((t) => t.id === show) ?? ACCOUNT_TABS[0]
 

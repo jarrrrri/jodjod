@@ -167,6 +167,7 @@ Opened from the avatar at the top of the chat > "หมวดหมู่".
 | CD-5 | Account with one card. Open its detail, tap "ลบบัตร", then "ลบเลย" | Button shows next to "แก้ไขบัตร"; card is gone; "เพิ่มบัตรใบแรก..." prompt; "บัตรเครดิต 0 ใบ"; past rows keep the card name with "(ลบแล้ว)"; still gone after reload | |
 | CD-6 | CD-5, then open chat, monthly summary, เป้าหมาย › "หนี้ & แผน" (JJ-84) and add a card again | No error or NaN; the debt plan shows loans only; the new card saves normally | |
 | CD-29 | บัญชีของฉัน › บัตร & สินเชื่อ, with a card owing and a loan (JJ-84) | Switch has only "บัตรเครดิต" and "สินเชื่อ" (2 columns); under "บิลที่ยังต้องจ่าย" a row "หนี้ทั้งหมด ฿X · ดูแผนปลดหนี้ ›" with X = the debt total; tapping it opens เป้าหมาย on "หนี้ & แผน". With no card or loan debt: no row | smoke |
+| CD-30 | บัญชีของฉัน › บัตร & สินเชื่อ, with a card that has credit on normal spending (e.g. ฿500) and installments left (e.g. ฿300), plus a loan (JJ-94) | The debt in "ทรัพย์สินสุทธิ" equals X in "หนี้ทั้งหมด ฿X": the card counts its installments left (฿300), credit is not netted against them; net worth = wallets + investments − X | smoke |
 
 JJ-51 flows use the JJ-50 worked example (fake data): today 20 Dec 2569; card A statement 3 / due 23, `initial_balance` 9,300 + chat charges 1 Dec ฿400, 3 Dec ฿300, 4 Dec ฿1,000, 20 Dec ฿800; card B statement 24 / due 10, charge 10 Nov ฿3,000, paid ฿3,000 on 8 Dec, charges 5 and 15 Dec ฿2,500; card C statement 10 / due 25, balance 0, charge 19 Dec ฿400; car loan ฿6,200 due 28 Dec, unpaid.
 
