@@ -3,7 +3,8 @@
 // JJ-23: with an `id`, from the wallet's details (W2), it edits that wallet.
 import { X } from 'lucide-react'
 import { useId, useRef, useState, type FormEvent } from 'react'
-import { Field, moneyOnly, Switch } from '../../components/ui/controls'
+import { Field, Switch } from '../../components/ui/controls'
+import { MoneyInput } from '../../components/ui/MoneyField'
 import { findWallet, WALLET_COLORS, WALLET_KIND_LABEL, WALLET_KINDS } from '../../lib/wallets'
 import { useData } from '../../store/data'
 import { WALLET_ICON } from './walletStyle'
@@ -22,7 +23,6 @@ import {
   withPrimaryChoice,
   saveWalletEdit,
   saveWalletForm,
-  signedMoneyOnly,
   walletEditErrors,
   walletFormErrors,
   type WalletFormState,
@@ -182,15 +182,16 @@ export function WalletFormView({ form, editing = false, editingIsDefault = false
             <label htmlFor={baseId} className="text-[13px] font-semibold text-slate-700">
               ยอดเงินตอนนี้ (บาท)
             </label>
-            <input
+            <MoneyInput
               id={baseId}
-              autoComplete="off"
               inputMode={minusKey ? 'text' : 'decimal'}
+              allowMinus={editing}
               placeholder={editing ? 'ไม่เปลี่ยนยอด' : '0'}
               value={form.base}
               aria-invalid={errors.base ? true : undefined}
               aria-describedby={errors.base ? `${baseErrorId} ${baseHintId}` : baseHintId}
-              onChange={(e) => onChange({ base: (editing ? signedMoneyOnly : moneyOnly)(e.target.value), baseTouched: true })}
+              // Only typing counts as a new balance: the field formatting itself on focus or blur does not call this.
+              onValue={(base) => onChange({ base, baseTouched: true })}
               className={`h-[46px] w-full min-w-0 rounded-xl border bg-white px-3.5 text-base placeholder:text-slate-400 ${
                 errors.base ? 'border-2 border-rose-500' : 'border-slate-300'
               }`}
