@@ -446,7 +446,7 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 **Now:** `walletGroups` (`src/lib/wallets.ts` ~177-186) sorts by `is_default` then `sort_order`, and `payWallets` uses it, so every list already follows `sort_order`. But `accounts.sort_order` (migration 0007) is only set on create (`endOfGroup`, `src/store/data.ts` ~930-1042). Nothing lets the user change it. Cards already have this: `reorderCards` (`data.ts` ~736-747), `SortSheet.tsx`, the "จัดลำดับ" pill in `CardsTab.tsx:172`.
 
 **Design / behaviour:**
-- `WalletList.tsx` (~line 48-50): the group header "กระเป๋าใช้จ่าย" gets a pill button "จัดลำดับ" (`ArrowDownUp` icon, 40px tall) on the right, same look as `CardsTab.tsx:172`. Only on the spending header (one button; the sheet covers both groups). Hidden when there is only 1 wallet in total (assumption, PO can override). Tap opens the sheet like `openSheet({ kind: 'sortCards' })`, with a new kind (e.g. `sortWallets`).
+- `WalletList.tsx` (~line 48-50): the group header "กระเป๋าใช้จ่าย" gets a pill button "จัดลำดับ" (`ArrowDownUp` icon, 40px tall) on the right, same look as `CardsTab.tsx:172`. Only on the spending header (one button; the sheet covers both groups). Hidden when there is only 1 wallet in total (PO approved). Tap opens the sheet like `openSheet({ kind: 'sortCards' })`, with a new kind (e.g. `sortWallets`).
 - Sheet "จัดลำดับบัญชี", subtitle "ใช้ลำดับนี้ทั้งหน้าบัญชีของฉัน ปุ่ม “จ่ายจาก” ในแชท และหน้าเลือกบัญชี". Same pattern as `SortSheet.tsx`: presets row "เรียงอัตโนมัติ", then "หรือจัดเอง: แตะค้างที่ ☰ แล้วลากขึ้นลง", pointer drag, keyboard arrows, numbered 56px rows, saves on every change.
 - Presets (one-shot reorder, like cards, not a standing mode): "ยอดเงินมากก่อน" (balance desc), "ใช้บ่อยก่อน" (transaction count desc), "ชื่อ ก–ฮ / A–Z" (`localeCompare(…, 'th')`). Ties keep the current order. Applied inside each group.
 - Rows are grouped under "กระเป๋าใช้จ่าย" and "เงินเก็บ"; a row can only move inside its own group. Row: number, wallet icon swatch, name (+ "บัญชีหลัก" badge), sub-line "<type label> · ฿balance", ☰ handle.
@@ -475,7 +475,7 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 **junior can do:** the preset comparators and their tests (pure functions, last acceptance item).
 
 **Questions for PO (does not block):**
-1. Should the main wallet really stay pinned first? Current assumption: yes (JJ-39). If not, the lock goes away and `walletGroups` must stop forcing `is_default` first, which changes JJ-39.
+1. ~~Should the main wallet stay pinned first?~~ PO approved 24 ธ.ค. 69: yes, main wallet stays locked first (JJ-39 unchanged). Button hidden with 1 wallet: approved.
 
 **Out of scope (noted):** investments (`AccountList.tsx` already sorts by `sort_order`); a standing auto-sort mode; reordering archived wallets; moving a wallet between groups.
 
@@ -1364,4 +1364,4 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 | 24 ธ.ค. 69 | JJ-98 | PO report: the summary header of "รายการทั้งหมด" does not match the design (white band). Cause: title row, summary pill and chips sit on the gray page background (JJ-79 built a separate pill). Ticket: one white band, 3-column summary. Day cards and minus sign listed as possible follow-up |
 | 24 ธ.ค. 69 | JJ-99 | PO confirmed both design items: day groups as white rounded bordered cards on gray, and "−" on expense amounts. Split from JJ-98. `kindSign` is only used by the all-transactions list, so it changes there (expense only; loan, bill payment and wallet stay unsigned) |
 | 24 ธ.ค. 69 | JJ-97, JJ-100 | PO design D1–D3 done. JJ-97 ready. Multi-select delete in the list was added by PO on purpose: split into JJ-100 so JJ-97 stays M. PO: list includes income rows (same rule as `linkedCount`). Delegated: debt line hidden at 0. |
-| 24 ธ.ค. 69 | JJ-101 | PO asked to choose which wallet comes first on "บัญชีของฉัน". Design W15–W17 done. `sort_order` already exists and every list follows it, so no migration: needs a sheet and `reorderWallets`. Assumption: the main wallet stays pinned first (JJ-39), question left for PO. Button hidden with 1 wallet. |
+| 24 ธ.ค. 69 | JJ-101 | PO asked to choose which wallet comes first on "บัญชีของฉัน". Design W15–W17 done. `sort_order` already exists and every list follows it, so no migration: needs a sheet and `reorderWallets`. PO approved: the main wallet stays pinned first (JJ-39); button hidden with 1 wallet. |
