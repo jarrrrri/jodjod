@@ -21,12 +21,16 @@ interface Props {
 export function BankRowEditor({ row, wallets, cards, onClose, onSave }: Props) {
   const custom = useData((s) => s.categories)
   const [title, setTitle] = useState(row.title)
-  const [as, setAs] = useState<SaveAs>(openingChoice(row))
+  const plain: SaveAs = row.income ? 'in' : 'out'
+  const [as, setAs] = useState<SaveAs>(() => {
+    const first = openingChoice(row)
+    // No other wallet, or no card, to choose from.
+    return (first === 'xfer' && !wallets.length) || (first === 'card' && !cards.length) ? plain : first
+  })
   const [category, setCategory] = useState<CategoryRef>(row.category)
   const [walletId, setWalletId] = useState(row.toWalletId)
   const [cardId, setCardId] = useState(row.cardId)
   const [tried, setTried] = useState(false)
-  const plain: SaveAs = row.income ? 'in' : 'out'
   const builtIn: readonly CategoryRef['category'][] = row.income ? [INCOME_CATEGORY] : EXPENSE_CATEGORIES
   const categories: CategoryRef[] = [...builtIn.map((c) => ({ category: c, category_id: null })), ...custom.filter((c) => c.kind === plain).map(customRef)]
   const problem = !title.trim() ? 'กรุณากรอกชื่อรายการ' : as === 'xfer' && !walletId ? 'เลือกบัญชีที่โอน' : as === 'card' && !cardId ? 'เลือกบัตรที่จ่าย' : null

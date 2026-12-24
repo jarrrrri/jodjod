@@ -133,6 +133,10 @@ it('BankRowEditor opens an own transfer on the wallets, without a field for the 
   expect(html).toContain('aria-label="โอนไป"')
   expect(html).toContain('วอลเล็ต')
   expect(html).not.toContain('ยอดเงิน')
+  // The only wallet: nothing to transfer to, so it opens on spending.
+  const alone = renderToStaticMarkup(<BankRowEditor row={row} wallets={[]} cards={[]} onClose={noop} onSave={noop} />)
+  expect(alone).toContain('aria-label="หมวด"')
+  expect(alone).not.toContain('aria-label="โอนไป"')
 })
 
 it('WalletDetail has the import button on bank and savings wallets only', () => {
