@@ -30,6 +30,11 @@ Baseline, 2026-12-21 to 2026-12-24: 565M tokens.
 - `scripts/statusline.mjs`: status line with the model and context size. It is set in `.claude/settings.json`.
 - `scripts/dispatch.sh JJ-xx <branch> [--model opus] [--review-model opus] [--note "..."]`: puts the ticket in a worktree, writes the headless permissions to `settings.local.json` and runs `claude -p` with the ticket text inlined, so the worker never opens `docs/BACKLOG.md`. When the worker exits, the script copies its board note to the board. Logs go to `~/.claude-dispatch/<ticket>.log`. Night runs can chain `dispatch.sh` calls instead of hand-written prompts.
 - `scripts/pr-watch.sh [poll s] [max h]`: exits when open PRs change or a `PR #<n> ready` line is added to the board.
+- `scripts/ctx-guard.mjs` (hooks in `.claude/settings.json`) enforces the session rules on every model. `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` is a percent of the model's context window, so it fires later on models with a bigger window; on 2026-12-24 an opus-5-6 session reached 295k without compacting. The guard reads the context size from the transcript instead.
+  - PreToolUse: blocks `Read` without `limit` (or with `limit` over 300) on a file over 300 lines, `cat` of files that add up to over 300 lines, and `sed -n A,Bp` spans over 300 lines. Piped output and heredocs pass.
+  - PreToolUse: from 120k context, one warning per session to wrap up. From 150k, every tool call is blocked except git, gh, `npm test/lint/build` and board appends: write the board, then `/clear`.
+  - UserPromptSubmit: past 100k, a prompt naming `JJ-xx` gets a reminder to dispatch it to a fresh worker.
+  - Tune with `CTX_GUARD_WARN` / `CTX_GUARD_BLOCK` (tokens), switch off with `CTX_GUARD_OFF=1`, both in `.claude/settings.local.json` `env`.
 
 ## What a model switch does
 
