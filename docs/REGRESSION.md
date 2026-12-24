@@ -68,7 +68,7 @@ Locators: `getByRole` / `getByText` with the Thai UI text first. Add `data-testi
 | categories | e2e/specs/categories.spec.ts | covered (R4) |
 | loans | e2e/specs/loans.spec.ts | covered (R7) |
 | monthly-summary | e2e/specs/monthly-summary.spec.ts | covered (R12: MS-1) |
-| qr-slip-scanner | e2e/specs/qr-slip-scanner.spec.ts | fixme (R10: OCR needs a CDN download) |
+| qr-slip-scanner | e2e/specs/qr-slip-scanner.spec.ts | automated (R10: OCR text stubbed, JJ-104) |
 | statement-import | e2e/specs/statement-import.spec.ts | covered (R9: fake CardX PDF) |
 | subscriptions | e2e/specs/subscriptions.spec.ts | covered (R8) |
 | wallets | e2e/specs/wallets.spec.ts | covered (R3) |
@@ -464,11 +464,11 @@ The PDF is built by `e2e/fixtures/pdf.ts` from made-up lines (`e2e/fixtures/card
 | SI-1 | Card "CardX •••• 1111" (statement day 23, due 13). Chat "+" > "นำเข้า Statement บัตรเครดิต", pick the fake PDF, "เริ่มอ่าน Statement" | Review shows the card, "พบบัตรในแอป", "พร้อมบันทึก 3" (the ฿4,000 payment is not ticked); "บันทึก 3 รายการ" > "บันทึกแล้ว 3 รายการ"; "ดูในสรุปรายเดือน" opens the summary tab | smoke |
 | SI-2 | Same, locked PDF; type the fake password in "รหัสเปิดไฟล์ PDF" before reading | Same review as SI-1 | |
 
-### qr-slip-scanner · R10 (JJ-45b, fixme)
+### qr-slip-scanner · R10 (JJ-45b, JJ-104)
 
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
-| SL-1 | Chat "+" > "สลิปจากธนาคาร", pick a fake slip image | Result sheet shows the amount; saves as an expense. **Not automated:** `readSlip` loads tesseract.js worker and language data from a CDN, which the route guard blocks. Needs a ticket (serve them from localhost or add a stub seam) | fixme |
+| SL-1 | Chat "+" > "สลิปจากธนาคาร", pick a fake slip image | Result sheet shows the amount; saves as an expense. **Automated (JJ-104):** tesseract needs a CDN download the route guard blocks, so the OCR text is stubbed with `VITE_E2E_SLIP_TEXT` (set only in `playwright.config.ts`; made-up ฿1,234.56). Image pick, text parsing, result sheet and save run for real; tesseract itself is not exercised | |
 
 ### ai · R11 (JJ-45b)
 

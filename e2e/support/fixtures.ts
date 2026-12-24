@@ -9,6 +9,7 @@ import { Categories } from '../pages/categories'
 import { Chat } from '../pages/chat'
 import { Loans } from '../pages/loans'
 import { Nav } from '../pages/nav'
+import { Slips } from '../pages/slips'
 import { Statements } from '../pages/statements'
 import { Subscriptions } from '../pages/subscriptions'
 import { Summary } from '../pages/summary'
@@ -46,6 +47,7 @@ interface Fixtures {
   chat: Chat
   loans: Loans
   nav: Nav
+  slips: Slips
   statements: Statements
   subscriptions: Subscriptions
   summary: Summary
@@ -120,6 +122,7 @@ export const test = base.extend<Fixtures>({
   chat: async ({ page }, use) => use(new Chat(page)),
   loans: async ({ page }, use) => use(new Loans(page)),
   nav: async ({ page }, use) => use(new Nav(page)),
+  slips: async ({ page }, use) => use(new Slips(page)),
   statements: async ({ page }, use) => use(new Statements(page)),
   subscriptions: async ({ page }, use) => use(new Subscriptions(page)),
   summary: async ({ page }, use) => use(new Summary(page)),
