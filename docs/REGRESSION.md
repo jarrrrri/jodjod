@@ -235,9 +235,9 @@ Seed: rows on 3 days of the current month (income, cash expense, card expense wi
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
 | AT-1 | Summary on month X > "รายการทั้งหมด" | Page "รายการทั้งหมด"; dropdown shows X; only rows of X | |
-| AT-2 | Read the summary (title row, summary and chips form one white band with a thin bottom border; list below is gray; 3 equal columns, small gray label over bold value; no card; at 320px ฿1,234,567.89 does not clip) | "รับ" green, "จ่าย" rose, "ทั้งหมด" "N รายการ"; "รับ" = เงินเข้า of the summary (no "รอเข้า"); "จ่าย" = pie total; count = every row of the month; bill payments, savings, wallet moves and loan payments not in "จ่าย" | |
+| AT-2 | Read the summary (title row, summary and chips form one white band with a thin bottom border; list below is gray, each day a white rounded card with a thin border and a gap between days, header (date, lighter total) on the gray above its card, last row of a card without a bottom line; 3 equal columns, small gray label over bold value; no card; at 320px ฿1,234,567.89 does not clip) | "รับ" green, "จ่าย" rose, "ทั้งหมด" "N รายการ"; "รับ" = เงินเข้า of the summary (no "รอเข้า"); "จ่าย" = pie total; count = every row of the month; bill payments, savings, wallet moves and loan payments not in "จ่าย" | |
 | AT-3 | Rows on 3 days | Days newest first, rows inside a day newest time first; header "อาทิตย์ที่ 20 ธ.ค." with " · วันนี้" on today only; right side "จ่าย ฿X · รับ ฿Y", a 0 part left out; header stays at the top while scrolling | |
-| AT-4 | Read each row | Title wraps; badge; "HH:MM · เข้าบัญชี" / card name / "โอน/เงินสด"; income +green, deposit −, withdraw +, others plain; " · บันทึกอัตโนมัติ" / " · แก้ไขแล้ว" where set | |
+| AT-4 | Read each row | Title wraps; badge; "HH:MM · เข้าบัญชี" / card name / "โอน/เงินสด"; income +green, expense −฿X, deposit −, withdraw +, loan / bill payment / wallet plain; " · บันทึกอัตโนมัติ" / " · แก้ไขแล้ว" where set | |
 | AT-5 | Pick another month on the page, tap back | Summary shows that month | |
 | AT-6 | Pick an empty month | Summary รับ ฿0 · จ่าย ฿0 · ทั้งหมด 0 รายการ; "ยังไม่มีรายการในเดือนนี้" and "ลองเลือกเดือนอื่น หรือพิมพ์จดในแชท" | |
 | AT-7 | Row with a future date | Listed in the top day | |
