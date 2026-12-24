@@ -1451,6 +1451,43 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 
 ---
 
+### JJ-89 · Goals G1 headline can read "หนี้ 0 ก้อน · รวม ฿X" (count and total disagree)
+
+| | |
+|---|---|
+| Status | Ready |
+| Phase / Priority | Lab goals follow-up · Medium |
+| Size | S |
+| Owner | `bug-fixer` (opus: debt calculation) |
+| Branch | `fix/goals-debt-count` |
+| Design | none (copy unchanged) |
+| Depends on | none (JJ-83 PR #161 and JJ-84 PR #167 are both merged) |
+| Likely files | `src/lib/goals.ts`, `src/lib/goals.test.ts`, `src/features/goals/GoalsTab.test.tsx` |
+
+**User story:** As a user with debt I want the "หนี้ N ก้อน · รวม ฿X" headline to count the same debts it adds up, so that the number of items never reads 0 beside a real total.
+
+**Now:** `DebtGoalStart` (`src/features/goals/DebtGoalStart.tsx`) prints `itemCount` = `debtStartItems(...).length` and `total` = `debtTotal(...)` = `debtParts(...).total` (`GoalsTab.tsx`). The two use different rules:
+- Total (`debtParts`, `src/lib/calculators.ts`): per card `max(0, normalSigned) + instRemain`, plus loan balances. A card's credit and its installments are NOT netted.
+- Item (`debtStartItems`, `src/lib/goals.ts`): a card counts only if `c.owed > 0`, where `owed = max(0, normalSigned + instRemain)` (`calculators.ts` ~line 212). Credit and installments ARE netted.
+
+They disagree when a card has a credit on normal spending (`normalSigned < 0`, e.g. overpaid) and installments left, and the credit is at least the installments. Example: `normalSigned = -500`, `instRemain = 300` gives a total contribution of 300 but `owed = 0`, so no item. If it is the only debt: "หนี้ 0 ก้อน · รวม ฿300". The reverse (item without total) cannot happen. Side effect: `start_items` of a saved debt goal also omits that card, so its sum is below `total`.
+
+**Findings / suggested fix:** The debt tab shows the total, so the total is the truth and items follow it. A debt item is a card whose contribution `max(0, normalSigned) + instRemain` is above 0, and its item balance is that contribution (not `owed`). Loans stay `balance > 0`. Then `sum(items.balance) === debtTotal` always, and `itemCount === 0` only when total is 0. Change it in one place (`debtStartItems`, or a small helper next to `debtTotal`) so G1, G2 and the saved `start_items` share it. Leave `payoffOrder` (`calculators.ts` ~line 407, also `owed > 0`) alone unless the same case breaks the debt tab list; if so, note it in the PR instead of widening this fix. `GoalCard` may need `normalSigned` and `instRemain` (it already picks both).
+
+**Acceptance criteria:**
+- [ ] Card `normalSigned = -500`, `instRemain = 300`, nothing else: `debtStartItems` returns 1 card item with balance 300, `itemCount` 1, total 300; G1 reads "หนี้ 1 ก้อน · รวม ฿300".
+- [ ] Card `normalSigned = 1000`, `instRemain = 0`: item balance 1000 (unchanged). Card `normalSigned = -500`, `instRemain = 0`: no item, contributes 0.
+- [ ] Card `normalSigned = -300`, `instRemain = 300`: contribution 300, one item (`owed` would be 0).
+- [ ] Check in `goals.test.ts` over a mix of cards and loans: `sum(items.balance) === debtTotal` and `items.length === 0` iff `debtTotal === 0`.
+- [ ] A debt goal saved in this case stores that card in `start_items`; progress stays between 0% and 100%.
+- [ ] `GoalsTab.test.tsx`: the first case renders the right count in G1. `npm test`, `npm run lint` and `npm run build` pass.
+
+**junior can do:** the test cases in the last three items (fixed numbers above).
+
+**Out of scope (noted):** the debt tab's `payoffOrder` and the card "owed" display; how card credit is shown.
+
+---
+
 **Out of scope for the whole Lab (noted):** the "สุขภาพการเงิน" tab (`G0`, screen `3`, JJ-06); exact interest in the plan; other debt orders inside the goal (e.g. highest interest first); more than one debt goal at once; push notifications.
 
 ---
@@ -1527,4 +1564,6 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 | 24 ธ.ค. 69 | JJ-82 | PO decided deleting a card or account becomes a soft delete: transactions stay linked and show "(ลบแล้ว)", the confirm states the count of linked rows. Installments and subscriptions of the card are still deleted. Deleting linked rows, undo, system message and an all-transactions filter are deferred |
 | 24 ธ.ค. 69 | JJ-83 to JJ-87 | Lab feature "เป้าหมาย" from design G1–G4, S1–S3 (`DebtGoal.dc.html`): data, menu + G1/G2, G3, savings S1–S3, chat card G4 (enhance, last). All "รอ PO สั่งเริ่ม". BA decision: "หนี้ & แผน" tab leaves บัญชีของฉัน and moves to Goals, with a link row left behind. G0 and the health tab stay parked (JJ-06) |
 | 24 ธ.ค. 69 | JJ-88 | PO decided (JJ-83 review) a savings goal must not show "behind" on its first day. Root cause: `saveProgress` counts the start month as a month already elapsed, so `expectedByNow` includes a full `monthly_amount` on day one. Fix: the start month expects nothing, behind can first show in the next month. Size S, ready. Question: grace for late starters, and whether the debt goal needs a neutral start month too |
+| JJ-89 | เป้าหมาย G1: "หนี้ 0 ก้อน" ทั้งที่ยอดรวม > 0 (นับก้อนกับยอดรวมใช้กฎต่างกัน) | พร้อมทำ · ขนาด S · `bug-fixer` opus |
 | 24 ธ.ค. 69 | JJ-88 | PO answered: grace is one full month counted from the start day (not the calendar month); the first "behind" can show on the same day next month, month-end starts clamp to the last day. Debt goal needs no change (day-one wording intended). Questions removed, ticket rewritten |
+| 24 ธ.ค. 69 | JJ-89 | BA ticket from the JJ-84 worker report: G1 shows "หนี้ 0 ก้อน · รวม ฿X" when a card has credit on normal spending that is at least its installments left. Root cause: `debtParts` does not net credit against installments, `debtStartItems` does (`owed`). Fix: items follow the total |
