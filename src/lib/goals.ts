@@ -90,7 +90,7 @@ export function debtPaymentsByMonth(transactions: GoalTx[], today: Date) {
   return { thisMonth: round2(byMonth[0]), average3: monthsUsed ? round2(before / monthsUsed) : null, monthsUsed }
 }
 
-export type DebtOptionKey = 'current' | '6' | '9' | '18'
+export type DebtOptionKey = 'current' | '12' | '24' | '36' | 'custom'
 export type DebtOption =
   | {
       key: DebtOptionKey
@@ -105,22 +105,35 @@ export type DebtOption =
   /** "ตามที่จ่ายอยู่ตอนนี้" would take more than 10 years. */
   | { key: 'current'; tooLong: true }
 
-const MAX_MONTHS = 120
+/** An option that can be picked and saved. */
+export type DebtChoice = Extract<DebtOption, { tooLong?: false }>
 
-/** The 4 choices of G2: as paid now (only with an average above 0), then 6, 9 and 18 months. */
+export const MAX_MONTHS = 120
+
+/** What it takes to pay `total` off in `months` months, this month included. Every option uses this. */
+export function debtChoice(key: DebtOptionKey, months: number, total: number, average3: number | null, today: Date): DebtChoice {
+  const monthly = Math.ceil(round2(total / months))
+  const diff = average3 == null ? null : round2(monthly - average3)
+  const compare = diff == null ? null : Math.abs(diff) < 1 ? 'same' : diff > 0 ? 'more' : 'less'
+  return { key, months, targetMonth: targetMonthFor(today, months), monthly, diff, compare }
+}
+
+/** The ready-made choices of G2: as paid now (only with an average above 0), then 12, 24 and 36 months (JJ-112). */
 export function debtOptions(total: number, average3: number | null, today: Date): DebtOption[] {
-  const option = (key: DebtOptionKey, months: number): DebtOption => {
-    const monthly = Math.ceil(round2(total / months))
-    const diff = average3 == null ? null : round2(monthly - average3)
-    const compare = diff == null ? null : Math.abs(diff) < 1 ? 'same' : diff > 0 ? 'more' : 'less'
-    return { key, months, targetMonth: targetMonthFor(today, months), monthly, diff, compare }
-  }
+  const option = (key: DebtOptionKey, months: number) => debtChoice(key, months, total, average3, today)
   const options: DebtOption[] = []
   if (average3 != null && average3 > 0) {
     const n = Math.max(1, Math.ceil(round2(total / average3)))
     options.push(n > MAX_MONTHS ? { key: 'current', tooLong: true } : option('current', n))
   }
-  return [...options, option('6', 6), option('9', 9), option('18', 18)]
+  return [...options, option('12', 12), option('24', 24), option('36', 36)]
+}
+
+/** The months typed in "กำหนดเอง": a whole number from 1 to 120, else null. */
+export function parseGoalMonths(text: string) {
+  const t = text.trim()
+  const n = /^\d+$/.test(t) ? Number(t) : 0
+  return n >= 1 && n <= MAX_MONTHS ? n : null
 }
 
 /** The row G2 saves for a new debt goal: today's debt and items are its start (JJ-84). */
