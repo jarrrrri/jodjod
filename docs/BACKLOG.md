@@ -31,7 +31,7 @@
 | JJ-02 | ช่องใบเสร็จ "เร็วๆ นี้" | เสร็จ (PR #22) |
 | JJ-03 | รวมสินเชื่อในลำดับปิดหนี้ | เสร็จ (PR #59) ขึ้น prod แล้ว |
 | JJ-04 | อ่านยอดจากรูปใบเสร็จ | เฟส 2 · รอดีไซน์ |
-| JJ-05 | ลบข้อความในแชท | พักไว้ |
+| JJ-05 | ลบข้อความในแชท | เสร็จ (PR #225) ขึ้น prod แล้ว |
 | JJ-06 | แท็บสุขภาพการเงิน | เฟส 3 · พักไว้ |
 | JJ-07 | นำเข้า Statement CardX | เสร็จ (PR #31) |
 | JJ-08 | นำเข้า Statement กรุงศรี | เสร็จ (PR #32) |
@@ -66,9 +66,9 @@
 | JJ-42 | นำเข้า Statement บัญชีธนาคาร 1/3: ตัวอ่าน SCB, KBank (ไทย/อังกฤษ) | เสร็จ (PR #93) ขึ้น prod แล้ว · ยังไม่มีหน้าจอ (JJ-44) · หลายหน้า / เดือนว่าง / SCB อังกฤษ ยังไม่ได้ลองกับไฟล์จริง |
 | JJ-43 | นำเข้า Statement บัญชีธนาคาร 2/3: จับคู่กระเป๋า เช็กซ้ำ บันทึก + migration `0013` | เสร็จ (PR #132) ขึ้น prod แล้ว |
 | JJ-44 | นำเข้า Statement บัญชีธนาคาร 3/3: หน้าจอจากแชท (B1–B4) และหน้ากระเป๋า (B5) | เสร็จ (PR #133) ขึ้น prod แล้ว |
-| JJ-45 | Regression e2e (Playwright) ทั้งแอป + /regression · แยก 45a (เครื่องมือ, skill, กฎ, R1–R5) และ 45b (R6–R12) | 45a เสร็จ (PR #78) ขึ้น prod แล้ว · 45b (R6–R12 + WA-8–WA-10 ของ JJ-39) พร้อมทำ · **รอ PO สั่งเริ่ม** · `tester` sonnet · รันเฉพาะเมื่อผู้ใช้พิมพ์ `/regression` · ฟีเจอร์ใหม่ทุกตัวต้องเพิ่มโฟลว์ใน `docs/REGRESSION.md` |
+| JJ-45 | Regression e2e (Playwright) ทั้งแอป + /regression · แยก 45a (เครื่องมือ, skill, กฎ, R1–R5) และ 45b (R6–R12) | เสร็จ (PR #78, #208) ขึ้น prod แล้ว |
 | JJ-46 | ช่องกรอกจำนวนเงินทุกช่อง: ใส่ `,` ระหว่างพิมพ์ และเติม `.00` เมื่อออกจากช่อง | **เสร็จบางส่วน** (PR #116) ขึ้น prod แล้ว · เหลือช่องใน `RowEditor` (นำเข้า Statement), ทดสอบบน iPhone จริง และ e2e |
-| JJ-48 | JJ-47 reviewer follow-ups: toast ลบหลังเปลี่ยนผู้ใช้, P0002 บนบัญชีหลัก, test sweep ไม่เริ่มจากบัญชีที่แสดงในแชท | **เปิดไว้ ยังไม่ต้องทำ · รอ PO สั่งเริ่ม** · priority ต่ำ · ขนาด S · `bug-fixer` opus (แตะ `data.ts`) |
+| JJ-48 | JJ-47 reviewer follow-ups: toast ลบหลังเปลี่ยนผู้ใช้, P0002 บนบัญชีหลัก, test sweep ไม่เริ่มจากบัญชีที่แสดงในแชท | เสร็จ (PR #209) ขึ้น prod แล้ว |
 | JJ-49 | ประวัติการชำระบัตรในรายละเอียดบัตร: แสดง 2 รายการล่าสุด ที่เหลือซ่อน (enhancement) | เสร็จ (PR #88) ขึ้น prod แล้ว · regression CD-1–CD-4 ยังไม่มี e2e spec · ยังไม่ได้ดูในเบราว์เซอร์เทียบ E1/E2 |
 | JJ-50 | รอบบิลจริง 1/6: logic บิลล่าสุด / ยอดรูดรอบนี้ / เหลือใช้ได้ | เสร็จ (PR #97) ขึ้น prod แล้ว · logic อย่างเดียว ยังไม่มีหน้าจอ (JJ-51–55) · follow-up JJ-56, JJ-57 |
 | JJ-51 | รอบบิลจริง 2/6: แท็บบัตร + รายละเอียดบัตร (🧾 บิลล่าสุด / 🛒 ยอดรูดรอบนี้) | เสร็จ (PR #101) ขึ้น prod แล้ว · ครบกำหนดที่ผ่านแล้วแสดง "ครบกำหนด" (PO 23 ธ.ค.) · follow-up JJ-58, JJ-59, JJ-60, JJ-62, JJ-63 |
@@ -86,7 +86,7 @@
 | JJ-63 | จ่ายยอดรูดล่วงหน้าจากแท็บบัตรไม่ได้แล้ว | **รอ PO ตอบคำถาม** · ขนาด S–M |
 | JJ-64 | กันเหตุจ่ายสินเชื่อด้วยบัตรถูกนับซ้ำในสรุปรายเดือน | **เขียนเตรียมไว้** · ทำเมื่อเส้นทางนี้เปิด · ขนาด S · ความสำคัญต่ำ |
 | JJ-65 | บั๊ก: `cycleView` ปิดแผนผ่อน A แล้วติ๊กงวดของแผน B ด้วย | เสร็จ (PR #114) ขึ้น prod แล้ว |
-| JJ-66 | บั๊ก: เครดิตจ่ายเกินที่ครอบคลุมทั้งบิลไม่ถูกใช้หมดในงวดถัดไป | **เขียนเตรียมไว้ ยังไม่ทำ** · หลัง JJ-58 merge · อาจเปลี่ยนโมเดลข้อมูล · ขนาด M–L · `bug-fixer` opus |
+| JJ-66 | บั๊ก: เครดิตจ่ายเกินที่ครอบคลุมทั้งบิลไม่ถูกใช้หมดในงวดถัดไป | เสร็จ (PR #207) ขึ้น prod แล้ว |
 | JJ-67 | บั๊ก: `editPayment` แก้วันที่/ยอดจ่ายบิลแล้วไม่จัดงวดผ่อนใหม่ | เสร็จ (PR #122) ขึ้น prod แล้ว |
 | JJ-68 | เทสต์ `WalletSwitchQueue.test.ts` timeout เป็นบางครั้งตอนรันทั้งชุด | เสร็จ (PR #115) ขึ้น prod แล้ว |
 | JJ-69 | ภาพประกอบหน้าล็อกอินยังมีชิปสีกุหลาบ "บิลครบในอีก 3 วัน" | **รอ PO** · ความสำคัญต่ำ · ขนาด S |
@@ -107,9 +107,9 @@
 | JJ-84 | Lab เป้าหมาย: เมนูล่าง "เป้าหมาย" ย้ายหนี้ & แผน + G1, G2 | เสร็จ (PR #167) ขึ้น prod แล้ว |
 | JJ-85 | Lab เป้าหมาย: เป้าปลดหนี้ระหว่างทาง G3 | เสร็จ (PR #171) ขึ้น prod แล้ว |
 | JJ-86 | Lab เป้าหมาย: เป้าเก็บเงิน S1–S3 | **รอ PO สั่งเริ่ม** · ขนาด M–L · หลัง JJ-84 |
-| JJ-87 | Lab เป้าหมาย: การ์ดฉลองในแชท G4 | **รอ PO สั่งเริ่ม** · enhance ลำดับหลังสุด · หลัง JJ-85 |
+| JJ-87 | Lab เป้าหมาย: การ์ดฉลองในแชท G4 | เสร็จ (PR #211) ขึ้น prod แล้ว |
 | JJ-88 | เป้าเก็บเงิน: ไม่ขึ้น "ช้ากว่าแผน" ในวันแรก | เสร็จ (PR #165) ขึ้น prod แล้ว |
-| JJ-104 | e2e: ให้ SL-1 (อ่านสลิป OCR) รันได้ โดยเสิร์ฟข้อมูล tesseract ในเครื่อง | พร้อมทำ · ขนาด M · `feature-dev` (รอ PR #208) |
+| JJ-104 | e2e: ให้ SL-1 (อ่านสลิป OCR) รันได้ โดยเสิร์ฟข้อมูล tesseract ในเครื่อง | เสร็จ (PR #213) ขึ้น prod แล้ว |
 | JJ-105 | e2e: เปิด AI ใน demo mode เฉพาะตอนเทส เพื่อให้ AI-2 รันได้ | พร้อมทำ · ขนาด S · `feature-dev` (รอ PR #208) |
 | JJ-106 | แก้มูลค่าพอร์ตลงทุนแล้วค่าใหม่ต่อท้ายค่าเก่า (AC-2) | พร้อมทำ · ขนาด S · `bug-fixer` opus (ต้องทำซ้ำให้เห็นก่อน) |
 | JJ-107 | ชื่อบัญชีหลักใหม่ใน toast หลังลบ ไม่ตรงกับเซิร์ฟเวอร์ (P0002 บนบัญชีหลัก) | **เปิดไว้ · รอ PO สั่งเริ่ม** · ขนาด S · `bug-fixer` · รอ PR #209 (JJ-48) |
@@ -438,14 +438,6 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 
 ## รอ enhance (ยังไม่ตัดสินใจว่าจะทำ)
 
-### JJ-05 · ลบข้อความในแชท
-| | |
-|---|---|
-| สถานะ | **พักไว้** อย่าทำจนกว่า PO จะย้ายเข้า sprint |
-| ดีไซน์ | `1g` ปัดขวาแล้วมีปุ่มลบ, `1h` กดค้างหรือกด "เลือก" เพื่อลบหลายข้อความ |
-
-ข้อควรรู้ถ้าได้ทำ: ลบข้อความที่เป็นการชำระสินเชื่อ ต้องย้อนยอดสินเชื่อด้วย ต้นแบบทำแบบนี้ไว้
-
 ### JJ-30 · ฟอร์มบัตร: เพิ่ม CardX เป็นผู้ออกบัตรแยกจาก SCB
 | | |
 |---|---|
@@ -630,147 +622,6 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 > Order: **JJ-42** (parser, done) · **JJ-43** (data + migration, after JJ-38) · **JJ-44** (screens, after JJ-43, JJ-39 and JJ-37). Split so each ships alone and no two touch the same file at once.
 > Design (canvas https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ, file `project/Wallet.dc.html`, row "เปิดนำเข้า Statement บัญชีธนาคาร"): board W13 verified by the main session on 23 Dec 2026 (see JJ-44 review). The BA still cannot open the canvas, so whoever takes JJ-44 compares the other screens (B1–B5, W10, W10b, W10c, W11, W12, W2) and reports anything that differs.
 
-### JJ-45 · On-demand regression: whole-app Playwright e2e suite + `/regression` skill (tooling)
-
-Split in two so one session never carries the whole app: **JJ-45a** builds the tooling and the first flows, **JJ-45b** adds the remaining flows. Both write `e2e/` and `docs/REGRESSION.md`, so **45b waits for 45a to merge**.
-
-**User story:** As PO I want to run a regression check of the whole app only when I decide to, so I can catch breakage before or after merges without paying for it on every PR.
-
-**Rules (PO):**
-1. Regression runs **only when the user types `/regression`**. No agent, skill (`/merge`, `/pm`), hook or CI job starts it on its own. It is not part of the normal flow.
-2. **Standing rule:** every new feature (or change to an existing flow) must add or update its flow in `docs/REGRESSION.md` (steps + expected result). The ticket's acceptance criteria must include it. `reviewer` checks this item; the e2e spec itself is added to the suite by whoever builds the feature if it is quick, otherwise `ba` opens a follow-up ticket. Put this rule in `CLAUDE.md` and in the `feature-dev` agent notes.
-
-**Now:** vitest unit tests only (`npm test`, ~1100 tests), run by `.github/workflows/checks.yml` on every PR. Nothing checks real screens/flows end to end. Active feature folders in `src/features/`: `accounts`, `ai`, `auth`, `cards-and-debt`, `categories`, `chat-logger`, `loans`, `monthly-summary`, `qr-slip-scanner`, `statement-import`, `subscriptions`, `wallets` (`financial-health` is a README only, not covered).
-
-**Approach (shared by 45a and 45b):**
-1. Playwright (`@playwright/test`, Chromium only, mobile viewport e.g. iPhone 13) against the `vite` dev server via `webServer` in `playwright.config.ts`.
-2. Run in **demo mode** (`isDemo` in `src/lib/supabase.ts`: no `VITE_SUPABASE_*` env, localStorage DB `jodjai:demo`). Blank the Supabase vars in `webServer.env` so a dev's `.env` never makes e2e hit real Supabase. Each test starts with clean storage.
-3. **No network to anything real.** Block all non-localhost requests with `page.route`. AI is mocked: `aiService.ts` calls `supabase.functions.invoke('ai-parse')` and auth calls `delete-account`; in demo mode check what they do, and where a call would go out, intercept it with a fixed fake response. Mic recording (`useRecorder.ts`) is not driven; AI is tested through its text path and consent sheet only.
-4. Locators by Thai UI text / roles (`getByRole`, `getByText`); add `data-testid` only where no stable text exists.
-5. `npm run e2e` = `playwright test`. Not part of `npm test`; vitest must not pick up `e2e/`. Do **not** add e2e to `checks.yml`.
-6. Fixtures: fake data only (fake names, card numbers, amounts that add up). Statement and slip fixtures are built from existing parser test fixtures, never real files.
-
----
-
-#### JJ-45a · Tooling, skill, rule, flows R1–R5
-
-| | |
-|---|---|
-| Status | Done (PR #78, 23 Dec 69): 27 tests R1–R5, `/regression`, run history, standing rule |
-| Phase / priority | Tooling · medium |
-| Size | M |
-| Owner | `feature-dev` sonnet (no money logic, migration, RLS or auth changes; tests only drive the UI) |
-| Branch | `test/regression-e2e` |
-| Design | none |
-| Depends on | nothing |
-| Files likely touched | new: `playwright.config.ts`, `e2e/*.spec.ts`, `e2e/fixtures/*`, `docs/REGRESSION.md`, `.claude/skills/regression/SKILL.md` · edit: `package.json` (devDep `@playwright/test`, script `e2e`), `.gitignore` (`test-results/`, `playwright-report/`), vitest config only if needed to exclude `e2e/`, `CLAUDE.md` (regression line + standing rule), `.claude/agents/feature-dev.md` (standing rule, one line) |
-
-**Flows in 45a** (steps + expected result in `docs/REGRESSION.md`):
-- R1 app opens, every bottom nav tab renders, no console errors
-- R2 chat logger: log an expense and an income, wallet balance updates, undo works
-- R3 wallets + accounts: add, edit, pay from it, transfer between wallets (`TransferSheet`), hide/archive; last wallet cannot be deleted (JJ-37)
-- R4 categories: add, edit, a logged item uses the category
-- R5 auth (demo): login/sign-up screens render, display name edit (`DisplayName`), delete-account sheet needs the confirm tick before the button works (delete call intercepted)
-
-**`/regression` skill:** `.claude/skills/regression/SKILL.md` with frontmatter `disable-model-invocation: true` (user-typed only). Args: none = all; an area (`/regression statement`) = `--grep`; a PR number (`/regression #70`) = run in a temp worktree of that PR branch. Steps: board entry, then `npm test`, `npm run lint`, `npm run build`, then `npx playwright install chromium` if missing, then `npm run e2e`, then report table (flow, pass/fail, 1-line reason) plus path to `playwright-report/`, then board entry done. On failure: read trace/log, explain likely cause, suggest a ticket for `ba`. **Never fixes code, commits or opens PRs.**
-
-**Acceptance criteria:**
-- [ ] `npm run e2e` passes locally on main for R1–R5, demo mode, no Supabase env, < ~2 min
-- [ ] Any outbound request to a non-localhost host fails the test (route guard), so nothing real is ever called
-- [ ] Breaking a flow on purpose (e.g. hide the save button) makes the matching spec fail with a readable message
-- [ ] `npm test` unchanged (does not run e2e); `npm run lint` and `npm run build` pass; CI unchanged
-- [ ] `/regression` exists, not auto-invoked, supports all / area / PR args, writes board entries, edits no code
-- [ ] `docs/REGRESSION.md` lists every flow with steps and expected results, and states the standing rule at the top
-- [ ] `CLAUDE.md` has "Regression (`/regression`) runs only when the user types it; agents never start it." and "Every new feature adds or updates its flow in `docs/REGRESSION.md`."
-- [ ] No real statement/slip data in fixtures
-- [ ] `test-results/`, `playwright-report/` gitignored
-
-**junior can do:** after the dev writes R2 as the pattern, R4 spec with `--ref e2e/chat.spec.ts`.
-
----
-
-#### JJ-45b · Remaining flows R6–R12
-
-| | |
-|---|---|
-| Status | Ready (JJ-45a merged in PR #78) · **รอ PO สั่งเริ่ม** · owner `tester` |
-| Phase / priority | Tooling · medium |
-| Size | M |
-| Owner | `feature-dev` sonnet · fixed-flow specs can go to junior |
-| Branch | `test/regression-e2e-2` |
-| Design | none |
-| Depends on | JJ-45a (same `e2e/` folder and `docs/REGRESSION.md`) |
-| Files likely touched | new: `e2e/*.spec.ts`, `e2e/fixtures/*` · edit: `e2e/specs/wallets.spec.ts` (WA-8–WA-10), `docs/REGRESSION.md` |
-
-**Flows in 45b:**
-- R6 cards & debt: add card, pay card (PaySheet), limit / shared limit display
-- R7 loans: add loan, appears in payoff order
-- R8 subscriptions: add, shows in monthly summary
-- R9 statement import: import a **fake** CardX / Krungsri card statement fixture, rows matched and saved; password-locked flow uses a fake password from the fixture, never a real one. Bank-account statements (JJ-42 to JJ-44) are added by those tickets under the standing rule.
-- R10 qr-slip-scanner: feed a **fake** slip image or text through `readSlip`/`parseSlip` path, result sheet (`SlipResult`) shows amount, saves as an expense
-- R11 AI (mocked): consent sheet appears first time, accepting then a text entry gets the intercepted fake `ai-parse` response and fills the draft; declining keeps manual entry working; privacy page opens
-- R12 monthly summary renders totals for seeded data from R2/R6–R8
-- Extra (JJ-39): WA-8 to WA-10 from `docs/REGRESSION.md`, added to the existing `e2e/specs/wallets.spec.ts`: WA-8 tick "ตั้งเป็นบัญชีหลัก" on a non-default wallet and save (toast, badge moves, first in list and chat chips, balances unchanged), WA-9 default wallet's checkbox ticked and disabled with the hint, WA-10 add a wallet with the box ticked (toast, first in its group with badge). These rows already exist; only the spec is missing.
-
-**Acceptance criteria:**
-- [ ] `wallets.spec.ts` covers WA-8, WA-9, WA-10 (smoke tag on WA-8 as in `docs/REGRESSION.md`) and passes
-- [ ] `npm run e2e` passes locally on main for R1–R12, demo mode, total < ~4 min
-- [ ] R11 never sends a real request (route guard from 45a stays on, fake response comes from `page.route`)
-- [ ] Fake statement and slip fixtures, no real names, card numbers, merchants or amounts; amounts add up
-- [ ] `docs/REGRESSION.md` has all of R6–R12 with steps and expected results
-- [ ] `npm test`, `npm run lint`, `npm run build` pass; CI unchanged
-
-**junior can do:** R7, R8 and R12 specs after the pattern exists, `--ref e2e/chat.spec.ts`.
-
-**Out of scope (both):** prod or real Supabase, visual snapshot diffs, other browsers, CI integration, real microphone recording, `financial-health`, running regression automatically on any trigger.
-
-**Questions for PO (non-blocking, defaults chosen):**
-1. Standing rule: should the new feature's PR also include the Playwright spec, or only the `docs/REGRESSION.md` flow? Default: doc flow required, spec optional (ticket for `ba` if skipped).
-
-### JJ-48 · JJ-47 reviewer follow-ups: delete toast after user change, P0002 on a default wallet, test sweeps never start with a shown non-default
-
-| | |
-|---|---|
-| Status | **รอ PO สั่งเริ่ม** (opened only, nobody starts it now) |
-| Phase / priority | Polish · low (no data damage in any of the three; see impact per item) |
-| Size | S |
-| Owner | `bug-fixer` opus (item 2 touches `src/store/data.ts` default/pins logic, money-adjacent) → `tester` → `reviewer`. Item 1 and 3 alone would be sonnet |
-| Branch | `fix/jj48-delete-followups` |
-| Design | none |
-| Migration | none |
-| Depends on | JJ-47 (merged, PR #81). Do not run in parallel with another ticket editing `src/store/data.ts` |
-| Likely files | `src/features/wallets/WalletDeleteModel.ts` (+ its test), `src/store/data.ts` (`archiveWallet`), `src/features/wallets/WalletSwitchQueue.test.ts` |
-
-**User story:** As a user I want the wallet delete and default-switch flows to stay correct in rare multi-device and sign-out cases, so that I never see a message or a default account that does not match the server.
-
-Source: the three minor, non-blocking notes in the reviewer's re-review of PR #81 (board entry "2026-12-23 13:42 · reviewer · fix/jj47-default-switch-edges"). Checked against the code on `main` at `cd51bf3`.
-
-**Item 1 · Delete toast names the old user's wallet after a user change (pre-existing, UX only)**
-- **Now:** `deleteWallet` in `WalletDeleteModel.ts` awaits `archiveWallet(id)`. The store returns `saved` even when the user signed out meanwhile (`archiveWallet` in `data.ts` returns `settled(s)` on `userChanged(s)`). Then `deleteWallet` runs the `chatWalletId` / `loadPickedWallet` clean-up and `showToast("ลบ “<old wallet>” แล้ว …")` on the next user's session.
-- **Impact:** a different user (or the login screen) sees a toast naming the previous user's wallet. Cosmetic, but it leaks a wallet name across sessions on a shared device. The clean-up compares by id, so it cannot touch the new user's data in practice.
-- **Fix:** capture `useData.getState().user?.id` before the await; after it, if the user differs, return without clean-up or toast.
-
-**Item 2 · P0002 on a default wallet leaves the local default and pins as a guess until reload**
-- **Now:** `accountService.archiveWallet` maps P0002 (wallet already archived or deleted elsewhere) to `null`. In `data.ts` `archiveWallet`, `moved` is then null, so the store only does `settled(s)` and keeps the client's guess (`s.newId`, rows pinned to it). If the wallet was the default and another device already archived it, the server has already moved the default (maybe to a different wallet than the local `nextDefaultWallet`) and pinned the null rows there.
-- **Impact:** low. Needs two devices, the same default wallet deleted on both, and the two devices disagreeing on the next default. No server data damage. Until reload this device may show a different default badge and count unpinned rows to the wrong wallet.
-- **Fix (to confirm with the dev, keep it small):** on P0002 for a wallet that was the default locally, reload the user's accounts and transactions from the server (the existing load path) instead of trusting the guess. Non-default wallets: no change.
-
-**Item 3 · Test gap: the ordering sweeps never start with a shown non-default wallet**
-- **Now:** in `WalletSwitchQueue.test.ts` the `WALLETS` fixture has only `main` with `show_in_chat: true`; `b`, `c`, `s` all start hidden (the `wallet` helper defaults to `show_in_chat: false`). The "every ordering of 3 queued operations" and "400 random sequences of 4" sweeps therefore never cover a non-default that already shows in the chat when it becomes the default (or is deleted) and is restored by a failed save. This is a coverage gap only; no known bug.
-- **Fix:** run the show_in_chat sweeps (at least the exhaustive three-operation one and the random one) over a second fixture where `b` (and/or `c`) starts with `show_in_chat: true`. If this finds a real bug, stop and write it as a new ticket for the PO.
-
-**Acceptance criteria:**
-- [ ] Item 1 test: user changes while `archiveWallet` is pending. No success toast, `chatWalletId` and the picked wallet of the new user untouched.
-- [ ] Item 1 unchanged when the user stays: same toast text as today (including "เป็นบัญชีหลักแทน").
-- [ ] Item 2 test: the default wallet is deleted, the server answers P0002 and its state has a different default than the client guessed. After the save settles the store default, pins and balances equal the server, without a reload. Exactly one default.
-- [ ] Item 2: P0002 on a non-default wallet behaves as today (gone, no error toast).
-- [ ] Item 3: the exhaustive and random sweeps also run with a shown non-default start state and pass; they still check one default, balances kept, and the default always shown.
-- [ ] No migration. Balances unchanged in every scenario. `npm test`, `npm run lint`, `npm run build` pass.
-
-**junior can do:** the second fixture and the sweep loop re-run for item 3 (tests only, `--ref` the existing sweep in `WalletSwitchQueue.test.ts`).
-
-**Out of scope (noted):** any UI change, JJ-39, other JJ-38 / JJ-47 behaviour, syncing the store with other devices in real time.
-
 ---
 
 ## Revise: รอบบิลจริง (ดีไซน์ R0, R0b, R0c · อ้างอิง R1–R17)
@@ -919,34 +770,6 @@ Expected:
 **Acceptance criteria (do when it becomes possible):**
 - [ ] `monthSpendSplit` excludes `isLoanPayment` rows from the card parts (billed, installments, unbilled) as it does from cash/transfer.
 - [ ] A test with a loan payment row paid by card: ใช้ไป excludes it, box 3 includes it once.
-
-### JJ-66 · Credit that covers whole bills is never used up by later periods (bug, follow-up of JJ-58)
-
-| | |
-|---|---|
-| Status | **เขียนเตรียมไว้ ยังไม่ทำ** · after JJ-58 (#107) merged |
-| Phase / Priority | Phase 1 · medium (money, rare: big overpayment) |
-| Size | M–L |
-| Owner | `bug-fixer` **model opus** then `tester` |
-| Branch | `fix/overpay-credit-carry` |
-| Design | none |
-| Depends on | JJ-58 merged; do not run with JJ-65 in parallel (same `cycleView`) |
-| Likely files | `src/lib/billingCycle.ts`, `src/lib/calculators.ts` (`allocatePayment`), `src/lib/allocatePayment.edge.test.ts`, maybe payment metadata in `src/store/data.ts` |
-| Migration | none expected; stop and write it here if the data model needs one |
-
-**User story:** As a user who overpaid my card I want the extra credit to cover the next bills, so that they show the real amount left.
-
-**Now:** installment periods only advance from payment metadata. A credit large enough to cover whole bills is never consumed by later periods.
-
-**Repro (fake numbers):** bill 9,500, user pays 20,000 (overpaid 10,500). Next bills stay `due` 0 and the card is never billed again; the installment periods never tick.
-
-**Findings / suggested fix:** likely a model change: when a payment is written, record the periods it covers in its metadata (write options on `payBill`), or derive the credit consumption in `cycleView` bill by bill. Dev decides, and notes the choice here before coding. An `it.fails` test exists in `src/lib/allocatePayment.edge.test.ts`.
-
-**Acceptance criteria:**
-- [ ] Repro above: the next bill is reduced by the remaining credit, then shows its due once the credit is used up.
-- [ ] Installment periods covered by the credit are ticked once each.
-- [ ] The `it.fails` test flips to a normal `it`. Existing tests stay green.
-- [ ] `npm test`, lint, build pass.
 
 ### JJ-69 · Login-screen illustration still has a rose "บิลครบในอีก 3 วัน" chip (PO question, low)
 
@@ -1132,73 +955,9 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 
 ---
 
-### JJ-87 · Celebration card in chat (`G4`) · enhance, last
-
-| | |
-|---|---|
-| Status | **รอ PO สั่งเริ่ม** (Lab · enhance · last in order; PO may not do it) |
-| Phase / Priority | Lab · low |
-| Size | S–M |
-| Owner | `feature-dev` **opus** (`scripts/dispatch.sh JJ-87 feat/goal-chat-card --model opus --review-model opus`) |
-| Branch | `feat/goal-chat-card` |
-| Design | `G4` |
-| Depends on | JJ-85 merged |
-| Likely files | `src/features/chat-logger/ChatTab.tsx` (render the card), new `src/features/goals/GoalChatCard.tsx`, `src/lib/goals.ts` (`milestonesCrossed(before, after)`) |
-| Migration | none (card computed on the client; see below) |
-
-**User story:** As a user with a debt goal, I want the chat to celebrate when a payment closes a debt or passes a milestone, so that I feel the progress right when I record it.
-
-- **When:** right after the user saves a card payment or a loan payment (chat, pay sheet, or edit) and `milestonesCrossed(progress before, progress after)` is not empty: an item reached 0, or 10 / 25 / 50 / 100% was passed. Only with an active debt goal.
-- **Card "เป้าปลดหนี้ · จุดหมายใหม่":** which debt closed (name), "ปิดได้แล้ว X จาก Y ก้อน", "ปลดไปแล้ว X%", and "ก้อนต่อไป: <ชื่อ> เหลือ ฿X" (first open item in snowball order). Several crossed at once → one card listing them. 100% → final celebration copy from the artboard, no "ก้อนต่อไป".
-- **Where it lives:** a local chat card under the reply to that payment (same place as other reply cards), not a stored message. It shows once per payment row: keep "shown" ids in local storage so reload does not repeat it. Statement import does not produce cards (batch, would spam).
-- **Not when:** an item leaves because it was deleted; a milestone is crossed again after an edit took it back.
-
-**Acceptance criteria**
-- [ ] Given an active goal and a payment that clears a card, then one card shows with the card name, the new count and % and the next item.
-- [ ] Given a payment that passes 25% without closing an item, then the card shows the 25% milestone and no "ปิด" line.
-- [ ] Given a payment that crosses nothing, or no active goal, then no card.
-- [ ] Given the page reloads, then the card does not show again for the same payment.
-- [ ] Given a statement import that closes an item, then no card.
-- [ ] `docs/REGRESSION.md`: flow "การ์ดฉลองในแชท".
-
-**Out of scope:** savings goal celebrations; push notifications; sharing the card.
-
 ---
-
 
 ## E2E follow-ups from JJ-45b (PR #208, three `test.fixme`)
-
-### JJ-104 · e2e: serve tesseract data locally so SL-1 (slip OCR) can run
-
-| | |
-|---|---|
-| Status | Ready |
-| Phase / Priority | Regression tooling · Low |
-| Size | M |
-| Owner | `feature-dev` (tests/tooling only, no app behaviour change) |
-| Branch | `test/e2e-slip-ocr` |
-| Design | none |
-| Depends on | PR #208 (the `test.fixme` and the pages exist only after it merges) |
-| Likely files | `e2e/specs/qr-slip-scanner.spec.ts`, `e2e/pages/` (slip page), `e2e/support/`, `playwright.config.ts`, `src/features/qr-slip-scanner/readSlip.ts` (only if a seam is needed), `docs/REGRESSION.md` |
-
-**User story:** As the PO running `/regression` I want the slip scan flow (R10) covered, so that a break in attach image -> read amount -> save expense is caught.
-
-**Now:** `readSlip.ts` `readText` calls `createWorker(['tha','eng'], 1, ...)` from `tesseract.js`, which downloads the worker, core wasm and `tha`/`eng` traineddata from a CDN at run time. The e2e route guard blocks all outside network, so no slip image can be read. SL-1 is `test.fixme` in `e2e/specs/qr-slip-scanner.spec.ts`.
-
-**Findings / suggested fix:** Pick the smaller of two ways, say which in the PR:
-- (a) Serve the files from the Vite dev server in e2e only: pass `workerPath`, `corePath`, `langPath` to `createWorker` from an env flag (e.g. `VITE_E2E_OCR_BASE`, set in `webServer.env`), pointing to files copied from `node_modules/tesseract.js*` plus the two traineddata files under `e2e/fixtures/ocr/` (or fetched once, git-ignored). Production options stay as today when the flag is empty.
-- (b) A seam: `page.route` can't stub a module call, so expose a test-only stub of `readSlip` behind the same env flag that returns fixed `SlipFields` (amount, date, bank). Cheaper, but the OCR itself is not exercised.
-The slip image is a generated fake (canvas text with a made-up amount, no real slip). Check traineddata size before committing files to git; if big, use (b).
-
-**Acceptance criteria:**
-- [ ] SL-1 runs without the route guard being loosened for outside hosts: attach a fake slip image, the result sheet shows the made-up amount, saving it adds an expense of that amount.
-- [ ] `test.fixme` removed from SL-1 and the comment above it updated; `docs/REGRESSION.md` R10 row says it is automated.
-- [ ] Without the env flag `readSlip` behaves exactly as before (CDN defaults); `npm test`, `npm run lint`, `npm run build` pass.
-- [ ] No real slip data in fixtures.
-
-**Out of scope (noted):** OCR accuracy on real slips; other slip tests.
-
----
 
 ### JJ-105 · e2e: test-only way to enable AI in demo mode so AI-2 can run
 
