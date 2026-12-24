@@ -402,12 +402,12 @@ Fake data: today 24 Dec 2569; no card or loan debt; default wallet "บัญช
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
 | SG-1 | Open เป้าหมาย | Praise line "ไม่มีหนี้คงค้างแล้ว เยี่ยมมาก!"; chips เที่ยว, เงินสำรองฉุกเฉิน, ของชิ้นใหญ่, ตั้งเอง; button "ตั้งเป้าเก็บเงิน" | smoke |
-| SG-2 | SG-1, tap "เที่ยว" | S2: ชื่อเป้า "เที่ยว"; month "พฤศจิกายน 2570 · 12 เดือน" picked (first choice มกราคม 2570); wallet "สร้างกระเป๋าเงินเก็บใหม่ชื่อ “เที่ยว”" picked, "ออมทั่วไป ฿12,000" also listed; start disabled until an amount | |
-| SG-3 | SG-2, amount 60000 | "ต้องเก็บเดือนละ ฿5,000"; pick "ออมทั่วไป": ฿4,000; amount 12000 with "ออมทั่วไป": "กระเป๋านี้มียอดถึงเป้าแล้ว" and start disabled | |
+| SG-2 | SG-1, tap "เที่ยว" | S2: ชื่อเป้า "เที่ยว"; month "พฤศจิกายน 2570 · 12 เดือน" picked (first choice มกราคม 2570), closed field with a chevron; tapping it opens the app's own list (not the phone's select menu) under the field at its width, one line per month, the picked month indigo and in view; picking, tapping outside or Esc closes it (keyboard: arrows, Enter, Esc); wallet "สร้างกระเป๋าเงินเก็บใหม่ชื่อ “เที่ยว”" picked, "ออมทั่วไป ฿12,000" also listed; start disabled until an amount | |
+| SG-3 | SG-2, amount 60000 | The field shows "60,000" while typing and "60,000.00" after leaving it (also prefilled so in "แก้เป้า"); "ต้องเก็บเดือนละ ฿5,000"; pick "ออมทั่วไป": ฿4,000; amount 12000 with "ออมทั่วไป": "กระเป๋านี้มียอดถึงเป้าแล้ว" and start disabled | |
 | SG-4 | SG-2, amount 60000, new wallet, "เริ่มเป้าเก็บเงิน" | S3 "เที่ยว": เก็บได้ 0%, เก็บได้แล้ว ฿0, ต้องเก็บเดือนละ ฿5,000, ถึงเป้าภายใน พฤศจิกายน 2570, "ตามแผนแล้ว"; บัญชีของฉัน › เงินเก็บ has a new wallet "เที่ยว" ฿0; still after reload | smoke |
 | SG-5 | SG-4, "โอนเข้าเป้านี้" | Transfer sheet in "โอน" mode from "บัญชีหลัก" with "เที่ยว" already picked as the destination; both can be changed. After a ฿15,000 transfer: ring "เก็บได้ 25%", "เก็บได้แล้ว ฿15,000" = the wallet row in บัญชีของฉัน; 25% "ผ่านแล้ว", 50% "ใกล้แล้ว" | smoke |
 | SG-6 | SG-5, from wallet "เที่ยว" transfer ฿5,000 out | ฿10,000, 16%; 25% back to "ใกล้แล้ว"; no red, no blaming words (amber "ยังขาดอีก…" only once a month has passed) | |
-| SG-7 | SG-5, "แก้เป้า", change name and month, save | No wallet field; the card shows the new name and month; `start_amount` and `start_date` unchanged | |
+| SG-7 | SG-5, "แก้เป้า", change name, and month from the dropdown (scroll to the last one and back), save | No wallet field; the card shows the new name and month; `start_amount` and `start_date` unchanged | |
 | SG-8 | SG-5, บัญชีของฉัน › "เที่ยว" › ลบ | Delete sheet shows "กระเป๋านี้ผูกกับเป้า “เที่ยว” อยู่" (warning, delete still allowed). Delete, open เป้าหมาย | "กระเป๋าของเป้านี้ถูกลบแล้ว" with "เลือกกระเป๋าใหม่" and "เลิกเป้านี้" | smoke |
 | SG-9 | SG-8, "เลือกกระเป๋าใหม่", pick "ออมทั่วไป", save | Only the wallet field shown; S3 back on "ออมทั่วไป" with its balance; goal `start_amount` = that balance, `start_date` today | |
 | SG-10 | Goal wallet balance ≥ target | "ถึงเป้าแล้ว!", 100%, "ตั้งเป้าใหม่" and "เสร็จ"; "เสร็จ" saves status `done` and S1 shows; the money stays in the wallet | |
