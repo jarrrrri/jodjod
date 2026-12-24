@@ -11,6 +11,7 @@ vi.stubGlobal('window', globalThis)
 const { importStatement, saveCard, useData } = await import('./data')
 const { useUi } = await import('./ui')
 const installmentService = await import('../services/installmentService')
+const cardService = await import('../services/cardService')
 const { cardView } = await import('../lib/calculators')
 const { buildRows, normalFromStatement } = await import('../lib/statement/match')
 const { matchPlans, plansOf } = await import('../lib/statement/installments')
@@ -213,5 +214,41 @@ describe('JJ-21 edge cases: importStatement', () => {
     expect(a.limit_group).toBeTruthy()
     expect(b.limit_group).toBe(a.limit_group)
     expect(b.credit_limit).toBe(90000)
+  })
+})
+
+// JJ-57: the import is recorded on the card, so its bill can show as exact.
+describe('importStatement records the statement on the card', () => {
+  const rowsOf = () => buildRows(statement, [view('c1')], { transactions: [], subscriptions: [], custom: [] })
+  const run = (statementDate: string, rows = rowsOf()) =>
+    importStatement({ fingerprint: `fp-${statementDate}`, statementDate, rows, cardIds: ['c1'], normals: new Map() })
+  const saved = () => useData.getState().cards.find((c) => c.id === 'c1')!
+
+  it('sets the printed date and the import time even when no row is saved (all already in chat)', async () => {
+    const count = await run('2026-12-10', rowsOf().map((r) => ({ ...r, on: false })))
+    expect(count).toBe(0)
+    expect(saved().last_statement_date).toBe('2026-12-10')
+    expect(Date.parse(saved().last_statement_imported_at!)).not.toBeNaN()
+    expect(cardService.updateCard).toHaveBeenCalledWith('c1', expect.objectContaining({ last_statement_date: '2026-12-10' }))
+    expect(useData.getState().transactions).toHaveLength(0)
+  })
+
+  it('keeps the newer date when an older statement is imported after it', async () => {
+    await run('2026-12-10')
+    const at = saved().last_statement_imported_at
+    await run('2026-11-10', [])
+    expect(saved()).toMatchObject({ last_statement_date: '2026-12-10', last_statement_imported_at: at })
+  })
+
+  it('a second file of the same cycle keeps the later import time', async () => {
+    useData.setState({ cards: [{ ...card, last_statement_date: '2026-12-10', last_statement_imported_at: '2026-12-11T00:00:00.000Z' }] })
+    await run('2026-12-10', [])
+    expect(saved().last_statement_imported_at! > '2026-12-11T00:00:00.000Z').toBe(true)
+  })
+
+  it('takes the card columns back when saving fails', async () => {
+    vi.mocked(cardService.updateCard).mockRejectedValueOnce(new Error('offline'))
+    expect(await run('2026-12-10', [])).toBeNull()
+    expect(saved().last_statement_date).toBeUndefined()
   })
 })
