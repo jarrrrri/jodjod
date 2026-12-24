@@ -218,3 +218,9 @@ export const walletTransferTitle = (from: Pick<Account, 'name'>, to: Pick<Accoun
 
 /** How a wallet is named on the rows of the history: "(ลบแล้ว)" after the name of a deleted one. */
 export const walletLabel = (w: Pick<Account, 'name' | 'archived_at'> | undefined) => (!w ? 'กระเป๋าที่ลบแล้ว' : isArchived(w) ? `${w.name} (ลบแล้ว)` : w.name)
+
+/** The wallet a recurring item without a card is counted in: the default one. Undefined while no wallet is loaded. */
+export const defaultWallet = (accounts: Account[]) => activeWallets(accounts).find((a) => a.is_default)
+
+/** Display name of the default wallet for recurring items; today's text when none is loaded. */
+export const recurringWalletName = (accounts: Account[]) => defaultWallet(accounts)?.name ?? 'โอน/เงินสด'

@@ -265,6 +265,19 @@ Every amount field uses `MoneyField` / `MoneyInput` (`src/components/ui/MoneyFie
 | MI-9 | PaySheet "ระบุเอง" at 375px width, type `9999999.99` | `9,999,999.99` fits the box, not cut off | |
 | MI-10 | Type `1500` in a transaction amount and press Enter while the field still has focus | Saved ฿1,500, same as after leaving the field | |
 
+### recurring items · default wallet (JJ-72, no spec yet)
+
+Display only: a recurring item with no card is counted in the default wallet; saved data and balances do not change.
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| RW-1 | Open "เพิ่มรายการประจำ" (money out) without a card | The first "จ่ายด้วย" chip shows the default wallet's name and colour, selected; the hint under the chips and the auto text say "หักจาก <wallet>" | smoke |
+| RW-2 | Switch to money in | Text reads "บันทึกเป็นรายรับเข้า <wallet>" | |
+| RW-3 | Open the recurring list with a non-card out item, an in item and a card item | Non-card badges name the default wallet; the card item shows its card; a long-cycle item due soon says "จะตัดจาก<wallet>" | |
+| RW-4 | Switch the default wallet or rename it, reopen the list and an old item | Every badge and the form follow the new wallet | |
+| RW-5 | Wallet with a very long name, 375px width | Name truncates, nothing overflows | |
+| RW-6 | Save an item with no card, check balances | Saved with `card_id` null and no wallet; no balance moves | |
+
 ### Other features
 
 Not covered yet (JJ-45b: R6-R12). Add a section here (table: Id, Steps, Expected, Tags) when the spec is written.

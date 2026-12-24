@@ -6,6 +6,7 @@ import { CardSwatch } from '../../components/ui/Sheet'
 import { daysUntil } from '../../lib/calculators'
 import { baht, shortDate } from '../../lib/format'
 import { cycleLabel, defaultCategory, monthlyCost, nextBilling, perCycle } from '../../lib/subscriptions'
+import { defaultWallet, recurringWalletName, walletColor } from '../../lib/wallets'
 import { updateSubscription, useData } from '../../store/data'
 import { closeSheet, openSheet, useUi } from '../../store/ui'
 
@@ -20,6 +21,10 @@ const FILTERS: { id: Filter; label: string }[] = [
 export function SubscriptionsPage() {
   const subscriptions = useData((s) => s.subscriptions)
   const cards = useData((s) => s.cards)
+  const accounts = useData((s) => s.accounts)
+  const wallet = defaultWallet(accounts)
+  const walletName = wallet ? recurringWalletName(accounts) : null
+  const wcolor = wallet ? walletColor(wallet) : null
   const today = useUi((s) => s.today)
   const [filter, setFilter] = useState<Filter>('all')
 
@@ -82,7 +87,7 @@ export function SubscriptionsPage() {
             {soon.map(({ sub, card, next, days }) => (
               <div key={sub.id} className="flex justify-between gap-2.5">
                 <span className="min-w-0 flex-1 break-words">
-                  {days === 0 ? 'วันนี้' : `อีก ${days} วัน`} {sub.service_name} {sub.kind === 'in' ? 'จะเข้าบัญชี' : `จะตัดจาก${card ? `บัตร ${card.card_name}` : 'โอน/เงินสด'}`} ({shortDate(next)})
+                  {days === 0 ? 'วันนี้' : `อีก ${days} วัน`} {sub.service_name} {sub.kind === 'in' ? `จะเข้า${walletName ?? 'บัญชี'}` : `จะตัดจาก${card ? `บัตร ${card.card_name}` : (walletName ?? 'โอน/เงินสด')}`} ({shortDate(next)})
                 </span>
                 <span className="shrink-0 font-bold">{baht(sub.monthly_amount)}</span>
               </div>
@@ -132,9 +137,9 @@ export function SubscriptionsPage() {
                     </span>
                     <span className="flex max-w-full flex-wrap items-center gap-1.5 text-[11px] font-semibold">
                       <CategoryBadge of={{ category: sub.category ?? defaultCategory(sub.kind), category_id: sub.category_id }} />
-                      <span className={`flex max-w-full items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-1.5 ${card ? 'bg-indigo-50 text-indigo-700' : 'bg-emerald-50 text-emerald-700'}`}>
-                        {card ? <CardSwatch color={card.card_color} className="h-2.5 w-3.5 rounded-[2px]" /> : <span className="size-[7px] shrink-0 rounded-full bg-emerald-500" />}
-                        <span className="truncate">{card?.card_name ?? (income ? 'เข้าบัญชี' : 'โอน/เงินสด')}</span>
+                      <span className={`flex max-w-full items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-1.5 ${card ? 'bg-indigo-50 text-indigo-700' : wcolor ? '' : 'bg-emerald-50 text-emerald-700'}`} style={!card && wcolor ? { backgroundColor: wcolor.bg, color: wcolor.fg } : undefined}>
+                        {card ? <CardSwatch color={card.card_color} className="h-2.5 w-3.5 rounded-[2px]" /> : <span className={`size-[7px] shrink-0 rounded-full ${wcolor ? '' : 'bg-emerald-500'}`} style={wcolor ? { backgroundColor: wcolor.fg } : undefined} />}
+                        <span className="truncate">{card?.card_name ?? walletName ?? (income ? 'เข้าบัญชี' : 'โอน/เงินสด')}</span>
                       </span>
                       <span className={`flex items-center gap-1 ${sub.auto_record ? 'text-indigo-700' : 'text-slate-500'}`}>
                         <Repeat size={11} /> {sub.auto_record ? 'บันทึกอัตโนมัติ' : 'บันทึกเอง'}
