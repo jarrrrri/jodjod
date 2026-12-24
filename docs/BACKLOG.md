@@ -1270,21 +1270,19 @@ Examples (fake numbers):
 
 **Now:** In `AllTransactions.tsx` (`AllTransactions`), the `role="tablist"` row is `mx-4 mb-2 flex shrink-0 gap-2 overflow-x-auto` with no centering, so the 4 chips (ทั้งหมด, รายจ่าย, รายรับ, ชำระบัตร / โอนเก็บ) pack left. On the user's iPhone screenshot (about 393px wide, estimated) the space left of the first chip is ~16px and right of the last chip ~36px.
 
-The user wrote "ตรงที่วงสีแดงไว้มันไม่อยู่กลางอะ" with the chip row circled. They did not say which direction. **Assumption (BA):** horizontal is the main complaint. The vertical point below is a secondary visual check.
+The user wrote "ตรงที่วงสีแดงไว้มันไม่อยู่กลางอะ" with the chip row circled, and confirmed that this means horizontal (left-right) centering.
 
 **Findings / suggested fix:**
 - Plain `justify-center` with `overflow-x-auto` is a trap: when the chips are wider than the row, the left side is clipped and cannot be scrolled to. Use safe centering, for example auto margins on the first and last chip (`first:ml-auto last:mr-auto`), a `w-max mx-auto` inner wrapper, or `justify-content: safe center` (older iOS Safari ignores `safe` and stays left aligned). Dev's choice.
-- Vertical: the summary card has `mb-2` (8px) above the chips and the row has `mb-2` (8px) below. The first sticky day header (`bg-slate-100 py-1.5`) is nearly the page color, so its top padding reads as extra space below the chips and the row can look high.
 
 **Acceptance criteria:**
 - [ ] At 375, 393 and 430px wide, where all chips fit, the space left of the first chip equals the space right of the last chip (within 1px).
 - [ ] At 320px, or with large text, when the chips do not fit: the row still scrolls sideways, the first chip is fully visible at the start position, and the last chip can be scrolled fully into view.
-- [ ] Visual check with a month that has rows: the gap above the chips (to the summary card) and below them (to the first day header text) looks equal. Adjust spacing only if it does not, without moving the sticky header while scrolling.
 - [ ] No change to filtering, selected chip style, arrow / Home / End keys, `tablist` / `tab` / `aria-selected` / `aria-controls`, chip labels or chip height.
 - [ ] `docs/REGRESSION.md` AT-16 says the chip row is centered.
 - [ ] `npm test`, `npm run lint` and `npm run build` pass.
 
-**Out of scope (noted):** changing chip size, text or colors; the header, month picker and summary card; other chip rows in the app; a new e2e spec.
+**Out of scope (noted):** vertical spacing above and below the chip row (user confirmed the issue is left-right only); changing chip size, text or colors; the header, month picker and summary card; other chip rows in the app; a new e2e spec.
 
 ## บันทึกการเปลี่ยนแปลงจาก PO
 
@@ -1366,4 +1364,4 @@ The user wrote "ตรงที่วงสีแดงไว้มันไม�
 | 24 ธ.ค. 69 | JJ-93 | PO request: a UOB statement with 2 unknown cards lets the user add only one; wants to tick and add both at once. Root cause: single `form` state in `StatementPage` and "เพิ่มบัตรและบันทึก" saves right after the shown card is added, skipping the other. Ticket written with 2 questions (edit per card or not, copy). |
 | 24 ธ.ค. 69 | JJ-94 | PO confirmed: net worth on บัญชีของฉัน must count card debt like the debt total (`cardDebt`). BA ticket: line 44 of `CardsTab.tsx` still sums netted `c.owed`, so ฿500 credit + ฿300 installments counts ฿0 there and ฿300 in the total. |
 | 24 ธ.ค. 69 | JJ-95 | BA ticket (test only): add direct unit tests for `newCardSpending` in `src/lib/goals.test.ts` (normal, overpaid credit, before start, card added later, loans). No PO decision needed. |
-| 24 ธ.ค. 69 | JJ-96 | User report: the filter chips on "รายการทั้งหมด" are not centered. Cause: the `tablist` row has no centering (follow-up of JJ-80). BA assumes horizontal is the main point; equal gap above and below is a secondary check. |
+| 24 ธ.ค. 69 | JJ-96 | User report: the filter chips on "รายการทั้งหมด" are not centered. Cause: the `tablist` row has no centering (follow-up of JJ-80). User confirmed it means horizontal (left-right); vertical spacing is out of scope. |
