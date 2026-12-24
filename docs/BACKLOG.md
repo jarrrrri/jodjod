@@ -122,6 +122,7 @@
 | JJ-99 | หน้ารายการทั้งหมด: กลุ่มวันเป็นการ์ดขาวมุมมน + เครื่องหมาย − หน้ารายจ่าย | พร้อมทำ (หลัง JJ-98) · ขนาด S · `bug-fixer` |
 | JJ-100 | หน้ารายการที่ผูกกับบัตร: เลือกหลายรายการแล้วลบทีเดียว | รอ JJ-97 |
 | JJ-101 | จัดลำดับบัญชีในหน้า "บัญชีของฉัน" (ปุ่ม "จัดลำดับ" + sheet ลากเรียง) | พร้อมทำ · ขนาด M · `feature-dev` · มีคำถาม PO 1 ข้อ (ไม่บล็อก) |
+| JJ-102 | Design canvas: ไล่เทียบกับแอป แล้วติดป้ายสถานะทุก frame (live / ไม่ใช้แล้ว / ล้าสมัย / ยังไม่สร้าง) | พร้อมทำ · ต่ำ ทำทีหลังได้ · ขนาด S–M · main session + design skill |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -478,6 +479,39 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 1. ~~Should the main wallet stay pinned first?~~ PO approved 24 ธ.ค. 69: yes, main wallet stays locked first (JJ-39 unchanged). Button hidden with 1 wallet: approved.
 
 **Out of scope (noted):** investments (`AccountList.tsx` already sorts by `sort_order`); a standing auto-sort mode; reordering archived wallets; moving a wallet between groups.
+
+### JJ-102 · Design canvas audit: tag every frame Live / Deprecated / Outdated / Proposed
+
+| | |
+|---|---|
+| Status | Ready, low priority: do later, not urgent |
+| Phase / Priority | Housekeeping / Low |
+| Size | S–M |
+| Owner | main session using `.claude/skills/design/SKILL.md` (edits the canvas artifact, not the repo, so no `dispatch.sh`) |
+| Branch | none (design-only: no app code, no migration) |
+| Design | The one Design canvas https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ . No new design artifacts. |
+| Depends on | none |
+| Likely files | none in the repo |
+
+**User story:** As the PO I want every frame on the Design canvas sorted by whether it matches the live app, so that nobody builds from, or gets confused by, a screen that is no longer used or was redesigned.
+
+**Now:** The canvas holds frames for screens the app no longer uses and for screens whose design was reworked since. Nothing on the canvas says which is which, so live, old and not-yet-built frames sit mixed together.
+
+**Suggested approach:** Walk every frame and compare it with the app on prod. Give each frame exactly one status and move it into a labelled group in place:
+- **Live on prod:** matches the app.
+- **Deprecated / not used anymore:** screen no longer exists or is replaced.
+- **Outdated, app differs:** screen exists but was reworked; the frame no longer matches.
+- **Proposed, not built yet:** approved or draft design with no code yet.
+
+**Acceptance criteria:**
+- [ ] Every frame carries exactly one of the four status tags above.
+- [ ] Each group is clearly labelled on the canvas.
+- [ ] Deprecated frames are moved to a separate, clearly labelled area. Nothing is deleted unless the PO approves.
+- [ ] Every "Outdated" frame has a sticky note saying what differs from prod.
+- [ ] A short list (frame -> status) is posted on the team board and added to this ticket.
+- [ ] Existing canvas structure, naming and style are kept; frame links already used in tickets still work.
+
+**Out of scope (noted):** redesigning any frame; any app code change; deleting frames.
 
 ---
 
@@ -1365,3 +1399,4 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 | 24 ธ.ค. 69 | JJ-99 | PO confirmed both design items: day groups as white rounded bordered cards on gray, and "−" on expense amounts. Split from JJ-98. `kindSign` is only used by the all-transactions list, so it changes there (expense only; loan, bill payment and wallet stay unsigned) |
 | 24 ธ.ค. 69 | JJ-97, JJ-100 | PO design D1–D3 done. JJ-97 ready. Multi-select delete in the list was added by PO on purpose: split into JJ-100 so JJ-97 stays M. PO: list includes income rows (same rule as `linkedCount`). Delegated: debt line hidden at 0. |
 | 24 ธ.ค. 69 | JJ-101 | PO asked to choose which wallet comes first on "บัญชีของฉัน". Design W15–W17 done. `sort_order` already exists and every list follows it, so no migration: needs a sheet and `reorderWallets`. PO approved: the main wallet stays pinned first (JJ-39); button hidden with 1 wallet. |
+| 24 ธ.ค. 69 | JJ-102 | PO asked for a later, non-urgent design task: audit every canvas frame against prod and sort into Live / Deprecated / Outdated / Proposed, deprecated ones moved to a separate area, not deleted. Design-only, no code. |
