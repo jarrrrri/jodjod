@@ -235,6 +235,14 @@ describe('importBankStatement', () => {
     expect(paid(500).installments).toEqual([])
   })
 
+  it('a pay row whose card was deleted during the review is not saved as spending', async () => {
+    const s = statement([line('2026-12-12', '11:00', -3000, -500, 'ชำระบัตรเครดิต CARDX')])
+    const rows = rowsFor(s)
+    useData.setState({ cards: [] })
+    expect(await run(s, rows)).toEqual({ ok: true, saved: 0 })
+    expect(state().transactions).toEqual([])
+  })
+
   it('a pay row with no card picked is saved as an expense', async () => {
     const pay = line('2026-12-12', '11:00', -3000, -500, 'KTC CREDIT CARD PAYMENT')
     const s = statement([pay])

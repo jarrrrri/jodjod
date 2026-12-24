@@ -228,6 +228,11 @@ describe('buildBankRows', () => {
   })
 
   describe('cardPaidBy', () => {
+    it('a card bill paid by direct debit is a card payment, in both copies', () => {
+      const fc = { ...cardx, id: 'fc', bank_name: 'Krungsri', card_name: 'First Choice สมมติ' }
+      for (const text of ['Direct Debit · Online Direct Debit · To X6666 KRUNGSRI FIRST CHOICE', 'หักบัญชี · Online Direct Debit · เพื่อชำระ X6666 KRUNGSRI FIRST CHOICE']) expect(cardPaidBy(text, [fc])).toEqual({ pays: true, card: fc })
+    })
+
     it('debit card spending and shops with a similar name are not card payments', () => {
       const the1 = { ...cardx, id: 'c1', bank_name: 'Central The 1', card_name: 'The 1 สมมติ' }
       for (const text of ['Debit Card Spending EDC CENTRAL WORLD', 'ชำระด้วยบัตรเดบิต เซ็นทรัล', 'THE 101 COFFEE']) expect(cardPaidBy(text, [the1])).toEqual({ pays: false, card: null })
