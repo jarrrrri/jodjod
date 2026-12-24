@@ -14,6 +14,8 @@ export interface Db {
   insertMissing<T extends TableName>(table: T, rows: NewRow<T>[]): Promise<void>
   update<T extends TableName>(table: T, id: string, patch: Partial<Row<T>>): Promise<void>
   remove(table: TableName, id: string): Promise<void>
+  /** JJ-100: deletes several transactions in one statement, so all go or none do. */
+  removeTransactions(ids: string[]): Promise<void>
   /** A database function; see `Rpc`. */
   rpc<F extends keyof Rpc>(fn: F, args: Rpc[F]['args']): Promise<Rpc[F]['returns']>
 }
@@ -56,6 +58,10 @@ const remoteDb: Db = {
   },
   async remove(table, id) {
     const { error } = await supabase!.from(table).delete().eq('id', id)
+    if (error) throw error
+  },
+  async removeTransactions(ids) {
+    const { error } = await supabase!.from('transactions').delete().in('id', ids)
     if (error) throw error
   },
   async rpc(fn, args) {
@@ -204,6 +210,12 @@ const demoDb: Db = {
       s.installments = s.installments.filter((r) => r.card_id !== id)
       s.subscriptions = s.subscriptions.filter((r) => r.card_id !== id)
       s.transactions = s.transactions.map((r) => (r.card_id === id ? { ...r, card_id: null } : r))
+    })
+  },
+  async removeTransactions(ids) {
+    const gone = new Set(ids)
+    changeDemo((s) => {
+      s.transactions = s.transactions.filter((r) => !gone.has(r.id))
     })
   },
   async rpc(fn, args) {

@@ -6,7 +6,7 @@ import { buildBankRows, walletMatch, type BankRow } from '../lib/bankStatement/m
 import { startsAtOpening } from '../lib/bankStatement/review'
 import type { BankStatement } from '../lib/bankStatement/types'
 import { cycleView, type CycleView } from '../lib/billingCycle'
-import { allocatePayment, cardView, monthIncome, onBillAt, plansToTick, reallocateAfterDelete, reallocateBills, round2, type CardView, type InstallmentView } from '../lib/calculators'
+import { allocatePayment, cardView, monthIncome, onBillAt, plansToTick, reallocateAfterDelete, reallocateAfterDeletes, reallocateBills, round2, type CardView, type InstallmentView } from '../lib/calculators'
 import { switchDirection } from '../lib/direction'
 import { cleanName } from '../lib/displayName'
 import { baht } from '../lib/format'
@@ -281,20 +281,21 @@ const updateTx = (id: string, patch: Partial<Transaction>) => updateTxs([{ id, p
 /**
  * Edits several rows as one change: shown at once, saved one after the other, and if any save fails
  * the rows saved already are put back and all of them are taken back on screen (JJ-74).
- * `removed`: a row deleted in the same change, after the edits are saved (JJ-77); put back with them.
+ * `removed`: rows deleted in the same change, after the edits are saved (JJ-77, JJ-100); put back with them.
  * False if the first row is gone.
  */
-function updateTxs(changes: { id: string; patch: Partial<Transaction> }[], removed?: Transaction) {
+function updateTxs(changes: { id: string; patch: Partial<Transaction> }[], removed: Transaction[] = []) {
   const { transactions } = useData.getState()
-  if (!removed && !find(transactions, changes[0].id)) return Promise.resolve(false)
+  if (!removed.length && !find(transactions, changes[0].id)) return Promise.resolve(false)
+  const gone = new Set(removed.map((r) => r.id))
   const edits = changes.flatMap(({ id, patch }) => {
     const before = find(transactions, id)
     return before ? [{ id, before, patch }] : []
   })
   txEdits.push(...edits)
   return commit(
-    (d) => ({ transactions: edits.reduce((list, e) => patched(list, e.id, e.patch), removed ? without(d.transactions, removed.id) : d.transactions) }),
-    (d) => ({ transactions: edits.reduce(undoEdit, removed ? [...d.transactions, removed] : d.transactions) }),
+    (d) => ({ transactions: edits.reduce((list, e) => patched(list, e.id, e.patch), d.transactions.filter((t) => !gone.has(t.id))) }),
+    (d) => ({ transactions: edits.reduce(undoEdit, [...d.transactions, ...removed]) }),
     async () => {
       const saved: typeof edits = []
       try {
@@ -302,7 +303,9 @@ function updateTxs(changes: { id: string; patch: Partial<Transaction> }[], remov
           await transactionService.updateTransaction(e.id, e.patch)
           saved.push(e)
         }
-        if (removed) await transactionService.deleteTransaction(removed.id)
+        // One statement for several rows (JJ-100): the database deletes all of them or none.
+        if (removed.length === 1) await transactionService.deleteTransaction(removed[0].id)
+        else if (removed.length) await transactionService.deleteTransactions(removed.map((r) => r.id))
       } catch (err) {
         // The database never keeps half of the change. Known gap: if this fails too, it does until reloaded.
         const back = (e: (typeof edits)[number]) =>
@@ -380,7 +383,25 @@ export function deleteTransaction(id: string) {
   if (!before) return Promise.resolve(false)
   const card = find(cards, before.card_id ?? '')
   const splits = card ? reallocateAfterDelete(before, card, installments, transactions) : new Map<string, PaymentDetails>()
-  return updateTxs(splitPatches(splits, transactions, id), before)
+  return updateTxs(splitPatches(splits, transactions, id), [before])
+}
+
+/**
+ * JJ-100: deletes the rows together, all or none; the other payments of their bills are split
+ * again in the same change, as for one delete. False if nothing was deleted.
+ */
+export function deleteTransactions(ids: string[]) {
+  const { cards, installments, transactions } = useData.getState()
+  const gone = [...new Set(ids)].flatMap((id) => find(transactions, id) ?? [])
+  if (!gone.length) return Promise.resolve(false)
+  if (gone.length === 1) return deleteTransaction(gone[0].id)
+  const skip = new Set(gone.map((t) => t.id))
+  const patches = [...new Set(gone.map((t) => t.card_id))].flatMap((cardId) => {
+    const card = find(cards, cardId ?? '')
+    if (!card) return []
+    return splitPatches(reallocateAfterDeletes(gone, card, installments, transactions), transactions, '').filter((p) => !skip.has(p.id))
+  })
+  return updateTxs(patches, gone)
 }
 
 // Payments ------------------------------------------------------------------

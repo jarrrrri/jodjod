@@ -354,6 +354,12 @@ Soft delete: a deleted card (`deleted_at`) or investment account (`archived_at`)
 | SD-9 | List: back arrow and "ลบบัตรนี้" return to the pop-up with the new count; "ไม่ลบบัตร" returns to the card page, no pop-up. Backdrop, Escape and "ยกเลิก ไม่ลบ" close the pop-up | Nothing changed | |
 | SD-10 | Savings account and an investment account, each with a deposit: delete each (savings from its details, investment from its form) | Confirm says "มี 1 รายการผูกกับบัญชีนี้ รายการจะยังอยู่"; account gone from the list and the invested total; deposit still in chat as "<name> (ลบแล้ว)"; cash left unchanged | |
 | SD-11 | Delete while offline | Toast, card with its installments and recurring items comes back; rows unchanged | |
+| SD-12 | JJ-100: list with 3+ rows, tap "ลบหลายรายการ" | Button becomes "ยกเลิก", left shows "เลือกแล้ว (0) รายการ"; rows show empty checkboxes instead of chevrons; note "ติ๊กรายการที่ต้องการลบ เลือกได้หลายรายการ"; bottom bar "เลือกทั้งหมด" and grey disabled "ลบรายการ". Empty list: no "ลบหลายรายการ" button | |
+| SD-13 | Tick 2 rows (tapping opens no form), then "เลือกทั้งหมด", then "ไม่เลือกเลย" | Count, note "เลือกแล้ว {k} รายการ · รวม {sum}" and "ลบ {k} รายการ" follow each tap; label toggles เลือกทั้งหมด / ไม่เลือกเลย | |
+| SD-14 | Tick 2, "ลบ 2 รายการ", then "ยกเลิก" in the confirm | Confirm "ลบ 2 รายการ?" with "รวม {sum} · รายการจะหายจากประวัติและสรุปรายเดือน กู้คืนไม่ได้"; after ยกเลิก nothing deleted, still 2 ticked | |
+| SD-15 | "ลบ 2 รายการ" → "ลบเลย" | Select mode ends; exactly those 2 rows gone from the list, chat, day sheet and month total; header count, sum and the pop-up count drop by 2; card balance updated | smoke |
+| SD-16 | Same as SD-15 while offline | Toast "บันทึกไม่สำเร็จ...", both rows come back, nothing deleted after reload | |
+| SD-17 | In select mode tap back (or "ยกเลิก" on the row), then reopen the list | Select mode is off and nothing is ticked | |
 
 ### เป้าหมาย data (JJ-83, no UI yet, no spec yet)
 
