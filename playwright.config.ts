@@ -28,6 +28,11 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
     // Empty keys force demo mode (isDemo in src/lib/supabase.ts) even when a dev has a real .env.
-    env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' },
+    env: {
+      VITE_SUPABASE_URL: '',
+      VITE_SUPABASE_ANON_KEY: '',
+      // JJ-104: stands in for the OCR text of a slip (made-up amount, date and receiver). See e2eFakeText in readSlip.ts.
+      VITE_E2E_SLIP_TEXT: 'โอนเงินสำเร็จ\n15 มี.ค. 2568 10:30 น.\nจำนวน 1,234.56 บาท\nไปยัง\nร้านทดสอบ',
+    },
   },
 })

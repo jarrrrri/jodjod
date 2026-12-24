@@ -112,6 +112,8 @@
 | JJ-104 | e2e: ให้ SL-1 (อ่านสลิป OCR) รันได้ โดยเสิร์ฟข้อมูล tesseract ในเครื่อง | พร้อมทำ · ขนาด M · `feature-dev` (รอ PR #208) |
 | JJ-105 | e2e: เปิด AI ใน demo mode เฉพาะตอนเทส เพื่อให้ AI-2 รันได้ | พร้อมทำ · ขนาด S · `feature-dev` (รอ PR #208) |
 | JJ-106 | แก้มูลค่าพอร์ตลงทุนแล้วค่าใหม่ต่อท้ายค่าเก่า (AC-2) | พร้อมทำ · ขนาด S · `bug-fixer` opus (ต้องทำซ้ำให้เห็นก่อน) |
+| JJ-107 | ชื่อบัญชีหลักใหม่ใน toast หลังลบ ไม่ตรงกับเซิร์ฟเวอร์ (P0002 บนบัญชีหลัก) | **เปิดไว้ · รอ PO สั่งเริ่ม** · ขนาด S · `bug-fixer` · รอ PR #209 (JJ-48) |
+| JJ-108 | e2e spec ของ REGRESSION flow WA-6b และ WA-6c | **เปิดไว้ · รอ PO สั่งเริ่ม** · ขนาด S · `tester` · รอ PR #209 |
 | JJ-89 | เป้าหมาย G1: "หนี้ 0 ก้อน" ทั้งที่ยอดรวม > 0 (นับก้อนกับยอดรวมใช้กฎต่างกัน) | เสร็จ (PR #170) ขึ้น prod แล้ว |
 | JJ-90 | รายการ "ลำดับการปิดหนี้ที่แนะนำ" ตกการ์ดที่เครดิตมากกว่าผ่อนคงเหลือ (ไม่ตรงกับยอดรวม) | เสร็จ (PR #177) ขึ้น prod แล้ว |
 | JJ-91 | เมนูล่าง: เรียงใหม่ แชท > สรุป > บัญชี > เป้าหมาย | เสร็จ (PR #174) ขึ้น prod แล้ว |
@@ -1254,6 +1256,103 @@ The slip image is a generated fake (canvas text with a made-up amount, no real s
 
 **Out of scope (noted):** buy more / sell flows (AC-3 passes).
 
+### JJ-107 · Delete toast names the wrong next default after a remote delete (P0002)
+
+| | |
+|---|---|
+| Status | **รอ PO สั่งเริ่ม** |
+| Phase / priority | Polish · low (message only, no data damage) |
+| Size | S |
+| Owner | `bug-fixer` (sonnet is fine; opus if the fix changes default logic in `src/store/data.ts`) → `reviewer` |
+| Branch | `fix/jj107-delete-toast-default` |
+| Design | none |
+| Migration | none |
+| Depends on | JJ-48 (PR #209) merged. Do not run in parallel with another ticket editing `src/store/data.ts` |
+| Likely files | `src/features/wallets/WalletDeleteModel.ts` (+ its test), `src/store/data.ts` (`archiveWallet`), `docs/REGRESSION.md` |
+
+**User story:** As a user who deletes my default wallet I want the success toast to name the wallet that really became the default, so that the message matches the badge I see.
+
+**Now:** after JJ-48 (PR #209), when the deleted wallet was the default and the server answers P0002 (already archived on another device), `archiveWallet` in `data.ts` reloads accounts and transactions, so the badge and balances are right. But `deleteWallet` in `WalletDeleteModel.ts` builds the toast "ลบ “<wallet>” แล้ว … เป็นบัญชีหลักแทน" from the client's guess (`nextDefaultWallet`) computed before the await. The toast can therefore name a different wallet than the server picked.
+
+**Findings / suggested fix:**
+- After `archiveWallet` settles, read the wallet with `is_default` from the store and use its name in the toast.
+- If no single default can be found (or it is the deleted wallet), drop the "เป็นบัญชีหลักแทน" part rather than guess.
+- Normal path (no P0002): the toast text must stay identical, and it must still name the same wallet as before (the store default after the save equals the guess).
+
+**Acceptance criteria:**
+- [ ] Test: default wallet deleted, server answers P0002 and its default differs from the client guess. The toast names the server's default.
+- [ ] Test: normal delete of the default wallet, toast text unchanged from today.
+- [ ] Test: delete of a non-default wallet, toast unchanged (no "เป็นบัญชีหลักแทน").
+- [ ] Test: no default found after the reload, toast omits the "เป็นบัญชีหลักแทน" part.
+- [ ] `docs/REGRESSION.md` flow WA-6b updated: expected result also says the toast names the server's default wallet.
+- [ ] `npm test`, `npm run lint`, `npm run build` pass.
+
+**Out of scope (noted):** the e2e spec (JJ-108); the user-change case (done in JJ-48).
+
+### JJ-108 · e2e spec for REGRESSION flows WA-6b and WA-6c
+
+| | |
+|---|---|
+| Status | **รอ PO สั่งเริ่ม** |
+| Phase / priority | Test coverage · low |
+| Size | S |
+| Owner | `tester` (test-only) |
+| Branch | `test/wa-6b-6c-e2e` |
+| Design | none |
+| Migration | none |
+| Depends on | JJ-48 (PR #209) merged (adds the two flows). If JJ-107 changes the WA-6b expected result, take it after JJ-107 |
+| Likely files | the Playwright spec folder used by `/regression` (follow the existing WA specs), `docs/REGRESSION.md` (mark the flows as covered) |
+
+**User story:** As the PO I want WA-6b and WA-6c covered by a Playwright spec, so that `/regression` checks them without manual steps.
+
+**Now:** PR #209 added two flows to `docs/REGRESSION.md` but skipped the spec:
+- **WA-6b:** two tabs, same user, main default + B + C. Tab 1 deletes main (B becomes default), then sets C as default. Tab 2 (not reloaded, still shows main as default) deletes main. Expect: no error toast; after saving the "บัญชีหลัก" badge is on C (the server's default, not B), main is gone, balances equal tab 1, no page reload.
+- **WA-6c:** delete a wallet on a slow network, then log out and log in as another user before it saves. Expect: the other user sees no "ลบ “…” แล้ว" toast; their chat wallet is untouched.
+
+**Findings / suggested fix:** use two browser contexts for WA-6b; throttle or delay the archive request (route interception) for WA-6c. Use test accounts and made-up wallet names only. Agents never run regression themselves: the spec is written here and run only when the user types `/regression`.
+
+**Acceptance criteria:**
+- [ ] One spec per flow (WA-6b, WA-6c) following the existing e2e conventions, each asserting the expected result above.
+- [ ] Specs listed or marked as covered in `docs/REGRESSION.md`.
+- [ ] `npm run lint` and the type check pass. The specs are not run by the agent.
+
+**Out of scope (noted):** running `/regression`; app code changes.
+
+### JJ-109 · e2e specs for the card/account delete flows (JJ-97, JJ-100, JJ-82 base)
+
+| | |
+|---|---|
+| Status | Ready |
+| Phase / priority | Test coverage · low |
+| Size | M |
+| Owner | `tester` (test-only, sonnet: no money calculation logic) |
+| Branch | `test/card-delete-e2e` |
+| Design | none |
+| Migration | none |
+| Depends on | none (JJ-97 and JJ-100 are merged). WA-6b/WA-6c (JJ-48) are NOT here: they stay in JJ-108 |
+| Likely files | new `e2e/specs/card-delete.spec.ts`, `e2e/pages/cards.ts` (add locators), `e2e/support/seed.ts` (only if a seed builder is missing), `docs/REGRESSION.md` |
+
+**User story:** As the PO I want the delete-card flows covered by Playwright, so that `/regression` checks the delete pop-up, the linked-transactions list and multi-delete without manual steps.
+
+**Now:** `docs/REGRESSION.md` section "ลบบัตร/บัญชีแล้วรายการยังอยู่" has SD-1 to SD-17 (JJ-82 base, JJ-97 pop-up and linked list, JJ-100 multi-delete) marked "no spec yet". `e2e/specs/cards-and-debt.spec.ts` covers only CD-31..33; no `SD-*` test exists.
+
+**Findings / suggested fix:** one new spec file `e2e/specs/card-delete.spec.ts`, one `test()` per flow id, title starting with the id (e.g. `SD-3 ...`), following `e2e/specs/_template.spec.ts` and the fixtures in `e2e/support/fixtures.ts`. Seed cards and transactions with `seed.store(...)` (no clicking through other features); made-up names only. Demo mode has no network, so the two offline flows cannot reach a failing save.
+
+Scope (flow id → decision):
+- Real tests: SD-1, SD-2, SD-3, SD-4, SD-5, SD-6, SD-7, SD-8, SD-9, SD-10, SD-12, SD-13, SD-14, SD-15, SD-17. Tags as in the REGRESSION table (`smoke` on SD-1, SD-2, SD-3, SD-15) plus `@cards`.
+- `test.fixme` with reason "demo store has no remote, save cannot fail": SD-11 and SD-16. Each fixme body states the manual steps in a comment. Try `context.setOffline(true)` first; keep the fixme only if the toast and rollback cannot be reached.
+- Not here: WA-6b, WA-6c (JJ-108); CD-5 is already in `cards-and-debt.spec.ts`.
+
+**Acceptance criteria:**
+- [ ] `e2e/specs/card-delete.spec.ts` exists with a test for each flow id listed under "Real tests", each asserting that row's Expected column.
+- [ ] SD-11 and SD-16 are `test.fixme` with the reason above (or real tests if offline mode works in demo).
+- [ ] Tags: REGRESSION `smoke` rows tagged `@smoke`, all tagged with the feature tag used by existing specs.
+- [ ] `npx playwright test --list` shows every new test; the agent does not run them (only `/regression` does).
+- [ ] `docs/REGRESSION.md`: section header "(JJ-82, no spec yet)" updated to name the spec file; coverage table updated; SD-11/SD-16 marked as fixme.
+- [ ] `npm test`, `npm run lint`, `npm run build` pass.
+
+**Out of scope (noted):** WA-6b/WA-6c (JJ-108); running `/regression`; app code changes.
+
 ---
 
 ## บันทึกการเปลี่ยนแปลงจาก PO
@@ -1345,3 +1444,5 @@ The slip image is a generated fake (canvas text with a made-up amount, no real s
 | 24 ธ.ค. 69 | JJ-102 | PO asked for a later, non-urgent design task: audit every canvas frame against prod and sort into Live / Deprecated / Outdated / Proposed, deprecated ones moved to a separate area, not deleted. Design-only, no code. |
 | 24 ธ.ค. 69 | JJ-103 | PO: batch delete of linked rows (JJ-100) may hit URL length at several hundred rows; fails safely. Parked as a later enhance (RPC with id array), not urgent. |
 | 24 ธ.ค. 69 | JJ-104, JJ-105, JJ-106 | BA tickets from the JJ-45b worker (PR #208), one per `test.fixme`: SL-1 needs tesseract data served locally, AI-2 needs a test-only AI flag in demo mode, AC-2 portfolio value edit appends to the old value (money input, reproduce first). All Ready |
+| 24 ธ.ค. 69 | JJ-107, JJ-108 | BA tickets from the JJ-48 worker (PR #209): the delete toast can name a different next default than the server after P0002 (JJ-107, PO asked), and the e2e spec for WA-6b/WA-6c was skipped (JJ-108). Both wait for PO to start and for PR #209 |
+| 24 ธ.ค. 69 | JJ-109 | PO asked for e2e specs for the delete flows of JJ-97, JJ-100 and JJ-48. SD-1..SD-17 become JJ-109 (SD-11 and SD-16 fixme: demo has no remote); JJ-48 WA-6b/6c already is JJ-108. |
