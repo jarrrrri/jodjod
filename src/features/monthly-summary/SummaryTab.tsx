@@ -1,14 +1,16 @@
-import { ChevronDown, ChevronRight, CreditCard } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ChevronRight, CreditCard } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { stillToPay } from '../../lib/billingCycle'
 import { monthSummary, type DayTotal } from '../../lib/calculators'
 import { categoryStyle } from '../../lib/categories'
-import { baht, compact, longDate, monthYear, shortMonthYear } from '../../lib/format'
+import { baht, compact, longDate } from '../../lib/format'
 import { cardsButtonSubtitle, splitText, summaryTop, type SplitPart } from '../../lib/monthlySummary'
 import { useCycleViews, useData, useIncomeToCome, useLoanViews } from '../../store/data'
 import { openSheet, useUi } from '../../store/ui'
 import { AccountButton } from '../auth/Account'
 import { AllCardsSummary } from './AllCardsSummary'
+import { AllTransactions } from './AllTransactions'
+import { MonthPicker } from './MonthPicker'
 
 const HEAT = ['bg-white', 'bg-amber-50', 'bg-amber-100', 'bg-amber-200', 'bg-amber-400']
 
@@ -16,8 +18,9 @@ const HEAT = ['bg-white', 'bg-amber-50', 'bg-amber-100', 'bg-amber-200', 'bg-amb
 export function SummaryTab() {
   const transactions = useData((s) => s.transactions)
   const today = useUi((s) => s.today)
-  const [back, setBack] = useState(0) // months before the current one
-  const [open, setOpen] = useState(false)
+  const back = useUi((s) => s.summaryBack) // months before the current one; in the store so the all-transactions page shares it
+  const setBack = (n: number) => useUi.setState({ summaryBack: n })
+  const [allTx, setAllTx] = useState(false) // "รายการทั้งหมด" page (JJ-79) open
   const [allCards, setAllCards] = useState(false) // "สรุปบัตรทุกใบ" page (JJ-54) open
   const month = new Date(today.getFullYear(), today.getMonth() - back, 1)
   const year = month.getFullYear()
@@ -29,40 +32,17 @@ export function SummaryTab() {
   const toPay = useMemo(() => stillToPay(cycleViews, loans), [cycleViews, loans])
   const s = top.summary
 
-  // Back keeps `back`, so the summary shows the same month again.
+  // Leaving the tab starts again at the current month; back from a page keeps the month (it is in the store).
+  useEffect(() => () => useUi.setState({ summaryBack: 0 }), [])
+  if (allTx) return <AllTransactions onBack={() => setAllTx(false)} />
   if (allCards) return <AllCardsSummary year={year} month={index} onBack={() => setAllCards(false)} />
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 pt-[18px] pb-6">
       <div className="relative flex shrink-0 items-center gap-2 px-1">
         <h1 className="flex-1 text-[22px] font-bold">สรุปรายเดือน</h1>
-        <button aria-haspopup="listbox" aria-expanded={open} aria-label={`เลือกเดือน ตอนนี้ ${monthYear(month)}`} onClick={() => setOpen(!open)} className="flex h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold">
-          {shortMonthYear(month)}
-          <ChevronDown size={16} />
-        </button>
+        <MonthPicker back={back} today={today} onChange={setBack} />
         <AccountButton />
-        {open && (
-          <>
-            <button aria-label="ปิดรายการเดือน" tabIndex={-1} className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-            <div role="listbox" aria-label="เลือกเดือน" className="absolute top-11 right-0 z-20 flex max-h-[360px] w-[230px] flex-col gap-0.5 overflow-y-auto rounded-[14px] border border-slate-200 bg-white p-1.5 shadow-xl">
-              {Array.from({ length: 12 }, (_, i) => (
-                <button
-                  key={i}
-                  role="option"
-                  aria-selected={i === back}
-                  onClick={() => {
-                    setBack(i)
-                    setOpen(false)
-                  }}
-                  className={`flex h-11 shrink-0 items-center justify-between rounded-[10px] px-3 text-sm ${i === back ? 'bg-indigo-50 font-bold text-indigo-800' : 'font-medium'}`}
-                >
-                  {monthYear(new Date(today.getFullYear(), today.getMonth() - i, 1))}
-                  {i === 0 && <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">เดือนนี้</span>}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
       </div>
 
       <section aria-label="สรุปเดือนนี้" className="flex shrink-0 flex-col gap-2.5 rounded-[20px] border border-slate-200 bg-white p-3">
@@ -87,7 +67,9 @@ export function SummaryTab() {
       <section className="flex shrink-0 flex-col gap-2.5 rounded-[20px] border border-slate-200 bg-white p-3.5">
         <div className="flex items-baseline justify-between px-0.5">
           <h2 className="font-bold">ใช้จ่ายรายวัน</h2>
-          <span className="text-[11px] text-muted">แตะวันที่เพื่อดูรายการ</span>
+          <button onClick={() => setAllTx(true)} className="-my-2 -mr-1 flex h-10 items-center gap-0.5 pl-2 text-xs font-bold text-indigo-700">
+            รายการทั้งหมด <ChevronRight size={15} />
+          </button>
         </div>
         <div className="grid grid-cols-7 gap-1">
           {['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'].map((d, i) => (

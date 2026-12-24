@@ -14,7 +14,8 @@ vi.mock('react', async (original) => {
     return [hooks.state[k], (v: unknown) => (hooks.state[k] = typeof v === 'function' ? (v as (p: unknown) => unknown)(hooks.state[k]) : v)]
   }
   const useMemo = (f: () => unknown) => f()
-  return { ...real, default: { ...real, useState, useMemo }, useState, useMemo }
+  const useEffect = () => {}
+  return { ...real, default: { ...real, useState, useMemo, useEffect }, useState, useMemo, useEffect }
 })
 vi.mock('zustand', async () => {
   const { createStore } = await import('zustand/vanilla')
@@ -33,6 +34,7 @@ const { useData } = await import('../../store/data')
 const { useUi } = await import('../../store/ui')
 const { SummaryTab } = await import('./SummaryTab')
 const { AllCardsSummary } = await import('./AllCardsSummary')
+const { MonthPicker } = await import('./MonthPicker')
 
 // Fake data: one card with a bill (so the button shows), today 20 Dec 2569.
 const TODAY = new Date(2026, 11, 20, 12)
@@ -63,11 +65,18 @@ const render = () => {
 }
 const button = (tree: El, match: (b: El) => boolean) => buttons(tree).find(match)!
 const allCardsButton = (tree: El) => button(tree, (b) => textOf(b.props.children).includes('สรุปบัตรทุกใบ'))
-const monthButton = (tree: El) => button(tree, (b) => !!b.props['aria-label']?.startsWith('เลือกเดือน'))
+type Picker = ReactElement<{ back: number; onChange: (n: number) => void }>
+const findPicker = (node: ReactNode): Picker | undefined => {
+  if (Array.isArray(node)) return node.map(findPicker).find(Boolean)
+  if (!node || typeof node !== 'object' || !('props' in node)) return undefined
+  const el = node as El
+  return (el.type === MonthPicker ? (el as unknown as Picker) : undefined) ?? findPicker(el.props.children)
+}
+const picker = (tree: El) => findPicker(tree)!
 
 beforeEach(() => {
   hooks.state = []
-  useUi.setState({ today: TODAY })
+  useUi.setState({ today: TODAY, summaryBack: 0 })
   useData.setState({ cards: [A], transactions: [charge], installments: [], subscriptions: [], loans: [], accounts: [], status: 'ready' })
 })
 
@@ -82,12 +91,11 @@ describe('SummaryTab → สรุปบัตรทุกใบ', () => {
     expect(page.props).toMatchObject({ year: 2026, month: 11 })
     page.props.onBack!()
 
-    expect(monthButton(render()).props['aria-label']).toBe('เลือกเดือน ตอนนี้ ธันวาคม 2569')
+    expect(picker(render()).props.back).toBe(0)
   })
 
   it('past month: the page gets that month and back returns to it', () => {
-    monthButton(render()).props.onClick!()
-    button(render(), (b) => b.props.role === 'option' && textOf(b.props.children).includes('ตุลาคม 2569')).props.onClick!()
+    picker(render()).props.onChange(2) // ตุลาคม 2569
     allCardsButton(render()).props.onClick!()
 
     const page = render()
@@ -95,7 +103,7 @@ describe('SummaryTab → สรุปบัตรทุกใบ', () => {
     expect(page.props).toMatchObject({ year: 2026, month: 9 })
     page.props.onBack!()
 
-    expect(monthButton(render()).props['aria-label']).toBe('เลือกเดือน ตอนนี้ ตุลาคม 2569')
+    expect(picker(render()).props.back).toBe(2)
   })
 
   it('no cards: no button', () => {
