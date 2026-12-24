@@ -21,7 +21,8 @@ export function CardDeleteDialog({ card }: { card: CardView }) {
   const effects = cardEffects({ linked, installments: card.installments.length, subscriptions: card.subscriptions.length, owed: card.owed }, baht)
   const title = `ลบบัตร ${card.card_name}?`
   return (
-    <div className="absolute inset-0 z-50 flex items-center justify-center p-6">
+    // Same z as the pages: this pop-up opens the linked rows page, which must cover it.
+    <div className="absolute inset-0 z-20 flex items-center justify-center p-6">
       <button aria-label="ยกเลิก" tabIndex={-1} className="absolute inset-0 size-full bg-slate-900/50" onClick={() => closeSheet()} />
       <div role="alertdialog" aria-modal="true" aria-label={title} className="relative flex w-full max-w-80 flex-col items-center gap-2.5 rounded-[20px] bg-white px-5 pt-5 pb-4">
         <span className="grid size-12 place-items-center rounded-full bg-rose-50 text-rose-700">

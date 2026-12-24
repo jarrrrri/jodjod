@@ -20,9 +20,10 @@ const { useData, recordWalletTransfer } = await import('../../store/data')
 const { useUi } = await import('../../store/ui')
 const { GoalsTab } = await import('./GoalsTab')
 const { SaveGoalSetup } = await import('./SaveGoalSetup')
+const { GoalMonthList } = await import('./GoalMonthSelect')
 const { startSaveGoal } = await import('./SaveGoalModel')
 const { WalletDeleteSheet } = await import('../wallets/WalletDeleteSheet')
-const { saveProgress } = await import('../../lib/goals')
+const { saveMonthChoices, saveProgress } = await import('../../lib/goals')
 const { walletBalance } = await import('../../lib/wallets')
 const goalService = await import('../../services/goalService')
 
@@ -78,17 +79,43 @@ describe('S2', () => {
     expect(html).toContain('value="เที่ยว"')
     expect(html).toContain('maxLength="40"')
     expect(text(html)).toContain('สร้างกระเป๋าเงินเก็บใหม่ชื่อ “เที่ยว”')
-    expect(html).toMatch(/<option value="2027-11-01" selected="">[^<]*12 เดือน<\/option>/)
-    expect(html).toMatch(/<option value="2027-01-01"/)
-    expect(html).not.toMatch(/<option value="2026-12-01"/)
+    expect(text(html)).toContain('พฤศจิกายน 2570 · 12 เดือน')
     // Free savings wallets with their balance; the start waits for an amount.
     expect(text(html)).toContain('฿15,000')
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>เริ่มเป้าเก็บเงิน/)
   })
 
+  it('the month field is an in-app dropdown, closed, named by its label and value (JJ-111)', () => {
+    const html = s2()
+    expect(html).not.toContain('<select')
+    expect(html).not.toContain('role="listbox"')
+    const [, id] = html.match(/<button[^>]* id="([^"]+)"[^>]*aria-haspopup="listbox"/) ?? []
+    expect(html).toContain(`aria-expanded="false" aria-labelledby="${id}-label ${id}"`)
+    expect(html).toContain(`<label id="${id}-label" for="${id}"`)
+  })
+
+  it('the month list: one option per month, only the picked one selected and in the tab order (JJ-111)', () => {
+    const options = saveMonthChoices(today)
+    const html = renderToStaticMarkup(<GoalMonthList labelId="m" options={options} value="2027-11-01" onPick={() => {}} />)
+    expect(html).toContain('role="listbox" aria-labelledby="m"')
+    const rows = [...html.matchAll(/role="option" aria-selected="(true|false)" tabindex="(-?\d)"[^>]*>([^<]*)</g)]
+    expect(rows).toHaveLength(options.length)
+    expect(rows[0][3]).toBe('มกราคม 2570 · 2 เดือน')
+    expect(rows.filter((r) => r[1] === 'true').map((r) => [r[2], r[3]])).toEqual([['0', 'พฤศจิกายน 2570 · 12 เดือน']])
+  })
+
+  it('edit: the goal keeps its own month, also when that is this month (JJ-111)', () => {
+    expect(text(s2({ mode: 'edit', goal: goal({ target_month: '2027-05-01' }) }))).toContain('พฤษภาคม 2570 · 6 เดือน')
+    expect(text(s2({ mode: 'edit', goal: goal({ target_month: '2026-12-01' }) }))).toContain('ธันวาคม 2569 · 1 เดือน')
+  })
+
   it('wallets linked to an active goal are not offered', () => {
     useData.setState({ goals: [goal()] })
     expect(text(s2())).not.toContain('฿15,000')
+  })
+
+  it('edit: the stored amount is shown with commas, like every money field (JJ-110)', () => {
+    expect(s2({ mode: 'edit', goal: goal() })).toContain('value="60,000.00"')
   })
 
   it('edit: no wallet field, the live monthly from the wallet now; the start stays', () => {
