@@ -253,6 +253,22 @@ describe('JJ-100: several rows deleted together, all or none', () => {
     expect(stored('b')!.metadata.payment).toEqual(NO_TICK)
   })
 
+  it('payments on two bills: the ones left get the ticks of being entered one by one', async () => {
+    const feb = (d: number) => new Date(2027, 1, d, 12)
+    const [a, b] = two()
+    const c = pay('c', 2000, feb(6), [a, b])
+    const d = pay('d', 5000, feb(7), [a, b, c])
+    start([a, b, c, d])
+    const done = deleteTransactions(['a', 'c'])
+    const b2 = { ...b, metadata: { payment: pay('b', 2000, jan(7)).metadata.payment } }
+    expect(row('b')!.metadata.payment).toEqual(b2.metadata.payment)
+    expect(row('d')!.metadata.payment).toEqual(pay('d', 5000, feb(7), [b2]).metadata.payment)
+    await settle()
+    expect(await done).toBe(true)
+    expect(batches()).toEqual([[['a', 'c']]])
+    expect(stored('d')!.metadata.payment).toEqual(row('d')!.metadata.payment)
+  })
+
   it('every payment of the bill deleted: no row is rewritten', async () => {
     start(two())
     const done = deleteTransactions(['a', 'b'])

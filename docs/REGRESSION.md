@@ -359,6 +359,7 @@ Soft delete: a deleted card (`deleted_at`) or investment account (`archived_at`)
 | SD-15 | "ลบ 2 รายการ" → "ลบเลย" | Select mode ends; exactly those 2 rows gone from the list, chat, day sheet and month total; header count, sum and the pop-up count drop by 2; card balance updated | smoke |
 | SD-16 | Same as SD-15 while offline | Toast "บันทึกไม่สำเร็จ...", both rows come back, nothing deleted after reload | |
 | SD-17 | In select mode tap back (or "ยกเลิก" on the row), then reopen the list | Select mode is off and nothing is ticked | |
+
 ### เป้าหมาย data (JJ-83, no UI yet, no spec yet)
 
 Goal table, store actions and goal math only; the screens come with JJ-84 to JJ-86, which extend these rows. Until then the checks are on the database (Supabase SQL editor, two test users) and in the unit tests (`src/lib/goals.test.ts`, `src/store/data.goals.test.ts`).
