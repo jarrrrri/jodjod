@@ -101,6 +101,74 @@ export function installmentView(inst: Installment, transactions: Transaction[], 
   }
 }
 
+// Credit ticks (JJ-66) ------------------------------------------------------
+
+const CREDIT_TICK = 'credit-tick:'
+
+/** A row made by `creditTicks`: never stored, never shown, never in a wallet. */
+export const isCreditTick = (t: Pick<Transaction, 'id'>) => t.id.startsWith(CREDIT_TICK)
+
+/**
+ * Installment periods paid by a credit (JJ-66). When normal spending is overpaid as of a statement
+ * date, the credit pays that bill's periods, as far as it goes (same greedy order as
+ * `allocatePayment`), and is used up by them; no payment is made, so nothing else would tick them.
+ * Worked out bill by bill from the first statement after the card's first payment up to `latest`.
+ * Each bill that the credit pays periods of gets one row: a bill payment of 0 on its statement day whose
+ * installment part is those periods, so its normal part (negative) takes them off the credit. A plan
+ * already ticked by a real payment of that bill, added after its statement date, or reconciled by an
+ * imported statement of that date or later, is skipped.
+ */
+export function creditTicks(card: CreditCard, installments: Installment[], own: Transaction[], latest: Date): Transaction[] {
+  const charges = own.filter((t) => t.type === 'EXPENSE')
+  const payments = own.filter((t) => t.type === 'CARD_BILL_PAYMENT' && !isCreditTick(t))
+  if (!payments.length) return []
+  const insts = installments.filter((i) => i.card_id === card.id)
+  if (!insts.length) return []
+  const day = (t: Transaction) => startOfDay(new Date(t.tx_date))
+  const first = new Date(Math.min(...payments.map((t) => day(t).getTime())))
+  const nextAfter = (d: Date) => {
+    const same = dayInMonth(d.getFullYear(), d.getMonth(), card.statement_day)
+    return same > d ? same : dayInMonth(d.getFullYear(), d.getMonth() + 1, card.statement_day)
+  }
+  // Plans a statement import reconciled count the periods billed up to it in `paid_months` (JJ-75, as `plansToTick`).
+  const since = statementDay(card.id, own)
+  const ticks: Transaction[] = []
+  const periodsPaid = (rows: Transaction[], id: string) =>
+    sumBy(rows, (t) => paymentOf(t)?.installments.find((e) => e.id === id)?.periods ?? 0)
+  for (let date = nextAfter(first); date <= latest; date = nextAfter(date)) {
+    const before = [...payments, ...ticks].filter((t) => day(t) < date)
+    const credit = -round2(
+      card.initial_balance + sumBy(charges.filter((t) => day(t) <= date), (t) => t.amount) - sumBy(before, (t) => t.amount - installmentPart(t)),
+    )
+    if (credit <= 0) continue
+    const next = nextAfter(date)
+    const ticked = new Set(
+      payments.filter((t) => day(t) >= date && day(t) < next).flatMap((t) => paymentOf(t)?.installments.map((e) => e.id) ?? []),
+    )
+    let pool = credit
+    const paid: Installment[] = []
+    for (const inst of insts) {
+      const created = inst.created_at ? new Date(inst.created_at) : null
+      if (created && !Number.isNaN(created.getTime()) && startOfDay(created) > date) continue
+      if (inst.statement_ref && since && date <= since) continue
+      if (ticked.has(inst.id) || !onBillAt(inst, date) || inst.monthly_amount > pool) continue
+      if (inst.paid_months + periodsPaid(before, inst.id) >= inst.total_months) continue
+      pool = round2(pool - inst.monthly_amount)
+      paid.push(inst)
+    }
+    if (!paid.length) continue
+    ticks.push({
+      id: `${CREDIT_TICK}${card.id}:${date.getTime()}`, user_id: card.user_id, tx_date: date.toISOString(), type: 'CARD_BILL_PAYMENT',
+      category: 'ชำระบัตรเครดิต', category_id: null, item_title: 'เครดิตจากยอดจ่ายเกิน', amount: 0, payment_method: 'CASH_TRANSFER',
+      card_id: card.id, card_name_snapshot: null, account_id: null, is_edited: false, created_at: '',
+      metadata: {
+        payment: { pay_type: 'custom', installment_amount: sumBy(paid, (i) => i.monthly_amount), installments: paid.map((i) => ({ id: i.id, periods: 1 })) },
+      },
+    })
+  }
+  return ticks
+}
+
 // Cards -------------------------------------------------------------------
 
 export interface CardView extends CreditCard {
@@ -117,6 +185,8 @@ export interface CardView extends CreditCard {
    * date, from that day on (a payment on the statement day pays the new bill, as in `cycleView`).
    */
   cyclePayments: Transaction[]
+  /** Periods a credit paid, as bill payments of 0 (JJ-66, `creditTicks`); `cycleView` adds them to the rows. */
+  creditTicks: Transaction[]
   /** Normal spending overpaid as of that statement date: a credit that goes to its periods first. */
   billCredit: number
   installmentMonthly: number
@@ -144,12 +214,15 @@ export function cardView(
   transactions: Transaction[],
   today: Date,
 ): CardView {
-  const own = transactions.filter((t) => t.card_id === card.id)
-  const charges = own.filter((t) => t.type === 'EXPENSE')
-  const allPayments = own.filter((t) => t.type === 'CARD_BILL_PAYMENT')
-  const payments = allPayments.filter((t) => isSameMonth(new Date(t.tx_date), today))
   // The bill a payment dated today pays (JJ-58): the latest statement date, that day included.
   const statementDate = lastDate(card.statement_day, today)
+  const stored = transactions.filter((t) => t.card_id === card.id && !isCreditTick(t))
+  const ticks = creditTicks(card, installments, stored, statementDate)
+  // Credit ticks count everywhere below except `payments` (the list on screen).
+  const own = [...stored, ...ticks]
+  const charges = own.filter((t) => t.type === 'EXPENSE')
+  const allPayments = own.filter((t) => t.type === 'CARD_BILL_PAYMENT')
+  const payments = allPayments.filter((t) => !isCreditTick(t) && isSameMonth(new Date(t.tx_date), today))
   const nextStatement = dayInMonth(statementDate.getFullYear(), statementDate.getMonth() + 1, card.statement_day)
   const txDay = (t: Transaction) => startOfDay(new Date(t.tx_date))
   const cyclePayments = allPayments.filter((t) => txDay(t) >= statementDate && txDay(t) < nextStatement)
@@ -196,6 +269,7 @@ export function cardView(
     subscriptions: subscriptions.filter((s) => s.card_id === card.id && s.is_active),
     payments,
     cyclePayments,
+    creditTicks: ticks,
     billCredit: Math.max(0, -normalAtBill),
     installmentMonthly: sumBy(active, (i) => i.monthly_amount),
     statement,
