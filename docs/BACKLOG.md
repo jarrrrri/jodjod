@@ -67,7 +67,7 @@
 | JJ-43 | นำเข้า Statement บัญชีธนาคาร 2/3: จับคู่กระเป๋า เช็กซ้ำ บันทึก + migration `0013` | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ทำหลัง JJ-38 (JJ-42 เสร็จแล้ว) · PO ตอบข้อ e แล้ว (ยอดไม่ตรง = ห้ามบันทึก) · ขนาด L · `feature-dev` opus |
 | JJ-44 | นำเข้า Statement บัญชีธนาคาร 3/3: หน้าจอจากแชท (B1–B4) และหน้ากระเป๋า (B5) | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ทำหลัง JJ-43, JJ-39, JJ-37 · ขนาด L · `feature-dev` sonnet · PO ตอบ a–d แล้ว (ตามที่แนะนำ) · ดีไซน์ B1–B5 |
 | JJ-45 | Regression e2e (Playwright) ทั้งแอป + /regression · แยก 45a (เครื่องมือ, skill, กฎ, R1–R5) และ 45b (R6–R12) | 45a เสร็จ (PR #78) ขึ้น prod แล้ว · 45b (R6–R12 + WA-8–WA-10 ของ JJ-39) พร้อมทำ · **รอ PO สั่งเริ่ม** · `tester` sonnet · รันเฉพาะเมื่อผู้ใช้พิมพ์ `/regression` · ฟีเจอร์ใหม่ทุกตัวต้องเพิ่มโฟลว์ใน `docs/REGRESSION.md` |
-| JJ-46 | ช่องกรอกจำนวนเงินทุกช่อง: ใส่ `,` ระหว่างพิมพ์ และเติม `.00` เมื่อออกจากช่อง | เปิดไว้ ยังไม่ต้องทำ · รอ PO สั่งเริ่ม · enhancement · ขนาด M · `feature-dev` opus |
+| JJ-46 | ช่องกรอกจำนวนเงินทุกช่อง: ใส่ `,` ระหว่างพิมพ์ และเติม `.00` เมื่อออกจากช่อง | **เสร็จบางส่วน** (PR #116) ขึ้น prod แล้ว · เหลือช่องใน `RowEditor` (นำเข้า Statement), ทดสอบบน iPhone จริง และ e2e |
 | JJ-48 | JJ-47 reviewer follow-ups: toast ลบหลังเปลี่ยนผู้ใช้, P0002 บนบัญชีหลัก, test sweep ไม่เริ่มจากบัญชีที่แสดงในแชท | **เปิดไว้ ยังไม่ต้องทำ · รอ PO สั่งเริ่ม** · priority ต่ำ · ขนาด S · `bug-fixer` opus (แตะ `data.ts`) |
 | JJ-49 | ประวัติการชำระบัตรในรายละเอียดบัตร: แสดง 2 รายการล่าสุด ที่เหลือซ่อน (enhancement) | เสร็จ (PR #88) ขึ้น prod แล้ว · regression CD-1–CD-4 ยังไม่มี e2e spec · ยังไม่ได้ดูในเบราว์เซอร์เทียบ E1/E2 |
 | JJ-50 | รอบบิลจริง 1/6: logic บิลล่าสุด / ยอดรูดรอบนี้ / เหลือใช้ได้ | เสร็จ (PR #97) ขึ้น prod แล้ว · logic อย่างเดียว ยังไม่มีหน้าจอ (JJ-51–55) · follow-up JJ-56, JJ-57 |
@@ -79,7 +79,7 @@
 | JJ-56 | รอบบิลจริง ต่อเนื่อง: แผนผ่อนที่จดหลังวันตัดรอบไม่ควรเพิ่มงวดในบิลที่ตัดแล้ว | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · หลัง JJ-50 · รอ PO ตอบคำถาม a · ขนาด S–M · `feature-dev` opus |
 | JJ-57 | รอบบิลจริง ต่อเนื่อง: นำเข้า Statement แล้วบิลยังขึ้น "~" (all-dup / วันที่ตัดรอบเลื่อน) | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · หลัง JJ-50, JJ-56 · มี migration · รอ PO ตอบคำถาม a, b · ขนาด M · `feature-dev` opus |
 | JJ-58 | รอบบิลจริง ต่อเนื่อง (บั๊ก): `allocatePayment` แบ่งยอดตามเดือนปฏิทิน ไม่ใช่รอบบิล | เสร็จ (PR #107) ขึ้น prod แล้ว · PO ตัดสิน: จ่ายวันตัดรอบ = จ่ายบิลที่ออกวันนั้น · follow-up อยู่ใน JJ-65–JJ-69 |
-| JJ-59 | ลบ `limitUse`/`LimitUse` ที่ไม่ได้ใช้จาก `calculators.ts` | **เขียนเตรียมไว้ ยังไม่ทำ** · ขนาด S · main session opus |
+| JJ-59 | ลบ `limitUse`/`LimitUse` ที่ไม่ได้ใช้จาก `calculators.ts` | เสร็จ (PR #113) ขึ้น prod แล้ว |
 | JJ-60 | e2e specs + page objects: CD-7..16, MS-1..8, AS-1..10 + แก้คำใน CL-2/3/5–8 | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · หลัง JJ-51–54 · ขนาด M–L · `tester` |
 | JJ-61 | ยอดรวมวงกลมหมวดหมู่ไม่เท่า "ใช้ไป" เมื่อมีผ่อนบัตร | **รอ PO** · PO บอกไว้ก่อน · ขนาด S · ความสำคัญต่ำ |
 | JJ-62 | หนี้ & แผน และรายการสินเชื่อยังใช้ "คงเหลือ" และยอดตามเดือนปฏิทิน | **รอ PO/ดีไซน์ (R14)** · ขนาด M |
@@ -924,25 +924,6 @@ b. Is ±3 days the right tolerance? (Recommend yes: weekends and holidays.)
 **Edge cases:** new card with no bill (`noBill`, no exact flag needed) · card deleted · statement day not reached this month · import on a card whose `statement_day` is later changed (the window moves; exact may drop, that's fine) · two files for the same cycle (keep the later import time).
 
 **Out of scope (noted):** auto-changing `statement_day` · reading the statement date as the cycle boundary for `isUnbilled` · re-checking old imports to backfill the columns · any change to how rows are matched or saved.
-
-### JJ-59 · Remove unused `limitUse` / `LimitUse` from `calculators.ts`
-
-| | |
-|---|---|
-| Status | **เขียนเตรียมไว้ ยังไม่ทำ** |
-| Phase / Priority | Phase 1 · low |
-| Size | S |
-| Owner | main session, **model opus** (touches `calculators.ts`) |
-| Branch | `fix/remove-limit-use` |
-| Design | none |
-| Depends on | JJ-51 (merged) |
-| Likely files | `src/lib/calculators.ts`, tests that import them |
-
-**Now:** after JJ-51 only tests use `limitUse` / `LimitUse`; no screen does.
-
-**Acceptance criteria:**
-- [ ] `limitUse` and `LimitUse` removed; their tests removed or moved to the function that replaced them (JJ-50 limit breakdown), without losing coverage.
-- [ ] `grep -rn limitUse src` is empty. `npm test`, lint, build pass.
 
 ### JJ-60 · e2e specs and page objects for the billing-cycle flows
 

@@ -2167,3 +2167,22 @@ const openId = picked === undefined ? (groups[0]?.wallets[0]?.id ?? null) : pick
 - [ ] Lowering the amount so the period is no longer covered removes the tick; raising it covers the period and ticks it once.
 - [ ] A payment dated on the statement day follows the JJ-58 rule.
 - [ ] Tests for the three cases above. `npm test`, lint, build pass.
+
+### JJ-59 · Remove unused `limitUse` / `LimitUse` from `calculators.ts`
+
+| | |
+|---|---|
+| Status | Done (PR #113), in prod |
+| Phase / Priority | Phase 1 · low |
+| Size | S |
+| Owner | main session, **model opus** (touches `calculators.ts`) |
+| Branch | `fix/remove-limit-use` |
+| Design | none |
+| Depends on | JJ-51 (merged) |
+| Likely files | `src/lib/calculators.ts`, tests that import them |
+
+**Now:** after JJ-51 only tests use `limitUse` / `LimitUse`; no screen does.
+
+**Acceptance criteria:**
+- [ ] `limitUse` and `LimitUse` removed; their tests removed or moved to the function that replaced them (JJ-50 limit breakdown), without losing coverage.
+- [ ] `grep -rn limitUse src` is empty. `npm test`, lint, build pass.
