@@ -83,8 +83,19 @@ function flattenBackground({ data, width, height }: ImageData) {
   }
 }
 
+/**
+ * Test seam (JJ-104): the e2e suite has no network, so tesseract cannot download its data. When VITE_E2E_SLIP_TEXT is set
+ * (only in playwright.config.ts) the OCR step returns that text, parsed like real OCR output. Empty in every real build.
+ */
+function e2eFakeText(): SlipFields | undefined {
+  const text = import.meta.env.VITE_E2E_SLIP_TEXT as string | undefined
+  return text ? parseSlipText(text) : undefined
+}
+
 /** Reads `first`, and `retry` if no amount was found there, to fill in what is still missing. */
 async function readText(first: HTMLCanvasElement, retry: () => HTMLCanvasElement, onProgress: (percent: number) => void): Promise<SlipFields> {
+  const fake = e2eFakeText()
+  if (fake) return fake
   const { createWorker } = await import('tesseract.js')
   let timer: number | undefined
   let fail: (reason: unknown) => void = () => {}

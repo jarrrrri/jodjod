@@ -5,6 +5,7 @@ import type { Goal } from '../../types/database'
 
 // Nothing is loaded or saved anywhere.
 vi.mock('../../lib/supabase', () => ({ supabase: null, isDemo: true }))
+vi.mock('../../services/goalService', () => ({ listGoals: vi.fn(async () => []), addGoal: vi.fn(async () => {}), updateGoal: vi.fn(async () => {}) }))
 vi.stubGlobal('window', globalThis)
 
 // On the server zustand reads each store's initial state. Read the state set by the test instead.
@@ -18,7 +19,9 @@ const { useUi, openDebtPlan } = await import('../../store/ui')
 const { GoalsTab, SHOW_HEALTH_TAB } = await import('./GoalsTab')
 const { DebtGoalSetup } = await import('./DebtGoalSetup')
 const { CardsTab } = await import('../cards-and-debt/CardsTab')
-const { newDebtGoal, targetMonthFor } = await import('../../lib/goals')
+const { initialDebtPick, saveDebtGoal } = await import('./DebtGoalModel')
+const goalService = await import('../../services/goalService')
+const { debtChoice, debtOptions, newDebtGoal, targetMonthFor } = await import('../../lib/goals')
 
 // Made-up card and loan.
 const card = { id: 'c1', user_id: 'u', bank_name: 'ธนาคารตัวอย่าง', card_name: 'บัตรทดลอง', last_four_digits: null, card_color: '#4f46e5', credit_limit: 50000, initial_balance: 30000, interest_rate: 16, statement_day: 5, due_day: 25, is_pinned: false, sort_order: 0, limit_group: null, created_at: '' }
@@ -150,20 +153,26 @@ describe('G2 DebtGoalSetup', () => {
   /** The text of the option whose label is `label`, up to the next option. */
   const option = (html: string, label: string) => html.slice(html.indexOf(label), html.indexOf('</button>', html.indexOf(label)))
 
-  it('total 90,000 and an average of 10,000: as now 9 months the same; 6 months more; 18 months less', () => {
+  const checked = (label: string) => new RegExp(`role="radio" aria-checked="true"[^>]*>(<span[^>]*>)+${label}`)
+
+  it('total 90,000 and an average of 10,000: as now 9 months the same; 12, 24 and 36 months less', () => {
     const html = setup(10000)
     const now = option(html, 'ตามที่จ่ายอยู่ตอนนี้')
     expect(now).toContain('9 เดือน')
     expect(now).toContain('฿10,000')
     expect(now).toContain('เท่าที่จ่ายอยู่')
     expect(now).toContain('ส.ค. 70')
-    const six = option(html, 'ภายใน 6 เดือน')
-    expect(six).toContain('฿15,000')
-    expect(six).toContain('มากกว่าที่จ่ายอยู่ ฿5,000')
-    expect(six).toContain('พ.ค. 70')
-    const eighteen = option(html, 'ภายใน 18 เดือน')
-    expect(eighteen).toContain('฿5,000')
-    expect(eighteen).toContain('น้อยกว่าที่จ่ายอยู่ ฿5,000')
+    const year = option(html, 'ภายใน 12 เดือน')
+    expect(year).toContain('฿7,500')
+    expect(year).toContain('น้อยกว่าที่จ่ายอยู่ ฿2,500')
+    expect(year).toContain('พ.ย. 70')
+    expect(option(html, 'ภายใน 24 เดือน')).toContain('฿3,750')
+    expect(option(html, 'ภายใน 36 เดือน')).toContain('฿2,500')
+    const order = ['ตามที่จ่ายอยู่ตอนนี้', 'ภายใน 12 เดือน', 'ภายใน 24 เดือน', 'ภายใน 36 เดือน', 'กำหนดเอง'].map((l) => html.indexOf(l))
+    expect(order).toEqual([...order].sort((x, y) => x - y))
+    expect(order[0]).toBeGreaterThan(-1)
+    // The months input only shows once "กำหนดเอง" is picked.
+    expect(html).not.toContain('<input')
     expect(html).toContain('ยังไม่รวมดอกเบี้ยที่จะเกิด')
   })
 
@@ -175,7 +184,7 @@ describe('G2 DebtGoalSetup', () => {
     expect(html).not.toContain('เท่าที่จ่ายอยู่')
     expect(html).toContain('ยังไม่รวมดอกเบี้ยที่จะเกิด')
     // The first option you can pick is picked.
-    expect(option(html, 'ภายใน 6 เดือน')).not.toContain('aria-checked="false"')
+    expect(html).toMatch(checked('ภายใน 12 เดือน'))
   })
 
   it('more than 10 years at the current pace: disabled with "มากกว่า 10 ปี"', () => {
@@ -186,13 +195,66 @@ describe('G2 DebtGoalSetup', () => {
   it('from "ตั้งเดือนเป้าใหม่" on an overdue goal: the remaining debt and the first choice picked', () => {
     const html = renderToStaticMarkup(<DebtGoalSetup total={35000} items={[]} average3={null} today={today} goal={goal({ target_month: '2026-11-01' })} onClose={() => {}} />)
     expect(html).toContain('หนี้ที่เหลือตอนนี้ ฿35,000')
-    expect(html).toMatch(/role="radio" aria-checked="true"[^>]*><span[^>]*><span[^>]*><span[^>]*>ภายใน 6 เดือน/)
+    expect(html).toMatch(checked('ภายใน 12 เดือน'))
   })
 
   it('from "แก้เป้า": the current choice is picked', () => {
-    const html = renderToStaticMarkup(<DebtGoalSetup total={90000} items={[]} average3={10000} today={today} goal={goal({ target_month: '2028-05-01' })} onClose={() => {}} />)
-    expect(html).toMatch(/role="radio" aria-checked="true"[^>]*><span[^>]*><span[^>]*><span[^>]*>ภายใน 18 เดือน/)
+    const html = renderToStaticMarkup(<DebtGoalSetup total={90000} items={[]} average3={10000} today={today} goal={goal({ target_month: '2028-11-01' })} onClose={() => {}} />)
+    expect(html).toMatch(checked('ภายใน 24 เดือน'))
     expect(html).toContain('บันทึกเป้าใหม่')
+  })
+
+  it('JJ-112: an old 6-month goal opens on "กำหนดเอง" with its months left, amount and target', () => {
+    const html = renderToStaticMarkup(<DebtGoalSetup total={90000} items={[]} average3={10000} today={today} goal={goal({ target_month: '2027-05-01' })} onClose={() => {}} />)
+    expect(html).toMatch(checked('กำหนดเอง'))
+    expect(html.match(/aria-checked="true"/g)).toHaveLength(1)
+    expect(html).toMatch(/<input[^>]*inputMode="numeric"[^>]*value="6"/i)
+    const custom = html.slice(html.indexOf('กำหนดเอง'))
+    expect(custom).toContain('หมด พ.ค. 70')
+    expect(custom).toContain('฿15,000')
+    expect(custom).toContain('มากกว่าที่จ่ายอยู่ ฿5,000')
+    // Never an input inside a button.
+    expect(html).not.toMatch(/<button(?:(?!<\/button>).)*<input/)
+  })
+})
+
+describe('JJ-112 DebtGoalModel', () => {
+  const pick = (target_month?: string, average3: number | null = null, now = today) =>
+    initialDebtPick(debtOptions(90000, average3, now).filter((o) => !o.tooLong), target_month ? goal({ target_month }) : undefined, now)
+
+  it('new goal: the first available option', () => {
+    expect(pick()).toEqual({ key: '12', monthsText: '' })
+    expect(pick(undefined, 10000)).toEqual({ key: 'current', monthsText: '' })
+  })
+  it('edit: the option with the same target month, else custom with the months left', () => {
+    expect(pick('2029-11-01').key).toBe('36')
+    expect(pick('2027-08-01', 10000).key).toBe('current')
+    expect(pick('2027-08-01')).toEqual({ key: 'custom', monthsText: '9' })
+    expect(pick('2028-05-01')).toEqual({ key: 'custom', monthsText: '18' })
+    // Two months later there are 7 months left to the same target.
+    expect(pick('2027-08-01', null, new Date(2027, 1, 3))).toEqual({ key: 'custom', monthsText: '7' })
+  })
+  it('target this month is 1 month left; last month is overdue and gets the first option', () => {
+    expect(pick('2026-12-01')).toEqual({ key: 'custom', monthsText: '1' })
+    expect(pick('2026-11-01')).toEqual({ key: '12', monthsText: '' })
+  })
+
+  it('saves a new goal with the custom target month and amount', async () => {
+    useData.setState({ user: { id: 'u' } as never })
+    vi.mocked(goalService.addGoal).mockClear()
+    const items = [{ kind: 'card' as const, id: 'c1', balance: 30000 }]
+    expect(await saveDebtGoal(undefined, debtChoice('custom', 7, 30000, null, today), today, 30000, items)).toBe(true)
+    expect(goalService.addGoal).toHaveBeenCalledWith(
+      expect.objectContaining({ target_month: '2027-06-01', monthly_amount: 4286, start_date: '2026-12-24', start_amount: 30000, start_items: items }),
+    )
+  })
+  it('an edit saves only the target month and amount; the start stays', async () => {
+    const old = goal({ start_date: '2026-10-01', start_items: [{ kind: 'loan', id: 'l1', balance: 70000 }] })
+    useData.setState({ user: { id: 'u' } as never, goals: [old] })
+    vi.mocked(goalService.updateGoal).mockClear()
+    expect(await saveDebtGoal(old, debtChoice('custom', 120, 90000, null, today), today, 90000, [])).toBe(true)
+    expect(goalService.updateGoal).toHaveBeenCalledWith('g1', { target_month: '2036-11-01', monthly_amount: 750 })
+    expect(useData.getState().goals[0]).toMatchObject({ target_month: '2036-11-01', monthly_amount: 750, start_date: old.start_date, start_amount: old.start_amount, start_items: old.start_items })
   })
 })
 

@@ -1,11 +1,19 @@
 import { test } from '../support/fixtures'
+import { baht, out } from '../support/money'
 
 // Flows: docs/REGRESSION.md, feature "qr-slip-scanner" (R10): SL-1.
 
 test.describe('qr-slip-scanner', () => {
-  // readSlip.ts reads the amount with tesseract.js, which downloads its worker and "tha"/"eng" language data from a CDN at
-  // run time. The route guard blocks that (no real network), so no fake slip image can be read in the suite.
-  test.fixme('SL-1 attach a fake slip image, the result sheet shows the amount and saves it as an expense @qr-slip-scanner', async () => {
-    // Needs a ticket: serve tesseract worker/core/lang files from localhost (e.g. dev dependency copy, `langPath`), or a seam to stub readSlip.
+  // The OCR step is stubbed (JJ-104): readSlip.ts downloads tesseract data from a CDN, which the route guard blocks. The
+  // stub text comes from VITE_E2E_SLIP_TEXT in playwright.config.ts (made-up amount, date and receiver), parsed by the real
+  // parseSlipText. Picking the image, reading, the result sheet and saving all run for real; only tesseract itself does not.
+  test('SL-1 attach a fake slip image, the result sheet shows the amount and saves it as an expense @qr-slip-scanner', async ({ app, slips }) => {
+    await app.open()
+
+    await slips.attach()
+    await slips.expectAmount(baht(1234.56))
+    await slips.save()
+
+    await slips.expectSaved(out(1234.56))
   })
 })

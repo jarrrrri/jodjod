@@ -90,7 +90,7 @@ export function debtPaymentsByMonth(transactions: GoalTx[], today: Date) {
   return { thisMonth: round2(byMonth[0]), average3: monthsUsed ? round2(before / monthsUsed) : null, monthsUsed }
 }
 
-export type DebtOptionKey = 'current' | '6' | '9' | '18'
+export type DebtOptionKey = 'current' | '12' | '24' | '36' | 'custom'
 export type DebtOption =
   | {
       key: DebtOptionKey
@@ -105,22 +105,35 @@ export type DebtOption =
   /** "ตามที่จ่ายอยู่ตอนนี้" would take more than 10 years. */
   | { key: 'current'; tooLong: true }
 
-const MAX_MONTHS = 120
+/** An option that can be picked and saved. */
+export type DebtChoice = Extract<DebtOption, { tooLong?: false }>
 
-/** The 4 choices of G2: as paid now (only with an average above 0), then 6, 9 and 18 months. */
+export const MAX_MONTHS = 120
+
+/** What it takes to pay `total` off in `months` months, this month included. Every option uses this. */
+export function debtChoice(key: DebtOptionKey, months: number, total: number, average3: number | null, today: Date): DebtChoice {
+  const monthly = Math.ceil(round2(total / months))
+  const diff = average3 == null ? null : round2(monthly - average3)
+  const compare = diff == null ? null : Math.abs(diff) < 1 ? 'same' : diff > 0 ? 'more' : 'less'
+  return { key, months, targetMonth: targetMonthFor(today, months), monthly, diff, compare }
+}
+
+/** The ready-made choices of G2: as paid now (only with an average above 0), then 12, 24 and 36 months (JJ-112). */
 export function debtOptions(total: number, average3: number | null, today: Date): DebtOption[] {
-  const option = (key: DebtOptionKey, months: number): DebtOption => {
-    const monthly = Math.ceil(round2(total / months))
-    const diff = average3 == null ? null : round2(monthly - average3)
-    const compare = diff == null ? null : Math.abs(diff) < 1 ? 'same' : diff > 0 ? 'more' : 'less'
-    return { key, months, targetMonth: targetMonthFor(today, months), monthly, diff, compare }
-  }
+  const option = (key: DebtOptionKey, months: number) => debtChoice(key, months, total, average3, today)
   const options: DebtOption[] = []
   if (average3 != null && average3 > 0) {
     const n = Math.max(1, Math.ceil(round2(total / average3)))
     options.push(n > MAX_MONTHS ? { key: 'current', tooLong: true } : option('current', n))
   }
-  return [...options, option('6', 6), option('9', 9), option('18', 18)]
+  return [...options, option('12', 12), option('24', 24), option('36', 36)]
+}
+
+/** The months typed in "กำหนดเอง": a whole number from 1 to 120, else null. */
+export function parseGoalMonths(text: string) {
+  const t = text.trim()
+  const n = /^\d+$/.test(t) ? Number(t) : 0
+  return n >= 1 && n <= MAX_MONTHS ? n : null
 }
 
 /** The row G2 saves for a new debt goal: today's debt and items are its start (JJ-84). */
@@ -163,6 +176,9 @@ const percentMilestones = (steps: number[], percent: number) =>
   steps.map((p): Milestone => ({ kind: 'percent', percent: p, passed: percent >= p, near: false }))
 
 const itemKey = (kind: string, id: string) => `${kind}:${id}`
+
+/** The % milestones of a debt goal, in order. */
+export const DEBT_PERCENT_STEPS = [10, 25, 50, 100]
 
 /** A debt goal's progress from the live cards, loans and transactions. */
 export function debtProgress(goal: Goal, cards: GoalCard[], loans: GoalLoan[], transactions: GoalTx[], today: Date) {
@@ -221,7 +237,7 @@ export function debtProgress(goal: Goal, cards: GoalCard[], loans: GoalLoan[], t
   const gap = round2(Math.max(0, needThisMonth - thisMonth))
   const state: GoalState = reached ? 'reached' : pastTarget(goal, today) ? 'overdue' : gap > 0 ? 'behind' : 'onTrack'
   const milestones = markNear([
-    ...percentMilestones([10, 25, 50, 100], paidPercent),
+    ...percentMilestones(DEBT_PERCENT_STEPS, paidPercent),
     ...items.map((i): Milestone => ({ kind: 'item', id: i.id, name: i.name, passed: i.closed, near: false })),
   ])
 
@@ -241,6 +257,57 @@ export function debtProgress(goal: Goal, cards: GoalCard[], loans: GoalLoan[], t
     gap,
     state,
     milestones,
+  }
+}
+
+type ProgressLike = Pick<ReturnType<typeof debtProgress>, 'paidPercent' | 'items'>
+
+/** A milestone a change of the debt goal passed (JJ-87). */
+export type CrossedMilestone = { kind: 'percent'; percent: number } | { kind: 'item'; itemKind: 'card' | 'loan'; id: string; name: string }
+
+/**
+ * What a change passed: items open before and closed after, and the % steps passed. An item that left
+ * (deleted) or was already closed is no milestone; a % that went down passes nothing.
+ */
+export function milestonesCrossed(before: ProgressLike, after: ProgressLike): CrossedMilestone[] {
+  const wasOpen = new Set(before.items.filter((i) => !i.closed).map((i) => itemKey(i.kind, i.id)))
+  return [
+    ...after.items
+      .filter((i) => i.closed && wasOpen.has(itemKey(i.kind, i.id)))
+      .map((i): CrossedMilestone => ({ kind: 'item', itemKind: i.kind, id: i.id, name: i.name })),
+    ...DEBT_PERCENT_STEPS.filter((p) => before.paidPercent < p && after.paidPercent >= p).map((percent): CrossedMilestone => ({ kind: 'percent', percent })),
+  ]
+}
+
+/** One key per milestone of a goal, to remember it was celebrated. */
+export const milestoneKey = (m: CrossedMilestone) => (m.kind === 'percent' ? `p:${m.percent}` : itemKey(m.itemKind, m.id))
+
+/** What the chat card "เป้าปลดหนี้ · จุดหมายใหม่" shows (G4). */
+export interface GoalCelebration {
+  /** Names of the items this payment closed. */
+  closed: string[]
+  /** % steps passed, below 100. */
+  percents: number[]
+  closedCount: number
+  itemCount: number
+  paidPercent: number
+  /** The first open item in snowball order (smallest balance first); null when none is left. */
+  next: { name: string; balance: number } | null
+  /** 100%: the final copy, no "ก้อนต่อไป". */
+  done: boolean
+}
+
+export function goalCelebration(after: ProgressLike & Pick<ReturnType<typeof debtProgress>, 'closedCount' | 'itemCount'>, crossed: CrossedMilestone[]): GoalCelebration {
+  const done = after.paidPercent >= 100
+  const open = after.items.filter((i) => !i.closed).sort((a, b) => a.balance - b.balance)[0]
+  return {
+    closed: crossed.flatMap((m) => (m.kind === 'item' ? [m.name] : [])),
+    percents: crossed.flatMap((m) => (m.kind === 'percent' && m.percent < 100 ? [m.percent] : [])),
+    closedCount: after.closedCount,
+    itemCount: after.itemCount,
+    paidPercent: after.paidPercent,
+    next: done || !open ? null : { name: open.name, balance: open.balance },
+    done,
   }
 }
 
