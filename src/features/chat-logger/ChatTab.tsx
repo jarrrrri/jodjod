@@ -461,6 +461,7 @@ function SuggestRecurring({ group }: { group: Group }) {
                 day: date.getDate(),
                 category: { category: item.category, category_id: item.category_id },
                 skipMonth: dateInput(new Date(date.getFullYear(), date.getMonth(), 1)),
+                walletId: item.payment_method === 'CREDIT_CARD' ? null : (item.account_id ?? null),
               },
             })
           }

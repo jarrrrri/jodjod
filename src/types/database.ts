@@ -88,6 +88,11 @@ export interface Subscription {
   kind: 'in' | 'out'
   /** null: paid by transfer or cash. Always null for money in. */
   card_id: string | null
+  /**
+   * JJ-73: the wallet it is paid from or goes into, when there is no card (0017). null: the default
+   * wallet at the time of recording; see `subscriptionWallet`. Always null with a card.
+   */
+  account_id: string | null
   service_name: string
   /** Amount per cycle, which is a month unless `cycle_months` says otherwise. */
   monthly_amount: number

@@ -5,8 +5,9 @@ import { MoneyField } from '../../components/ui/MoneyField'
 import { CardSwatch, Sheet } from '../../components/ui/Sheet'
 import { categoryStyle, customRef, type CategoryRef } from '../../lib/categories'
 import { baht, dateInput, monthShort, toNumber } from '../../lib/format'
-import { defaultWallet, recurringWalletName, walletColor } from '../../lib/wallets'
-import { cycleLabel, defaultCategory, earliestMonth, monthFromIndex, monthIndex, nextBilling } from '../../lib/subscriptions'
+import { defaultWallet, findWallet, walletColor } from '../../lib/wallets'
+import { cycleLabel, defaultCategory, earliestMonth, monthFromIndex, monthIndex, nextBilling, subscriptionPayment } from '../../lib/subscriptions'
+import { walletChoices } from '../chat-logger/payMethod'
 import { addSubscription, deleteSubscription, updateSubscription, useData } from '../../store/data'
 import { closeSheet, openSheet, useUi, type SubscriptionDraft } from '../../store/ui'
 import { EXPENSE_CATEGORIES, INCOME_CATEGORY, type Category, type CustomCategory, type Subscription } from '../../types/database'
@@ -40,7 +41,10 @@ export function SubscriptionForm({ cardId: initialCard, id, type, draft }: { car
   const today = useUi((s) => s.today)
   const item = useData((s) => s.subscriptions.find((x) => x.id === id))
   const [kind, setKind] = useState<Subscription['kind']>(item?.kind ?? draft?.kind ?? type ?? 'out')
+  const accounts = useData((st) => st.accounts)
   const [cardId, setCardId] = useState(item ? item.card_id : initialCard)
+  // JJ-73: the wallet picked; null or a deleted one shows (and saves) the default wallet.
+  const [walletId, setWalletId] = useState<string | null>(item ? (item.card_id ? null : (item.account_id ?? null)) : (draft?.walletId ?? null))
   const [name, setName] = useState(item?.service_name ?? draft?.name ?? '')
   const [amountText, setAmount] = useState(item ? String(item.monthly_amount) : draft ? String(draft.amount) : '')
   const [dayText, setDay] = useState(item ? String(item.billing_day) : draft ? String(draft.day) : '')
@@ -64,9 +68,10 @@ export function SubscriptionForm({ cardId: initialCard, id, type, draft }: { car
   const month = Math.max(pickedMonth, firstMonth)
   const valid = name.trim() !== '' && amount > 0 && day >= 1 && day <= 31 && cycleOk
   const income = kind === 'in'
-  const accounts = useData((st) => st.accounts)
-  const wallet = defaultWallet(accounts)
-  const walletName = recurringWalletName(accounts)
+  const wallets = walletChoices(accounts)
+  const wallet = findWallet(accounts, walletId) ?? defaultWallet(accounts)
+  const walletName = wallet?.name ?? 'โอน/เงินสด'
+  const onWallet = income || cardId === null
   const options = choices(kind, ownCategories)
   // A category deleted meanwhile falls back to the one it was saved with.
   const picked = options.find((c) => sameRef(c, category)) ?? { category: category.category, category_id: null }
@@ -79,12 +84,27 @@ export function SubscriptionForm({ cardId: initialCard, id, type, draft }: { car
     if (next === 'in') setShift(true)
   }
 
+  // Exactly one of the wallets and cards is active. Money in after a card starts on the default wallet.
+  function pickCard(id: string) {
+    setCardId(id)
+    setWalletId(null)
+  }
+  function pickWallet(id: string) {
+    setCardId(null)
+    setWalletId(id)
+  }
+  const walletChips = wallets.map((w) => (
+    <Chip key={w.id} active={onWallet && wallet?.id === w.id} onClick={() => pickWallet(w.id)}>
+      <CardSwatch color={walletColor(w).fg} /> <span className="min-w-0 truncate">{w.name}</span>
+    </Chip>
+  ))
+
   function save(e: FormEvent) {
     e.preventDefault()
     if (!valid) return setTried(true)
     const row = {
       kind,
-      card_id: income ? null : cardId,
+      ...subscriptionPayment(kind, cardId, walletId, accounts),
       service_name: name.trim(),
       monthly_amount: amount,
       billing_day: day,
@@ -216,19 +236,28 @@ export function SubscriptionForm({ cardId: initialCard, id, type, draft }: { car
               </div>
               <Switch on={shift} label="ตรงเสาร์-อาทิตย์ ให้บันทึกวันศุกร์ก่อนหน้า" onClick={() => setShift(!shift)} />
             </div>
+            {wallets.length > 0 && (
+              <div role="group" aria-label="เข้ากระเป๋า" className="flex flex-col gap-2">
+                <span className="text-[13px] font-semibold text-slate-700">เข้ากระเป๋า</span>
+                <div className="flex flex-wrap gap-2">{walletChips}</div>
+              </div>
+            )}
             <span className="flex items-center gap-2 text-xs text-emerald-700">
               <span className="size-2 shrink-0 rounded-full bg-emerald-500" /> <span className="min-w-0 truncate">{wallet ? `บันทึกเป็นรายรับเข้า ${walletName}` : 'บันทึกเป็นรายรับเข้าบัญชี/เงินสด'}</span>
             </span>
           </>
         ) : (
-          <div className="flex flex-col gap-2">
+          <div role="group" aria-label="จ่ายด้วย" className="flex flex-col gap-2">
             <span className="text-[13px] font-semibold text-slate-700">จ่ายด้วย</span>
             <div className="flex flex-wrap gap-2">
-              <Chip active={cardId === null} onClick={() => setCardId(null)}>
-                <CardSwatch color={wallet ? walletColor(wallet).fg : '#10B981'} /> <span className="min-w-0 truncate">{walletName}</span>
-              </Chip>
+              {walletChips}
+              {!wallets.length && (
+                <Chip active={cardId === null} onClick={() => setCardId(null)}>
+                  <CardSwatch color="#10B981" /> <span className="min-w-0 truncate">{walletName}</span>
+                </Chip>
+              )}
               {cards.map((c) => (
-                <Chip key={c.id} active={cardId === c.id} onClick={() => setCardId(c.id)}>
+                <Chip key={c.id} active={cardId === c.id} onClick={() => pickCard(c.id)}>
                   <CardSwatch color={c.card_color} /> <span className="min-w-0 truncate">{c.card_name}</span>
                 </Chip>
               ))}

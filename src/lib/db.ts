@@ -197,6 +197,8 @@ const demoDb: Db = {
           ...(r.account_id === id && { account_id: null }),
           ...(r.to_account_id === id && { to_account_id: null }),
         }))
+        // Like subscriptions_account_id_fkey of 0017.
+        s.subscriptions = s.subscriptions.map((r) => (r.account_id === id ? { ...r, account_id: null } : r))
       }
       if (table !== 'credit_cards') return
       s.installments = s.installments.filter((r) => r.card_id !== id)

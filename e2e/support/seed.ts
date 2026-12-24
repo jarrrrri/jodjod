@@ -118,6 +118,7 @@ const subscription = (over: Partial<Subscription> = {}): Subscription => ({
   ...BASE,
   kind: 'out',
   card_id: null,
+  account_id: null,
   service_name: 'บริการทดสอบ',
   monthly_amount: 100,
   billing_day: 20,

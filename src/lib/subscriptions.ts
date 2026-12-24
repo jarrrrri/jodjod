@@ -1,6 +1,7 @@
-import { INCOME_CATEGORY, type NewTransaction, type Subscription, type Transaction } from '../types/database'
+import { INCOME_CATEGORY, type Account, type NewTransaction, type Subscription, type Transaction } from '../types/database'
 import { dayInMonth, isSameMonth } from './calculators'
 import { dateInput } from './format'
+import { defaultWallet, findWallet, isLastWallet, nextDefaultWallet } from './wallets'
 
 const monthKey = (d: Date) => dateInput(d).slice(0, 7)
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
@@ -81,6 +82,39 @@ export const perCycle = (months: number) => (months === 1 ? '/ เดือน' 
 export const monthlyCost = (subs: Subscription[]) => Math.round(subs.reduce((sum, s) => sum + s.monthly_amount / s.cycle_months, 0))
 export const yearlyCost = (subs: Subscription[]) => Math.round(subs.reduce((sum, s) => sum + (s.monthly_amount * 12) / s.cycle_months, 0))
 
+/**
+ * JJ-73: the wallet a recurring item without a card uses: the one picked, unless it was deleted,
+ * else the default wallet. undefined for an item on a card, or when no wallet is loaded.
+ */
+export function subscriptionWallet(sub: Pick<Subscription, 'kind' | 'card_id' | 'account_id'>, accounts: Account[]): Account | undefined {
+  if (sub.kind === 'out' && sub.card_id) return undefined
+  return findWallet(accounts, sub.account_id) ?? defaultWallet(accounts)
+}
+
+/**
+ * JJ-73: what the form saves. A card, or a wallet, never both; money in never has a card. Without a
+ * card it saves the wallet shown as picked (the default included, or it if the picked one was
+ * deleted), and null only when no wallet is loaded.
+ */
+export function subscriptionPayment(kind: Subscription['kind'], cardId: string | null, walletId: string | null, accounts: Account[]) {
+  const card_id = kind === 'in' ? null : cardId
+  const account_id = card_id ? null : ((findWallet(accounts, walletId) ?? defaultWallet(accounts))?.id ?? null)
+  return { card_id, account_id }
+}
+
+/**
+ * JJ-73: the active items without a card that use `walletId`, and the wallet they go to once it is
+ * deleted: the default wallet, or the next default when the default itself goes. undefined when none
+ * use it, or it is the last wallet (which cannot be deleted).
+ */
+export function recurringMoving(subs: Subscription[], accounts: Account[], walletId: string) {
+  if (isLastWallet(accounts, walletId)) return undefined
+  const count = subs.filter((s) => s.is_active && subscriptionWallet(s, accounts)?.id === walletId).length
+  const removed = findWallet(accounts, walletId)
+  const target = removed?.is_default ? nextDefaultWallet(accounts, walletId) : defaultWallet(accounts)
+  return count && target ? { count, target } : undefined
+}
+
 /** Whether an item the user recorded looks like this recurring item. */
 function isChargeFor(sub: Subscription, t: Transaction) {
   const title = t.item_title.toLowerCase()
@@ -96,7 +130,7 @@ const chargeId = (sub: Subscription, date: Date) => sub.id.slice(0, -6) + monthK
  * With auto_record off the dates are only marked as handled, so switching it on later
  * does not bring back old charges.
  */
-export function dueCharges(subs: Subscription[], transactions: Transaction[], cards: { id: string; card_name: string }[], now: Date) {
+export function dueCharges(subs: Subscription[], transactions: Transaction[], cards: { id: string; card_name: string }[], accounts: Account[], now: Date) {
   const charges: NewTransaction[] = []
   const billed: { id: string; billed_through: string }[] = []
   const known = new Set(transactions.map((t) => t.id))
@@ -105,6 +139,8 @@ export function dueCharges(subs: Subscription[], transactions: Transaction[], ca
     const card = income ? null : (cards.find((c) => c.id === sub.card_id) ?? null)
     const type = income ? 'INCOME' : 'EXPENSE'
     const payment_method = card ? 'CREDIT_CARD' : 'CASH_TRANSFER'
+    // JJ-73: the picked wallet while it is in use; null (the default wallet) otherwise, never a deleted one.
+    const account_id = card ? null : (findWallet(accounts, sub.account_id)?.id ?? null)
     // No billed_through: the database has not been migrated yet.
     if ((!income && sub.card_id && !card) || !sub.is_active || !sub.billed_through) continue
     const [year, month] = sub.billed_through.split('-').map(Number)
@@ -116,6 +152,7 @@ export function dueCharges(subs: Subscription[], transactions: Transaction[], ca
       last = date
       if (!sub.auto_record) continue
       const id = chargeId(sub, date)
+      // The wallet is ignored: a charge typed by hand from another wallet is still this charge.
       const recorded = transactions.some(
         (t) => t.type === type && t.payment_method === payment_method && t.card_id === (card?.id ?? null) && isSameMonth(new Date(t.tx_date), date) && isChargeFor(sub, t),
       )
@@ -132,6 +169,7 @@ export function dueCharges(subs: Subscription[], transactions: Transaction[], ca
         payment_method,
         card_id: card?.id ?? null,
         card_name_snapshot: card?.card_name ?? null,
+        account_id,
         is_edited: false,
         metadata: { subscription_id: sub.id },
       })

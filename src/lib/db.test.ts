@@ -111,6 +111,11 @@ describe('demo db: removing an account', () => {
     expect(rows).toEqual({ t1: [null, 'a2'], t2: ['a2', null], t3: [null, null], t4: ['a2', null], t5: [null, null] })
     expect((await db.list('accounts')).map((a) => a.id)).not.toContain('a1')
   })
+  it('JJ-73: recurring items on the wallet fall back to the default, like the 0017 foreign key', async () => {
+    save({ accounts: [old({ id: 'a1' })], transactions: [], subscriptions: [{ id: 's1', account_id: 'a1' }, { id: 's2', account_id: 'a2' }, { id: 's3', card_id: 'c1', account_id: null }] })
+    await db.remove('accounts', 'a1')
+    expect((await db.list('subscriptions')).map((r) => [r.id, r.account_id])).toEqual([['s1', null], ['s2', 'a2'], ['s3', null]])
+  })
   it('keeps the rows themselves', async () => {
     save({ accounts: [old({ id: 'a1' })], transactions: [oldTx({ account_id: 'a1' })] })
     await db.remove('accounts', 'a1')

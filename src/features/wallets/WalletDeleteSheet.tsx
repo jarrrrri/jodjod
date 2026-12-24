@@ -4,6 +4,7 @@ import { ArrowLeftRight } from 'lucide-react'
 import { Sheet } from '../../components/ui/Sheet'
 import { linkedCount, linkedLine } from '../../lib/deletedLabel'
 import { baht } from '../../lib/format'
+import { recurringMoving } from '../../lib/subscriptions'
 import { findWallet, nextDefaultWallet, walletBalance } from '../../lib/wallets'
 import { useData } from '../../store/data'
 import { closeSheet } from '../../store/ui'
@@ -15,6 +16,7 @@ export function WalletDeleteSheet({ walletId }: { walletId: string }) {
   const wallet = useData((s) => findWallet(s.accounts, walletId))
   const transactions = useData((s) => s.transactions)
   const accounts = useData((s) => s.accounts)
+  const subscriptions = useData((s) => s.subscriptions)
 
   if (!wallet) {
     return (
@@ -26,6 +28,7 @@ export function WalletDeleteSheet({ walletId }: { walletId: string }) {
 
   const balance = walletBalance(wallet, transactions)
   const linked = linkedLine(linkedCount(transactions, 'account', wallet.id), 'account')
+  const moving = recurringMoving(subscriptions, accounts, wallet.id)
   const nextName = wallet.is_default ? nextDefaultWallet(accounts, wallet.id)?.name : undefined
   return (
     <Sheet title={`ลบ “${wallet.name}” ?`} closeButton={false}>
@@ -36,6 +39,11 @@ export function WalletDeleteSheet({ walletId }: { walletId: string }) {
           </p>
         )}
         {linked && <p>{linked}</p>}
+        {moving && (
+          <p>
+            รายการประจำ {moving.count} รายการที่ใช้กระเป๋านี้จะเปลี่ยนไปใช้ “{moving.target.name}”
+          </p>
+        )}
         <p>รายการที่เคยจดไว้ยังนับอยู่ในสรุปรายเดือน</p>
         {nextName && <p>“{nextName}” จะเป็นบัญชีหลักแทน รายการที่ไม่ได้เลือกกระเป๋าจะนับเข้าใบนี้</p>}
         <p>ลบแล้วกู้คืนไม่ได้</p>

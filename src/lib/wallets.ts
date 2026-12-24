@@ -222,6 +222,3 @@ export const walletLabel = (w: Pick<Account, 'name' | 'archived_at'> | undefined
 
 /** The wallet a recurring item without a card is counted in: the default one. Undefined while no wallet is loaded. */
 export const defaultWallet = (accounts: Account[]) => activeWallets(accounts).find((a) => a.is_default)
-
-/** Display name of the default wallet for recurring items; today's text when none is loaded. */
-export const recurringWalletName = (accounts: Account[]) => defaultWallet(accounts)?.name ?? 'โอน/เงินสด'

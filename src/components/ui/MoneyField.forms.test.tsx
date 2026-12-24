@@ -54,7 +54,7 @@ const loan: Loan = {
   total_months: 360, paid_months: 12, sort_order: 1, created_at: '',
 }
 const sub: Subscription = {
-  id: 's1', user_id: 'u', kind: 'out', card_id: null, service_name: 'บริการ', monthly_amount: 399, billing_day: 3, cycle_months: 1, anchor_month: null,
+  id: 's1', user_id: 'u', kind: 'out', card_id: null, account_id: null, service_name: 'บริการ', monthly_amount: 399, billing_day: 3, cycle_months: 1, anchor_month: null,
   auto_record: true, is_active: true, billed_through: '2026-12-01', category: null, category_id: null, weekend_shift: false, skip_month: null, created_at: '',
 }
 const tx: Transaction = {

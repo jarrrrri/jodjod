@@ -6,10 +6,10 @@ import { billingDate, dueCharges, earliestMonth, editedBilling, incomeToCome, mo
 const now = new Date(2026, 11, 20, 9)
 const cards = [{ id: 'ktc', card_name: 'KTC Platinum' }]
 const sub = (over: Partial<Subscription> = {}): Subscription => ({
-  id: '3f0c1a52-7b1e-4c55-9a44-0123456789ab', user_id: 'u', kind: 'out', card_id: 'ktc', service_name: 'Netflix Premium', monthly_amount: 419,
+  id: '3f0c1a52-7b1e-4c55-9a44-0123456789ab', user_id: 'u', kind: 'out', card_id: 'ktc', account_id: null, service_name: 'Netflix Premium', monthly_amount: 419,
   billing_day: 5, cycle_months: 1, anchor_month: null, auto_record: true, is_active: true, billed_through: '2026-11-30', category: null, category_id: null, weekend_shift: false, skip_month: null, created_at: '', ...over,
 })
-const run = (s: Subscription, list: Transaction[] = [], at = now) => dueCharges([s], list, cards, at)
+const run = (s: Subscription, list: Transaction[] = [], at = now) => dueCharges([s], list, cards, [], at)
 const saved = (over: Partial<Transaction>) => ({ ...run(sub()).charges[0], user_id: 'u', created_at: '', ...over }) as Transaction
 
 describe('dueCharges', () => {
