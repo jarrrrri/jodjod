@@ -118,6 +118,7 @@
 | JJ-95 | เพิ่ม unit test ตรงให้ `newCardSpending` (ตอนนี้ทดสอบทางอ้อมอย่างเดียว) | พร้อมทำ · ขนาด S · test only · `junior-dev` ได้ |
 | JJ-96 | หน้ารายการทั้งหมด: จัดชิปกรองให้อยู่กลาง | พร้อมทำ · ขนาด S · worker หรือ main session |
 | JJ-97 | ลบบัตร: pop-up แจ้งว่ารายการที่บันทึกไว้ไม่ถูกลบ มีปุ่ม "ดูรายการที่ผูกกับบัตรนี้" | บล็อก: รอดีไซน์จาก PO |
+| JJ-98 | หน้ารายการทั้งหมด: ส่วนหัวเป็นแถบพื้นขาวเดียว สรุป 3 คอลัมน์ ตามดีไซน์ | พร้อมทำ (หลัง #185) · ขนาด S · `bug-fixer` |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -1329,6 +1330,50 @@ The user wrote "ตรงที่วงสีแดงไว้มันไม�
 
 **Out of scope (noted):** vertical spacing above and below the chip row (user confirmed the issue is left-right only); changing chip size, text or colors; the header, month picker and summary card; other chip rows in the app; a new e2e spec.
 
+### JJ-98 · "รายการทั้งหมด" top area: one white band with a 3-column summary (match design)
+
+| | |
+|---|---|
+| Status | Ready (start after PR #185 / JJ-96 merges) |
+| Phase / Priority | UI polish (follow-up of JJ-79 / JJ-80) · Low |
+| Size | S |
+| Owner | `bug-fixer` or main session |
+| Branch | `fix/alltx-header-band` |
+| Design | N2 (canvas, not in the repo); PO screenshot of the design |
+| Depends on | JJ-96 (PR #185, same file and same chip row; merge it first) |
+| Likely files | `src/features/monthly-summary/AllTransactions.tsx`, `docs/REGRESSION.md` (AT-x only if wording changes) |
+
+**User story:** As a user I want the top of "รายการทั้งหมด" to look like the design, so that the summary reads at a glance.
+
+**Now:** In `AllTransactions.tsx` (`AllTransactions`, about lines 66-100) the page is slate gray. The title row sits on gray. The summary is a separate `rounded-[14px] border border-slate-200 bg-white` pill with one inline row "รับ ฿0 · จ่าย ฿14,780.39 · 6 รายการ" (`text-[13px] font-bold`). The chips sit on gray. The design has none of this.
+
+**Design (PO screenshot):**
+- Title row, summary and chips together form one full-width white band (`bg-white`) with a thin bottom border (`border-b border-slate-200`). No card or pill around the summary. Below the band, the list area stays gray.
+- Summary is 3 equal columns. Each has a small gray label on top (`รับ` / `จ่าย` / `ทั้งหมด`) and a larger bold value below: `รับ` green (`฿0`), `จ่าย` rose (`฿12,929`), `ทั้งหมด` dark text (`65 รายการ`). Amounts use the existing `baht()`.
+- Chips sit inside the white band under the summary (keep JJ-96 centering).
+
+**Findings / suggested fix:**
+- Wrap title row, summary and tablist in one `bg-white border-b border-slate-200` container (`shrink-0`). Keep the list panel `#tx-panel` as the scrolling gray area.
+- Keep the summary `role="group"` and its `aria-label` (`สรุป ${monthName}: รับ ... จ่าย ... N รายการ`) unchanged; keep the visible spans `aria-hidden`.
+- The chip row keeps `mx-4`; the band needs bottom padding so chips do not touch the border.
+- The `ทั้งหมด` label in the summary is not the chip `ทั้งหมด`; no clash since the summary is `aria-hidden`.
+
+**Acceptance criteria:**
+- [ ] Title row, summary and chips share one white full-width background with a thin slate-200 bottom border; the list below is gray.
+- [ ] Summary has no border, rounding or own background; it shows 3 equal columns: label (small, gray) over value (larger, bold).
+- [ ] Colors: `รับ` value emerald, `จ่าย` value rose, `ทั้งหมด` value default text; the third value reads "N รายการ".
+- [ ] The summary `aria-label` text is unchanged; the empty month still shows "รับ ฿0 / จ่าย ฿0 / 0 รายการ" in the new layout.
+- [ ] No change to filtering, chip keys, month picker, infinite scroll or sticky day headers.
+- [ ] At 320, 375 and 430px wide, large amounts such as ฿1,234,567.89 do not clip or wrap badly.
+- [ ] `npm test`, `npm run lint` and `npm run build` pass.
+
+**Also in the same design screenshot (not done in this ticket unless trivial; BA suggests a follow-up ticket JJ-99 after PO confirms):**
+- Each day group is a white rounded card with a border on the gray background (now: full-width white rows, `sticky top-0 bg-slate-100` day header, lines 112-129).
+- Day header text sits on gray; the day total "จ่าย ฿X" is lighter.
+- Expense amounts show a minus sign ("−฿1,290"). Now `kindSign` in `src/lib/allTransactions.ts` returns '' for expenses (`+` income and withdraw, `−` deposit). Changing it affects the row `aria-label` and tests; PO to confirm.
+
+**Out of scope (noted):** day-card layout, day header style and the minus sign (see above); chip centering (JJ-96); new e2e spec.
+
 ## บันทึกการเปลี่ยนแปลงจาก PO
 
 | วันที่ | เรื่อง | การเปลี่ยนแปลง |
@@ -1411,3 +1456,4 @@ The user wrote "ตรงที่วงสีแดงไว้มันไม�
 | 24 ธ.ค. 69 | JJ-95 | BA ticket (test only): add direct unit tests for `newCardSpending` in `src/lib/goals.test.ts` (normal, overpaid credit, before start, card added later, loans). No PO decision needed. |
 | 24 ธ.ค. 69 | JJ-96 | User report: the filter chips on "รายการทั้งหมด" are not centered. Cause: the `tablist` row has no centering (follow-up of JJ-80). User confirmed it means horizontal (left-right); vertical spacing is out of scope. |
 | 24 ธ.ค. 69 | JJ-97 | PO request (enhance): deleting a card shows a pop-up saying recorded transactions stay, with confirm, "ดูรายการที่ผูกกับบัตรนี้" (view and delete them first) and cancel; replaces the current message. PO makes the design. |
+| 24 ธ.ค. 69 | JJ-98 | PO report: the summary header of "รายการทั้งหมด" does not match the design (white band). Cause: title row, summary pill and chips sit on the gray page background (JJ-79 built a separate pill). Ticket: one white band, 3-column summary. Day cards and minus sign listed as possible follow-up |
