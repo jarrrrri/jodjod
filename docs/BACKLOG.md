@@ -114,6 +114,7 @@
 | JJ-91 | เมนูล่าง: เรียงใหม่ แชท > สรุป > บัญชี > เป้าหมาย | เสร็จ (PR #174) ขึ้น prod แล้ว |
 | JJ-92 | เป้าปลดหนี้ G3 ถึงเป้าแล้ว: ปุ่ม "ตั้งเป้าเก็บเงินต่อ" ไปหน้าตั้งเป้าเก็บเงิน S2 | พร้อมทำ · ขนาด S · `feature-dev` sonnet · รอ #171, #175 merge (#175 merge แล้ว เหลือ #171) |
 | JJ-93 | นำเข้า Statement: เลือกเพิ่มบัตรใหม่ได้หลายใบในครั้งเดียว (UOB เจอ 2 ใบ) | เสร็จ (PR #178) ขึ้น prod แล้ว |
+| JJ-94 | ทรัพย์สินสุทธิในหน้าบัญชีของฉันนับหนี้บัตรไม่เหมือนยอดหนี้รวม (หักเครดิตกับผ่อน) | พร้อมทำ · ขนาด S · `bug-fixer` opus (เรื่องเงิน) |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -1176,6 +1177,49 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 
 ---
 
+### JJ-94 · Net worth on the cards screen nets card credit against installments (`ทรัพย์สินสุทธิ`)
+
+| | |
+|---|---|
+| Status | Ready |
+| Phase / Priority | Debt consistency (follow-up of JJ-89, JJ-90) · Medium |
+| Size | S (money / calculation: use opus) |
+| Owner | `bug-fixer` (opus) |
+| Branch | `fix/networth-card-debt` |
+| Design | none: number only, no layout change |
+| Depends on | none (#177 / JJ-90, which put `cardDebt` in `calculators.ts`, is merged) |
+| Likely files | `src/features/cards-and-debt/CardsTab.tsx`, a CardsTab or `calculators` test, `docs/REGRESSION.md` |
+
+**User story:** As a user I want "ทรัพย์สินสุทธิ" on บัญชีของฉัน to count card debt the same way as the debt total, so that two screens never show different debt for the same card.
+
+**Now:** `CardsTab.tsx` line 44: `owed = total(cards, (c) => c.owed) + loans...`, and `net = wallets + invested - owed`. `c.owed` nets card credit against installments left. After JJ-89 and JJ-90 the debt total, goal items and payoff list all use `cardDebt(c)` = `max(0, normalSigned) + instRemain` (`calculators.ts` line ~436). So a card with ฿500 credit on normal spending and ฿300 installments left counts ฿300 in the debt total but ฿0 in net worth.
+
+**Findings / suggested fix:** PO confirmed: count it the same way as the debt total. Replace `c.owed` with `cardDebt(c)` on line 44; loans unchanged. Credit is not netted against installments and does not reduce net worth debt below the installments.
+
+Examples (fake numbers):
+
+| `normalSigned` | `instRemain` | card debt in net worth |
+|---|---|---|
+| 500 (owes) | 0 | ฿500 (unchanged) |
+| -500 (credit) | 300 | ฿300 (was ฿0) |
+| -100 (credit) | 300 | ฿300 (was ฿200) |
+| -500 (credit) | 0 | ฿0 (unchanged) |
+
+**Acceptance criteria:**
+- [ ] Net worth debt sums `cardDebt(c)` per card plus loan balances; no use of `c.owed` there.
+- [ ] Card with ฿500 credit and ฿300 installments left: counts ฿300 debt in net worth.
+- [ ] Card with ฿100 credit and ฿300 installments left: counts ฿300.
+- [ ] Card with no credit (owes ฿500, no installments) or credit and no installments: results unchanged (฿500 and ฿0).
+- [ ] Net worth debt equals the debt total in the "หนี้ทั้งหมด" row (CD-29) for the same data.
+- [ ] Tests (CardsTab render test, or `calculators` if the sum is extracted) cover the four rows above, with the exact "ทรัพย์สินสุทธิ" text.
+- [ ] `docs/REGRESSION.md`: add row CD-30 next to CD-29 (card with credit and installments: net worth debt = debt total); update any existing row that asserts net worth with netted credit.
+
+**junior can do:** the test cases in the sixth item (fixed table above, no forbidden files).
+
+**Out of scope (noted):** `c.owed` stays for per-card displays that deliberately net (card detail); other screens.
+
+---
+
 ## บันทึกการเปลี่ยนแปลงจาก PO
 
 | วันที่ | เรื่อง | การเปลี่ยนแปลง |
@@ -1254,3 +1298,4 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 | 24 ธ.ค. 69 | JJ-91, JJ-92 | JJ-91 (bottom nav order chat > summary > accounts > goals) shipped in PR #174. PO approved JJ-92: on the JJ-85 reached screen a button "ตั้งเป้าเก็บเงินต่อ" opens S2. BA decisions: hidden when a savings goal already exists; does not complete the debt goal; no pre-filled values |
 
 | 24 ธ.ค. 69 | JJ-93 | PO request: a UOB statement with 2 unknown cards lets the user add only one; wants to tick and add both at once. Root cause: single `form` state in `StatementPage` and "เพิ่มบัตรและบันทึก" saves right after the shown card is added, skipping the other. Ticket written with 2 questions (edit per card or not, copy). |
+| 24 ธ.ค. 69 | JJ-94 | PO confirmed: net worth on บัญชีของฉัน must count card debt like the debt total (`cardDebt`). BA ticket: line 44 of `CardsTab.tsx` still sums netted `c.owed`, so ฿500 credit + ฿300 installments counts ฿0 there and ฿300 in the total. |
