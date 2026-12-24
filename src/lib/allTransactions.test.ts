@@ -25,7 +25,7 @@ describe('txKind', () => {
   })
   it('signs and words', () => {
     const kinds: TxKind[] = ['income', 'withdraw', 'deposit', 'wallet', 'expense', 'loan', 'billPayment']
-    expect(kinds.map(kindSign)).toEqual(['+', '+', '−', '', '', '', ''])
+    expect(kinds.map(kindSign)).toEqual(['+', '+', '−', '', '−', '', ''])
     expect(kindWord('income')).toBe('รับ')
     expect(kindWord('expense')).toBe('จ่าย')
     expect(kindWord('loan')).toBe('ไม่นับเป็นรายจ่าย')
