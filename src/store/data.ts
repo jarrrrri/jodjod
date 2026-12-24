@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import { CONSENT_VERSION } from '../lib/consent'
 import type { ImportRow } from '../lib/statement/match'
 import { cycleView, type CycleView } from '../lib/billingCycle'
-import { allocatePayment, cardView, monthIncome, reallocatePayment, round2, type CardView, type InstallmentView } from '../lib/calculators'
+import { allocatePayment, cardView, monthIncome, plansToTick, reallocatePayment, round2, type CardView, type InstallmentView } from '../lib/calculators'
 import { switchDirection } from '../lib/direction'
 import { cleanName } from '../lib/displayName'
 import { baht } from '../lib/format'
@@ -376,9 +376,13 @@ export function payFullBill(card: CardView, amount: number, walletId: string | n
 export function payBillFromSlip(card: CardView, amount: number, date: Date, ref?: string, walletId: string | null = null) {
   // Allocated on the card as it was on the slip's date, which may be before today.
   const { cards, installments, subscriptions, transactions } = useData.getState()
-  const onDate = cardView(cards.find((c) => c.id === card.id) ?? card, installments, subscriptions, transactions, date)
+  const base = cards.find((c) => c.id === card.id) ?? card
+  const onDate = cardView(base, installments, subscriptions, transactions, date)
   const type = amount === cycleView(onDate, transactions, date).due ? 'full' : 'custom'
-  return addPayment(card, `ชำระบัตร ${card.card_name} (${PAY_LABEL[type]})`, amount, allocatePayment(onDate, amount, type), { walletId, date, slip: { ref } })
+  // Plans an imported statement dated after the slip reconciled count its period already (JJ-75).
+  const plans = plansToTick(card.id, installments, transactions, date)
+  const ticking = plans === installments ? onDate : cardView(base, plans, subscriptions, transactions, date)
+  return addPayment(card, `ชำระบัตร ${card.card_name} (${PAY_LABEL[type]})`, amount, allocatePayment(ticking, amount, type), { walletId, date, slip: { ref } })
 }
 
 /** "ผ่อนเดือนนี้แล้ว": once per billing cycle; does nothing if the latest bill's period is already ticked. */
