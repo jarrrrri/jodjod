@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react'
+import { Check, Plus } from 'lucide-react'
 import { ErrorNote } from '../../components/ui/controls'
 import { CardSwatch } from '../../components/ui/Sheet'
 import type { CardView } from '../../lib/calculators'
@@ -71,5 +71,35 @@ export function NewCardChoice(p: { draft: CardDraft; cards: CardView[]; choice: 
         )}
       </div>
     </div>
+  )
+}
+
+/**
+ * JJ-93: a statement with 2 or more cards the app does not have: tick which to add, all ticked to
+ * begin with. They are added as the statement reads them; each can be changed later on its card page.
+ */
+export function NewCardsList(p: { cards: { index: number; name: string; last4: string; balance: number }[]; unticked: number[]; onTick: (index: number) => void }) {
+  return (
+    <section aria-labelledby="new-cards-title" className="flex flex-col gap-1 rounded-[18px] border border-indigo-200 bg-white p-3.5">
+      <h2 id="new-cards-title" className="text-[15px] font-bold">
+        พบบัตรใหม่ {p.cards.length} ใบ
+      </h2>
+      <span className="text-xs leading-normal text-muted">เพิ่มตามที่อ่านจาก Statement แก้ได้ทีหลังในหน้าบัตร</span>
+      <ul className="flex flex-col">
+        {p.cards.map((c) => {
+          const on = !p.unticked.includes(c.index)
+          const label = `${c.name}${c.last4 && ` •••• ${c.last4}`}`
+          return (
+            <li key={c.index}>
+              <button type="button" role="checkbox" aria-checked={on} aria-label={label} onClick={() => p.onTick(c.index)} className="flex min-h-12 w-full items-center gap-2.5 text-left">
+                <span className={`grid size-[22px] shrink-0 place-items-center rounded-md border-2 text-white ${on ? 'border-indigo-600 bg-indigo-600' : 'border-slate-400 bg-white'}`}>{on && <Check size={14} strokeWidth={3} />}</span>
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold">{label}</span>
+                <span className="shrink-0 text-sm font-bold">{baht(c.balance)}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }

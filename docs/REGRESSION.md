@@ -256,6 +256,20 @@ Seed: rows on 3 days of the current month (income, cash expense, card expense wi
 | AT-21 | Pick "รายจ่าย", change month; then back and reopen the page | Filter stays on month change; reopened page starts on "ทั้งหมด" | |
 | AT-22 | Focus a chip, press ←/→ (Home/End) | Selection and focus move between chips (wraps) | |
 
+### statement-import · several new cards (JJ-93, no spec yet)
+
+Use a fake 2-card UOB statement (cards •••• 1111 and •••• 2222, one shared limit printed, due date printed), never a real one. Unit tests: `src/lib/statement/newCard.test.ts`, `src/store/statementImport.test.ts`, `src/features/statement-import/PlansCard.test.tsx`.
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| SM-1 | No cards in the app. Import the 2-card statement | Review shows "พบบัตรใหม่ 2 ใบ" with both cards (name, •••• last4, balance), both ticked; bottom button "เพิ่ม 2 บัตรและบันทึก {N} รายการ" | smoke |
+| SM-2 | SM-1, tap the button | No card form opens; done step names both cards under "เพิ่มบัตร … แล้ว"; each card has only its own rows and installments; card 2 shares card 1's limit (one limit in totals, not two); each card's balance = its own statement balance | smoke |
+| SM-3 | SM-1, untick •••• 2222, tap "เพิ่ม 1 บัตรและบันทึก …" | Only •••• 1111 added and its rows saved; •••• 2222 not added, none of its rows saved; importing the file again offers •••• 2222 as new | |
+| SM-4 | App has a UOB card •••• 1111. Import the statement | No "พบบัตรใหม่" list (one new card only); tab •••• 2222 works as before ("เพิ่มบัตรและบันทึก"); •••• 1111's rows save as before | |
+| SM-5 | App has another card. Import; on tab •••• 2222 pick "เป็นบัตรที่มีอยู่แล้วในแอป" | The list disappears (one new card left); flow as before | |
+| SM-6 | Statement with no due date printed (fake). SM-1, tap the button | A card form opens per card (prefilled); "‹" on the 2nd card's form: card 1 stays added, nothing imported, review still usable, card 2 still new | |
+| SM-7 | Any 1-card statement (TTB, Krungsri, CardX, UOB) with an unknown card | Same as before: no list, "เพิ่มบัตรและบันทึก N รายการ" opens the card form | |
+
 ### bank-statement-import (JJ-43, JJ-44, no spec yet)
 
 Use a fake statement, never a real one. Needs migration 0013. Unit tests: `src/lib/bankStatement/match.test.ts`, `review.test.ts`, `src/store/data.bank.test.ts`, `src/features/statement-import/BankStatementPage.test.tsx`.
