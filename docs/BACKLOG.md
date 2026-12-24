@@ -97,6 +97,7 @@
 | JJ-74 | บั๊ก: แก้ยอด/วันที่จ่ายบิลหนึ่งรายการ แล้วรายการจ่ายอื่นของบิลเดียวกันไม่จัดงวดใหม่ | **พร้อมทำ** · หลัง JJ-75 · ขนาด M · `bug-fixer` opus · มีคำถามเสริม 1 ข้อรอ PO (ตอนลบ) |
 | JJ-75 | บั๊ก: แก้รายการจ่ายเก่าหลังนำเข้า Statement แล้วนับงวดผ่อนซ้ำ | เสร็จ (PR #130) ขึ้น prod แล้ว |
 | JJ-76 | บั๊ก: ย้ายรายการ "ผ่อนเดือนนี้แล้ว" ไปรอบที่ติ๊กแล้ว ได้สองงวดในรอบเดียว | **รอ PO** · ความสำคัญต่ำ · ขนาด S |
+| JJ-77 | บั๊ก: ลบรายการจ่ายบิลหนึ่งรายการ แล้วรายการจ่ายอื่นของบิลเดียวกันไม่จัดงวดใหม่ | **พร้อมทำ** · หลัง JJ-74 (PR #134) · ขนาด S-M · `bug-fixer` opus |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -1195,6 +1196,45 @@ a. What happens on save? **Recommend: refuse the date** and show an inline error
 
 ---
 
+### JJ-77 · Deleting one bill payment leaves the bill's other payments split as before (bug, follow-up of JJ-74 / JJ-67)
+
+| | |
+|---|---|
+| Status | **พร้อมทำ** · after JJ-74 (PR #134) is merged |
+| Phase / Priority | Phase 1 · medium (totals right, installment progress wrong) |
+| Size | S-M |
+| Owner | `bug-fixer` **model opus** (money) then `tester` |
+| Branch | `fix/realloc-after-delete` |
+| Design | none |
+| Depends on | **JJ-74** (PR #134, open when this was written): reuse its multi-row re-split helper and rollback. Don't run with JJ-74, JJ-66 or JJ-76 (same functions) |
+| Likely files | `src/store/data.ts` (`deleteTransaction`, `commit`), `src/lib/calculators.ts` (the JJ-74 re-split helper), `src/store/data.deleteTransaction.test.ts` (new) |
+| Migration | none |
+
+**User story:** As a user who deletes one of several payments of a card bill, I want the installment ticks to match the payments that are left, so that "งวดนี้จ่ายแล้ว" and the plan's progress are right.
+
+**Now:** `deleteTransaction` only removes the row (`without(d.transactions, id)`) and calls `transactionService.deleteTransaction(id)`. The other payments of the same bill keep the split made while the deleted row existed. PO decision: JJ-74 (PR #134) covers editing only; delete is this ticket.
+
+**Repro (fake numbers, same as JJ-74):** statement day 3, today 12 Dec, normal spending 6,000, plan 3,500 x 10 (bill 9,500). Pay 2,000 on 4 Dec, then 2,000 on 5 Dec: the second one ticks the period. Delete the 4 Dec row: expected not ticked, plan 0/10, "ผ่อนเดือนนี้แล้ว" offered. Actual: still ticked, 1/10 (the 5 Dec row still holds it).
+
+**Findings / suggested fix:**
+- Same rule as the JJ-74 edit fix, no new rule: after the delete, re-split every remaining payment of the bill the deleted row belonged to, oldest first, within a bill by `tx_date` then `created_at`. Rows that keep their split (`installment`, `installment_close`, statement-imported) are not rewritten and count as already ticked. Keep the per-row filters JJ-74 keeps (plans added later, deleted-plan share, JJ-75 guard, `pay_type`, title).
+- Only one bill is affected (a delete does not move a row to another bill). Reuse the JJ-74 helper, don't copy it.
+- Trap: a delete now also writes other rows. The optimistic change and the `undo` callback of `commit` must put back the deleted row and every re-split row exactly as before (old `metadata`, `is_edited` untouched). Same for a failed save: no half-done state on screen or in the database.
+- Trap: `deleteTransaction` is also used for the "ยกเลิก" of a ticked period (`InstallmentSheets.tsx` `cycleUndoTxId`) and by `CardsTab.tsx`. Deleting an `installment`, `installment_close` or statement row must still work, and re-splits the other payments of the bill if it was one that held a tick.
+- Trap: the toast undo (if shown) must restore all rows in one step.
+
+**Acceptance criteria:**
+- [ ] Deleting a bill payment re-splits the other payments of the same bill by the JJ-74 rule. In the repro, deleting the 4 Dec row unticks the period (plan 0/10).
+- [ ] After any delete, the ticks of the bill equal those of the remaining payments entered one by one in date order.
+- [ ] Undo, or a failed delete, restores the deleted row and every re-split row exactly as before (same `metadata`, same ticks on screen).
+- [ ] Rows that keep their split are not rewritten; deleting a non-payment transaction writes no other row.
+- [ ] Tests for the above: delete first of two, delete last of two, delete with the failed save, undo, delete across the statement day (JJ-58 rule). `npm test`, lint, build pass.
+- [ ] `docs/REGRESSION.md`: add to the JJ-74 flow "delete the first payment, period unticks". E2e spec optional; if skipped, `ba` opens a follow-up.
+
+**Out of scope (noted):** re-splitting other bills (credit carried to later bills is JJ-66) · repairing rows already stored · edit (JJ-74).
+
+---
+
 ### Not in this round (whole revise)
 
 Payday / "ก่อนเงินเดือนเข้า" (PO 23 Dec: users may have no regular income) · red overdue alarms · late fees · exact interest calculation · new card form R16 (keep 2b) · new pay sheet R10 (keep 5e) · changes to wallets, investments or how chat records rows · "หนี้ & แผน" R14 and card sort by "หนี้ทั้งหมด" R17 (a later ticket when the PO asks) · R11 "จ่ายเร็ว ๆ นี้" (replaced by the R0 box in JJ-51).
@@ -1267,3 +1307,4 @@ Payday / "ก่อนเงินเดือนเข้า" (PO 23 Dec: users
 | 24 ธ.ค. 69 | JJ-73, JJ-72 | PO decided that the user can choose the wallet of a recurring item, for recurring expenses and also for recurring income. Opened JJ-73 (size M, migration), after JJ-72, which stays display only and has its PO question answered |
 | 24 ธ.ค. 69 | JJ-73 | PO answered both questions: switching the default wallet does not move recurring items (the user moves them), so items always save their wallet and existing ones are backfilled; deleting a wallet that recurring items use shows a warning |
 | 24 ธ.ค. 69 | JJ-74, JJ-75, JJ-76 | Follow-up of the known limits of JJ-67 (PR #122), asked by the PO: other payments of a bill not re-split, a period counted twice after a statement import, two periods in one cycle after moving a "ผ่อนเดือนนี้แล้ว" payment. All three confirmed in code. JJ-76 waits for the PO; JJ-74 and JJ-75 have one side question each |
+| 24 ธ.ค. 69 | JJ-77 | PO decided JJ-74 covers editing only; deleting a bill payment is split into this ticket with the same re-split rule, undo and failed delete restore every row. JJ-74 side question closed |
