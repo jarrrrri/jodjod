@@ -54,6 +54,18 @@ export function installmentPart(t: Transaction) {
   return p.installment_amount
 }
 
+/**
+ * The plan is on the bill cut on `statementDate` (JJ-56): it existed by the end of that day. A plan
+ * from a statement import (`statement_ref`) is on its statement, and a hand-typed plan with periods
+ * already paid (`paid_months > 0`) is an existing plan the bank billed; both count whenever they
+ * were added. Old rows without `created_at` count too.
+ */
+export function onBillAt(inst: Pick<Installment, 'statement_ref' | 'paid_months' | 'created_at'>, statementDate: Date) {
+  if (inst.statement_ref || inst.paid_months > 0 || !inst.created_at) return true
+  const created = new Date(inst.created_at)
+  return Number.isNaN(created.getTime()) || startOfDay(created) <= startOfDay(statementDate)
+}
+
 export interface InstallmentView extends Installment {
   paid: number
   left: number
@@ -220,7 +232,7 @@ export function allocatePayment(card: CardView, amount: number, payType: PayType
   // `prefer`: plans tried first, e.g. those a payment split again ticked before (JJ-74).
   const first = card.installments.filter((i) => prefer.includes(i.id))
   for (const inst of [...first, ...card.installments.filter((i) => !first.includes(i))]) {
-    if (inst.closed || ticked.has(inst.id) || inst.monthly_amount > pool) continue
+    if (inst.closed || ticked.has(inst.id) || !onBillAt(inst, card.statementDate) || inst.monthly_amount > pool) continue
     pool = round2(pool - inst.monthly_amount)
     paid.push(inst)
   }

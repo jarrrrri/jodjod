@@ -6,7 +6,7 @@ import { buildBankRows, walletMatch, type BankRow } from '../lib/bankStatement/m
 import { startsAtOpening } from '../lib/bankStatement/review'
 import type { BankStatement } from '../lib/bankStatement/types'
 import { cycleView, type CycleView } from '../lib/billingCycle'
-import { allocatePayment, cardView, monthIncome, plansToTick, reallocateAfterDelete, reallocateBills, round2, type CardView, type InstallmentView } from '../lib/calculators'
+import { allocatePayment, cardView, monthIncome, onBillAt, plansToTick, reallocateAfterDelete, reallocateBills, round2, type CardView, type InstallmentView } from '../lib/calculators'
 import { switchDirection } from '../lib/direction'
 import { cleanName } from '../lib/displayName'
 import { baht } from '../lib/format'
@@ -443,9 +443,12 @@ function splitPayment(base: CreditCard, amount: number, date: Date, transactions
   return allocatePayment(plans === installments ? onDate : cardView(base, plans, subscriptions, transactions, date), amount, type)
 }
 
-/** "ผ่อนเดือนนี้แล้ว": once per billing cycle; does nothing if the latest bill's period is already ticked. */
+/**
+ * "ผ่อนเดือนนี้แล้ว": once per billing cycle; does nothing if the latest bill's period is already
+ * ticked, or the plan is not on that bill yet (JJ-56: added after its statement date).
+ */
 export const payInstallmentMonth = async (card: CardView, inst: InstallmentView) =>
-  inst.closed || inst.paidThisCycle ? false : addPayment(card, `ผ่อน ${inst.item_name} (งวด ${inst.paid + 1}/${inst.total_months})`, inst.monthly_amount, {
+  inst.closed || inst.paidThisCycle || !onBillAt(inst, card.statementDate) ? false : addPayment(card, `ผ่อน ${inst.item_name} (งวด ${inst.paid + 1}/${inst.total_months})`, inst.monthly_amount, {
     pay_type: 'installment',
     installment_amount: inst.monthly_amount,
     installments: [{ id: inst.id, periods: 1 }],

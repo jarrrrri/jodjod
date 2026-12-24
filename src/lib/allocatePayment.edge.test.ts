@@ -184,7 +184,7 @@ describe('the last period, and plans added later', () => {
     expect(progress(C, [late], rows, day(20)).late).toBeLessThanOrEqual(1)
   })
 
-  it.fails('JJ-56: paying the bill cut before a new plan was added does not tick that plan', () => {
+  it('JJ-56: paying the bill cut before a new plan was added does not tick that plan', () => {
     const C = card({ statement_day: 3, due_day: 23, initial_balance: 2000 })
     const late = plan({ id: 'late', monthly_amount: 1000, total_amount: 10000, paid_months: 0, created_at: day(15).toISOString() })
     const rows = [pay(C, [late], [], 2000, 'full', day(20))]
