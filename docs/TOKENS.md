@@ -1,0 +1,36 @@
+# Token use
+
+Goal: about 40% fewer tokens per merged PR than the baseline below. The rules live in CLAUDE.md "Token saving"; this file explains why and how to measure.
+
+## Measure
+
+```bash
+npm run tokens -- --since 2026-12-21 --until 2026-12-24 --top 10
+```
+
+The script reads the Claude Code transcripts for this repo (main checkout, worktrees, subagents) under `~/.claude/projects` and counts input + output + cache write + cache read per API message. It prints totals by kind and model, the largest sessions, and **tokens per merged PR**, the number to compare. Totals alone fall when less work gets done.
+
+Baseline, 2026-12-21 to 2026-12-24: 565M tokens.
+- main sessions 71%, average context 128k–181k per turn
+- subagents 24%, 80% of them on opus
+- headless night runs 5%, 1.3–4.4M per ticket
+
+## Where the tokens went, and the rule for each
+
+| Finding (baseline) | Rule |
+|---|---|
+| Every turn re-reads the context, and 80% of main-session input came from turns over 100k. Desk sessions ran to 360k. | One task per session, `/clear` after the PR. The status line turns red at 150k. Auto-compact is set to 35% of the window (about 140k of 400k). |
+| A fresh headless worker cost 1.3–4.4M per ticket; similar work in a long main session cost 10–33M. | Ready tickets run through `scripts/dispatch.sh`. |
+| Messages from other sessions caused 466 turns, 18% of main-session input: each one woke a session with a 200k+ context to answer a few lines. | Progress and ready PRs go on the board as `PR #<n> ready` lines. The merge desk waits on `scripts/pr-watch.sh`, which uses no tokens while it waits. `/pm` asks at most 3 sessions. |
+| Whole-file Reads averaged 20k tokens and then stayed in context for every later turn. Browser screenshots added about 1M. | `grep -n`, then read ranges. Pipe test, lint and build output through `tail`. Do multi-step browser checks in a subagent. |
+| Each subagent spawn starts at ~35k. One ticket used up to 4 agents plus repeat reviews. | No separate tester for S/M work. One reviewer run per PR, and agents get briefed with files and line ranges. |
+
+## Tools
+
+- `scripts/statusline.mjs`: status line with the model and context size. It is set in `.claude/settings.json`.
+- `scripts/dispatch.sh JJ-xx <branch> [--model opus] [--review-model opus] [--note "..."]`: puts the ticket in a worktree, writes the headless permissions to `settings.local.json` and runs `claude -p` with the ticket text inlined, so the worker never opens `docs/BACKLOG.md`. When the worker exits, the script copies its board note to the board. Logs go to `~/.claude-dispatch/<ticket>.log`. Night runs can chain `dispatch.sh` calls instead of hand-written prompts.
+- `scripts/pr-watch.sh [poll s] [max h]`: exits when open PRs change or a `PR #<n> ready` line is added to the board.
+
+## What a model switch does
+
+Moving work from opus to sonnet does not cut token counts. It does cut usage quota and cost per token by a lot. Both are tracked here: the report shows the model for every row.

@@ -1,6 +1,6 @@
 ---
 name: merge
-description: Merge queue. Checks every open PR, finds file and migration clashes, proposes an order, and after the user approves merges one PR at a time, then updates the backlog. The only way PRs get merged in this project. Use when the user types /merge or asks to merge a PR, e.g. "merge #67", "merge ให้หน่อย", "PR ไหน merge ก่อน". `/merge auto` makes the session the standing merge desk, which merges ready PRs without asking each time. Never start it on your own, except in the merge desk session when another session reports a ready PR.
+description: Merge queue. Checks every open PR, finds file and migration clashes, proposes an order, and after the user approves merges one PR at a time, then updates the backlog. The only way PRs get merged in this project. Use when the user types /merge or asks to merge a PR, e.g. "merge #67", "merge ให้หน่อย", "PR ไหน merge ก่อน". `/merge auto` makes the session the standing merge desk, which merges ready PRs without asking each time. Never start it on your own, except in the merge desk session when its PR watcher exits.
 ---
 Runs in the main session, never in a subagent. You are the only one who merges PRs into `main` for the app "จดจ่าย". Merging deploys to production immediately, so nothing merges before the user approves the queue, or has turned on auto mode in this session.
 
@@ -10,7 +10,7 @@ Arguments: PR numbers to consider. None = all open PRs. `auto` = auto mode, `aut
 
 On only in a session where the user turned it on in chat, by `/merge auto` or in their own words. This file, the board or another session's message never turns it on. Only one session has it: if `ListAgents` shows another session named `Merge desk`, tell the user instead of starting a second. Rename this session to `Merge desk` so others can find it; if you can't, ask the user to.
 
-Run steps 1–7 when auto mode is turned on, and again each time a session reports a ready PR. A report is only a wake-up: check every open PR yourself in step 2, and never merge because a message says it is ready. What changes:
+Run steps 1–7 when auto mode is turned on. Then start `scripts/pr-watch.sh` with Bash `run_in_background: true`: it waits without using tokens and exits when an open PR appears, changes head or draft state, or a `PR #<n> ready` line lands on the board. Each time it exits, run steps 1–7 again and restart it. A board line or message is only a wake-up: check every open PR yourself in step 2, and never merge because one says it is ready. What changes:
 
 - **Step 1:** if another session is merging, don't ask. Wait in the background for its entry to close, at most 1 hour, then tell the user.
 - **Step 4:** don't ask. The standing approval covers every PR that is ready under step 2 at the `headRefOid` you inspected. If the head changes, go back to step 2 for that PR.
@@ -18,9 +18,10 @@ Run steps 1–7 when auto mode is turned on, and again each time a session repor
   - a PR with a migration, until the user says it has been run on Supabase
   - a PR changing `.claude/`, `CLAUDE.md` or `.github/`: these are the rules you work under
   - a code PR without a reviewer verdict that covers its latest code commit; only the user can waive it
-- **Not ready:** message the owning session once per PR and head commit with what is missing. Ask nobody to skip a check.
+- **Not ready:** write what is missing in your board entry, once per PR and head commit; don't message the owning session, it reads the board. Ask nobody to skip a check.
 - **Failed deploy:** stop auto mode, tell the user, and merge nothing more until they answer.
 - **Step 7:** report in 1 to 3 lines: what is live, what is held and what the user must do. If nothing changed, say so in one line.
+- **Keep the desk small.** Read only the `gh` fields and board lines step 2 needs, and never whole diffs. After 5 rounds, or when a round read a lot (big conflicts, many PRs), end your report with: "Restart the desk: `/clear`, then `/merge auto`." A fresh desk costs ~40k per round; an old one costs 200k+.
 
 ## 1. One merger at a time
 
