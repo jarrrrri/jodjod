@@ -29,7 +29,7 @@ const wallet = (over: Partial<Account>): Account => ({
   sort_order: 0, color: 0, show_in_chat: true, is_default: false, archived_at: null, created_at: '', ...over,
 })
 const sub = (over: Partial<Subscription>): Subscription => ({
-  id: 's', user_id: 'u', kind: 'out', card_id: null, service_name: 'Fake Rent', monthly_amount: 8000, billing_day: 24, cycle_months: 1, anchor_month: null,
+  id: 's', user_id: 'u', kind: 'out', card_id: null, account_id: null, service_name: 'Fake Rent', monthly_amount: 8000, billing_day: 24, cycle_months: 1, anchor_month: null,
   auto_record: true, is_active: true, billed_through: '2026-11-24', category: null, category_id: null, weekend_shift: false, skip_month: null, created_at: '', ...over,
 })
 const loan = (over: Partial<Loan> = {}): Loan => ({

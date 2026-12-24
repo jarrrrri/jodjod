@@ -5,8 +5,8 @@ import { CategoryBadge } from '../../components/ui/CategoryBadge'
 import { CardSwatch } from '../../components/ui/Sheet'
 import { daysUntil } from '../../lib/calculators'
 import { baht, shortDate } from '../../lib/format'
-import { cycleLabel, defaultCategory, monthlyCost, nextBilling, perCycle } from '../../lib/subscriptions'
-import { defaultWallet, recurringWalletName, walletColor } from '../../lib/wallets'
+import { cycleLabel, defaultCategory, monthlyCost, nextBilling, perCycle, subscriptionWallet } from '../../lib/subscriptions'
+import { walletColor } from '../../lib/wallets'
 import { updateSubscription, useData } from '../../store/data'
 import { closeSheet, openSheet, useUi } from '../../store/ui'
 
@@ -22,9 +22,6 @@ export function SubscriptionsPage() {
   const subscriptions = useData((s) => s.subscriptions)
   const cards = useData((s) => s.cards)
   const accounts = useData((s) => s.accounts)
-  const wallet = defaultWallet(accounts)
-  const walletName = wallet ? recurringWalletName(accounts) : null
-  const wcolor = wallet ? walletColor(wallet) : null
   const today = useUi((s) => s.today)
   const [filter, setFilter] = useState<Filter>('all')
 
@@ -35,7 +32,10 @@ export function SubscriptionsPage() {
   const all = active
     .map((sub) => {
       const next = nextBilling(sub, today)
-      return { sub, card: sub.kind === 'out' ? cards.find((c) => c.id === sub.card_id) : undefined, next, days: daysUntil(next, today) }
+      const card = sub.kind === 'out' ? cards.find((c) => c.id === sub.card_id) : undefined
+      // JJ-73: the wallet picked, or the default wallet when none was or it was deleted.
+      const wallet = sub.kind === 'out' && sub.card_id ? undefined : subscriptionWallet(sub, accounts)
+      return { sub, card, wallet, next, days: daysUntil(next, today) }
     })
     .sort((a, b) => a.days - b.days)
   const rows = all.filter((r) => filter === 'all' || r.sub.kind === filter)
@@ -84,10 +84,10 @@ export function SubscriptionsPage() {
             <span className="flex items-center gap-1.5 font-bold text-amber-800">
               <CalendarClock size={16} /> รอบยาวที่จะตัดภายใน 60 วัน
             </span>
-            {soon.map(({ sub, card, next, days }) => (
+            {soon.map(({ sub, card, wallet, next, days }) => (
               <div key={sub.id} className="flex justify-between gap-2.5">
                 <span className="min-w-0 flex-1 break-words">
-                  {days === 0 ? 'วันนี้' : `อีก ${days} วัน`} {sub.service_name} {sub.kind === 'in' ? `จะเข้า${walletName ?? 'บัญชี'}` : `จะตัดจาก${card ? `บัตร ${card.card_name}` : (walletName ?? 'โอน/เงินสด')}`} ({shortDate(next)})
+                  {days === 0 ? 'วันนี้' : `อีก ${days} วัน`} {sub.service_name} {sub.kind === 'in' ? `จะเข้า${wallet?.name ?? 'บัญชี'}` : `จะตัดจาก${card ? `บัตร ${card.card_name}` : (wallet?.name ?? 'โอน/เงินสด')}`} ({shortDate(next)})
                 </span>
                 <span className="shrink-0 font-bold">{baht(sub.monthly_amount)}</span>
               </div>
@@ -115,8 +115,9 @@ export function SubscriptionsPage() {
           </div>
         )}
         <div className="flex flex-col gap-2">
-          {rows.map(({ sub, card, next, days }) => {
+          {rows.map(({ sub, card, wallet, next, days }) => {
             const income = sub.kind === 'in'
+            const wcolor = wallet ? walletColor(wallet) : null
             const verb = income ? 'เข้า' : 'ตัด'
             return (
               <div key={sub.id} className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white pr-3">
@@ -139,7 +140,7 @@ export function SubscriptionsPage() {
                       <CategoryBadge of={{ category: sub.category ?? defaultCategory(sub.kind), category_id: sub.category_id }} />
                       <span className={`flex max-w-full items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-1.5 ${card ? 'bg-indigo-50 text-indigo-700' : wcolor ? '' : 'bg-emerald-50 text-emerald-700'}`} style={!card && wcolor ? { backgroundColor: wcolor.bg, color: wcolor.fg } : undefined}>
                         {card ? <CardSwatch color={card.card_color} className="h-2.5 w-3.5 rounded-[2px]" /> : <span className={`size-[7px] shrink-0 rounded-full ${wcolor ? '' : 'bg-emerald-500'}`} style={wcolor ? { backgroundColor: wcolor.fg } : undefined} />}
-                        <span className="truncate">{card?.card_name ?? walletName ?? (income ? 'เข้าบัญชี' : 'โอน/เงินสด')}</span>
+                        <span className="truncate">{card?.card_name ?? wallet?.name ?? (income ? 'เข้าบัญชี' : 'โอน/เงินสด')}</span>
                       </span>
                       <span className={`flex items-center gap-1 ${sub.auto_record ? 'text-indigo-700' : 'text-slate-500'}`}>
                         <Repeat size={11} /> {sub.auto_record ? 'บันทึกอัตโนมัติ' : 'บันทึกเอง'}

@@ -20,6 +20,8 @@ export interface SubscriptionDraft {
   category: CategoryRef
   /** First day of a month not to record, as it is already recorded. */
   skipMonth?: string
+  /** JJ-73: the wallet of the chat row it comes from; null or missing: the default wallet. */
+  walletId?: string | null
 }
 
 export type Sheet =

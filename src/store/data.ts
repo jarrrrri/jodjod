@@ -828,8 +828,8 @@ export function deleteInstallment(id: string) {
  * fresh data only, so a charge the user deleted on another device does not come back.
  */
 async function billSubscriptions() {
-  const { subscriptions, transactions, cards } = useData.getState()
-  const { charges, billed } = dueCharges(subscriptions, transactions, cards, new Date())
+  const { subscriptions, transactions, cards, accounts } = useData.getState()
+  const { charges, billed } = dueCharges(subscriptions, transactions, cards, accounts, new Date())
   if (!billed.length) return
   const rows = charges.map((c) => ({ ...c, ...serverFields() }))
   const ids = new Set(charges.map((c) => c.id))
@@ -874,6 +874,11 @@ export async function updateSubscription(id: string, patch: Partial<Subscription
   const billed_through = editedBilling(before, { ...before, ...patch }, new Date())
   // Sent only when it changes, so a date another device has moved on is not set back.
   if (billed_through !== before.billed_through) patch = { ...patch, billed_through }
+  // JJ-73: left out when unchanged, so items still save before migration 0017.
+  if ('account_id' in patch && (patch.account_id ?? null) === (before.account_id ?? null)) {
+    const { account_id: _same, ...rest } = patch
+    patch = rest
+  }
   const saved = await commit(
     (d) => ({ subscriptions: patched(d.subscriptions, id, patch) }),
     (d) => ({ subscriptions: patched(d.subscriptions, id, before) }),

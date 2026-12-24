@@ -300,18 +300,26 @@ Every amount field uses `MoneyField` / `MoneyInput` (`src/components/ui/MoneyFie
 | MI-9 | PaySheet "ระบุเอง" at 375px width, type `9999999.99` | `9,999,999.99` fits the box, not cut off | |
 | MI-10 | Type `1500` in a transaction amount and press Enter while the field still has focus | Saved ฿1,500, same as after leaving the field | |
 
-### recurring items · default wallet (JJ-72, no spec yet)
+### recurring items · wallet (JJ-72, JJ-73, no spec yet)
 
-Display only: a recurring item with no card is counted in the default wallet; saved data and balances do not change.
+A recurring item with no card uses the wallet picked in its form (money out and money in); the default wallet when none was picked or the picked one was deleted. Needs migration 0017.
 
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
-| RW-1 | Open "เพิ่มรายการประจำ" (money out) without a card | The first "จ่ายด้วย" chip shows the default wallet's name and colour, selected; the hint under the chips and the auto text say "หักจาก <wallet>" | smoke |
-| RW-2 | Switch to money in | Text reads "บันทึกเป็นรายรับเข้า <wallet>" | |
-| RW-3 | Open the recurring list with a non-card out item, an in item and a card item | Non-card badges name the default wallet; the card item shows its card; a long-cycle item due soon says "จะตัดจาก<wallet>" | |
-| RW-4 | Switch the default wallet or rename it, reopen the list and an old item | Every badge and the form follow the new wallet | |
-| RW-5 | Wallet with a very long name, 375px width | Name truncates, nothing overflows | |
-| RW-6 | Save an item with no card, check balances | Saved with `card_id` null and no wallet; no balance moves | |
+| RW-1 | Open "เพิ่มรายการประจำ" (money out) without a card | "จ่ายด้วย" lists every wallet in use (savings too), then the cards; the default wallet is selected; the hint and the auto text say "หักจาก <wallet>" | smoke |
+| RW-2 | Switch to money in | Chips titled "เข้ากระเป๋า", wallets only; text reads "บันทึกเป็นรายรับเข้า <wallet>"; a wallet picked before stays picked; coming from a card, the default wallet is picked | |
+| RW-3 | Open the recurring list with a non-card out item, an in item and a card item | Non-card badges show their wallet's name and colour; the card item shows its card; a long-cycle item due soon says "จะตัดจาก<wallet>" / "จะเข้า<wallet>" | |
+| RW-4 | Main wallet ฿1,000, e-Wallet ฿500: add "YouTube Premium" ฿179 on the e-Wallet, billing day today | Recorded as an expense on the e-Wallet: e-Wallet ฿321, main ฿1,000; "เหลือใช้ได้" same as with main picked; reopening the item shows the e-Wallet selected | smoke |
+| RW-5 | Savings wallet with "แสดงในแชท" off: add "เงินเดือน" ฿30,000 into it under "เข้ากระเป๋า", day today | Recorded as income into the savings wallet; main unchanged | smoke |
+| RW-6 | Pick a card, then a wallet, then a card again, save; reopen | Only the card is selected; the item has a card and no wallet (never both) | |
+| RW-7 | Switch the default wallet to another one, reopen the list, the items and wait for the next charge | No item moves: old items, items saved on the old default and items on another wallet keep their wallet | smoke |
+| RW-8 | Delete a wallet used by 2 active recurring items (plus one paused and one card item) | Confirm sheet says "รายการประจำ 2 รายการที่ใช้กระเป๋านี้จะเปลี่ยนไปใช้ “<default>”"; deleting the default wallet names the wallet that becomes the default; no line for a wallet no item uses | smoke |
+| RW-9 | After RW-8 confirm the delete | List and form show the default wallet (no "(ลบแล้ว)" chip); the next charge goes to the default wallet; rows recorded before keep the deleted wallet | |
+| RW-10 | Item on a wallet with ฿50, charge ฿179 | Still recorded; the wallet goes below zero | |
+| RW-11 | Change an item's wallet after a charge this month | The recorded row stays on the old wallet; the next charge uses the new one; a charge already typed by hand this month from any wallet is not recorded twice | |
+| RW-12 | Type "ค่าเน็ต 599" in the chat paid from the e-Wallet (and "เงินเดือน 30000" into savings), tap "ตั้งเป็นรายการประจำ" | Form starts on that wallet; a row with no wallet starts on the default | |
+| RW-13 | Wallet with a very long name, 375px width | Name truncates in the chips, badge and long-cycle line; nothing overflows | |
+| RW-14 | Before migration 0017 is applied | List loads; card items add and edit; adding an item on a wallet shows "บันทึกไม่สำเร็จ" and rolls back | |
 
 ### ลบบัตร/บัญชีแล้วรายการยังอยู่ (JJ-82, no spec yet)
 
