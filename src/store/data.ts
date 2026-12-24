@@ -2,6 +2,8 @@ import { useMemo } from 'react'
 import { create } from 'zustand'
 import { CONSENT_VERSION } from '../lib/consent'
 import type { ImportRow } from '../lib/statement/match'
+import { buildBankRows, walletMatch, type BankRow } from '../lib/bankStatement/match'
+import type { BankStatement } from '../lib/bankStatement/types'
 import { cycleView, type CycleView } from '../lib/billingCycle'
 import { allocatePayment, cardView, monthIncome, plansToTick, reallocateBills, round2, type CardView, type InstallmentView } from '../lib/calculators'
 import { switchDirection } from '../lib/direction'
@@ -413,15 +415,19 @@ export function payFullBill(card: CardView, amount: number, walletId: string | n
 
 /** A bill payment read from a slip, on the slip's date. */
 export function payBillFromSlip(card: CardView, amount: number, date: Date, ref?: string, walletId: string | null = null) {
-  // Allocated on the card as it was on the slip's date, which may be before today.
-  const { cards, installments, subscriptions, transactions } = useData.getState()
-  const base = cards.find((c) => c.id === card.id) ?? card
+  const { cards, transactions } = useData.getState()
+  const payment = splitPayment(cards.find((c) => c.id === card.id) ?? card, amount, date, transactions)
+  return addPayment(card, `ชำระบัตร ${card.card_name} (${PAY_LABEL[payment.pay_type === 'full' ? 'full' : 'custom']})`, amount, payment, { walletId, date, slip: { ref } })
+}
+
+/** How a payment made on `date`, which may be before today, is split over the card as it was then. */
+function splitPayment(base: CreditCard, amount: number, date: Date, transactions: Transaction[]) {
+  const { installments, subscriptions } = useData.getState()
   const onDate = cardView(base, installments, subscriptions, transactions, date)
   const type = amount === cycleView(onDate, transactions, date).due ? 'full' : 'custom'
-  // Plans an imported statement dated after the slip reconciled count its period already (JJ-75).
-  const plans = plansToTick(card.id, installments, transactions, date)
-  const ticking = plans === installments ? onDate : cardView(base, plans, subscriptions, transactions, date)
-  return addPayment(card, `ชำระบัตร ${card.card_name} (${PAY_LABEL[type]})`, amount, allocatePayment(ticking, amount, type), { walletId, date, slip: { ref } })
+  // Plans an imported statement dated after the payment reconciled count its period already (JJ-75).
+  const plans = plansToTick(base.id, installments, transactions, date)
+  return allocatePayment(plans === installments ? onDate : cardView(base, plans, subscriptions, transactions, date), amount, type)
 }
 
 /** "ผ่อนเดือนนี้แล้ว": once per billing cycle; does nothing if the latest bill's period is already ticked. */
@@ -525,6 +531,111 @@ export function importStatement(input: StatementImport) {
       await Promise.all([...patches].map(([id, p]) => cardService.updateCard(id, p)))
     },
   ).then((ok) => (ok ? items.length : null))
+}
+
+export interface BankStatementImport {
+  statement: BankStatement
+  walletId: string
+  rows: BankRow[]
+}
+
+export type BankImportResult = { ok: true; saved: number } | { ok: false; reason: string }
+
+/**
+ * JJ-43: saves the ticked rows of a bank statement in the wallet, as one chat message. Income and
+ * interest are INCOME, money out is EXPENSE (both paid by transfer), card payments CARD_BILL_PAYMENT,
+ * and a `self` row with another wallet chosen a wallet TRANSFER. Every row has `account_id = walletId`
+ * (never null, even for the default wallet) except a transfer into the wallet, which is stored like
+ * `recordWalletTransfer` does (its source is the other wallet). A wallet with no saved bank + last 4
+ * gets the file's. A file whose numbers don't add up is refused, and rows already saved here are
+ * dropped again (a double tap or a second device can't save them twice). All of it is taken back if
+ * saving fails.
+ */
+export async function importBankStatement(input: BankStatementImport): Promise<BankImportResult> {
+  const { accounts, cards, categories, transactions } = useData.getState()
+  const { statement } = input
+  const wallet = findWallet(accounts, input.walletId)
+  if (!wallet) return { ok: false, reason: 'ไม่พบบัญชีนี้' }
+  const fresh = buildBankRows(statement, wallet, { transactions, cards, custom: categories })
+  if (!fresh.ok) return fresh
+  const done = new Set(fresh.rows.filter((r) => r.flag === 'done').map((r) => r.id))
+
+  const message_id = newId()
+  const at = new Date().toISOString()
+  const meta = (line: string) => ({ fp: statement.fingerprint, line, at, until: statement.periodTo })
+  const items: NewTransaction[] = []
+  for (const r of input.rows) {
+    if (!r.on || done.has(r.id)) continue
+    const base = {
+      id: newId(),
+      tx_date: new Date(`${r.date}T12:00:00`).toISOString(),
+      item_title: r.title,
+      amount: r.amount,
+      card_id: null,
+      card_name_snapshot: null,
+      account_id: wallet.id,
+      is_edited: false,
+    }
+    const metadata = { message_id, item_index: items.length, statement: meta(r.line.key) }
+    const other = r.toWalletId && r.toWalletId !== wallet.id ? findWallet(accounts, r.toWalletId) : undefined
+    // The other wallet was deleted meanwhile: never save a transfer as income or spending.
+    if (r.toWalletId && r.toWalletId !== wallet.id && !other) continue
+    const card = !r.income && r.cardId ? find(cards, r.cardId) : undefined
+    // Nor a card's bill as spending, when the card was deleted meanwhile.
+    if (!other && !r.income && r.cardId && !card) continue
+    if (other) {
+      items.push({
+        ...base,
+        type: 'TRANSFER',
+        category: TRANSFER_CATEGORY,
+        category_id: null,
+        payment_method: 'CASH_TRANSFER',
+        account_id: r.income ? other.id : wallet.id,
+        to_account_id: r.income ? wallet.id : other.id,
+        metadata: { ...metadata, transfer: 'wallet' },
+      })
+    } else if (card) {
+      items.push({
+        ...base,
+        type: 'CARD_BILL_PAYMENT',
+        category: PAYMENT_CATEGORY,
+        category_id: null,
+        payment_method: 'CASH_TRANSFER',
+        card_id: card.id,
+        card_name_snapshot: card.card_name,
+        // Split over the card's installments below, once all the payments are known.
+        metadata: { ...metadata, payment: { pay_type: 'custom', installment_amount: 0, installments: [] } },
+      })
+    } else {
+      items.push({ ...base, type: r.income ? 'INCOME' : 'EXPENSE', category: r.category.category, category_id: r.category.category_id ?? null, payment_method: 'CASH_TRANSFER', metadata })
+    }
+  }
+  if (!items.length) return { ok: true, saved: 0 }
+
+  // Like a slip (`payBillFromSlip`): each payment on the card as it was on its day, oldest first, so
+  // two payments in one file don't tick the same period.
+  let known: Transaction[] = transactions
+  for (const pay of items.filter((i) => i.type === 'CARD_BILL_PAYMENT').sort((a, b) => a.tx_date.localeCompare(b.tx_date))) {
+    pay.metadata = { ...pay.metadata, payment: splitPayment(find(cards, pay.card_id!)!, pay.amount, new Date(pay.tx_date), known) }
+    known = [...known, { ...pay, ...serverFields() }]
+  }
+
+  // Remember which bank account the wallet is; never replace a different one.
+  const match = walletMatch(statement, wallet, accounts)
+  const patch: Partial<Account> | null = match.status === 'unknown' && !match.owner && /^[0-9]{4}$/.test(statement.accountLast4) ? { statement_bank: statement.bank, account_last4: statement.accountLast4 } : null
+  const rows = items.map((i) => ({ ...i, ...serverFields() }))
+  const ids = new Set(items.map((i) => i.id))
+  const old = { statement_bank: wallet.statement_bank ?? null, account_last4: wallet.account_last4 ?? null }
+  const ok = await commit(
+    (d) => ({ transactions: [...d.transactions, ...rows], accounts: patch ? patched(d.accounts, wallet.id, patch) : d.accounts }),
+    (d) => ({ transactions: d.transactions.filter((t) => !ids.has(t.id)), accounts: patch ? patched(d.accounts, wallet.id, old) : d.accounts }),
+    async () => {
+      // The wallet first: if it fails nothing is half saved, and a bank remembered for nothing is harmless.
+      if (patch) await accountService.updateAccount(wallet.id, patch)
+      await transactionService.addTransactions(items)
+    },
+  )
+  return ok ? { ok: true, saved: items.length } : { ok: false, reason: 'บันทึกไม่สำเร็จ' }
 }
 
 // Cards ---------------------------------------------------------------------

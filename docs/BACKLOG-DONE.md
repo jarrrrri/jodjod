@@ -2186,3 +2186,146 @@ const openId = picked === undefined ? (groups[0]?.wallets[0]?.id ?? null) : pick
 **Acceptance criteria:**
 - [ ] `limitUse` and `LimitUse` removed; their tests removed or moved to the function that replaced them (JJ-50 limit breakdown), without losing coverage.
 - [ ] `grep -rn limitUse src` is empty. `npm test`, lint, build pass.
+
+### JJ-72 · Recurring items still say "โอน/เงินสด" instead of the default wallet (bug)
+
+| | |
+|---|---|
+| Status | **พร้อมทำ** · after PR #116 (JJ-46) is merged |
+| Phase / Priority | Phase 1 · normal |
+| Size | S |
+| Owner | `bug-fixer` or main session, then `tester` |
+| Branch | `fix/recurring-default-wallet` |
+| Design | none; same chip look as "จ่ายจาก" in `PayFromChips.tsx` |
+| Depends on | PR #116 (also edits `SubscriptionForm.tsx`) |
+| Likely files | `src/features/subscriptions/SubscriptionForm.tsx`, `SubscriptionsPage.tsx`, new tests, `docs/REGRESSION.md` |
+| Migration | none |
+
+**User story:** As a user with wallets I want a recurring item that is not on a card to show my default wallet, so that I know which money it comes out of.
+
+**Now:** in "แก้ไขรายการประจำ" the first "จ่ายด้วย" chip is a fixed green "โอน/เงินสด", and the list badge says the same. Chat and card bill payments already name the wallet.
+
+**Root cause:** the recurring screens were not updated when wallets came in. The text is hard-coded and `Subscription` has no wallet field. Balances are right: `dueCharges` saves the row with no `account_id`, which `walletOf` / `walletEffect` count as the default wallet's. This is a display bug only.
+
+**Acceptance criteria:**
+- [ ] Form, money out: the non-card chip shows the default wallet's name and colour. It is selected for a new item opened without a card and for a saved item with no `card_id`.
+- [ ] Form hints name the wallet too: the line under the chips and the "บันทึกอัตโนมัติ" text (now "หักจากเงินสดคงเหลือ").
+- [ ] Form, money in: "บันทึกเป็นรายรับเข้าบัญชี/เงินสด" names the default wallet.
+- [ ] List: the badge of a non-card item (out and in) and the "รอบยาวที่จะตัดเร็ว ๆ นี้" line name the default wallet.
+- [ ] After the default wallet is switched or renamed, all of these follow the new one, for old items too. (True until JJ-73 stores a wallet per item; from then on a switch does not move items.)
+- [ ] No wallet loaded: falls back to today's text. A long wallet name truncates and does not overflow at 375px.
+- [ ] Items on a card look and save as before. Saved data does not change (`card_id` null, no `account_id`), and no balance moves.
+- [ ] Unit tests for the above, flow added to `docs/REGRESSION.md`. `npm test`, lint, build pass.
+
+**Out of scope:** choosing another wallet per recurring item (JJ-73, done after this ticket). The same fixed text in `InstallmentSheets.tsx` and `DaySheet.tsx`.
+
+**PO question, answered 24 Dec 2026:** a recurring item can use a wallet other than the default, for money out and money in. See JJ-73. This ticket stays display only.
+
+
+### JJ-75 · Editing an old payment after a statement import counts a period twice (bug, follow-up of JJ-67)
+
+| | |
+|---|---|
+| Status | **พร้อมทำ** · do first of JJ-74–76 · one side question for the PO (slips), does not block |
+| Phase / Priority | Phase 1 · medium-high (plan progress and total owed become wrong) |
+| Size | S |
+| Owner | `bug-fixer` **model opus** (money) then `tester` |
+| Branch | `fix/realloc-after-statement` |
+| Design | none |
+| Depends on | #113 (JJ-59) merged, same file. Don't run with JJ-66 |
+| Likely files | `src/lib/calculators.ts` (`reallocatePayment`), `src/lib/reallocatePayment.test.ts` |
+| Migration | none expected |
+
+**User story:** As a user who imported a statement and then corrects an older payment, I want the installment progress to stay as the bank printed it.
+
+**Now:** a statement import moves the plan's `paid_months` so that periods billed before the statement count as paid (`matchFor` in `src/lib/statement/installments.ts`). `reallocatePayment` doesn't know this: a payment dated before that statement can gain a tick **on top of** `paid_months`, or lose one the import had counted on.
+
+**Repro (fake numbers):** statement day 3, today 12 Dec, plan 3,500 x 10 with `paid_months` 1. Payment 1,000 on 10 Nov (ticks nothing). Import the 3 Dec statement printing period 3/10: the plan shows 2/10. Edit the 10 Nov payment to 5,000.
+- Expected: still 2/10.
+- Actual: 3/10, although period 3 (on the 3 Dec bill) is unpaid.
+
+Same cause: (a) move a 4 Dec payment of 1,000 to 10 Nov and raise it to 5,000: 2/10 becomes 3/10; (b) a 10 Nov payment of 9,500 that had ticked, lowered to 1,000 after the import: 2/10 becomes 1/10.
+
+**Confirmed** on `main` (496718e) with `matchFor` + `reallocatePayment` + `cardView` (repro, (a) and (b)). Not tried: the full `importStatement` flow, a real file, a browser. A payment dated **on or after** the statement date is re-split correctly, don't change that.
+
+**Findings / suggested fix:**
+- "Reconciled" plan: it has `statement_ref`, and the card has an imported row (`metadata.statement.period`, `YYYY-MM-DD`). Let S = the card's latest such `period`.
+- For a reconciled plan: a payment whose new day is before S gets no new tick; if its old day was before S too, it keeps the entry it had. A payment moved from on/after S to before S drops its tick. New day on or after S: as today.
+- Money not used by a tick pays normal spending, as usual.
+- Plans without `statement_ref` behave as today. Plans created by the import are already excluded by `created_at`.
+- Known gap, accept and note in the PR: an import that saves plan changes but no rows leaves no `period` to read. Storing it needs a migration; stop and write it here if that turns out to be common.
+
+**Acceptance criteria:**
+- [ ] Repro and (a), (b): the plan stays 2/10.
+- [ ] Payment dated on S or later: ticks follow the amount as in JJ-67.
+- [ ] A plan without `statement_ref`, or a card with no imported row: unchanged behaviour. Existing tests stay green.
+- [ ] Two imports: the latest `period` counts.
+- [ ] Tests for all the above, including a payment on day S. `npm test`, lint, build pass.
+- [ ] `docs/REGRESSION.md`: add the repro as a step or flow. E2e spec optional; if skipped, `ba` opens a follow-up.
+
+**PO question:** a slip **dated before** an imported statement and logged after the import does the same (`payBillFromSlip` calls `allocatePayment`; checked: 2/10 becomes 3/10). It is not an edit, so not in the JJ-67 limits. Fix it here? **Recommend: yes**, same guard (adds `src/store/data.ts`); then add: that slip leaves the plan at 2/10.
+
+**Out of scope (noted):** repairing plans already double counted (user can edit the paid count in the plan form) · JJ-56 (hand-added plan on an already cut bill, different cause).
+
+---
+
+### JJ-43 · Bank statement import: wallet matching, duplicate check, save (migration 0013)
+
+| | |
+|---|---|
+| Status | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · after JJ-38 merges (JJ-42 done, PR #93) · 1 PO question (e) |
+| Phase / Priority | Phase 1 · medium |
+| Size | L |
+| Owner | `feature-dev` **model opus** (money, migration) then `tester` (opus) checks balances before reviewer |
+| Branch | `feat/bank-statement-import-data` |
+| Design | none for this part (W11–W13 rows/flags are shown in JJ-44) |
+| Depends on | **JJ-38** (rows with `account_id = null` mean "the default wallet" until JJ-38 makes switching safe; imported rows must not drift. Same files: `src/store/data.ts`, `src/lib/wallets.ts`, migrations) · ~~JJ-42~~ done (PR #93: `BankStatement`, `BankLine`, `readBankStatement` (file) / `parseBankLines` (lines) in `src/lib/bankStatement/`) · related, not blocking: JJ-10 (duplicate warning in chat, waiting on design), JJ-40 |
+| Likely files | new migration `0013_wallet_statement_account.sql` (**re-check the number per CLAUDE.md at start**: JJ-38 plans 0012), `src/types/database.ts` (`Account`), new `src/lib/bankStatement/match.ts` + test, `src/store/data.ts` (new `importBankStatement`), `src/services/accountService.ts`, `src/lib/db.ts` (demo) |
+
+**User story:** As a user I want the imported rows to land in the right wallet, without the ones I already wrote down, so that my wallet balance matches the bank.
+
+**Now:** Wallets (`accounts`, kinds `bank`/`ewallet`/`cash`/`save`) have only free-text `institution`; no account number, so a statement can't be tied to a wallet or checked against the one the user picked. Card import's `buildRows` (`src/lib/statement/match.ts:73`) and `importStatement` (`src/store/data.ts:392`) are card-only (`card_id`, `CREDIT_CARD`). Wallet balance = `base_amount` + `walletEffect` (`src/lib/wallets.ts:58`): `INCOME`/`EXPENSE` count only with `payment_method = 'CASH_TRANSFER'` and `owns(wallet, account_id)`.
+
+**Findings / suggested fix:**
+1. **Migration** (`begin/commit`, `if not exists`, no new table so RLS stays as is): `accounts.statement_bank text null` and `accounts.account_last4 text null check (account_last4 ~ '^[0-9]{4}$')`. Store only the last 4 digits, never the full number. Not unique (two banks can share last 4); match on the pair. Add both to `Account` (optional, like `archived_at`) and the demo db.
+2. **`walletMatch(statement, wallet, wallets)`** pure function → `'same'` (wallet's saved pair equals the file's) · `'unknown'` (wallet has none saved: remembered on save) · `'other'` (wallet has a different pair saved) plus `owner` = the active wallet that has this pair, if any. JJ-44 warns on `'other'`.
+3. **`buildBankRows(statement, wallet, data)`** → rows like `ImportRow` (`title`, `amount` positive, `date`, `category`, `on`, `flag`). Flags, first match wins, flagged rows start unticked:
+   - `done` "นำเข้าแล้ว": a transaction owned by this wallet has `metadata.statement.line === line.key`. Works across the TH/EN copy and overlapping periods (fingerprint alone misses both).
+   - `dup` "อาจบันทึกไว้แล้ว: {title}": same direction, same amount to the satang, within 3 days, owned by this wallet (use `owns`, so `null` rows of the default wallet count): `INCOME`/`EXPENSE` with `CASH_TRANSFER`, `CARD_BILL_PAYMENT`, wallet `TRANSFER` in/out. Each existing transaction can mark only one row.
+   - `pay` card bill payment: description names an issuer of a card in the app (CardX/SCB, Krungsri First Choice, ttb, UOB, ... build the list from `cards`). Ticked, saved as `CARD_BILL_PAYMENT` with that `card_id` and `account_id = wallet.id` (same as JJ-41). No card found → unticked, user picks the card in the row editor or saves as expense.
+   - `self` own transfer (see question c): counterparty name in the description, without title (`นาย`, `นาง`, `น.ส.`, `นางสาว`, `นส.`, `MR.`, `MRS.`, `MS.`) and trailing `+`, is a prefix of `holderName` or the reverse (at least 6 letters, case-insensitive).
+   - none: ticked. `in` → income category guess (`detectCategory` / custom rules like chat), `interest` → income, `out` → `detectExpenseCategory` / `matchCustom` like card `categoryOf`.
+4. **`importBankStatement({ statement, walletId, rows })`** in `src/store/data.ts`, same optimistic pattern as `importStatement`, one `message_id` for the batch (chat shows the existing "นำเข้า Statement แล้ว" line):
+   - in / interest → `INCOME`, out → `EXPENSE`, both `payment_method: 'CASH_TRANSFER'`, `card_id: null`; `pay` → `CARD_BILL_PAYMENT`. **Always `account_id = walletId`, never `null`, even for the default wallet.** `tx_date` = row date at 12:00 local (like card import; time stays in `metadata`). `metadata.statement = { fp, line: key, at, period: periodTo }`.
+   - If the wallet had no saved pair (`'unknown'`), save `statement_bank` + `account_last4` on it in the same save. Never overwrite a different saved pair.
+   - Save fails → roll back rows and the wallet patch, error toast like card import.
+5. **Balance after import (example, fake):** wallet balance before 2,500.00 with nothing after 30 Nov; statement opening 2,500.00, in 1,000.00, out 750.50, closing 2,749.50; all rows ticked → wallet shows 2,749.50. Untick the 450.50 row → 3,200.00. A `dup` row left unticked whose manual twin already exists → still 2,749.50.
+7. **Trap: the same `BankLine.key` can appear twice in one statement.** `key` is `date|time|amountSatang|balanceSatang`, so +100, -100, +100 in the same minute gives rows 1 and 3 the same key (same balance too). So `done` must compare per-key counts, not a `Set`: for each key, rows flagged `done` = number of saved rows with `metadata.statement.line === key` in this wallet; the first N rows with that key are `done`, the rest are new. A first import with the repeated key saves both rows; re-import saves 0.
+8. **Look up only inside the matched wallet.** `key` has no bank or account, so two accounts can share a key. Count saved rows with that key only among transactions owned by the target wallet (`owns`), never across all wallets.
+9. **File fingerprint is not enough.** `fingerprint` differs between the Thai and English copy of one statement, so a file-level check misses that case; only row keys catch it. Do not rely on `fingerprint` to skip rows.
+10. **`balanceChecks === false` means keys and signs may be wrong** (a row mis-split or a sign misread breaks the running balance, and the key uses that balance). **PO decided (23 Dec 2026, question e): block saving.** This is a file-integrity check (the parser read the file wrong), separate from the W13 "เทียบยอด" box, which compares the bank's closing balance with the app balance from the rows the user ticked and is only a warning (JJ-44). `buildBankRows` / `importBankStatement` refuse to save and return a reason; JJ-44 shows an error state instead of review (not in the design).
+6. **Trap: same money in two wallets.** A transfer from wallet A to wallet B shows as "out" in A's statement and "in" in B's. Importing both as `EXPENSE` + `INCOME` inflates spending and income. Point 3 `self` + `dup` against wallet transfers catches most of it; question c decides what a ticked `self` row becomes.
+
+**Acceptance criteria:**
+- [ ] Migration adds the 2 columns with the check; re-runnable; existing rows untouched
+- [ ] `walletMatch` tests: same, unknown, other (+ owner found / not found)
+- [ ] `buildBankRows` tests per flag, incl. `done` via a TH-copy key matching an EN-copy import, overlapping periods, `dup` against a `null`-account row of the default wallet, one existing row marks only one statement row, `pay` with and without a matching card
+- [ ] Repeated key: a statement with the same `key` on 2 rows (e.g. +100, -100, +100 in one minute): both rows are saved on first import; re-import saves 0; with only one of them saved, re-import offers exactly one
+- [ ] Duplicate check compares per-key counts (import count minus saved count), covered by the test above, not a `Set`
+- [ ] Lookup is per wallet: a saved row with the same key in another wallet does not mark a row `done`
+- [ ] TH copy imported after the EN copy of the same statement (different `fingerprint`, same keys) saves 0 rows
+- [ ] `balanceChecks === false`: nothing is saved and a reason is returned (PO answer e), with a test
+- [ ] `importBankStatement` writes `account_id = walletId` on every row, right types/methods, `metadata.statement.line = key`; wallet balance follows example 5 to the satang
+- [ ] Unknown wallet gets bank + last4 saved; a different saved pair is never overwritten
+- [ ] Wallet totals and monthly summary (`walletsTotal`, `monthFlowAll`) include the imported rows; card balances unchanged except by `pay` rows
+- [ ] Failure rolls back rows and wallet patch
+- [ ] Demo mode (`src/lib/db.ts`) works; `npm test`, `npm run lint`, `npm run build` pass
+
+**Note from JJ-55 (23 Dec):** when this ticket starts writing `account_id`, re-check the JJ-55 case "row on a wallet missing from `accounts`" in `src/lib/wallets.reconcile.test.ts`.
+
+**Out of scope (noted):** screens (JJ-44) · editing an imported row's wallet in bulk · auto-adjusting `base_amount` of an existing wallet (question d) · e-wallet top-ups (direct debit to an e-wallet company) saved as wallet transfers: saved as expenses this round.
+
+**Questions to answer first** (a-d shared with JJ-44, see there):
+- e. When `balanceChecks` is false (the parser read the file wrong: running balance chain broken or printed totals don't match), block saving entirely (recommended: keys and signs can't be trusted, so wrong rows or double saves) or only warn? This is about file integrity only, not the W13 "เทียบยอด" box (gap from the user's own ticking, warning only, see JJ-44). **Answer (PO, 23 Dec 2026): block saving.**
+
+---

@@ -207,7 +207,8 @@ const IMPORT_SHOWN = 5
 function ImportGroup({ group, cards }: { group: Group; cards: CardView[] }) {
   const [all, setAll] = useState(false)
   const { items, at } = group
-  const period = items[0].metadata.statement?.period
+  const source = items[0].metadata.statement
+  const period = source?.period ?? source?.until
   const names = [...new Set(items.map((t) => cards.find((c) => c.id === t.card_id)?.card_name ?? t.card_name_snapshot ?? 'บัตรที่ลบแล้ว'))]
   const spent = round2(items.filter((t) => t.type === 'EXPENSE').reduce((n, t) => n + t.amount, 0))
   const list = [...items].sort((a, b) => a.tx_date.localeCompare(b.tx_date))

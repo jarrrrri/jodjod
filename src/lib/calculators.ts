@@ -235,11 +235,11 @@ export function allocatePayment(card: CardView, amount: number, payType: PayType
 /**
  * A bill payment whose split is never worked out again:
  * - it pays one plan only ("ผ่อนเดือนนี้แล้ว", "ปิดยอดผ่อน"), so its periods stay whatever the amount;
- * - it came from a statement, whose periods are counted in the plan's `paid_months`.
+ * - it came from a card statement, whose periods are counted in the plan's `paid_months`.
  */
 function keepsSplit(t: Transaction) {
   const p = paymentOf(t)
-  return !p || !!t.metadata.statement || p.pay_type === 'installment' || p.pay_type === 'installment_close'
+  return !p || !!t.metadata.statement?.period || p.pay_type === 'installment' || p.pay_type === 'installment_close'
 }
 
 /**
