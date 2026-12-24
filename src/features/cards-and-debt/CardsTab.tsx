@@ -9,7 +9,7 @@ import { cycleLabel, monthlyCost, nextBilling, perCycle } from '../../lib/subscr
 import { baht, dayMonth, monthShort, shortDate } from '../../lib/format'
 import { accountBalance } from '../../lib/accounts'
 import { loanStyle, type LoanView } from '../../lib/loans'
-import { linkedCount, linkedLine } from '../../lib/deletedLabel'
+import { cardDeleteBody, linkedCount } from '../../lib/deletedLabel'
 import { isArchived, walletsTotal } from '../../lib/wallets'
 import { changeStrategy, deleteCard, deleteTransaction, payLoan, useCardViews, useCycleViews, useData, useLoanViews } from '../../store/data'
 import { openSheet, useUi, type AccountTab, type DebtTab, type Sheet } from '../../store/ui'
@@ -314,13 +314,7 @@ function CardDetail({ card, cycle, cycles, pool }: { card: CardView; cycle: Cycl
               kind: 'confirm',
               title: `ลบบัตร ${card.card_name}?`,
               // JJ-82: the count line only when rows stay linked; the card's debt leaves the totals with it.
-              body: [
-                linkedLine(linkedCount(useData.getState().transactions, 'card', card.id), 'card'),
-                'รายการผ่อนและรายจ่ายประจำของบัตรนี้จะถูกลบด้วย ส่วนรายการที่เคยบันทึกไว้ยังอยู่ในประวัติ',
-                'ยอดค้างของบัตรนี้จะไม่นับในหนี้บัตรอีก',
-              ]
-                .filter(Boolean)
-                .join(' '),
+              body: cardDeleteBody(linkedCount(useData.getState().transactions, 'card', card.id)),
               yes: 'ลบเลย',
               onYes: () => void deleteCard(card.id),
             })

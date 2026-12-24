@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accountLabel, cardLabel, deletedCardName, goneLabel, linkedCount, linkedLine } from './deletedLabel'
+import { accountDeleteBody, accountLabel, cardDeleteBody, cardLabel, deletedCardName, goneLabel, linkedCount, linkedLine } from './deletedLabel'
 import { walletLabel } from './wallets'
 
 const live = [{ id: 'c1', card_name: 'บัตรทดสอบ' }]
@@ -48,5 +48,22 @@ describe('linkedCount / linkedLine', () => {
     expect(linkedLine(12, 'card')).toBe('มี 12 รายการผูกกับบัตรนี้ รายการจะยังอยู่')
     expect(linkedLine(12, 'account')).toBe('มี 12 รายการผูกกับบัญชีนี้ รายการจะยังอยู่')
     expect(linkedLine(0, 'card')).toBe('')
+  })
+})
+
+describe('delete confirm bodies', () => {
+  it('card: 12 linked shows the count line, the plans and the debt sentences', () => {
+    const b = cardDeleteBody(12)
+    expect(b).toContain('มี 12 รายการผูกกับบัตรนี้ รายการจะยังอยู่')
+    expect(b).toContain('รายการผ่อนและรายจ่ายประจำ')
+    expect(b).toContain('ยอดค้างของบัตรนี้จะไม่นับในหนี้บัตรอีก')
+  })
+  it('card: 0 linked has no count line', () => {
+    expect(cardDeleteBody(0)).not.toContain('รายการผูกกับ')
+    expect(cardDeleteBody(0).startsWith('รายการผ่อน')).toBe(true)
+  })
+  it('account: 12 shows the line, 0 none', () => {
+    expect(accountDeleteBody(12)).toContain('มี 12 รายการผูกกับบัญชีนี้ รายการจะยังอยู่')
+    expect(accountDeleteBody(0)).not.toContain('รายการผูกกับ')
   })
 })

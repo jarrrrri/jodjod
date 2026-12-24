@@ -2,6 +2,7 @@
 // Opened with openSheet({ kind: 'walletDelete', walletId }).
 import { ArrowLeftRight } from 'lucide-react'
 import { Sheet } from '../../components/ui/Sheet'
+import { linkedCount, linkedLine } from '../../lib/deletedLabel'
 import { baht } from '../../lib/format'
 import { findWallet, nextDefaultWallet, walletBalance } from '../../lib/wallets'
 import { useData } from '../../store/data'
@@ -24,6 +25,7 @@ export function WalletDeleteSheet({ walletId }: { walletId: string }) {
   }
 
   const balance = walletBalance(wallet, transactions)
+  const linked = linkedLine(linkedCount(transactions, 'account', wallet.id), 'account')
   const nextName = wallet.is_default ? nextDefaultWallet(accounts, wallet.id)?.name : undefined
   return (
     <Sheet title={`ลบ “${wallet.name}” ?`} closeButton={false}>
@@ -33,6 +35,7 @@ export function WalletDeleteSheet({ walletId }: { walletId: string }) {
             ยอดคงเหลือ <b className="font-bold">{baht(balance)}</b> จะหายไปจากยอดรวมทุกกระเป๋า
           </p>
         )}
+        {linked && <p>{linked}</p>}
         <p>รายการที่เคยจดไว้ยังนับอยู่ในสรุปรายเดือน</p>
         {nextName && <p>“{nextName}” จะเป็นบัญชีหลักแทน รายการที่ไม่ได้เลือกกระเป๋าจะนับเข้าใบนี้</p>}
         <p>ลบแล้วกู้คืนไม่ได้</p>

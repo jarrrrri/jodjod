@@ -320,7 +320,7 @@ Soft delete: a deleted card (`deleted_at`) or investment account (`archived_at`)
 | SD-4 | Open one of them to edit | "จ่ายด้วย" shows the card marked "(ลบแล้ว)" and selected; save without change keeps it; pick a wallet and the deleted chip disappears | |
 | SD-5 | Add a new expense | Deleted card is not offered | |
 | SD-6 | Card with no transactions: tap "ลบบัตร" | No count line | |
-| SD-7 | Investment account with a deposit: delete it from its form | Confirm says "มี 1 รายการผูกกับบัญชีนี้ รายการจะยังอยู่"; account gone from the list and the invested total; deposit still in chat as "<name> (ลบแล้ว)"; cash left unchanged | |
+| SD-7 | Savings account and an investment account, each with a deposit: delete each (savings from its details, investment from its form) | Confirm says "มี 1 รายการผูกกับบัญชีนี้ รายการจะยังอยู่"; account gone from the list and the invested total; deposit still in chat as "<name> (ลบแล้ว)"; cash left unchanged | |
 | SD-8 | Delete while offline | Toast, card with its installments and recurring items comes back; rows unchanged | |
 
 ### Other features

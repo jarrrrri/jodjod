@@ -3,7 +3,7 @@ import { Chip, ErrorNote, Field, FormButtons, Segmented } from '../../components
 import { MoneyField } from '../../components/ui/MoneyField'
 import { Sheet } from '../../components/ui/Sheet'
 import { ACCOUNT_TYPES, accountBalance, accountStyle } from '../../lib/accounts'
-import { linkedCount, linkedLine } from '../../lib/deletedLabel'
+import { accountDeleteBody, linkedCount } from '../../lib/deletedLabel'
 import { toNumber } from '../../lib/format'
 import { addAccount, deleteAccount, updateAccount, useData } from '../../store/data'
 import { closeSheet, openSheet, useUi } from '../../store/ui'
@@ -51,9 +51,7 @@ export function AccountForm({ id, type }: { id?: string; type?: Account['kind'] 
       openSheet({
         kind: 'confirm',
         title: `ลบ “${item.name}”?`,
-        body: [linkedLine(linkedCount(transactions, 'account', item.id), 'account'), 'ลบออกจากหน้าบัญชีของฉัน ประวัติการฝาก/ถอนในแชทยังอยู่ ไม่กระทบเงินสดคงเหลือ']
-          .filter(Boolean)
-          .join(' '),
+        body: accountDeleteBody(linkedCount(transactions, 'account', item.id)),
         yes: 'ลบเลย',
         closes: 1,
         onYes: () => void deleteAccount(item.id),

@@ -37,3 +37,17 @@ export const linkedCount = (transactions: Linked[], kind: 'card' | 'account', id
 /** The line of the delete confirm that says how many rows stay; empty with none. */
 export const linkedLine = (count: number, kind: 'card' | 'account') =>
   count > 0 ? `มี ${count} รายการผูกกับ${kind === 'card' ? 'บัตรนี้' : 'บัญชีนี้'} รายการจะยังอยู่` : ''
+
+/** Body of the delete confirm for a card: count line (if any), the plans sentence, the debt sentence. */
+export const cardDeleteBody = (count: number) =>
+  [
+    linkedLine(count, 'card'),
+    'รายการผ่อนและรายจ่ายประจำของบัตรนี้จะถูกลบด้วย ส่วนรายการที่เคยบันทึกไว้ยังอยู่ในประวัติ',
+    'ยอดค้างของบัตรนี้จะไม่นับในหนี้บัตรอีก',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+/** Body of the delete confirm for an investment or savings account. */
+export const accountDeleteBody = (count: number) =>
+  [linkedLine(count, 'account'), 'ลบออกจากหน้าบัญชีของฉัน ประวัติการฝาก/ถอนในแชทยังอยู่ ไม่กระทบเงินสดคงเหลือ'].filter(Boolean).join(' ')

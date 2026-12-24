@@ -154,6 +154,14 @@ describe('where a deleted wallet shows', () => {
     expect(render(<WalletDeleteSheet walletId="b" />)).toContain('ไม่พบกระเป๋านี้')
   })
 
+  it('JJ-82: the confirm counts the rows linked to the wallet, and says nothing with none', () => {
+    const rows = Array.from({ length: 12 }, (_, i) => ({ id: `l${i}`, account_id: 'b', to_account_id: null }) as unknown as Transaction)
+    useData.setState({ accounts: [main, b], transactions: rows })
+    expect(render(<WalletDeleteSheet walletId="b" />)).toContain('มี 12 รายการผูกกับบัญชีนี้ รายการจะยังอยู่')
+    useData.setState({ transactions: [] })
+    expect(render(<WalletDeleteSheet walletId="b" />)).not.toContain('รายการผูกกับ')
+  })
+
   it('takes no more transfers or edits', async () => {
     const form = editWalletForm(b, rows())
     await deleteWallet('b')
@@ -194,7 +202,7 @@ describe('the sheet', () => {
 
   it('says what happens, in order, and offers to move the money first', () => {
     const html = render(<WalletDeleteSheet walletId="b" />)
-    expect(text(html)).toContain('|ลบ “ใบบี” ?|ยอดคงเหลือ |฿200| จะหายไปจากยอดรวมทุกกระเป๋า|รายการที่เคยจดไว้ยังนับอยู่ในสรุปรายเดือน|ลบแล้วกู้คืนไม่ได้| โอนเงินไปกระเป๋าอื่นก่อน|ยกเลิก|ลบบัญชี|')
+    expect(text(html)).toContain('|ลบ “ใบบี” ?|ยอดคงเหลือ |฿200| จะหายไปจากยอดรวมทุกกระเป๋า|มี 1 รายการผูกกับบัญชีนี้ รายการจะยังอยู่|รายการที่เคยจดไว้ยังนับอยู่ในสรุปรายเดือน|ลบแล้วกู้คืนไม่ได้| โอนเงินไปกระเป๋าอื่นก่อน|ยกเลิก|ลบบัญชี|')
     expect(html).toMatch(/bg-\[#E11D48\][^>]*>ลบบัญชี</)
   })
 
