@@ -1,0 +1,18 @@
+Do ticket __TICKET__ on branch __BR__. The ticket section from docs/BACKLOG.md is below; it is all the backlog you need, so do not open docs/BACKLOG.md.
+
+Rules: follow CLAUDE.md. You run unattended: nobody answers questions, so make the sensible choice, note it in the PR description and go on. You are already in your own worktree on your own branch: never switch branches, never touch the main checkout, never edit docs/BACKLOG*.md. Never start /regression or Playwright. Never merge.
+
+Work lean (CLAUDE.md "Token saving"):
+- Do the code and tests yourself in this session; do not spawn feature-dev, bug-fixer or tester. Use junior-dev for long mechanical test code as CLAUDE.md says.
+- Before the PR, run one `reviewer` agent (model: __REVIEW_MODEL__) on the branch diff, fix what it must-fixes, and do not run it again unless you changed logic.
+- Find code with `grep -n` and read ranges with `sed -n` or Read offset/limit; never read a file over 300 lines whole.
+- Run `npm test 2>&1 | tail -30`, `npm run lint 2>&1 | tail -20`, `npm run build 2>&1 | tail -20`; widen only to read a failure.
+- Add or update the flow in docs/REGRESSION.md.
+
+Team board: do not touch .claude/team-board.md. Append your entries (done / blocked, CLAUDE.md board format, author "dispatch") to __OUT__/board-__NAME__.md with `cat >> __OUT__/board-__NAME__.md <<'EOF'`; the dispatch script copies them to the real board.
+
+Open the PR with the ticket number in the title and the board summary in the body, then stop. If a test keeps failing, open it as draft (gh pr create --draft) and explain what fails.
+End with at most 5 lines: PR number, status, tests, anything the user must decide.
+__NOTE__
+----- ticket -----
+__TICKET_TEXT__
