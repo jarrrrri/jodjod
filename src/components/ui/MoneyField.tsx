@@ -31,7 +31,23 @@ export function MoneyInput({ value, onValue, allowMinus = false, onFocus, onBlur
       {...input}
       value={shown}
       onFocus={(e) => {
-        setEditing(moneyFocus(value))
+        // JJ-106: focus by Tab (or a select-all before focus, as Playwright's `fill` does) selects the whole
+        // field. Dropping ".00" changes the text, and a browser then puts the caret at the end, so what is typed
+        // next went after the old amount (10,000 + "12500" → 1,000,012,500). Set the text here and select it again.
+        const el = e.target
+        const text = moneyFocus(value)
+        const all = el.value !== '' && el.selectionStart === 0 && el.selectionEnd === el.value.length
+        if (el.value !== text) {
+          el.value = text
+          if (all) {
+            try {
+              el.setSelectionRange(0, text.length)
+            } catch {
+              // Some browsers refuse a selection on an input that is not shown.
+            }
+          }
+        }
+        setEditing(text)
         onFocus?.(e)
       }}
       onBlur={(e) => {
