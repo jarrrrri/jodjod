@@ -214,7 +214,7 @@ function SheetView({ sheet }: { sheet: Sheet }) {
       return account && <TransferSheet account={account} direction={sheet.direction} />
     }
     case 'walletFlow':
-      return <WalletFlowSheet walletId={sheet.walletId} mode={sheet.mode} amount={sheet.amount} />
+      return <WalletFlowSheet walletId={sheet.walletId} mode={sheet.mode} amount={sheet.amount} toId={sheet.toId} />
     case 'walletDelete':
       return <WalletDeleteSheet walletId={sheet.walletId} />
     case 'walletForm':
