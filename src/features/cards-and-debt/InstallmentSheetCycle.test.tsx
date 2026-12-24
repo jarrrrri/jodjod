@@ -80,4 +80,18 @@ describe('installment sheet by billing cycle', () => {
     expect(await payInstallmentMonth(next, next.installments[0])).toBe(true)
     expect(useData.getState().transactions).toHaveLength(2)
   })
+  it('JJ-56: a plan added after the statement date waits for the next bill; no "ผ่อนเดือนนี้แล้ว"', async () => {
+    const late: Installment = { ...plan, paid_months: 0, created_at: day(15).toISOString() }
+    const v = cardView(card(3), [late], [], [], day(20))
+    const html = renderToStaticMarkup(<InstallmentSheet card={v} item={v.installments[0]} />)
+    expect(html).toContain('เริ่มในบิลรอบหน้า')
+    expect(html).toContain('งวดแรกจะอยู่ในบิลวันที่ 3 ม.ค. 70')
+    expect(html).not.toContain('ผ่อนเดือนนี้แล้ว')
+    expect(html).not.toContain('รอจ่ายงวดเดือนนี้')
+    expect(await payInstallmentMonth(v, v.installments[0])).toBe(false)
+    expect(useData.getState().transactions).toHaveLength(0)
+    // After the 3 Jan cut it is on the bill.
+    const jan = cardView(card(3), [late], [], [], day(4, 0, 2027))
+    expect(renderToStaticMarkup(<InstallmentSheet card={jan} item={jan.installments[0]} />)).toContain('ผ่อนเดือนนี้แล้ว (งวดที่ 1)')
+  })
 })

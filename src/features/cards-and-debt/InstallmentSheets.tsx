@@ -3,8 +3,8 @@ import { useState, type FormEvent } from 'react'
 import { digitsOnly, ErrorNote, Field, FormButtons, ProgressBar, Switch } from '../../components/ui/controls'
 import { MoneyField } from '../../components/ui/MoneyField'
 import { OnCard, Sheet } from '../../components/ui/Sheet'
-import { round2, type CardView, type InstallmentView } from '../../lib/calculators'
-import { baht, toNumber } from '../../lib/format'
+import { dayInMonth, onBillAt, round2, type CardView, type InstallmentView } from '../../lib/calculators'
+import { baht, shortDate, toNumber } from '../../lib/format'
 import { addInstallment, closeInstallment, deleteInstallment, deleteTransaction, payInstallmentMonth, updateInstallment } from '../../store/data'
 import { closeSheet, openSheet } from '../../store/ui'
 
@@ -19,6 +19,9 @@ const askDelete = (item: InstallmentView, closes: number) =>
   })
 
 export function InstallmentSheet({ card, item }: { card: CardView; item: InstallmentView }) {
+  // Added after the latest statement date (JJ-56): its first period is on the next bill, so it can't be paid yet.
+  const notBilled = !item.closed && !onBillAt(item, card.statementDate)
+  const firstBill = dayInMonth(card.statementDate.getFullYear(), card.statementDate.getMonth() + 1, card.statement_day)
   const done = item.closed || item.paidThisCycle
   return (
     <Sheet title={item.item_name} subtitle={<OnCard label="ผ่อนบนบัตร" card={card} />}>
@@ -28,8 +31,8 @@ export function InstallmentSheet({ card, item }: { card: CardView; item: Install
             <span className="text-xs text-violet-800">ยอดคงเหลือ</span>
             <span className="text-[26px] leading-tight font-bold">{baht(item.remaining)}</span>
           </div>
-          <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${done ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
-            {item.closed ? 'ปิดยอดแล้ว' : item.paidThisCycle ? 'งวดนี้จ่ายแล้ว' : 'รอจ่ายงวดเดือนนี้'}
+          <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${done ? 'bg-emerald-100 text-emerald-800' : notBilled ? 'bg-violet-100 text-violet-800' : 'bg-amber-100 text-amber-800'}`}>
+            {item.closed ? 'ปิดยอดแล้ว' : item.paidThisCycle ? 'งวดนี้จ่ายแล้ว' : notBilled ? 'เริ่มในบิลรอบหน้า' : 'รอจ่ายงวดเดือนนี้'}
           </span>
         </div>
         <ProgressBar percent={(item.paid / item.total_months) * 100} className="bg-violet-200 text-violet-600" />
@@ -47,7 +50,10 @@ export function InstallmentSheet({ card, item }: { card: CardView; item: Install
         </div>
       </div>
 
-      {!done && (
+      {notBilled && (
+        <p className="text-center text-xs text-muted">งวดแรกจะอยู่ในบิลวันที่ {shortDate(firstBill)}</p>
+      )}
+      {!done && !notBilled && (
         <div className="flex flex-col gap-1.5">
           <button onClick={() => void payInstallmentMonth(card, item)} className="flex h-[52px] items-center justify-center gap-2 rounded-[14px] bg-indigo-600 text-[15px] font-semibold text-white">
             <Check size={16} strokeWidth={2.6} /> ผ่อนเดือนนี้แล้ว (งวดที่ {item.paid + 1})
