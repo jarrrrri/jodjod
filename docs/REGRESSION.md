@@ -237,7 +237,12 @@ Seed: rows on 3 days of the current month (income, cash expense, card expense wi
 | AT-7 | Row with a future date | Listed in the top day | |
 | AT-8 | Delete a card used by a row | Row shows the stored card name, or "บัตร" when empty | |
 | AT-9 | Seed 1,000 rows in a month, open the page, scroll to the end | Opens without a freeze (first ~100 rows, more days load on scroll); totals use every row | |
-| AT-10 | Tap a row | The edit sheet of that row opens | |
+| AT-10 | Tap a row | The edit sheet of that row opens with its title, amount, category, wallet or card and date | |
+| AT-11 | AT-10, save a new amount | Row, its day total and the totals bar update at once; same month and scroll | |
+| AT-12 | AT-10, change the date to another day / another month | Row moves to that day group / leaves the list and the count drops by 1 | |
+| AT-13 | AT-10, delete the row (also the only row of a day, and the last of the month) | Row disappears; empty day header disappears; last row shows the empty state | |
+| AT-14 | Close the sheet by save, cancel or delete | Focus is on the tapped row, or the next row after a delete | |
+| AT-15 | Tap a bill payment, a transfer, a loan payment, a row with a deleted card | Same sheet and save/delete behaviour as from the calendar; no crash | |
 
 ### bank-statement-import (JJ-43, JJ-44, no spec yet)
 
