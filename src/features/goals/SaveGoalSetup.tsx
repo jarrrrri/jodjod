@@ -1,6 +1,7 @@
 import { Check, ChevronLeft } from 'lucide-react'
 import { useId, useState } from 'react'
-import { baht, monthYear, toNumber } from '../../lib/format'
+import { MoneyInput } from '../../components/ui/MoneyField'
+import { baht, toNumber } from '../../lib/format'
 import {
   editSaveGoal,
   monthsBetween,
@@ -14,6 +15,7 @@ import {
 import { activeWallets, walletBalance, walletGroups } from '../../lib/wallets'
 import { updateGoal, useData } from '../../store/data'
 import type { Account, Goal } from '../../types/database'
+import { GoalMonthSelect } from './GoalMonthSelect'
 import { startSaveGoal } from './SaveGoalModel'
 
 /**
@@ -120,19 +122,13 @@ export function SaveGoalSetup({ mode, today, goal, name: idea = '', onClose }: P
             <label htmlFor={`${ids}-amount`} className={LABEL}>
               ยอดที่อยากได้ (บาท)
             </label>
-            <input id={`${ids}-amount`} inputMode="decimal" value={amountText} onChange={(e) => setAmount(e.target.value)} placeholder="0" className={FIELD} />
+            <MoneyInput id={`${ids}-amount`} value={amountText} onValue={setAmount} placeholder="0" className={FIELD} />
           </div>
           <div className="flex flex-col gap-1.5">
-            <label htmlFor={`${ids}-month`} className={LABEL}>
+            <label id={`${ids}-month-label`} htmlFor={`${ids}-month`} className={LABEL}>
               อยากได้ภายในเดือนไหน
             </label>
-            <select id={`${ids}-month`} value={targetMonth} onChange={(e) => setMonth(e.target.value)} className={FIELD}>
-              {options.map((o) => (
-                <option key={o.targetMonth} value={o.targetMonth}>
-                  {monthYear(parseDay(o.targetMonth))} · {o.months} เดือน
-                </option>
-              ))}
-            </select>
+            <GoalMonthSelect id={`${ids}-month`} labelId={`${ids}-month-label`} options={options} value={targetMonth} onChange={setMonth} className={FIELD} />
           </div>
         </>
       )}
