@@ -16,6 +16,8 @@ export interface WalletFlowProps {
   mode: 'in' | 'out' | 'xfer'
   /** Filled in when it opens. */
   amount?: number
+  /** The transfer destination picked at first, e.g. a savings goal's wallet (JJ-86). */
+  toId?: string
 }
 
 const builtIn = (category: CategoryRef['category']): CategoryRef => ({ category, category_id: null })
@@ -29,7 +31,7 @@ const Dot = ({ wallet }: { wallet: Pick<Account, 'color'> }) => (
   <span aria-hidden="true" className="inline-block size-2.5 shrink-0 rounded-full" style={{ background: walletColor(wallet).fg }} />
 )
 
-export function WalletFlowSheet({ walletId, mode: opened, amount: filledIn }: WalletFlowProps) {
+export function WalletFlowSheet({ walletId, mode: opened, amount: filledIn, toId: toFirst }: WalletFlowProps) {
   const accounts = useData((s) => s.accounts)
   const transactions = useData((s) => s.transactions)
   const custom = useData((s) => s.categories)
@@ -39,7 +41,7 @@ export function WalletFlowSheet({ walletId, mode: opened, amount: filledIn }: Wa
   const [source, setSource] = useState<string>(INCOME_SOURCES[0])
   const [title, setTitle] = useState('')
   const [picked, setPicked] = useState<CategoryRef>(builtIn('อาหาร'))
-  const [toId, setToId] = useState<string | null>(null)
+  const [toId, setToId] = useState<string | null>(toFirst ?? null)
   const [tried, setTried] = useState(false)
   // One per opening of the sheet: it stays on screen after save until the browser goes back.
   const saved = useRef(false)

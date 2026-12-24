@@ -83,8 +83,8 @@ describe('GoalsTab', () => {
     expect(html).not.toContain('NaN')
   })
 
-  it('does not link to the savings goal yet (JJ-86)', () => {
-    expect(render()).not.toContain('ตั้งเป้าเก็บเงิน')
+  it('JJ-86: links to the savings goal under the debt goal', () => {
+    expect(render()).toContain('หรือตั้งเป้าเก็บเงินควบคู่ไปด้วย')
   })
 })
 
