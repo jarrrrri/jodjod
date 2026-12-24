@@ -1,7 +1,9 @@
 import type {
   CreditCard,
   Installment,
+  InterestType,
   PaymentDetails,
+  RateTier,
   PayoffStrategy,
   PayType,
   Subscription,
@@ -66,10 +68,122 @@ export function onBillAt(inst: Pick<Installment, 'statement_ref' | 'paid_months'
   return Number.isNaN(created.getTime()) || startOfDay(created) <= startOfDay(statementDate)
 }
 
+// Installment interest (JJ-01) ---------------------------------------------
+
+/** Used when the user leaves the rate empty: % per month for 'flat', % per year for 'reducing'. */
+export const DEFAULT_RATE: Record<'flat' | 'reducing', number> = { flat: 0.74, reducing: 16 }
+
+export interface ScheduleRow {
+  period: number
+  principal: number
+  interest: number
+  payment: number
+  /** Principal still owed after this period. */
+  balance: number
+}
+
+type SchedulePlan = Pick<Installment, 'total_amount' | 'monthly_amount' | 'total_months'> &
+  Partial<Pick<Installment, 'interest_type' | 'interest_rates'>>
+
+export const interestTypeOf = (inst: Pick<Installment, 'interest_type'>): InterestType => inst.interest_type ?? 'zero'
+
+/** The rate for period `n`: the last tier starting at or before it (the first tier if none does), else the default. */
+export function rateAt(tiers: RateTier[] | null | undefined, n: number, fallback: number) {
+  const sorted = [...(tiers ?? [])].filter((t) => Number.isFinite(t.rate)).sort((a, b) => a.from - b.from)
+  if (!sorted.length) return fallback
+  return (sorted.filter((t) => t.from <= n).at(-1) ?? sorted[0]).rate
+}
+
+/** Per-period amount for a new plan, from the principal, as the form saves it in `monthly_amount`. */
+export function firstPayment(type: InterestType, principal: number, months: number, tiers: RateTier[] | null, manual = 0) {
+  if (type === 'manual') return round2(manual)
+  if (type === 'zero') return months > 0 ? round2(principal / months) : 0
+  return buildSchedule({ total_amount: principal, monthly_amount: 0, total_months: months, interest_type: type, interest_rates: tiers })[0]?.payment ?? 0
+}
+
+function buildSchedule(inst: SchedulePlan): ScheduleRow[] {
+  const n = Math.max(0, Math.floor(inst.total_months))
+  const rows: ScheduleRow[] = []
+  const type = interestTypeOf(inst)
+  if (!n) return rows
+  if (type === 'zero' || type === 'manual') {
+    // Every period is `monthly_amount`, as before JJ-01. A 0% plan whose principal is `monthly_amount × n`
+    // give or take rounding has its last period settle the satang, so it sums to the principal exactly.
+    const m = inst.monthly_amount
+    const exact = round2(m * n)
+    const base = type === 'zero' && Math.abs(inst.total_amount - exact) <= 0.01 * n ? inst.total_amount : exact
+    let balance = base
+    for (let k = 1; k <= n; k++) {
+      const principal = k === n ? balance : Math.min(balance, m)
+      balance = round2(balance - principal)
+      rows.push({ period: k, principal: round2(principal), interest: 0, payment: round2(principal), balance })
+    }
+    return rows
+  }
+  const P = inst.total_amount
+  let balance = P
+  if (type === 'flat') {
+    // Interest on the full principal every period; the principal is split evenly, the last period takes the satang left.
+    const interest = round2((P * rateAt(inst.interest_rates, 1, DEFAULT_RATE.flat)) / 100)
+    const part = round2(P / n)
+    for (let k = 1; k <= n; k++) {
+      const principal = k === n ? balance : Math.min(balance, part)
+      balance = round2(balance - principal)
+      rows.push({ period: k, principal: round2(principal), interest, payment: round2(principal + interest), balance })
+    }
+    return rows
+  }
+  // Reducing balance: interest on what is left, equal payments (annuity). When the rate changes, the
+  // payment is worked out again over the periods left at the new rate. The last period clears the balance.
+  let payment = 0
+  let prevRate = NaN
+  for (let k = 1; k <= n; k++) {
+    const annual = rateAt(inst.interest_rates, k, DEFAULT_RATE.reducing)
+    const r = annual / 1200
+    if (annual !== prevRate) {
+      const m = n - k + 1
+      payment = r === 0 ? round2(balance / m) : round2((balance * r) / (1 - Math.pow(1 + r, -m)))
+      prevRate = annual
+    }
+    const interest = round2(balance * r)
+    const principal = k === n ? balance : Math.min(balance, Math.max(0, round2(payment - interest)))
+    balance = round2(balance - principal)
+    rows.push({ period: k, principal: round2(principal), interest, payment: round2(principal + interest), balance })
+  }
+  return rows
+}
+
+const scheduleCache = new Map<string, ScheduleRow[]>()
+
+/** The plan's periods: principal, interest, payment and principal left after each. */
+export function installmentSchedule(inst: SchedulePlan): ScheduleRow[] {
+  const key = [interestTypeOf(inst), inst.total_amount, inst.monthly_amount, inst.total_months, JSON.stringify(inst.interest_rates ?? null)].join('|')
+  let rows = scheduleCache.get(key)
+  if (!rows) {
+    if (scheduleCache.size > 500) scheduleCache.clear()
+    rows = buildSchedule(inst)
+    scheduleCache.set(key, rows)
+  }
+  return rows
+}
+
+/** What period `n` (1 = first) bills; 0 outside the plan. */
+export const periodAmount = (inst: SchedulePlan, n: number) => installmentSchedule(inst)[n - 1]?.payment ?? 0
+
+/** Principal still owed once `paid` periods are paid: the installment debt and the amount to close the plan. */
+export function balanceAfter(inst: SchedulePlan, paid: number) {
+  const rows = installmentSchedule(inst)
+  if (paid <= 0) return rows.length ? round2(rows[0].balance + rows[0].principal) : 0
+  return rows[Math.min(paid, rows.length) - 1]?.balance ?? 0
+}
+
 export interface InstallmentView extends Installment {
   paid: number
   left: number
+  /** Principal still owed (`balanceAfter`). */
   remaining: number
+  /** The next unpaid period's amount (`periodAmount`); 0 once closed. */
+  due: number
   closed: boolean
   paidThisMonth: boolean
   /** This month's "ผ่อนเดือนนี้แล้ว" payment, if it can be undone on its own. */
@@ -96,7 +210,7 @@ export function installmentView(inst: Installment, transactions: Transaction[], 
   const paid = Math.min(inst.total_months, Math.max(0, inst.paid_months + periods))
   const left = inst.total_months - paid
   return {
-    ...inst, paid, left, remaining: round2(left * inst.monthly_amount), closed: left === 0, paidThisMonth, undoTxId,
+    ...inst, paid, left, remaining: balanceAfter(inst, paid), due: periodAmount(inst, paid + 1), closed: left === 0, paidThisMonth, undoTxId,
     paidThisCycle: false, cycleUndoTxId: null,
   }
 }
@@ -146,15 +260,17 @@ export function creditTicks(card: CreditCard, installments: Installment[], own: 
       payments.filter((t) => day(t) >= date && day(t) < next).flatMap((t) => paymentOf(t)?.installments.map((e) => e.id) ?? []),
     )
     let pool = credit
-    const paid: Installment[] = []
+    const paid: { inst: Installment; amount: number }[] = []
     for (const inst of insts) {
       const created = inst.created_at ? new Date(inst.created_at) : null
       if (created && !Number.isNaN(created.getTime()) && startOfDay(created) > date) continue
       if (inst.statement_ref && since && date <= since) continue
-      if (ticked.has(inst.id) || !onBillAt(inst, date) || inst.monthly_amount > pool) continue
-      if (inst.paid_months + periodsPaid(before, inst.id) >= inst.total_months) continue
-      pool = round2(pool - inst.monthly_amount)
-      paid.push(inst)
+      const done = inst.paid_months + periodsPaid(before, inst.id)
+      const amount = periodAmount(inst, done + 1)
+      if (ticked.has(inst.id) || !onBillAt(inst, date) || amount > pool) continue
+      if (done >= inst.total_months) continue
+      pool = round2(pool - amount)
+      paid.push({ inst, amount })
     }
     if (!paid.length) continue
     ticks.push({
@@ -162,7 +278,7 @@ export function creditTicks(card: CreditCard, installments: Installment[], own: 
       category: 'ชำระบัตรเครดิต', category_id: null, item_title: 'เครดิตจากยอดจ่ายเกิน', amount: 0, payment_method: 'CASH_TRANSFER',
       card_id: card.id, card_name_snapshot: null, account_id: null, is_edited: false, created_at: '',
       metadata: {
-        payment: { pay_type: 'custom', installment_amount: sumBy(paid, (i) => i.monthly_amount), installments: paid.map((i) => ({ id: i.id, periods: 1 })) },
+        payment: { pay_type: 'custom', installment_amount: sumBy(paid, (p) => p.amount), installments: paid.map((p) => ({ id: p.inst.id, periods: 1 })) },
       },
     })
   }
@@ -233,7 +349,7 @@ export function cardView(
   })
 
   const active = insts.filter((i) => !i.closed)
-  const installmentDue = sumBy(active.filter((i) => !i.paidThisMonth), (i) => i.monthly_amount)
+  const installmentDue = sumBy(active.filter((i) => !i.paidThisMonth), (i) => i.due)
   const normalSigned = round2(
     card.initial_balance + sumBy(charges, (t) => t.amount) - sumBy(allPayments, (t) => t.amount - installmentPart(t)),
   )
@@ -271,7 +387,7 @@ export function cardView(
     cyclePayments,
     creditTicks: ticks,
     billCredit: Math.max(0, -normalAtBill),
-    installmentMonthly: sumBy(active, (i) => i.monthly_amount),
+    installmentMonthly: sumBy(active, (i) => i.due),
     statement,
     billParts: {
       normal: round2(normalBeforePayment - billedSubs),
@@ -306,14 +422,14 @@ export function allocatePayment(card: CardView, amount: number, payType: PayType
   // `prefer`: plans tried first, e.g. those a payment split again ticked before (JJ-74).
   const first = card.installments.filter((i) => prefer.includes(i.id))
   for (const inst of [...first, ...card.installments.filter((i) => !first.includes(i))]) {
-    if (inst.closed || ticked.has(inst.id) || !onBillAt(inst, card.statementDate) || inst.monthly_amount > pool) continue
-    pool = round2(pool - inst.monthly_amount)
+    if (inst.closed || ticked.has(inst.id) || !onBillAt(inst, card.statementDate) || inst.due > pool) continue
+    pool = round2(pool - inst.due)
     paid.push(inst)
   }
   paid.sort((a, b) => card.installments.indexOf(a) - card.installments.indexOf(b))
   return {
     pay_type: payType,
-    installment_amount: sumBy(paid, (i) => i.monthly_amount),
+    installment_amount: sumBy(paid, (i) => i.due),
     installments: paid.map((i) => ({ id: i.id, periods: 1 })),
   }
 }
@@ -426,6 +542,8 @@ function splitAt(t: Transaction, amount: number, date: Date, card: CreditCard, i
   // Periods of deleted plans can't be worked out again. They stay while the money covers them, or
   // their part would turn into a payment of normal spending.
   const gone = before.installments.filter((e) => !installments.some((i) => i.id === e.id))
+  // `monthly_amount` per period: exact for 0%, flat and manual plans and statement plans (JJ-01); a reducing
+  // plan's periods differ by satang (or more across rate tiers), close enough to tell whether money covers them.
   const known = sumBy(before.installments, (e) => (installments.find((i) => i.id === e.id)?.monthly_amount ?? 0) * e.periods)
   const goneAmount = gone.length ? Math.max(0, round2(before.installment_amount - known)) : 0
   const keepGone = gone.length > 0 && goneAmount <= amount

@@ -86,11 +86,13 @@ describe('money inputs open a saved amount formatted', () => {
     expect(value(input(page, 'เลข 4 หลักท้าย'))).toBe('0000')
   })
 
-  it('InstallmentForm: amount per period; the period counts stay as they are', () => {
+  it('InstallmentForm: principal (per-period amount for a manual plan); the period counts stay as they are', () => {
     const view = cardView(card, [inst], [], [], date)
     const page = html(<InstallmentForm card={view} item={installmentView(inst, [], date)} />)
-    expect(value(input(page, 'ยอดต่องวด'))).toBe('1,250.00')
+    expect(value(input(page, 'ยอดต้น'))).toBe('12,500.00')
     expect(value(input(page, 'ทั้งหมด (งวด)'))).toBe('10')
+    const manual = { ...inst, interest_type: 'manual' as const }
+    expect(value(input(html(<InstallmentForm card={view} item={installmentView(manual, [], date)} />), 'ยอดต่องวด'))).toBe('1,250.00')
   })
 
   it('LoanForm: balance and monthly payment; the interest rate stays as typed', () => {

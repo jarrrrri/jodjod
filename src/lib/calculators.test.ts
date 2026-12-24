@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CreditCard, Installment, PayType, Transaction } from '../types/database'
-import { allocatePayment, cardView, cashSummary, debtParts, initialFromUsed, lastDate, monthSummary, nextDate, payoffOrder } from './calculators'
+import { allocatePayment, balanceAfter, firstPayment, installmentSchedule, periodAmount, cardView, cashSummary, debtParts, initialFromUsed, lastDate, monthSummary, nextDate, payoffOrder } from './calculators'
 
 const today = new Date(2026, 11, 20, 12)
 const nextMonth = new Date(2027, 0, 5, 12)
@@ -171,5 +171,97 @@ describe('initialFromUsed', () => {
     expect(initialFromUsed(27699, v)).toBe(6000)
     expect(initialFromUsed(30000, v)).toBe(8301)
     expect(initialFromUsed(5000)).toBe(5000)
+  })
+})
+
+describe('installment interest (JJ-01)', () => {
+  const plan = (over: Partial<Installment>): Installment => ({ ...iphone, paid_months: 0, ...over })
+  const sum = (rows: { principal: number }[]) => Math.round(rows.reduce((n, r) => n + r.principal, 0) * 100) / 100
+
+  it('0%: principal ÷ periods, the last period settles the satang', () => {
+    expect(firstPayment('zero', 1000, 3, null)).toBe(333.33)
+    const rows = installmentSchedule(plan({ interest_type: 'zero', total_amount: 1000, monthly_amount: 333.33, total_months: 3 }))
+    expect(rows.map((r) => r.payment)).toEqual([333.33, 333.33, 333.34])
+    expect(rows.every((r) => r.interest === 0)).toBe(true)
+    expect(rows.at(-1)!.balance).toBe(0)
+  })
+
+  it('old rows without an interest type work as 0% exactly as before', () => {
+    const v = installmentSchedule(iphone)
+    expect(v).toHaveLength(10)
+    expect(v.every((r) => r.payment === 3500 && r.interest === 0)).toBe(true)
+    expect(balanceAfter(iphone, 4)).toBe(21000)
+    expect(periodAmount(iphone, 5)).toBe(3500)
+    expect(periodAmount(iphone, 11)).toBe(0)
+  })
+
+  it('flat: 24,000 over 10 periods at 0.74% a month is 2,577.60 a period', () => {
+    const inst = plan({ interest_type: 'flat', interest_rates: [{ from: 1, rate: 0.74 }], total_amount: 24000, total_months: 10, monthly_amount: 2577.6 })
+    expect(firstPayment('flat', 24000, 10, [{ from: 1, rate: 0.74 }])).toBe(2577.6)
+    const rows = installmentSchedule(inst)
+    expect(rows.every((r) => r.payment === 2577.6 && r.interest === 177.6 && r.principal === 2400)).toBe(true)
+    expect(rows.map((r) => r.balance).slice(0, 3)).toEqual([21600, 19200, 16800])
+    expect(balanceAfter(inst, 0)).toBe(24000)
+    expect(balanceAfter(inst, 10)).toBe(0)
+  })
+
+  it('flat without a rate uses the default 0.74%', () => {
+    expect(firstPayment('flat', 24000, 10, null)).toBe(2577.6)
+  })
+
+  it('reducing: equal amortized payments, interest on the balance left', () => {
+    const rows = installmentSchedule(plan({ interest_type: 'reducing', interest_rates: [{ from: 1, rate: 12 }], total_amount: 12000, total_months: 12 }))
+    expect(rows[0]).toEqual({ period: 1, principal: 946.19, interest: 120, payment: 1066.19, balance: 11053.81 })
+    expect(rows[1].interest).toBe(110.54)
+    expect(rows.slice(0, 11).every((r) => r.payment === 1066.19)).toBe(true)
+    expect(Math.abs(rows[11].payment - 1066.19)).toBeLessThan(0.05)
+    expect(rows[11].balance).toBe(0)
+    expect(sum(rows)).toBe(12000)
+  })
+
+  it('reducing without a rate uses the default 16% a year', () => {
+    const a = installmentSchedule(plan({ interest_type: 'reducing', interest_rates: null, total_amount: 12000, total_months: 12 }))
+    const b = installmentSchedule(plan({ interest_type: 'reducing', interest_rates: [{ from: 1, rate: 16 }], total_amount: 12000, total_months: 12 }))
+    expect(a).toEqual(b)
+    expect(a[0].interest).toBe(160)
+  })
+
+  it('reducing with rate ranges works the payment out again when the rate changes', () => {
+    const inst = plan({ interest_type: 'reducing', interest_rates: [{ from: 1, rate: 0 }, { from: 4, rate: 12 }], total_amount: 12000, total_months: 6 })
+    const rows = installmentSchedule(inst)
+    expect(rows.slice(0, 3).map((r) => [r.payment, r.interest, r.balance])).toEqual([[2000, 0, 10000], [2000, 0, 8000], [2000, 0, 6000]])
+    expect(rows[3]).toEqual({ period: 4, principal: 1980.13, interest: 60, payment: 2040.13, balance: 4019.87 })
+    expect(rows[4]).toEqual({ period: 5, principal: 1999.93, interest: 40.2, payment: 2040.13, balance: 2019.94 })
+    expect(rows[5]).toEqual({ period: 6, principal: 2019.94, interest: 20.2, payment: 2040.14, balance: 0 })
+    expect(periodAmount(inst, 4)).toBe(2040.13)
+    expect(balanceAfter(inst, 3)).toBe(6000)
+  })
+
+  it('reducing ranges given out of order are sorted by month', () => {
+    const a = installmentSchedule(plan({ interest_type: 'reducing', interest_rates: [{ from: 4, rate: 12 }, { from: 1, rate: 0 }], total_amount: 12000, total_months: 6 }))
+    expect(a[0].payment).toBe(2000)
+    expect(a[3].interest).toBe(60)
+  })
+
+  it('manual: every period is the typed amount', () => {
+    expect(firstPayment('manual', 0, 6, null, 1234.5)).toBe(1234.5)
+    const rows = installmentSchedule(plan({ interest_type: 'manual', monthly_amount: 1234.5, total_amount: 7407, total_months: 6 }))
+    expect(rows.every((r) => r.payment === 1234.5)).toBe(true)
+    expect(rows.at(-1)!.balance).toBe(0)
+  })
+
+  it('the card uses the schedule: this month due, installments left and the bill payment split', () => {
+    const flat = plan({ id: 'f1', interest_type: 'flat', interest_rates: [{ from: 1, rate: 0.74 }], total_amount: 24000, total_months: 10, monthly_amount: 2577.6, paid_months: 2 })
+    const v = view([], today, [flat])
+    expect(v.installments[0]).toMatchObject({ due: 2577.6, remaining: 19200 })
+    expect(v).toMatchObject({ instRemain: 19200, installmentMonthly: 2577.6, remaining: 6000 + 2577.6 })
+    expect(allocatePayment(v, 2577.6, 'custom')).toMatchObject({ installment_amount: 2577.6, installments: [{ id: 'f1', periods: 1 }] })
+  })
+
+  it('a rate-range plan bills the amount of the period it is on', () => {
+    const tiered = plan({ id: 'r1', interest_type: 'reducing', interest_rates: [{ from: 1, rate: 0 }, { from: 4, rate: 12 }], total_amount: 12000, total_months: 6, monthly_amount: 2000, paid_months: 3 })
+    const v = view([], today, [tiered])
+    expect(v.installments[0]).toMatchObject({ due: 2040.13, remaining: 6000 })
+    expect(allocatePayment(v, 2040.13, 'custom').installment_amount).toBe(2040.13)
   })
 })

@@ -1,5 +1,6 @@
 import { ChevronRight, CircleAlert } from 'lucide-react'
 import { baht } from '../../lib/format'
+import { balanceAfter } from '../../lib/calculators'
 import type { PlanRow } from '../../lib/statement/installments'
 
 const BADGE = {
@@ -57,7 +58,7 @@ function PlanLine({ p, onToggle, onEdit }: { p: PlanRow; onToggle: () => void; o
                 จ่ายแล้ว {inst.paid} → {p.target} จาก {inst.total_months} งวด
               </span>
               <span>
-                ยอดคงเหลือ {baht(inst.remaining)} → {baht((inst.total_months - p.target) * inst.monthly_amount)}
+                ยอดคงเหลือ {baht(inst.remaining)} → {baht(balanceAfter(inst, p.target))}
               </span>
             </span>
           )}

@@ -14,7 +14,7 @@ const { NewCardChoice, NewCardsList } = await import('./NewCardChoice')
 
 const inst = (over: Partial<InstallmentView> = {}): InstallmentView => ({
   id: 'i1', user_id: 'u', card_id: 'c1', item_name: 'ทีวีสมมติ', total_amount: 35000, monthly_amount: 3500, total_months: 10, paid_months: 4, created_at: '',
-  statement_ref: null, paid: 4, left: 6, remaining: 21000, closed: false, paidThisMonth: false, undoTxId: null, paidThisCycle: false, cycleUndoTxId: null, ...over,
+  statement_ref: null, paid: 4, left: 6, remaining: 21000, due: 3500, closed: false, paidThisMonth: false, undoTxId: null, paidThisCycle: false, cycleUndoTxId: null, ...over,
 })
 const row = (over: Partial<PlanRow> = {}): PlanRow => ({
   id: '0:p0', card: 0, name: 'FAKE PLAN', status: 'new', inst: null, target: 2, paidMonths: 2, mismatch: false, on: true,

@@ -11,7 +11,7 @@ const statement = (bank: StatementBank, lines: StatementLine[], statementDate = 
 })
 const view = (over: Partial<InstallmentView> = {}): InstallmentView => ({
   id: 'i1', user_id: 'u', card_id: 'c1', item_name: 'TV', total_amount: 10000, monthly_amount: 1000, total_months: 10, paid_months: 4, created_at: '',
-  statement_ref: null, paid: 4, left: 6, remaining: 6000, closed: false, paidThisMonth: false, undoTxId: null, paidThisCycle: false, cycleUndoTxId: null, ...over,
+  statement_ref: null, paid: 4, left: 6, remaining: 6000, due: 1000, closed: false, paidThisMonth: false, undoTxId: null, paidThisCycle: false, cycleUndoTxId: null, ...over,
 })
 
 const planRows = (s: Statement, views: Parameters<typeof planRowsWith>[1], transactions: Transaction[] = []) => planRowsWith(s, views, transactions)

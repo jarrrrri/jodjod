@@ -261,7 +261,7 @@ function CardDetail({ card, cycle, cycles, pool }: { card: CardView; cycle: Cycl
           <button key={i.id} onClick={() => openSheet({ kind: 'installment', id: i.id })} className="flex flex-col gap-2 rounded-[14px] border border-slate-100 bg-slate-50 p-3 text-left">
             <span className="flex items-center gap-2">
               <span className="min-w-0 flex-1 text-sm font-semibold break-words">{i.item_name}</span>
-              <span className="text-[13px] font-semibold text-violet-800">{baht(i.monthly_amount)} / งวด</span>
+              <span className="text-[13px] font-semibold text-violet-800">{baht(i.closed ? i.monthly_amount : i.due)} / งวด</span>
               <ChevronRight size={16} className="shrink-0 text-slate-400" />
             </span>
             <ProgressBar percent={(i.paid / i.total_months) * 100} className="h-1.5 bg-slate-200 text-violet-600" />

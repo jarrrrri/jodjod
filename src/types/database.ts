@@ -78,7 +78,20 @@ export interface Installment {
   paid_months: number
   /** Which plan of a card statement this is (see `src/lib/statement/installments.ts`); null when added by hand. */
   statement_ref?: string | null
+  /** JJ-01: how interest is charged; missing or null (rows before migration 0018) works as 'zero'. */
+  interest_type?: InterestType | null
+  /** JJ-01: rate per month (%) for 'flat' (one entry), per year (%) for 'reducing' (one per month range); null: the default rate. */
+  interest_rates?: RateTier[] | null
   created_at: string
+}
+
+/** JJ-01: 0%, flat rate on the principal each month, reducing balance (amortized), or a per-period amount typed by the user. */
+export type InterestType = 'zero' | 'flat' | 'reducing' | 'manual'
+
+/** A rate that applies from period `from` (1 = first) until the next entry's `from`. */
+export interface RateTier {
+  from: number
+  rate: number
 }
 
 /** A recurring item: money out (a subscription, rent) or money in (a salary). */

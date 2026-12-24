@@ -474,9 +474,9 @@ function splitPayment(base: CreditCard, amount: number, date: Date, transactions
  * ticked, or the plan is not on that bill yet (JJ-56: added after its statement date).
  */
 export const payInstallmentMonth = async (card: CardView, inst: InstallmentView) =>
-  inst.closed || inst.paidThisCycle || !onBillAt(inst, card.statementDate) ? false : addPayment(card, `ผ่อน ${inst.item_name} (งวด ${inst.paid + 1}/${inst.total_months})`, inst.monthly_amount, {
+  inst.closed || inst.paidThisCycle || !onBillAt(inst, card.statementDate) ? false : addPayment(card, `ผ่อน ${inst.item_name} (งวด ${inst.paid + 1}/${inst.total_months})`, inst.due, {
     pay_type: 'installment',
-    installment_amount: inst.monthly_amount,
+    installment_amount: inst.due,
     installments: [{ id: inst.id, periods: 1 }],
   })
 

@@ -93,7 +93,7 @@ export function buildRows(statement: Statement, cards: (CardView | null)[], data
       else if (line.kind === 'payment') Object.assign(flag('pay'), { payment: true })
       else if (line.kind === 'cash_advance') flag('cash')
       else if (planLines.has(li)) flag('plan')
-      else if (line.kind === 'installment') flag('inst', card?.installments.find((i) => !i.closed && Math.abs(i.monthly_amount - amount) < 1)?.item_name)
+      else if (line.kind === 'installment') flag('inst', card?.installments.find((i) => !i.closed && (Math.abs(i.monthly_amount - amount) < 1 || Math.abs(i.due - amount) < 1))?.item_name)
       else {
         const when = dayOf(line.txDate)
         const sub = card?.subscriptions.find((s) => Math.abs(s.monthly_amount - amount) < 1 || line.description.toLowerCase().includes(s.service_name.toLowerCase()))
