@@ -5,7 +5,7 @@ import type { ImportRow } from '../lib/statement/match'
 import { buildBankRows, walletMatch, type BankRow } from '../lib/bankStatement/match'
 import type { BankStatement } from '../lib/bankStatement/types'
 import { cycleView, type CycleView } from '../lib/billingCycle'
-import { allocatePayment, cardView, monthIncome, plansToTick, reallocatePayment, round2, type CardView, type InstallmentView } from '../lib/calculators'
+import { allocatePayment, cardView, monthIncome, plansToTick, reallocateBills, round2, type CardView, type InstallmentView } from '../lib/calculators'
 import { switchDirection } from '../lib/direction'
 import { cleanName } from '../lib/displayName'
 import { baht } from '../lib/format'
@@ -265,16 +265,40 @@ function undoEdit(list: Transaction[], edit: (typeof txEdits)[number]) {
   })
 }
 
-function updateTx(id: string, patch: Partial<Transaction>) {
-  const before = find(useData.getState().transactions, id)
-  if (!before) return Promise.resolve(false)
-  const edit = { id, before, patch }
-  txEdits.push(edit)
+const updateTx = (id: string, patch: Partial<Transaction>) => updateTxs([{ id, patch }])
+
+/**
+ * Edits several rows as one change: shown at once, saved one after the other, and if any save fails
+ * the rows saved already are put back and all of them are taken back on screen (JJ-74).
+ * False if the first row is gone.
+ */
+function updateTxs(changes: { id: string; patch: Partial<Transaction> }[]) {
+  const { transactions } = useData.getState()
+  if (!find(transactions, changes[0].id)) return Promise.resolve(false)
+  const edits = changes.flatMap(({ id, patch }) => {
+    const before = find(transactions, id)
+    return before ? [{ id, before, patch }] : []
+  })
+  txEdits.push(...edits)
   return commit(
-    (d) => ({ transactions: patched(d.transactions, id, patch) }),
-    (d) => ({ transactions: undoEdit(d.transactions, edit) }),
-    () => transactionService.updateTransaction(id, patch),
-  ).finally(() => txEdits.splice(txEdits.indexOf(edit), 1))
+    (d) => ({ transactions: edits.reduce((list, e) => patched(list, e.id, e.patch), d.transactions) }),
+    (d) => ({ transactions: edits.reduce(undoEdit, d.transactions) }),
+    async () => {
+      const saved: typeof edits = []
+      try {
+        for (const e of edits) {
+          await transactionService.updateTransaction(e.id, e.patch)
+          saved.push(e)
+        }
+      } catch (err) {
+        // The database never keeps half of the change. Known gap: if this fails too, it does until reloaded.
+        const back = (e: (typeof edits)[number]) =>
+          Object.fromEntries(Object.keys(e.patch).map((key) => [key, e.before[key as keyof Transaction] ?? null]))
+        await Promise.allSettled(saved.map((e) => transactionService.updateTransaction(e.id, back(e))))
+        throw err
+      }
+    },
+  ).finally(() => edits.forEach((e) => txEdits.splice(txEdits.indexOf(e), 1)))
 }
 
 export const editTransaction = (id: string, input: TxInput) => updateTx(id, { ...txFields(input), is_edited: true })
@@ -303,18 +327,33 @@ export function editPayment(id: string, input: { title: string; amount: number; 
   const { cards, installments, transactions } = useData.getState()
   const before = find(transactions, id)
   const card = find(cards, before?.card_id ?? '')
-  const payment = before && card && reallocatePayment(before, input.amount, input.date, card, installments, transactions)
+  // The other payments of the bills it leaves and joins are split again too (JJ-74).
+  const splits = before && card ? reallocateBills(before, input.amount, input.date, card, installments, transactions) : new Map<string, PaymentDetails>()
+  const payment = splits.get(id)
   // An edit still being saved may fail: this one then has to carry the split its amount goes with.
-  const splitUnsaved = txEdits.some((e) => e.id === id && 'metadata' in e.patch)
-  return updateTx(id, {
+  const splitUnsaved = (rowId: string) => txEdits.some((e) => e.id === rowId && 'metadata' in e.patch)
+  const others = [...splits].flatMap(([rowId, split]) => {
+    const row = find(transactions, rowId)
+    if (rowId === id || !row || (sameSplit(row.metadata.payment, split) && !splitUnsaved(rowId))) return []
+    return [{ id: rowId, patch: { metadata: { ...row.metadata, payment: split } } }]
+  })
+  const edited = {
     item_title: input.title,
     amount: input.amount,
     tx_date: input.date.toISOString(),
     ...(input.walletId !== undefined && { account_id: input.walletId }),
-    ...(before && (payment || splitUnsaved) && { metadata: { ...before.metadata, ...(payment && { payment }) } }),
+    ...(before && (payment || splitUnsaved(id)) && { metadata: { ...before.metadata, ...(payment && { payment }) } }),
     is_edited: true,
-  })
+  }
+  return updateTxs([{ id, patch: edited }, ...others])
 }
+
+const sameSplit = (a: PaymentDetails | undefined, b: PaymentDetails) =>
+  !!a &&
+  a.pay_type === b.pay_type &&
+  a.installment_amount === b.installment_amount &&
+  a.installments.length === b.installments.length &&
+  a.installments.every((e, n) => e.id === b.installments[n].id && e.periods === b.installments[n].periods)
 
 export function deleteTransaction(id: string) {
   const before = find(useData.getState().transactions, id)
