@@ -12,6 +12,7 @@ s0=$(state) r0=$(ready) end=$(( $(date +%s) + MAX_H * 3600 ))
 while [ "$(date +%s)" -lt "$end" ]; do
   sleep "$POLL"
   s=$(state) r=$(ready)
+  [ "$r" -lt "$r0" ] && r0=$r # board-rotate.mjs archived old lines
   [ -z "$s$s0" ] && continue
   if [ "$s" != "$s0" ] || [ "$r" != "$r0" ]; then echo "changed: open PRs now [$s] (was [$s0]); board ready lines $r0 -> $r"; exit 0; fi
 done
