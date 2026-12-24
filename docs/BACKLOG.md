@@ -103,6 +103,11 @@
 | JJ-80 | หน้ารายการทั้งหมด: ชิปกรอง | เสร็จ (PR #148) ขึ้น prod แล้ว |
 | JJ-81 | หน้ารายการทั้งหมด: แตะแก้ไข/ลบแล้วกลับมาหน้านี้ | เสร็จ (PR #147) ขึ้น prod แล้ว |
 | JJ-82 | ลบบัตร/บัญชีแล้วรายการยังผูกอยู่ (soft delete) แสดงชื่อ "(ลบแล้ว)" | **พร้อมทำ** · ขนาด S–M · `feature-dev` opus · มี migration |
+| JJ-83 | Lab เป้าหมาย: ตาราง goals + สูตรคำนวณ (ไม่มี UI) | **รอ PO สั่งเริ่ม** · ขนาด M · `feature-dev` opus · มี migration |
+| JJ-84 | Lab เป้าหมาย: เมนูล่าง "เป้าหมาย" ย้ายหนี้ & แผน + G1, G2 | **รอ PO สั่งเริ่ม** · ขนาด M · หลัง JJ-83 |
+| JJ-85 | Lab เป้าหมาย: เป้าปลดหนี้ระหว่างทาง G3 | **รอ PO สั่งเริ่ม** · ขนาด M · หลัง JJ-84 |
+| JJ-86 | Lab เป้าหมาย: เป้าเก็บเงิน S1–S3 | **รอ PO สั่งเริ่ม** · ขนาด M–L · หลัง JJ-84 |
+| JJ-87 | Lab เป้าหมาย: การ์ดฉลองในแชท G4 | **รอ PO สั่งเริ่ม** · enhance ลำดับหลังสุด · หลัง JJ-85 |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -1131,6 +1136,334 @@ Design: canvas row "ฟีเจอร์ใหม่ · รายการท�
 
 ---
 
+## Lab: new bottom menu "เป้าหมาย" (design G1–G4, S1–S3) · รอ PO สั่งเริ่ม
+
+Design: Claude Design canvas row "ทดลอง (Lab) · เมนูล่างใหม่ เป้าหมาย", main file `DebtGoal.dc.html` (playable). Artboards: `G1` debt, no goal yet · `G2` set debt goal · `G3` debt goal in progress · `G4` celebration card in chat · `S1` no debt, invite to save · `S2` set savings goal · `S3` savings goal in progress. Row "พักไว้" (`G0` goals menu with the health tab, screen `3` financial health) gets no ticket this round (see JJ-06).
+
+**Every ticket here is Lab: status "รอ PO สั่งเริ่ม". Nobody starts one until the PO says so.** Dev takes layout and copy from the artboard; where the artboard and the ticket disagree on a rule or a number, the ticket wins and the PR says so.
+
+**Split and order**
+
+| # | Ticket | Size | Needs |
+|---|---|---|---|
+| 1 | JJ-83 Data: `goals` table + pure goal math in `src/lib/goals.ts` (no UI) | M | none |
+| 2 | JJ-84 Menu "เป้าหมาย", move "หนี้ & แผน" there, `G1` + `G2` | M | JJ-83 |
+| 3 | JJ-85 Debt goal in progress `G3` | M | JJ-84 |
+| 4 | JJ-86 Savings goal `S1`–`S3` | M–L | JJ-84 (menu), JJ-83 |
+| 5 | JJ-87 Celebration card in chat `G4` (enhance, last, PO may skip) | S–M | JJ-85 |
+
+JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/store/data.ts` goal actions, which JJ-83 adds). All are money display: `feature-dev` **opus**, `--model opus --review-model opus`.
+
+**Shared rules for JJ-83 to JJ-87**
+
+- **One source of debt.** "หนี้ทั้งหมด" of a goal = `debtParts(cards, loans.map((l) => l.balance)).total` (`src/lib/calculators.ts:436`), the same number the "หนี้คงเหลือทั้งหมด" box shows (`DebtSummary`, `CardsTab.tsx:568`). Cards and loans soft-deleted by JJ-82 are already left out of it. Never recompute it another way.
+- **One debt item ("ก้อน")** = one card with `owed > 0` or one loan with `balance > 0`, as in `payoffOrder` (`calculators.ts:405`). A card holds its normal spending and its installments left in one item, so installment periods and loan periods are inside the monthly amount, not added on top.
+  Note: the sum of item balances can differ from the total when a card has a credit (negative normal spending): `debtParts` floors normal spending per card, `owed` floors the card as a whole. Ring and totals use `debtParts`; item balances are only for the list and "closed" checks.
+- **Payments this month** = rows of the current calendar month with `type = 'CARD_BILL_PAYMENT'` plus loan payments (`isLoanPayment`, `src/lib/loans.ts:12`), from `useData.transactions`. No new fetch.
+- **Average paid now** ("ตามที่จ่ายอยู่ตอนนี้") = total of those rows over the 3 full calendar months before the current month ÷ the number of those months that have at least one such row (1–3). No row in all 3 months → no average (option disabled, see JJ-84).
+- **Month counting.** A goal of N months counts the current month as month 1: set in Dec 2569 with 6 months → target month พ.ค. 2570. "เดือนที่เหลือ" = months from the current month to the target month, both included, at least 1.
+- **Money rounding.** Monthly amounts round **up** to whole baht (`Math.ceil`), so paying the shown amount every month reaches the goal. Totals use `round2` as elsewhere.
+- **Interest is not modelled.** Every screen that shows a monthly debt amount shows "ยังไม่รวมดอกเบี้ยที่จะเกิด".
+- **Tone.** Behind plan = amber (`amber-*`) or neutral, on plan / passed = green (`emerald-*`). No red, no blaming words ("ไม่ถึง", "ล้มเหลว", "ต้องพยายามมากกว่านี้"). Behind copy states the gap only: "ยังขาดอีก ฿X เดือนนี้".
+- **Real data.** Tests and fixtures use made-up names and amounts only.
+
+### JJ-83 · Goals data: `goals` table and goal math (no UI)
+
+| | |
+|---|---|
+| Status | **รอ PO สั่งเริ่ม** (Lab) |
+| Phase / Priority | Lab · medium |
+| Size | M |
+| Owner | `feature-dev` **opus** (`scripts/dispatch.sh JJ-83 feat/goals-data --model opus --review-model opus`; migration + money math) |
+| Branch | `feat/goals-data` |
+| Design | none (data for `G2`, `G3`, `S2`, `S3`) |
+| Depends on | none. Migration number: next free one on main and every open branch at the time of the work (JJ-82 holds `0014`; probably `0015`) |
+| Likely files | new `supabase/migrations/00xx_goals.sql`, `src/types/database.ts`, new `src/services/goalService.ts`, `src/store/data.ts` (load + actions), new `src/lib/goals.ts` + tests |
+| Migration | yes: new table `goals` |
+
+**User story:** As the app, I need to keep one goal per user per kind and compute its progress from data the app already has, so that the goal screens show numbers that match the rest of the app.
+
+**New table `public.goals`**
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` pk default `gen_random_uuid()` | |
+| `user_id` | `uuid not null references auth.users on delete cascade` | deleting the account deletes its goals |
+| `kind` | `text not null check (kind in ('debt','save'))` | |
+| `name` | `text` | savings only (e.g. "เที่ยวญี่ปุ่น"); debt: null |
+| `target_amount` | `numeric(14,2)` | savings: amount wanted (> 0); debt: null (target is 0 debt) |
+| `target_month` | `date not null` | first day of the target month |
+| `account_id` | `uuid references public.accounts on delete set null` | savings: the linked savings wallet; debt: null |
+| `start_date` | `date not null default current_date` | |
+| `start_amount` | `numeric(14,2) not null` | debt: "หนี้ทั้งหมด" at start; savings: wallet balance at start |
+| `start_items` | `jsonb not null default '[]'` | debt only: `[{ "kind": "card"\|"loan", "id": uuid, "balance": number }]` at start |
+| `monthly_amount` | `numeric(14,2) not null` | monthly amount shown when the goal was set (kept for history; screens recompute) |
+| `status` | `text not null default 'active' check (status in ('active','done','ended'))` | `done`: reached; `ended`: user stopped it |
+| `completed_at` | `timestamptz` | set with `done` |
+| `created_at`, `updated_at` | `timestamptz not null default now()` | |
+
+- At most one `active` goal per user per kind: `create unique index if not exists goals_one_active on public.goals (user_id, kind) where status = 'active'`.
+- **RLS on**, owner-only policies for select, insert, update, delete (`user_id = auth.uid()`), same style as `0001_init.sql`. `begin/commit`, `if not exists` throughout. No RPC needed.
+- `account_id` must belong to the same user: the client only offers the user's own wallets, and RLS on `accounts` hides others; the insert/update policy also checks `account_id is null or exists (select 1 from public.accounts a where a.id = account_id and a.user_id = auth.uid())`.
+
+**Pure functions in `src/lib/goals.ts`** (inputs are plain data; `today` passed in; tests in `goals.test.ts`)
+
+1. `monthsBetween(from, toMonth)` → months counted per the shared rule (≥ 1); `targetMonthFor(today, n)`.
+2. `debtPaymentsByMonth(transactions, today)` → `{ thisMonth, average3 | null, monthsUsed }` per the shared rules.
+3. `debtOptions(total, average3, today)` → the 4 `G2` options: `current` (only if `average3 > 0`: N = `ceil(total ÷ average3)`), `6`, `9`, `18`. Each: `{ months, targetMonth, monthly = ceil(total ÷ months), diff = monthly − average3 }` with `compare: 'more' | 'less' | 'same' | null` (`same` when |diff| < 1 baht; `null` without an average). `current` with N > 120 → `{ tooLong: true }`.
+4. `debtProgress(goal, cards, loans, transactions, today)` →
+   - `base` = `start_amount` − start balance of items deleted since start (gone from the live list as deleted, not as paid) + balance of items added after `start_date` (card or loan created after start with debt now, see JJ-85 edge cases). Never below the current total.
+   - `current` = live "หนี้ทั้งหมด"; `paidPercent` = `(base − current) ÷ base`, clamped 0–100, floored to whole %.
+   - `paidSince` = payments (shared rule) with `tx_date ≥ start_date`.
+   - `items`: every start item and every added item, with live balance, `closed` (live balance ≤ 0 and not deleted), sorted for display: closed first with ✓ in the order they closed, then open by balance ascending (snowball). `closedCount`, `itemCount` (deleted items not counted).
+   - `monthsLeft`, `needThisMonth` = `ceil(debt at the start of this month ÷ monthsLeft)` where debt at the start of this month = `current + thisMonth payments` (keeps the number stable during the month), `paidThisMonth`, `gap = max(0, needThisMonth − paidThisMonth)`, `state` (below).
+   - `milestones`: 10, 25, 50, 100% and one per item closed; each `passed` or not; the first not passed is `near` ("ใกล้แล้ว").
+5. `saveProgress(goal, wallet, transactions, today)` →
+   - `saved` = `walletBalance(wallet, transactions)` (`src/lib/wallets.ts:91`), the same number as the wallet row in บัญชีของฉัน.
+   - `percent` = `saved ÷ target_amount`, clamped 0–100, floored.
+   - `needMonthly` = `ceil(max(0, target − saved at the start of this month) ÷ monthsLeft)`; `expectedByNow` = `start_amount + monthly_amount × months elapsed including this month`, capped at target; `gap = max(0, expectedByNow − saved)`.
+   - `milestones`: 25, 50, 75, 100%, live from `saved` (a withdrawal can turn one back to not passed).
+6. **States** (one enum, both kinds): `none` (no active goal) · `setting` (UI only, never stored) · `onTrack` · `behind` (gap > 0) · `overdue` (today after the target month and not reached) · `reached` (debt total = 0, or saved ≥ target) · `noDebt` (debt kind, no goal and total = 0) · `walletGone` (savings, `account_id` null or wallet archived).
+
+**Store (`src/store/data.ts`):** load goals with the other tables; `createGoal`, `updateGoal`, `endGoal` (status `ended`), `completeGoal` (status `done`, `completed_at`), optimistic with rollback like the other actions. Creating a goal while one of the same kind is active ends the old one first (one call each, old one ended before insert).
+
+**Acceptance criteria**
+- [ ] Given the migration runs twice, then it succeeds both times; the table has RLS on and the 4 owner-only policies; deleting a user removes their goals.
+- [ ] Given user A, then A cannot select, insert or update a goal of user B, nor link B's wallet.
+- [ ] Given a second active goal of the same kind is inserted, then the database refuses it; the store's create flow ends the old one first and succeeds.
+- [ ] Given total 60,000 and 6 months, then monthly = 10,000; total 50,000 and 9 months → 5,556 (rounded up).
+- [ ] Given payments of 4,000 / 5,000 / 6,000 in the 3 months before this month, then `average3` = 5,000; given only one of those months has payments (3,000), then 3,000; given none, then null and no `current` option.
+- [ ] Given set on 24 Dec 2569 with 6 months, then the target month is May 2570 and `monthsLeft` is 6 in Dec, 1 in May, 1 (overdue) in June.
+- [ ] Given `debtProgress` after a payment that clears a card, then that item is `closed`, `closedCount` +1, and its milestone `passed`.
+- [ ] Given `saveProgress` for a wallet with balance 12,500 and target 50,000, then `percent` 25, milestone 25 passed, 50 near; after a withdrawal to 10,000, then 25 is not passed.
+- [ ] Unit tests cover every state, every option, the month boundary (31st to 1st), a card with a credit balance, and all edge cases of JJ-85 and JJ-86 that live in pure code.
+
+**junior can do:** the table-driven tests for `monthsBetween`, `targetMonthFor` and `debtOptions` (pure, longer than their instruction).
+
+**Out of scope:** any screen; interest; more than one active goal per kind.
+
+---
+
+### JJ-84 · Bottom menu "เป้าหมาย", "หนี้ & แผน" moves there, `G1` and `G2`
+
+| | |
+|---|---|
+| Status | **รอ PO สั่งเริ่ม** (Lab) |
+| Phase / Priority | Lab · medium |
+| Size | M |
+| Owner | `feature-dev` **opus** (`scripts/dispatch.sh JJ-84 feat/goals-menu --model opus --review-model opus`) |
+| Branch | `feat/goals-menu` |
+| Design | `G1`, `G2` (`DebtGoal.dc.html`); tab place in the bottom bar as in the artboard |
+| Depends on | JJ-83 merged |
+| Likely files | `src/App.tsx` (`TABS`), `src/store/ui.ts` (`Tab`, a `goalsTab` state), new `src/features/goals/GoalsTab.tsx`, `DebtGoalStart.tsx` (`G1`), `DebtGoalSetup.tsx` (`G2`), `src/features/cards-and-debt/CardsTab.tsx` (debt tab removed, link row added), `src/features/financial-health/README.md` (note) |
+| Migration | none |
+
+**User story:** As a user with card or loan debt, I want a "เป้าหมาย" menu that shows my debt and lets me pick when I want to be debt-free, so that I know how much to pay each month.
+
+**1. Bottom menu**
+- New tab `goals`, label "เป้าหมาย", in the slot the design gives it (the slot planned for "สุขภาพการเงิน", JJ-06). The bar goes from 3 to 4 items; keep 44 px touch targets and the current active style.
+- Inside: a 2-tab switch "สุขภาพการเงิน | หนี้ & แผน" is built (state `goalsTab: 'health' | 'debt'`), but **the health tab is hidden** (not rendered, not focusable) and the switch itself is not shown while only one tab is visible. Only the "หนี้ & แผน" content shows. `G0` is what the page will look like when the health tab is turned on later (JJ-06). A single constant (e.g. `SHOW_HEALTH_TAB = false` in `GoalsTab.tsx`) turns it on.
+
+**2. Which screen shows** (in "หนี้ & แผน")
+
+| Data | Screen |
+|---|---|
+| debt total > 0, no active debt goal | `G1` |
+| active debt goal | `G3` (JJ-85; until JJ-85 ships, `G1` with the goal summary line "ตั้งเป้าไว้ · ปลดหมดภายใน <เดือน>" and "แก้เป้า") |
+| debt total = 0, no active debt goal | `S1` (JJ-86; until JJ-86 ships, the existing empty line "ไม่มีหนี้คงค้าง") |
+
+- With debt, the link "หรือตั้งเป้าเก็บเงินควบคู่ไปด้วย" under `G1`/`G3` opens `S2` (JJ-86). Until JJ-86 ships the link is not shown (no dead links). An active savings goal also shows its `S3` card below the debt part (JJ-86).
+
+**3. Old entry "หนี้ & แผน" in บัญชีของฉัน (`9k` / `W8`) · BA decision: move it, leave a link**
+- Remove the third tab "หนี้ & แผน" of the switch in บัญชีของฉัน (`CardsTab.tsx:120–124`, `:178–183`). The switch becomes "บัตรเครดิต | สินเชื่อ" (2 columns).
+- `DebtSummary` ("หนี้คงเหลือทั้งหมด") and `PayoffPlan` (avalanche/snowball) move to the Goals "หนี้ & แผน" page, below the goal card, in the order the artboard shows. While a debt goal is active, `G3`'s snowball list replaces `PayoffPlan` (one order on screen, not two that disagree); without a goal `PayoffPlan` stays as today with its toggle and `profiles.payoff_strategy`.
+- In บัญชีของฉัน, under the "บิลที่ยังต้องจ่าย" box, add one link row "หนี้ทั้งหมด ฿X · ดูแผนปลดหนี้ ›" that opens the Goals tab on "หนี้ & แผน". Shown only when debt total > 0.
+- Saved `debtTab === 'debt'` (persisted UI state) falls back to `'card'`.
+- **Why:** one place for the debt plan, so the goal ring and "หนี้ทั้งหมด" sit on the same screen and always agree; no second payoff list to keep in sync; users who knew the old path find it through the link. A pure link instead (keep the tab, link to Goals) would leave two pages with the same numbers. PO can overrule: "remove with no link" is the same work minus the link row.
+- Update tests that look for "หนี้ &amp; แผน" in บัญชีของฉัน (`WalletList.test.tsx:341`).
+
+**4. `G1` · debt, no goal yet**
+- Headline: number of debt items and the total: "หนี้ 4 ก้อน · รวม ฿X" (`itemCount`, `debtParts().total`).
+- Button "ตั้งเป้าปลดหนี้" → `G2`.
+- Text: the app tells you how much to pay each month and celebrates every debt you close (copy from the artboard).
+
+**5. `G2` · "อยากปลดหนี้ให้หมดภายในเมื่อไร?"**
+- Four options from `debtOptions` (JJ-83): "ตามที่จ่ายอยู่ตอนนี้" (average of the last 3 months), "ภายใน 6 เดือน", "ภายใน 9 เดือน", "ภายใน 18 เดือน". Each shows the target month (Thai short month + พ.ศ., e.g. "พ.ค. 70"), "ต้องจ่ายเดือนละ ฿X", and the comparison: "มากกว่าที่จ่ายอยู่ ฿Y" / "น้อยกว่าที่จ่ายอยู่ ฿Y" / "เท่าที่จ่ายอยู่". Without an average the comparison line is left out on all options.
+- "ตามที่จ่ายอยู่ตอนนี้": without an average it is disabled with "ยังไม่มีข้อมูลการจ่าย 3 เดือนล่าสุด"; when N > 120 it shows "มากกว่า 10 ปี" and is disabled.
+- Under the options: "ต้องจ่ายเดือนละ = หนี้ที่เหลือ ÷ จำนวนเดือน · ยังไม่รวมดอกเบี้ยที่จะเกิด · รวมค่างวดผ่อนและค่างวดสินเชื่อแล้ว".
+- Confirm button (artboard copy) saves via `createGoal({ kind: 'debt', target_month, start_amount: total, start_items, monthly_amount })` and goes to `G3`. Back leaves without saving.
+- From "แก้เป้า" (`G3`): the current choice is pre-selected; saving updates `target_month` and `monthly_amount` only, `start_date`, `start_amount` and `start_items` stay (progress keeps counting from the real start).
+
+**States:** none (`G1`) · setting (`G2`) · goal set (`G3`/temporary line) · no debt (`S1`/empty line).
+
+**Acceptance criteria**
+- [ ] Given the app opens, then the bottom bar shows 4 items with "เป้าหมาย" in the designed slot; tapping it shows "หนี้ & แผน" content and no "สุขภาพการเงิน" tab or switch.
+- [ ] Given a card owing 30,000 and a loan with 70,000 left, then `G1` says 2 items and ฿100,000, the same as "หนี้คงเหลือทั้งหมด" on the same page.
+- [ ] Given บัญชีของฉัน, then the switch has only "บัตรเครดิต" and "สินเชื่อ"; with debt there is a link row with the same total that opens Goals › หนี้ & แผน; without debt there is no link row.
+- [ ] Given `G2` with total 90,000 and an average of 10,000, then "ตามที่จ่ายอยู่" = 9 months, ฿10,000, "เท่าที่จ่ายอยู่"; "ภายใน 6 เดือน" = ฿15,000, "มากกว่าที่จ่ายอยู่ ฿5,000"; "ภายใน 18 เดือน" = ฿5,000, "น้อยกว่าที่จ่ายอยู่ ฿5,000".
+- [ ] Given no card payment or loan payment in the last 3 months, then "ตามที่จ่ายอยู่" is disabled with its reason and no option shows a comparison.
+- [ ] Given `G2` on any option, then "ยังไม่รวมดอกเบี้ยที่จะเกิด" is visible.
+- [ ] Given the user confirms "ภายใน 6 เดือน" on 24 Dec 2569, then one active debt goal is saved with target month May 2570 and the start total and items of that moment.
+- [ ] Given no debt, then Goals shows the no-debt screen and no "ตั้งเป้าปลดหนี้" button.
+- [ ] `docs/REGRESSION.md`: flow "เป้าปลดหนี้: ตั้งเป้า" (open Goals, check total matches, pick 6 months, check monthly and target month) and update the บัญชีของฉัน flows that used the "หนี้ & แผน" tab.
+
+**Out of scope:** the health tab and `G0`; interest in the monthly amount; other orders inside the goal; more than one debt goal.
+
+---
+
+### JJ-85 · Debt goal in progress (`G3`)
+
+| | |
+|---|---|
+| Status | **รอ PO สั่งเริ่ม** (Lab) |
+| Phase / Priority | Lab · medium |
+| Size | M |
+| Owner | `feature-dev` **opus** (`scripts/dispatch.sh JJ-85 feat/debt-goal-progress --model opus --review-model opus`) |
+| Branch | `feat/debt-goal-progress` |
+| Design | `G3` |
+| Depends on | JJ-84 merged |
+| Likely files | new `src/features/goals/DebtGoalProgress.tsx`, `GoalRing.tsx` (shared with JJ-86), `Milestones.tsx` (shared), `GoalsTab.tsx`; `src/lib/goals.ts` only for fixes |
+| Migration | none |
+
+**User story:** As a user with a debt goal, I want to see how far I am, whether this month is on track, and which debt to close next, so that I keep going.
+
+**Screen (data from `debtProgress`, JJ-83)**
+- Ring: `paidPercent` "ปลดแล้ว X%".
+- "จ่ายไปแล้ว ฿X" (`paidSince`) · "ปิดได้แล้ว X จาก Y ก้อน".
+- "ต้องจ่ายเดือนละ ฿X" (`needThisMonth`) with "ยังไม่รวมดอกเบี้ยที่จะเกิด" · target "ปลดหมดภายใน <เดือน>".
+- "เดือนนี้จ่ายแล้ว ฿X" with a bar to `needThisMonth`: on plan → green "ตามเป้าแล้ว"; behind → amber "ยังขาดอีก ฿X เดือนนี้". No red.
+- Milestones: ปลดหนี้ 10% / 25% / 50% / หมด, plus "ปิด <ชื่อ>" for each item; each "ผ่านแล้ว" (green ✓) or "ใกล้แล้ว" (the next one only); the rest plain.
+- "ลำดับการปิดหนี้ที่แนะนำ · ยอดน้อยก่อน": `items` (closed first with ✓, then open by balance ascending), each with name, kind (บัตร / สินเชื่อ…) and balance left.
+- "แก้เป้า" → `G2` in edit mode (JJ-84 §5). "เลิกเป้านี้" (small, in a menu or at the bottom) → confirm → `endGoal` → `G1`.
+- If `paidSince` and the ring differ because of new card spending, show one neutral line: "มียอดรูดใหม่ ฿X ตั้งแต่เริ่มเป้า" (X = max(0, paidSince − (base − current))).
+
+**States:** onTrack · behind · overdue · reached · item deleted · new item.
+
+**Edge cases**
+1. **New debt item after the goal is set** (new card or loan with debt, or an old card at 0 at start that gets spending): added to `items` and to `base`, `itemCount` +1; the ring may go down. Show once: "มีหนี้ก้อนใหม่เข้ามาในเป้า" (neutral). Monthly recomputes from the new total.
+2. **Card or loan in the goal is deleted** (JJ-82 soft delete / loan delete): leaves `items` and the count, its start balance leaves `base`, so the % does not jump. It is not "closed" and gets no celebration.
+3. **Debt reaches 0 before the target month:** `reached`: ring 100%, all milestones passed, celebration text from the artboard, button "ตั้งเป้าเก็บเงินต่อ" (→ `S2`, JJ-86) and "เสร็จ" (`completeGoal`). After `done` the page follows the no-debt rule (`S1`).
+4. **Target month passed, debt left:** `overdue`: amber "เลยเดือนเป้ามาแล้ว · ยังเหลือ ฿X" and button "ตั้งเดือนเป้าใหม่" (→ `G2` edit); `needThisMonth` = whole remaining debt (monthsLeft 1). No blaming copy.
+5. **Debt to no debt without a goal:** Goals shows `S1` at once (JJ-84 rule).
+6. **Payments in advance:** paid this month > need → green, no "extra" scolding or praise math; the next month's need goes down by itself.
+7. **Payment edited or deleted** (JJ-74/JJ-77): all numbers recompute from `transactions`; a milestone can go back to not passed. Nothing about passed milestones is stored.
+
+**Acceptance criteria**
+- [ ] Given start debt 100,000 with 4 items and today 75,000 left, then the ring shows 25%, milestones 10% and 25% passed, 50% "ใกล้แล้ว".
+- [ ] Given need this month 10,000 and 6,000 paid this month, then the bar is amber with "ยังขาดอีก ฿4,000 เดือนนี้"; after a 4,000 payment it is green "ตามเป้าแล้ว".
+- [ ] Given the page, then no element uses a red colour class or a blaming word (test checks the classes and the copy list).
+- [ ] Given a card paid to 0, then it moves to the top of the list with ✓, "ปิดได้แล้ว 1 จาก 4 ก้อน" and its milestone "ผ่านแล้ว".
+- [ ] Given open items of 5,000, 20,000 and 12,000, then the list order is 5,000, 12,000, 20,000.
+- [ ] Given a new loan of 30,000 added after the start, then items = 5, `base` grows by 30,000, the one-time line shows, the total still equals "หนี้คงเหลือทั้งหมด".
+- [ ] Given a card in the goal is deleted, then it leaves the list and count, the ring does not jump up, and there is no celebration.
+- [ ] Given all debt paid in month 3 of 6, then the reached state shows; "เสร็จ" saves status `done` and the page shows `S1`.
+- [ ] Given today is after the target month with debt left, then the overdue banner shows the remaining debt and "ตั้งเดือนเป้าใหม่" opens `G2` with the remaining debt.
+- [ ] Given "แก้เป้า" to 18 months, then the start date and start total stay, the target month and monthly change.
+- [ ] `docs/REGRESSION.md`: flow "เป้าปลดหนี้: ระหว่างทาง" (record a card payment, check "เดือนนี้จ่ายแล้ว", the bar, a milestone and the ✓).
+
+**Out of scope:** interest; avalanche or other orders in the goal; push reminders; chat card (JJ-87).
+
+---
+
+### JJ-86 · Savings goal (`S1`, `S2`, `S3`)
+
+| | |
+|---|---|
+| Status | **รอ PO สั่งเริ่ม** (Lab) |
+| Phase / Priority | Lab · medium |
+| Size | M–L (may split: `S1`+`S2` then `S3`) |
+| Owner | `feature-dev` **opus** (`scripts/dispatch.sh JJ-86 feat/savings-goal --model opus --review-model opus`) |
+| Branch | `feat/savings-goal` |
+| Design | `S1`, `S2`, `S3` |
+| Depends on | JJ-84 merged (menu), JJ-83 |
+| Likely files | new `src/features/goals/SaveGoalStart.tsx` (`S1`), `SaveGoalSetup.tsx` (`S2`), `SaveGoalProgress.tsx` (`S3`), `GoalsTab.tsx`, `src/store/ui.ts` (`walletFlow` sheet gets optional `toId`), `src/features/wallets/WalletFlowSheet.tsx` (use `toId`), `src/features/wallets/WalletDeleteSheet.tsx` (warning line) |
+| Migration | none (JJ-83 table) |
+
+**User story:** As a user (with or without debt), I want to set an amount to save by a month in a savings wallet and see my progress, so that I save steadily.
+
+**`S1` · no debt, no savings goal**
+- Praise line that there is no debt left (artboard copy).
+- Idea chips: "เที่ยว", "เงินสำรองฉุกเฉิน", "ของชิ้นใหญ่", "ตั้งเอง". A chip fills the name in `S2` ("ตั้งเอง" leaves it empty).
+- Button "ตั้งเป้าเก็บเงิน" → `S2`.
+
+**`S2` · set the goal**
+- Fields: ชื่อเป้า (required, ≤ 40 chars), ยอดที่อยากได้ (บาท, > 0), อยากได้ภายในเดือนไหน (month picker from next month up to 10 years; default 12 months), เก็บไว้ในกระเป๋าไหน.
+- Wallet choice: default "สร้างกระเป๋าเงินเก็บใหม่ชื่อ '<ชื่อเป้า>'" (kind `save`, created on start with `base_amount` 0, default colour of `save`) or one of the user's active `save` wallets (`walletGroups` savings group, `src/lib/wallets.ts:184`) with its balance. Wallets already linked to an active goal are not offered (only one active savings goal anyway).
+- Live: "ต้องเก็บเดือนละ ฿X" = `ceil((target − balance of the chosen wallet now) ÷ months)`; new wallet balance = 0. Target ≤ balance → "กระเป๋านี้มียอดถึงเป้าแล้ว" and the start button is disabled.
+- "เริ่มเป้าเก็บเงิน" → create the wallet if needed, then `createGoal({ kind: 'save', name, target_amount, target_month, account_id, start_amount: balance, monthly_amount })` → `S3`. If wallet creation succeeds and the goal fails, the wallet stays (it is a valid wallet) and an error toast says to try again; no half goal.
+- Edit ("แก้เป้า" in `S3`): change name, amount, month; wallet change only when the wallet is gone (edge 1). `start_amount` stays.
+
+**`S3` · in progress (from `saveProgress`)**
+- Ring "เก็บได้ X%"; "เก็บได้แล้ว ฿X" (= the linked wallet balance, same as บัญชีของฉัน) · "ต้องเก็บเดือนละ ฿X" · "ถึงเป้าภายใน <เดือน>".
+- On plan / behind: green "ตามแผนแล้ว" or amber "ยังขาดอีก ฿X เดือนนี้" (`gap`); no red.
+- Milestones 25 / 50 / 75 / 100% with "ผ่านแล้ว" / "ใกล้แล้ว".
+- Buttons "แก้เป้า" (→ `S2` edit) and "โอนเข้าเป้านี้" → opens the existing wallet flow sheet (`W5`, `{ kind: 'walletFlow', mode: 'xfer' }`) from the default wallet with the destination already set to the goal wallet: add optional `toId` to the sheet kind (`src/store/ui.ts:42`) and use it as the initial `toId` (`WalletFlowSheet.tsx:42`). The user can still change both. If the goal wallet is the default wallet, source = the first other active wallet.
+- With debt, `S3` shows as a second card under the debt part (JJ-84 §2).
+
+**States:** none (`S1`, or the link when there is debt) · setting (`S2`) · onTrack · behind · overdue · reached · walletGone.
+
+**Edge cases**
+1. **Linked wallet deleted** (archived): `walletGone`: "กระเป๋าของเป้านี้ถูกลบแล้ว" with "เลือกกระเป๋าใหม่" (→ `S2` with only the wallet field open; `start_amount` reset to the new wallet balance) or "เลิกเป้านี้". The wallet delete sheet shows before deleting: "กระเป๋านี้ผูกกับเป้า '<ชื่อ>' อยู่" (warning, not a block).
+2. **Withdrawal from the goal wallet:** `saved` and % go down, milestones recompute (may go back), behind state may appear; no blaming copy.
+3. **Reached before the month** (saved ≥ target): `reached`: 100%, celebration from the artboard, buttons "ตั้งเป้าใหม่" and "เสร็จ" (`completeGoal`). Money stays in the wallet.
+4. **Target month passed, not reached:** `overdue`: amber "เลยเดือนเป้ามาแล้ว · ยังขาด ฿X" + "ตั้งเดือนใหม่" (→ `S2` edit).
+5. **Debt to no debt / no debt to debt:** the savings goal is not touched; only the debt part changes (JJ-84 table).
+6. **Wallet balance already ≥ target at start:** start blocked (see `S2`).
+7. **Wallet balance changed from elsewhere** (transfer out to pay a card, statement import): numbers follow the wallet; nothing stored.
+
+**Acceptance criteria**
+- [ ] Given no debt and no savings goal, then Goals shows `S1` with the 4 ideas; "เที่ยว" opens `S2` with the name "เที่ยว".
+- [ ] Given target 60,000 in 12 months, new wallet, then "ต้องเก็บเดือนละ ฿5,000"; with an existing wallet holding 12,000, then ฿4,000.
+- [ ] Given "เริ่มเป้าเก็บเงิน" with a new wallet, then a `save` wallet named like the goal appears in บัญชีของฉัน › เงินเก็บ and the goal links to it.
+- [ ] Given the goal wallet has 15,000 of 60,000, then `S3` shows 25% and "เก็บได้แล้ว ฿15,000", the same as the wallet row in บัญชีของฉัน.
+- [ ] Given "โอนเข้าเป้านี้", then the transfer sheet opens in "โอน" mode with the goal wallet already set as the destination; after a 5,000 transfer the ring and the wallet row both show 20,000.
+- [ ] Given a withdrawal back to 10,000, then the 25% milestone is no longer passed and the copy has no blaming words or red.
+- [ ] Given the user deletes the goal wallet, then the delete sheet warns first; after the delete `S3` shows the wallet-gone state with both choices.
+- [ ] Given saved reaches the target, then the reached state shows; "เสร็จ" saves `done`.
+- [ ] Given the user has debt, then "หรือตั้งเป้าเก็บเงินควบคู่ไปด้วย" under the debt goal opens `S2`, and after starting both goals show on the page.
+- [ ] `docs/REGRESSION.md`: flow "เป้าเก็บเงิน" (start with a new wallet, transfer in, check ring = wallet balance, withdraw, delete wallet warning).
+
+**Out of scope:** several savings goals at once (DB allows one active per kind); interest on savings; auto transfers; push reminders.
+
+---
+
+### JJ-87 · Celebration card in chat (`G4`) · enhance, last
+
+| | |
+|---|---|
+| Status | **รอ PO สั่งเริ่ม** (Lab · enhance · last in order; PO may not do it) |
+| Phase / Priority | Lab · low |
+| Size | S–M |
+| Owner | `feature-dev` **opus** (`scripts/dispatch.sh JJ-87 feat/goal-chat-card --model opus --review-model opus`) |
+| Branch | `feat/goal-chat-card` |
+| Design | `G4` |
+| Depends on | JJ-85 merged |
+| Likely files | `src/features/chat-logger/ChatTab.tsx` (render the card), new `src/features/goals/GoalChatCard.tsx`, `src/lib/goals.ts` (`milestonesCrossed(before, after)`) |
+| Migration | none (card computed on the client; see below) |
+
+**User story:** As a user with a debt goal, I want the chat to celebrate when a payment closes a debt or passes a milestone, so that I feel the progress right when I record it.
+
+- **When:** right after the user saves a card payment or a loan payment (chat, pay sheet, or edit) and `milestonesCrossed(progress before, progress after)` is not empty: an item reached 0, or 10 / 25 / 50 / 100% was passed. Only with an active debt goal.
+- **Card "เป้าปลดหนี้ · จุดหมายใหม่":** which debt closed (name), "ปิดได้แล้ว X จาก Y ก้อน", "ปลดไปแล้ว X%", and "ก้อนต่อไป: <ชื่อ> เหลือ ฿X" (first open item in snowball order). Several crossed at once → one card listing them. 100% → final celebration copy from the artboard, no "ก้อนต่อไป".
+- **Where it lives:** a local chat card under the reply to that payment (same place as other reply cards), not a stored message. It shows once per payment row: keep "shown" ids in local storage so reload does not repeat it. Statement import does not produce cards (batch, would spam).
+- **Not when:** an item leaves because it was deleted; a milestone is crossed again after an edit took it back.
+
+**Acceptance criteria**
+- [ ] Given an active goal and a payment that clears a card, then one card shows with the card name, the new count and % and the next item.
+- [ ] Given a payment that passes 25% without closing an item, then the card shows the 25% milestone and no "ปิด" line.
+- [ ] Given a payment that crosses nothing, or no active goal, then no card.
+- [ ] Given the page reloads, then the card does not show again for the same payment.
+- [ ] Given a statement import that closes an item, then no card.
+- [ ] `docs/REGRESSION.md`: flow "การ์ดฉลองในแชท".
+
+**Out of scope:** savings goal celebrations; push notifications; sharing the card.
+
+---
+
+**Out of scope for the whole Lab (noted):** the "สุขภาพการเงิน" tab (`G0`, screen `3`, JJ-06); exact interest in the plan; other debt orders inside the goal (e.g. highest interest first); more than one debt goal at once; push notifications.
+
+---
+
 ## บันทึกการเปลี่ยนแปลงจาก PO
 
 | วันที่ | เรื่อง | การเปลี่ยนแปลง |
@@ -1201,3 +1534,4 @@ Design: canvas row "ฟีเจอร์ใหม่ · รายการท�
 | 24 ธ.ค. 69 | JJ-78 to JJ-81 | New feature "รายการทั้งหมด" from design N1–N3: entry link, page, filter chips, edit from a row. PO answered: "จ่าย" equals the category pie total (rows only, not "ใช้ไป"); loan payments go under "ชำระบัตร / โอนเก็บ". No feature flag: JJ-78 ships in the same PR as JJ-79 |
 | 24 ธ.ค. 69 | JJ-56, JJ-57 | PO answered both tickets as recommended: JJ-56 counts a hand-typed plan with paid_months > 0 on the current bill, paid_months = 0 starts next bill, by created_at only. JJ-57 tolerance ±3 days, and beyond that show a hint (copy fixed in the ticket), no button. Both now ready; JJ-56 first |
 | 24 ธ.ค. 69 | JJ-82 | PO decided deleting a card or account becomes a soft delete: transactions stay linked and show "(ลบแล้ว)", the confirm states the count of linked rows. Installments and subscriptions of the card are still deleted. Deleting linked rows, undo, system message and an all-transactions filter are deferred |
+| 24 ธ.ค. 69 | JJ-83 to JJ-87 | Lab feature "เป้าหมาย" from design G1–G4, S1–S3 (`DebtGoal.dc.html`): data, menu + G1/G2, G3, savings S1–S3, chat card G4 (enhance, last). All "รอ PO สั่งเริ่ม". BA decision: "หนี้ & แผน" tab leaves บัญชีของฉัน and moves to Goals, with a link row left behind. G0 and the health tab stay parked (JJ-06) |
