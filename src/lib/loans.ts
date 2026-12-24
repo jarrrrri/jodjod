@@ -9,6 +9,9 @@ export const LOAN_TYPES: { id: LoanType; label: string; short: string; fg: strin
 ]
 export const loanStyle = (type: LoanType) => LOAN_TYPES.find((t) => t.id === type) ?? LOAN_TYPES[3]
 
+/** "สินเชื่อรถ", "สินเชื่อบ้าน"...; a personal loan is already "สินเชื่อส่วนบุคคล". */
+export const loanLabel = (type: LoanType) => (type === 'personal' ? loanStyle(type).label : `สินเชื่อ${loanStyle(type).short}`)
+
 export const isLoanPayment = (t: Pick<Transaction, 'type' | 'metadata'>) => t.type === 'EXPENSE' && !!t.metadata.loan_id
 
 export interface LoanView extends Loan {

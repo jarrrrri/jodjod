@@ -37,7 +37,8 @@ export function DebtGoalSetup({ total, items, average3, today, goal, onClose }: 
   const choices = options.filter((o): o is Choice => !o.tooLong)
   const current = options.find((o) => o.key === 'current')
   const [picked, setPicked] = useState<DebtOptionKey | null>(
-    () => (goal ? choices.find((o) => o.targetMonth === goal.target_month) : choices[0])?.key ?? null,
+    // Editing an overdue goal matches no choice: the first one is picked then.
+    () => ((goal && choices.find((o) => o.targetMonth === goal.target_month)) || choices[0])?.key ?? null,
   )
   const [saving, setSaving] = useState(false)
   const chosen = choices.find((o) => o.key === picked)
