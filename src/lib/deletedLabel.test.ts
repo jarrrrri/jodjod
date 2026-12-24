@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accountDeleteBody, accountLabel, cardDeleteBody, cardLabel, deletedCardName, goneLabel, linkedCount, linkedLine } from './deletedLabel'
+import { accountDeleteBody, accountLabel, cardEffects, cardLabel, deletedCardName, goneLabel, linkedCount, linkedLine, linkedRows } from './deletedLabel'
 import { walletLabel } from './wallets'
 
 const live = [{ id: 'c1', card_name: 'บัตรทดสอบ' }]
@@ -52,15 +52,27 @@ describe('linkedCount / linkedLine', () => {
 })
 
 describe('delete confirm bodies', () => {
-  it('card: 12 linked shows the count line, the plans and the debt sentences', () => {
-    const b = cardDeleteBody(12)
-    expect(b).toContain('มี 12 รายการผูกกับบัตรนี้ รายการจะยังอยู่')
-    expect(b).toContain('รายการผ่อนและรายจ่ายประจำ')
-    expect(b).toContain('ยอดค้างของบัตรนี้จะไม่นับในหนี้บัตรอีก')
+  it('card effects: all lines with linked rows, plans and debt', () => {
+    const l = cardEffects({ linked: 12, installments: 2, subscriptions: 1, owed: 1500 }, (n) => `฿${n}`)
+    expect(l.map((e) => e.stays)).toEqual([true, false, false])
+    expect(l[0].text).toContain('12 รายการยังอยู่')
+    expect(l[1].text).toBe('รายการผ่อน 2 รายการ และ รายจ่ายประจำ 1 รายการของบัตรนี้จะถูกลบด้วย')
+    expect(l[2].text).toBe('ยอดค้าง ฿1500 ของบัตรนี้จะไม่นับในหนี้บัตรอีก')
   })
-  it('card: 0 linked has no count line', () => {
-    expect(cardDeleteBody(0)).not.toContain('รายการผูกกับ')
-    expect(cardDeleteBody(0).startsWith('รายการผ่อน')).toBe(true)
+  it('card effects: lines with nothing to say are hidden', () => {
+    expect(cardEffects({ linked: 0, installments: 0, subscriptions: 0, owed: 0 }, String)).toEqual([])
+    const l = cardEffects({ linked: 0, installments: 0, subscriptions: 3, owed: 0 }, String)
+    expect(l).toHaveLength(1)
+    expect(l[0].text).toBe('รายจ่ายประจำ 3 รายการของบัตรนี้จะถูกลบด้วย')
+  })
+  it('linkedRows: only this card, income included, newest first', () => {
+    const rows = [
+      { card_id: 'c1', account_id: null, to_account_id: null, tx_date: '2026-01-01T00:00:00Z' },
+      { card_id: 'c2', account_id: null, to_account_id: null, tx_date: '2026-03-01T00:00:00Z' },
+      { card_id: 'c1', account_id: null, to_account_id: null, tx_date: '2026-02-01T00:00:00Z' },
+    ]
+    expect(linkedRows(rows, 'c1').map((t) => t.tx_date)).toEqual(['2026-02-01T00:00:00Z', '2026-01-01T00:00:00Z'])
+    expect(linkedRows(rows, 'c1')).toHaveLength(linkedCount(rows, 'card', 'c1'))
   })
   it('account: 12 shows the line, 0 none', () => {
     expect(accountDeleteBody(12)).toContain('มี 12 รายการผูกกับบัญชีนี้ รายการจะยังอยู่')

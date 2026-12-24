@@ -164,7 +164,7 @@ Opened from the avatar at the top of the chat > "หมวดหมู่".
 | CD-2 | CD-1, tap the button | All 3 rows show; text "ซ่อนรายการเก่า"; `aria-expanded=true`; tap again returns to 2 rows | |
 | CD-3 | Card with 1 or 2 payments | No history button | |
 | CD-4 | Tap a payment row, collapsed or expanded | Edit/cancel sheet opens for that payment | |
-| CD-5 | Account with one card. Open its detail, tap "ลบบัตร", then "ลบเลย" | Button shows next to "แก้ไขบัตร"; card is gone; "เพิ่มบัตรใบแรก..." prompt; "บัตรเครดิต 0 ใบ"; past rows keep the card name with "(ลบแล้ว)"; still gone after reload | |
+| CD-5 | Account with one card. Open its detail, tap "ลบบัตร", then "ยืนยัน ลบบัตร" | Button shows next to "แก้ไขบัตร"; card is gone; "เพิ่มบัตรใบแรก..." prompt; "บัตรเครดิต 0 ใบ"; past rows keep the card name with "(ลบแล้ว)"; still gone after reload | |
 | CD-6 | CD-5, then open chat, monthly summary, เป้าหมาย › "หนี้ & แผน" (JJ-84) and add a card again | No error or NaN; the debt plan shows loans only; the new card saves normally | |
 | CD-29 | บัญชีของฉัน › บัตร & สินเชื่อ, with a card owing and a loan (JJ-84) | Switch has only "บัตรเครดิต" and "สินเชื่อ" (2 columns); under "บิลที่ยังต้องจ่าย" a row "หนี้ทั้งหมด ฿X · ดูแผนปลดหนี้ ›" with X = the debt total; tapping it opens เป้าหมาย on "หนี้ & แผน". With no card or loan debt: no row | smoke |
 | CD-30 | บัญชีของฉัน › บัตร & สินเชื่อ, with a card that has credit on normal spending (e.g. ฿500) and installments left (e.g. ฿300), plus a loan (JJ-94) | The debt in "ทรัพย์สินสุทธิ" equals X in "หนี้ทั้งหมด ฿X": the card counts its installments left (฿300), credit is not netted against them; net worth = wallets + investments − X | smoke |
@@ -342,14 +342,17 @@ Soft delete: a deleted card (`deleted_at`) or investment account (`archived_at`)
 
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
-| SD-1 | Record 2 expenses on a card, note the month total, open the card and tap "ลบบัตร" | Confirm says "มี 2 รายการผูกกับบัตรนี้ รายการจะยังอยู่" plus the installments sentence | smoke |
-| SD-2 | Confirm the delete | Card gone from the cards tab, card debt, limit totals and the chat pay picker; its installments and recurring items are gone | smoke |
+| SD-1 | Record 2 expenses on a card, note the month total, open the card and tap "ลบบัตร" | Pop-up (JJ-97) shows a green ✓ line "รายการที่บันทึกด้วยบัตรนี้ 2 รายการยังอยู่...", red ✕ lines for plans and debt (each only when there are any), buttons "ยืนยัน ลบบัตร", "ดูรายการที่ผูกกับบัตรนี้ (2)", "ยกเลิก ไม่ลบ" | smoke |
+| SD-2 | Tap "ยืนยัน ลบบัตร" | Card gone from the cards tab, card debt, limit totals and the chat pay picker; its installments and recurring items are gone | smoke |
 | SD-3 | Check the chat feed, the day sheet and "รายการทั้งหมด" | Both expenses still there, card shown as "<name> (ลบแล้ว)"; month total, category pie and calendar unchanged | smoke |
 | SD-4 | Open one of them to edit | "จ่ายด้วย" shows the card marked "(ลบแล้ว)" and selected; save without change keeps it; pick a wallet and the deleted chip disappears | |
 | SD-5 | Add a new expense | Deleted card is not offered | |
-| SD-6 | Card with no transactions: tap "ลบบัตร" | No count line | |
-| SD-7 | Savings account and an investment account, each with a deposit: delete each (savings from its details, investment from its form) | Confirm says "มี 1 รายการผูกกับบัญชีนี้ รายการจะยังอยู่"; account gone from the list and the invested total; deposit still in chat as "<name> (ลบแล้ว)"; cash left unchanged | |
-| SD-8 | Delete while offline | Toast, card with its installments and recurring items comes back; rows unchanged | |
+| SD-6 | Card with no transactions: tap "ลบบัตร" | No ✓ line and no view button (D2b) | |
+| SD-7 | JJ-97: pop-up, tap "ดูรายการที่ผูกกับบัตรนี้" | Full-screen list of this card's rows from every month (refunds too), by day, newest first; header count and sum match; nothing deleted | |
+| SD-8 | In the list tap a row, delete it (or move it to another card) | Row leaves the list; count and sum update; with none left: "ไม่มีรายการที่ผูกกับบัตรนี้แล้ว" | |
+| SD-9 | List: back arrow and "ลบบัตรนี้" return to the pop-up with the new count; "ไม่ลบบัตร" returns to the card page, no pop-up. Backdrop, Escape and "ยกเลิก ไม่ลบ" close the pop-up | Nothing changed | |
+| SD-10 | Savings account and an investment account, each with a deposit: delete each (savings from its details, investment from its form) | Confirm says "มี 1 รายการผูกกับบัญชีนี้ รายการจะยังอยู่"; account gone from the list and the invested total; deposit still in chat as "<name> (ลบแล้ว)"; cash left unchanged | |
+| SD-11 | Delete while offline | Toast, card with its installments and recurring items comes back; rows unchanged | |
 
 ### เป้าหมาย data (JJ-83, no UI yet, no spec yet)
 

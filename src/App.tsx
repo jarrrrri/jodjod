@@ -9,6 +9,7 @@ import { PrivacyPage } from './features/ai/PrivacyPage'
 import { AccountSheet } from './features/auth/Account'
 import { AccountDeleted, DeleteAccountDialog } from './features/auth/DeleteAccount'
 import { AuthScreens, Logo, NewPassword } from './features/auth/AuthScreens'
+import { CardDeleteDialog, CardLinkedPage } from './features/cards-and-debt/CardDeleteSheets'
 import { CardForm } from './features/cards-and-debt/CardForm'
 import { AccountForm } from './features/accounts/AccountForm'
 import { TransferSheet } from './features/accounts/TransferSheet'
@@ -189,6 +190,10 @@ function SheetView({ sheet }: { sheet: Sheet }) {
       return <PinSheet />
     case 'cardForm':
       return <CardForm card={card} focus={sheet.focus} />
+    case 'cardDelete':
+      return card && <CardDeleteDialog card={card} />
+    case 'cardLinked':
+      return card && <CardLinkedPage card={card} />
     case 'sortCards':
       return <SortSheet />
     case 'day':

@@ -38,15 +38,25 @@ export const linkedCount = (transactions: Linked[], kind: 'card' | 'account', id
 export const linkedLine = (count: number, kind: 'card' | 'account') =>
   count > 0 ? `มี ${count} รายการผูกกับ${kind === 'card' ? 'บัตรนี้' : 'บัญชีนี้'} รายการจะยังอยู่` : ''
 
-/** Body of the delete confirm for a card: count line (if any), the plans sentence, the debt sentence. */
-export const cardDeleteBody = (count: number) =>
-  [
-    linkedLine(count, 'card'),
-    'รายการผ่อนและรายจ่ายประจำของบัตรนี้จะถูกลบด้วย ส่วนรายการที่เคยบันทึกไว้ยังอยู่ในประวัติ',
-    'ยอดค้างของบัตรนี้จะไม่นับในหนี้บัตรอีก',
-  ]
-    .filter(Boolean)
-    .join(' ')
+/** JJ-97: every loaded row linked to the card (income rows included), newest first; what `linkedCount` counts. */
+export const linkedRows = <T extends Linked & Pick<Transaction, 'tx_date'>>(transactions: T[], cardId: string) =>
+  transactions.filter((t) => t.card_id === cardId).sort((a, b) => new Date(b.tx_date).getTime() - new Date(a.tx_date).getTime())
+
+export interface CardEffect {
+  /** `stays`: kept (green ✓); otherwise deleted (red ✕). */
+  stays: boolean
+  text: string
+}
+
+/** JJ-97: the lines of the card delete pop-up; a line with nothing to say is left out. */
+export function cardEffects(x: { linked: number; installments: number; subscriptions: number; owed: number }, fmt: (n: number) => string): CardEffect[] {
+  const plans = [x.installments > 0 && `รายการผ่อน ${x.installments} รายการ`, x.subscriptions > 0 && `รายจ่ายประจำ ${x.subscriptions} รายการ`].filter(Boolean).join(' และ ')
+  return [
+    x.linked > 0 && { stays: true, text: `รายการที่บันทึกด้วยบัตรนี้ ${x.linked} รายการยังอยู่ในประวัติและสรุปรายเดือน` },
+    plans && { stays: false, text: `${plans}ของบัตรนี้จะถูกลบด้วย` },
+    x.owed > 0 && { stays: false, text: `ยอดค้าง ${fmt(x.owed)} ของบัตรนี้จะไม่นับในหนี้บัตรอีก` },
+  ].filter((e): e is CardEffect => !!e)
+}
 
 /** Body of the delete confirm for an investment or savings account. */
 export const accountDeleteBody = (count: number) =>
