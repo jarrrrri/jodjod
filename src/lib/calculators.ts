@@ -276,18 +276,38 @@ export function reallocateBills(
   installments: Installment[],
   transactions: Transaction[],
 ): Map<string, PaymentDetails> {
-  const splits = new Map<string, PaymentDetails>()
-  if (t.type !== 'CARD_BILL_PAYMENT') return splits
-  if (amount === t.amount && startOfDay(date).getTime() === startOfDay(new Date(t.tx_date)).getTime()) return splits
+  if (t.type !== 'CARD_BILL_PAYMENT') return new Map<string, PaymentDetails>()
+  if (amount === t.amount && startOfDay(date).getTime() === startOfDay(new Date(t.tx_date)).getTime()) return new Map<string, PaymentDetails>()
   const moved = { ...t, amount, tx_date: date.toISOString() }
-  let rows = transactions.map((r) => (r.id === t.id ? moved : r))
+  const rows = transactions.map((r) => (r.id === t.id ? moved : r))
+  return resplitBills([billOf(card, t), billOf(card, moved)], card, installments, rows, t)
+}
+
+/**
+ * Bill payment `t` is deleted (JJ-77): the new split of every other payment of its bill, by id, by
+ * the same rule as `reallocateBills`. Empty when `t` is not a payment of `card`.
+ */
+export function reallocateAfterDelete(t: Transaction, card: CreditCard, installments: Installment[], transactions: Transaction[]) {
+  if (t.type !== 'CARD_BILL_PAYMENT' || t.card_id !== card.id) return new Map<string, PaymentDetails>()
+  return resplitBills([billOf(card, t)], card, installments, transactions.filter((r) => r.id !== t.id))
+}
+
+/** A payment on the statement day pays the bill issued that day (JJ-58), as in `cardView`. */
+const billOf = (card: CreditCard, r: Transaction) => lastDate(card.statement_day, new Date(r.tx_date)).getTime()
+
+/**
+ * Splits again every payment of `card` on the bills of `billDays` that does not keep its split, as
+ * `reallocateBills` says. `start`: the transactions as they now are; `t`: the moved payment as it
+ * was before the edit, if one moved.
+ */
+function resplitBills(billDays: number[], card: CreditCard, installments: Installment[], start: Transaction[], t?: Transaction) {
+  const splits = new Map<string, PaymentDetails>()
+  let rows = start
   const time = (r: Transaction) => new Date(r.tx_date).getTime()
-  // A payment on the statement day pays the bill issued that day (JJ-58), as in `cardView`.
-  const billOf = (r: Transaction) => lastDate(card.statement_day, new Date(r.tx_date)).getTime()
-  const bills = [...new Set([billOf(t), billOf(moved)])].sort((a, b) => a - b)
+  const bills = [...new Set(billDays)].sort((a, b) => a - b)
   const resplit = (bill: number) =>
     rows
-      .filter((r) => r.type === 'CARD_BILL_PAYMENT' && r.card_id === card.id && billOf(r) === bill && !keepsSplit(r))
+      .filter((r) => r.type === 'CARD_BILL_PAYMENT' && r.card_id === card.id && billOf(card, r) === bill && !keepsSplit(r))
       .sort((a, b) => time(a) - time(b) || a.created_at.localeCompare(b.created_at))
   // Not split again yet, so not seen: in the later bill too, or its old ticks could block the older one.
   const later = new Set(bills.flatMap((bill) => resplit(bill).map((r) => r.id)))
@@ -295,7 +315,7 @@ export function reallocateBills(
     for (const r of resplit(bill)) {
       later.delete(r.id)
       const seen = rows.filter((o) => !later.has(o.id))
-      const split = splitAt(r.id === t.id ? t : r, r.amount, new Date(r.tx_date), card, installments, seen)
+      const split = splitAt(t && r.id === t.id ? t : r, r.amount, new Date(r.tx_date), card, installments, seen)
       splits.set(r.id, split)
       rows = rows.map((o) => (o.id === r.id ? { ...o, metadata: { ...o.metadata, payment: split } } : o))
     }
