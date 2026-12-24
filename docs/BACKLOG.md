@@ -1169,6 +1169,45 @@ They disagree when a card has a credit on normal spending (`normalSigned < 0`, e
 
 ---
 
+### JJ-90 · Payoff order list leaves out a card whose credit covers its installments (`ลำดับการปิดหนี้ที่แนะนำ`)
+
+| | |
+|---|---|
+| Status | Ready |
+| Phase / Priority | Debt follow-up of JJ-89 · Medium |
+| Size | S |
+| Owner | `bug-fixer` (opus: debt calculation) |
+| Branch | `fix/payoff-order-card-debt` |
+| Design | none (copy unchanged) |
+| Depends on | none (JJ-89, PR #170, is merged) |
+| Likely files | `src/lib/calculators.ts` (`payoffOrder`), `src/lib/payoffOrder.test.ts`, `src/features/cards-and-debt/CardsTab.tsx` (`PayoffPlan`, ~line 600) |
+
+**User story:** As a user with debt I want the "ลำดับการปิดหนี้ที่แนะนำ" list to include every card the debt total counts, so that the list, the count and the total agree.
+
+**Now:** JJ-89 made the debt total and the Goals count use `cardDebt(c) = round2(max(0, normalSigned) + instRemain)` (`src/lib/goals.ts`). `payoffOrder` (`src/lib/calculators.ts` ~line 405) still filters `c.owed > 0` and uses `balance: c.owed`, where `owed = max(0, normalSigned + instRemain)` (~line 212) nets credit against installments. A card with `normalSigned = -500`, `instRemain = 300` is in the total (300) but missing from the list (`owed` = 0). A card with `normalSigned = -100`, `instRemain = 300` is listed at 200 while the total counts 300.
+
+**Findings / suggested fix:**
+- `payoffOrder` must use the card's debt as the total does: include a card when `max(0, normalSigned) + instRemain > 0`, with `balance` = that value (same rule as `cardDebt`). Prefer one shared helper: move `cardDebt` to `src/lib/calculators.ts` (next to `debtParts`) and import it from `goals.ts`, so the rule lives once. `goals.ts` already imports from `calculators.ts`, so no cycle.
+- The `card` field kept on each `PayoffItem` stays as is. Check what `PayoffPlan` shows per row (balance, rate, name): it must show the new `balance`, not `card.owed`.
+- Sort (Avalanche: rate then bigger balance; Snowball: smaller balance) uses the new `balance`.
+- Do not change `CardView.owed` itself; other screens use it. Quick check only: `CardsTab.tsx` line 43 (`owed` sum for the net-worth line) still nets credit. If it disagrees with `debtParts`, list it under Questions to answer first for the PO instead of changing it here.
+- Old debt goals: a goal saved before JJ-89 lacks this card in `start_items`, so `debtGoalProgress` (`goals.ts` ~line 203) now shows it as added ("มีหนี้ก้อนใหม่") and adds its balance to the base. The % stays between 0 and 100 and the card really is debt, so no migration and no special case this round. The Goals page still shows the honest total.
+
+**Acceptance criteria:**
+- [ ] Card `normalSigned = -500`, `instRemain = 300`: `payoffOrder` returns it with `balance` 300 (both strategies).
+- [ ] Card `normalSigned = -100`, `instRemain = 300`: balance 300, not 200. Card `normalSigned = 1000`, `instRemain = 0`: balance 1000 (unchanged). Card `normalSigned = -500`, `instRemain = 0`: not listed.
+- [ ] Mixed set (cards as above plus a loan): `sum(payoffOrder(...).balance) === debtTotal(cards, loans)` and the list is empty iff `debtTotal === 0`; the list length equals `debtStartItems(...).length`.
+- [ ] Order: Snowball sorts by the new balance (e.g. the 300 card sorts before a 1000 card); Avalanche still sorts by rate first.
+- [ ] `cardDebt` exists once; `goals.ts` and `payoffOrder` both use it.
+- [ ] The debt tab `PayoffPlan` renders the card in the first case with "฿300" (component test). Existing `payoffOrder` and `goals` tests still pass.
+- [ ] `npm test`, `npm run lint` and `npm run build` pass. `docs/REGRESSION.md`: one line under the debt-tab flow if it lists the payoff list.
+
+**junior can do:** the test cases in the second to fourth items (fixed numbers above).
+
+**Out of scope (noted):** the card "owed" display on the cards list; changing saved goals' `start_items`; the net-worth line unless the PO asks.
+
+---
+
 **Out of scope for the whole Lab (noted):** the "สุขภาพการเงิน" tab (`G0`, screen `3`, JJ-06); exact interest in the plan; other debt orders inside the goal (e.g. highest interest first); more than one debt goal at once; push notifications.
 
 ---
@@ -1248,3 +1287,4 @@ They disagree when a card has a credit on normal spending (`normalSigned < 0`, e
 | JJ-89 | เป้าหมาย G1: "หนี้ 0 ก้อน" ทั้งที่ยอดรวม > 0 (นับก้อนกับยอดรวมใช้กฎต่างกัน) | พร้อมทำ · ขนาด S · `bug-fixer` opus |
 | 24 ธ.ค. 69 | JJ-88 | PO answered: grace is one full month counted from the start day (not the calendar month); the first "behind" can show on the same day next month, month-end starts clamp to the last day. Debt goal needs no change (day-one wording intended). Questions removed, ticket rewritten |
 | 24 ธ.ค. 69 | JJ-89 | BA ticket from the JJ-84 worker report: G1 shows "หนี้ 0 ก้อน · รวม ฿X" when a card has credit on normal spending that is at least its installments left. Root cause: `debtParts` does not net credit against installments, `debtStartItems` does (`owed`). Fix: items follow the total |
+| 24 ธ.ค. 69 | JJ-90 | BA ticket from the JJ-89 worker: `payoffOrder` still nets credit against installments (`owed`), so a card with `normalSigned -500`, `instRemain 300` is in the debt total but not in "ลำดับการปิดหนี้ที่แนะนำ". Fix: share `cardDebt`; the list, count and total agree. Goals saved before JJ-89 show the card as "มีหนี้ก้อนใหม่": no special handling. |
