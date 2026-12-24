@@ -8,15 +8,15 @@ Runs in the main session (needs the claude-artifacts MCP tools). Don't delegate 
 
 - **Design canvas** slug `cc4346fd-7b81-4968-93a9-ceb48cd0f395`, https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ. Every design task happens here: looking, reviewing, changing, adding.
 - Never create another design artifact, a local HTML mock, a page, a doc or a screenshot board for design work. Designs are drawn only on the canvas.
-- **The real app is allowed for review**: to check a design against what users see today, or to audit a live screen. Prefer the deployed GitHub Pages site; else `npm run dev` (port 5173) from your own worktree. Per CLAUDE.md, a check of more than 2–3 steps goes to a subagent that drives Chrome and reports in text (`get_page_text`/`read_page` before screenshots). Findings still land on the canvas as notes or frame fixes.
+- **The real app is allowed for review, only when needed**: when the user asks for a review/audit, or the design must match a live screen you can't judge from the code. Not for routine edits. Use it to check a design against what users see today, or to audit a live screen. Prefer the deployed GitHub Pages site; else `npm run dev` (port 5173) from your own worktree. Per CLAUDE.md, a check of more than 2–3 steps goes to a subagent that drives Chrome and reports in text (`get_page_text`/`read_page` before screenshots). Findings still land on the canvas as notes or frame fixes.
 - A link like `…/SDwz7kXqgrEoqxyKRemBGQ#artboard-<id>` or `#page-<id>` means "this frame or page": start there.
 - Link frames to the user as `https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-<path>` (path without `.dc.html`, other characters → `-`), or `#play-<path>` for a clickable flow.
 
 ## How to work it (tool mechanics)
 
 1. Once per session: `list_files` on the slug (gives `version` and the file list), then `read_file` path `SKILL.md`. That is the canvas type's own rulebook (file shapes, `canvas.json` index, artboard skeleton, revising rules). Follow it; this skill only adds project rules on top.
-2. `read_file` `project/canvas.json` for frame positions, pages, titles and notes. Then read only the artboards you need.
-3. `project/Main.dc.html` is ~590 KB (the whole prototype). Never read it whole into context: `read_file` with `paths` to save it to disk, then `grep -n` the Thai title or element and read that range with `sed -n`.
+2. `project/canvas.json` (~42 KB) only when the layout changes (add, move or resize a frame, pages, notes) or you need a frame's path or page. To find a frame's path from a link or title, save it to disk (`read_file` with `paths`) and `grep -n`; open it whole only right before sending a layout change, as the type's rules require. Then read only the artboards you need.
+3. **Any canvas file over ~30 KB** (`list_files` shows sizes: `Main.dc.html` ~590 KB, `Wallet` ~130 KB, `DebtGoal`, `Tutorial`, `canvas.json` ~35–42 KB) is never read whole into context: `read_file` with `paths` to save it to disk, `grep -n` the Thai title or element, and read only that range with `sed -n`. Files under 30 KB may be read directly.
 4. Small change to one artboard: `edit_version` with `path`, `base_version`, exact `old_text`. New artboards or bigger rewrites: write files under one scratchpad `<root>/project/…` and `publish_files` (mode `patch`, `as` = the canvas path). On a conflict, re-read and redo; never overwrite the user's hand edits.
 5. A new frame goes in a free spot next to related frames (80 px between frames in a row, 120 between rows) with its `boards` entry, `order` slot and a `title`. A new flow or version of a screen gets its own row or page, so old and new can be compared side by side. Never delete or move the user's frames unless asked.
 
@@ -36,7 +36,7 @@ A design that looks good but forces the devs into a rewrite or one-off component
    - **Cheap**: reuses existing components/tokens, copy/layout tweaks in 1–2 files.
    - **Medium**: a new variant or prop on a shared component, touches 3–5 files, or new state/logic on the screen.
    - **Expensive / debt**: a one-off component that duplicates a shared one, a new shared pattern used by one screen only, a data or migration change, logic in `src/lib/calculators.ts` or parsers, or breaking consistency with other screens.
-3. Small or obvious cases: do this yourself with grep. If the change spans several features or touches data/money logic, brief one `feature-dev` agent (sonnet; opus if money/calc/migration) with the frame link, the changes listed and the file ranges you found, and ask it to **assess only, no edits**: files touched, size S/M/L, debt risks, a cheaper way to get most of the value. One run per design round.
+3. Default: do this yourself with grep; most changes need no agent. Only if the change spans several features or touches data/money logic, brief one `feature-dev` agent (sonnet; opus if money/calc/migration) with the frame link, the changes listed and the file ranges you found, and ask it to **assess only, no edits**: files touched, size S/M/L, debt risks, a cheaper way to get most of the value. One run per design round.
 4. When something is Medium or Expensive, put two frames side by side on the canvas:
    - **A · ตามที่อยากได้**: the full design.
    - **B · เดฟทำง่าย**: the closest result that reuses what exists.
