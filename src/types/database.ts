@@ -130,10 +130,12 @@ export interface TxMetadata {
   /** Set on items read from a slip. `ref` is "bank:reference" from its QR code. */
   slip?: { ref?: string }
   /**
-   * Set on items imported from a card statement: `fp` is the file's fingerprint, `line` the row in it,
-   * `at` when it was imported and `period` the statement date, for the chat.
+   * Set on items imported from a statement: `fp` is the file's fingerprint, `line` the row in it and `at`
+   * when it was imported. `period` is a card statement's date and `until` the last day of a bank account's
+   * statement (JJ-43): exactly one is set, and it tells the two apart. `account_id` can't, as switching
+   * the default wallet writes it on old rows.
    */
-  statement?: { fp: string; line: string; at: string; period: string }
+  statement?: { fp: string; line: string; at: string; period?: string; until?: string }
   /** Set on items recorded automatically on a recurring item's day. */
   subscription_id?: string
   /**
@@ -208,6 +210,10 @@ export interface Account {
    * its rows are not counted as the default wallet's. Missing before migration 0010.
    */
   archived_at?: string | null
+  /** JJ-43: the bank (`BankCode`) whose statements belong to this wallet; with `account_last4` it tells the account. Missing before migration 0013. */
+  statement_bank?: string | null
+  /** Last 4 digits of that account, never the whole number. */
+  account_last4?: string | null
   created_at: string
 }
 

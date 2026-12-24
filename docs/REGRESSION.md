@@ -221,6 +221,25 @@ Seed: the JJ-50 worked example moved to the e2e clock (cards A statement 3 / due
 | AS-9 | Tap back on the page | Back on the monthly summary at the same month as before | |
 | AS-10 | Card with charges this month, delete the card, open the page | (จ) shows one "บัตรที่ลบแล้ว" row with those charges before "รวมทุกใบ" (no statement/due/bill lines); "รวมทุกใบ" still = รูดบัตร + งวดผ่อน + ยังไม่ตัดรอบบิล of (ข) | |
 
+### bank-statement-import · data layer (JJ-43, no spec yet, no screen until JJ-44)
+
+The data layer has no screen yet: it is covered by unit tests (`src/lib/bankStatement/match.test.ts`, `src/store/data.bank.test.ts`). Once JJ-44 adds the screens, run these flows by hand or in e2e with a fake statement (never a real one). Needs migration 0013.
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| BS-1 | Wallet with 2,500.00; import a fake statement (opening 2,500.00, in 1,000.00, out 750.50), all rows ticked | Wallet shows 2,749.50; every saved row is in this wallet, also when it is the default wallet | |
+| BS-2 | BS-1 with an extra 450.50 out row, left unticked | Wallet shows 3,200.00 | |
+| BS-3 | Import the same file again, then the other-language copy of it | Every row marked "นำเข้าแล้ว", nothing new saved, balance unchanged | |
+| BS-4 | Statement with the same time/amount/balance on two rows (+100, -100, +100 in one minute) | First import saves all three; re-import saves none | |
+| BS-5 | Row with the same amount within 3 days as an item typed in chat (also for the default wallet) | Row starts unticked "อาจบันทึกไว้แล้ว"; leaving it unticked keeps the balance | |
+| BS-6 | Row naming a card in the app (e.g. "CARDX" or "SCB credit card") | Ticked "ชำระบัตร", saved as a bill payment on that card, not an expense; a plain "SCB" transfer is not | |
+| BS-7 | Row to the account holder's own name | Unticked "อาจเป็นการโอนระหว่างบัญชีตัวเอง"; ticked with the other wallet chosen it is saved as a wallet transfer, not income/expense | |
+| BS-8 | Wallet with no bank saved, import; then import another account's file into it | First import remembers bank + last 4; the second does not overwrite them | |
+| BS-9 | File whose running balance does not add up (`balanceChecks` false) | Nothing saved, an error is shown | |
+| BS-10 | Saving fails (offline) | No rows and no bank/last-4 change stay in the wallet, error toast | |
+| BS-11 | Card with a 1,000 x 10 plan and normal spending; bank statement with a payment of the full bill, then a small one | The plan moves one period, not two; next bill still has the plan's 1,000 | |
+| BS-12 | Import a card statement with its payment row ticked, switch the default wallet, then import the old default wallet's bank statement with the same payment | The bank row starts unticked "อาจบันทึกไว้แล้ว", card debt not lowered twice | |
+
 ### money inputs (JJ-46, no spec yet)
 
 Every amount field uses `MoneyField` / `MoneyInput` (`src/components/ui/MoneyField.tsx`): card limit and used amount, installment per period, PaySheet "ระบุเอง", transaction amount, loan balance and monthly payment, recurring amount, wallet in / out / transfer (with the quick amount buttons), wallet balance, savings / portfolio value, deposit / withdraw. Not money, unchanged: interest rates, last 4 digits, days, installment counts, months per cycle, statement-import `RowEditor` (follow-up). Run MI-1 to MI-4 on any one of them, MI-5 to MI-10 on the screen named.
