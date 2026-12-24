@@ -1,8 +1,9 @@
 import { Lock, Menu } from 'lucide-react'
 import { useState, type PointerEvent } from 'react'
+import { PresetChip } from '../../components/ui/PresetChip'
 import { Sheet } from '../../components/ui/Sheet'
 import { baht } from '../../lib/format'
-import { WALLET_PRESETS } from '../../lib/walletSort'
+import { WALLET_PRESETS, type WalletPreset } from '../../lib/walletSort'
 import { activeWallets, WALLET_KIND_LABEL, walletBalance, walletColor, walletGroups } from '../../lib/wallets'
 import { reorderWallets, useData } from '../../store/data'
 import { closeSheet } from '../../store/ui'
@@ -25,19 +26,23 @@ export function WalletSortSheet() {
   const idsOf = (lists: Account[][]) => lists.flatMap((l) => l.filter((w) => !w.is_default).map((w) => w.id))
   const save = (replace: Map<string, Account[]>) => void reorderWallets(idsOf(groups.map((g) => replace.get(g.id) ?? g.wallets)))
 
+  // The preset tapped last and the order it gave: a manual move or a failed save changes the order and clears the highlight.
+  const [picked, setPicked] = useState<{ label: string; order: string } | null>(null)
+  const order = idsOf(groups.map((g) => g.wallets)).join()
+
+  function pick(p: WalletPreset) {
+    const sorted = new Map(groups.map((g) => [g.id, [...g.wallets.filter((w) => w.is_default), ...p.sort(g.wallets.filter((w) => !w.is_default), transactions)]]))
+    setPicked({ label: p.label, order: idsOf([...sorted.values()]).join() })
+    save(sorted)
+  }
+
   return (
     <Sheet title="จัดลำดับบัญชี" subtitle="ใช้ลำดับนี้ทั้งหน้าบัญชีของฉัน ปุ่ม “จ่ายจาก” ในแชท และหน้าเลือกบัญชี">
       <div className="flex flex-col gap-2">
         <span className="text-xs font-semibold text-slate-700">เรียงอัตโนมัติ</span>
         <div className="flex flex-wrap gap-2">
           {WALLET_PRESETS.map((p) => (
-            <button
-              key={p.label}
-              onClick={() => save(new Map(groups.map((g) => [g.id, [...g.wallets.filter((w) => w.is_default), ...p.sort(g.wallets.filter((w) => !w.is_default), transactions)]])))}
-              className="h-[38px] rounded-full border-[1.5px] border-slate-200 px-3 text-[13px] font-semibold text-slate-700"
-            >
-              {p.label}
-            </button>
+            <PresetChip key={p.label} label={p.label} selected={picked?.label === p.label && picked.order === order} onClick={() => pick(p)} />
           ))}
         </div>
       </div>

@@ -83,4 +83,40 @@ test.describe('wallets', () => {
 
     await wallets.expectDeleteBlocked('บัญชีหลัก')
   })
+
+  test('WA-8 make another wallet the main one (JJ-39) @wallets @smoke', async ({ app, nav, chat, wallets }) => {
+    await app.open(seed.store({ accounts: [seed.mainWallet({ name: 'กระเป๋าตั้งต้น', base_amount: 1000 }), cash({ name: 'อีวอลเล็ตทดสอบ', kind: 'ewallet', base_amount: 500, sort_order: 1 })] }))
+    await wallets.open()
+
+    await wallets.openDetail('อีวอลเล็ตทดสอบ')
+    await wallets.makePrimary('อีวอลเล็ตทดสอบ')
+    await chat.expectToast('ตั้ง “อีวอลเล็ตทดสอบ” เป็นบัญชีหลักแทน “กระเป๋าตั้งต้น” แล้ว')
+
+    await nav.toAccounts()
+    await wallets.open()
+    await wallets.expectPrimary('อีวอลเล็ตทดสอบ')
+    await wallets.expectWallet('อีวอลเล็ตทดสอบ', baht(500))
+    await wallets.expectWallet('กระเป๋าตั้งต้น', baht(1000))
+    await nav.toChat()
+    await chat.expectPayFromChip('อีวอลเล็ตทดสอบ · หลัก', true)
+  })
+
+  test('WA-9 the main wallet cannot untick its own box (JJ-39) @wallets', async ({ app, wallets }) => {
+    await app.open(seed.store({ accounts: [seed.mainWallet({ base_amount: 100 })] }))
+    await wallets.open()
+
+    await wallets.openDetail('บัญชีหลัก')
+
+    await wallets.expectPrimaryLocked('บัญชีหลัก')
+  })
+
+  test('WA-10 add a wallet as the main one (JJ-39) @wallets', async ({ app, chat, wallets }) => {
+    await app.open(seed.store({ accounts: [seed.mainWallet({ name: 'กระเป๋าตั้งต้น' })] }))
+    await wallets.open()
+
+    await wallets.addAsPrimary('ใหม่หลักทดสอบ')
+
+    await chat.expectToast('เพิ่ม “ใหม่หลักทดสอบ” และตั้งเป็นบัญชีหลักแล้ว')
+    await wallets.expectPrimary('ใหม่หลักทดสอบ')
+  })
 })

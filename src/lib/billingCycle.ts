@@ -1,5 +1,5 @@
 import type { Account, CreditCard, Subscription, Transaction } from '../types/database'
-import { dayInMonth, daysUntil, installmentPart, isSameMonth, lastDate, nextDate, onBillAt, round2, type CardView, type LimitPool } from './calculators'
+import { dayInMonth, daysUntil, installmentPart, isCreditTick, isSameMonth, lastDate, nextDate, onBillAt, round2, type CardView, type LimitPool } from './calculators'
 import { dateInput } from './format'
 import { isLoanPayment, type LoanView } from './loans'
 import { isBillingMonth, isHandled, monthIndex } from './subscriptions'
@@ -141,9 +141,12 @@ export function billedInstallmentsAt(card: CardView, transactions: Transaction[]
 const periodsPaid = (payments: Transaction[], id: string) =>
   sumBy(payments, (t) => t.metadata.payment?.installments.find((i) => i.id === id)?.periods ?? 0)
 
+/** The stored rows plus the periods a credit paid (JJ-66), each once. */
+const withCreditTicks = (card: CardView, transactions: Transaction[]) => [...transactions.filter((t) => !isCreditTick(t)), ...card.creditTicks]
+
 /** The plans with a period on the statement of `date` (see `billedInstallmentsAt`). */
 function billedPlansAt(card: CardView, transactions: Transaction[], date: Date) {
-  const own = transactions.filter((t) => t.card_id === card.id && t.type === 'CARD_BILL_PAYMENT' && txDay(t) < date)
+  const own = withCreditTicks(card, transactions).filter((t) => t.card_id === card.id && t.type === 'CARD_BILL_PAYMENT' && txDay(t) < date)
   return card.installments.filter(
     (inst) => onBillAt(inst, date) && Math.min(inst.total_months, inst.paid_months + periodsPaid(own, inst.id)) < inst.total_months,
   )
@@ -152,7 +155,7 @@ function billedPlansAt(card: CardView, transactions: Transaction[], date: Date) 
 export function cycleView(card: CardView, transactions: Transaction[], today: Date): CycleView {
   const statementDate = latestStatementDate(card, today)
   const previous = previousStatementDate(card, today)
-  const own = transactions.filter((t) => t.card_id === card.id)
+  const own = withCreditTicks(card, transactions).filter((t) => t.card_id === card.id)
   const charges = own.filter((t) => t.type === 'EXPENSE')
   const payments = own.filter((t) => t.type === 'CARD_BILL_PAYMENT')
   const upTo = (list: Transaction[], date: Date) => list.filter((t) => txDay(t) <= date)

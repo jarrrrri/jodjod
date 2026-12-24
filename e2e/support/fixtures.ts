@@ -2,10 +2,17 @@
 /* oxlint-disable react-hooks/rules-of-hooks */
 import { test as base, expect } from '@playwright/test'
 import { Accounts } from '../pages/accounts'
+import { Ai } from '../pages/ai'
 import { Auth } from '../pages/auth'
+import { Cards } from '../pages/cards'
 import { Categories } from '../pages/categories'
 import { Chat } from '../pages/chat'
+import { Loans } from '../pages/loans'
 import { Nav } from '../pages/nav'
+import { Slips } from '../pages/slips'
+import { Statements } from '../pages/statements'
+import { Subscriptions } from '../pages/subscriptions'
+import { Summary } from '../pages/summary'
 import { Wallets } from '../pages/wallets'
 import { DEMO_KEY, DEMO_SESSION_KEY, NOW, type SeedStore } from './seed'
 
@@ -32,11 +39,18 @@ export interface App {
 // Page objects: one line per screen, keep the lists below in alphabetical order so parallel additions merge cleanly.
 interface Fixtures {
   accounts: Accounts
+  ai: Ai
   app: App
   auth: Auth
+  cards: Cards
   categories: Categories
   chat: Chat
+  loans: Loans
   nav: Nav
+  slips: Slips
+  statements: Statements
+  subscriptions: Subscriptions
+  summary: Summary
   wallets: Wallets
   /** Auto: fixed clock, no real network, fails the test on console errors. */
   guard: void
@@ -101,10 +115,17 @@ export const test = base.extend<Fixtures>({
   },
 
   accounts: async ({ page }, use) => use(new Accounts(page)),
+  ai: async ({ page }, use) => use(new Ai(page)),
   auth: async ({ page }, use) => use(new Auth(page)),
+  cards: async ({ page }, use) => use(new Cards(page)),
   categories: async ({ page }, use) => use(new Categories(page)),
   chat: async ({ page }, use) => use(new Chat(page)),
+  loans: async ({ page }, use) => use(new Loans(page)),
   nav: async ({ page }, use) => use(new Nav(page)),
+  slips: async ({ page }, use) => use(new Slips(page)),
+  statements: async ({ page }, use) => use(new Statements(page)),
+  subscriptions: async ({ page }, use) => use(new Subscriptions(page)),
+  summary: async ({ page }, use) => use(new Summary(page)),
   wallets: async ({ page }, use) => use(new Wallets(page)),
 })
 

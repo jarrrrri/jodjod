@@ -47,7 +47,9 @@ describe('moving the day', () => {
     expect(paid([dec, t], jan(6))).toEqual([6])
     const rows = edit([dec, t], t, 3500, day(28))
     expect(ticks(rows)).toEqual([['i1'], []])
-    expect(paid(rows, jan(6))).toEqual([5])
+    // It is a 3,500 credit now, which pays the January bill's period (JJ-66).
+    expect(paid(rows, jan(6))).toEqual([6])
+    expect(cycle(rows, jan(6))).toMatchObject({ bill: 0, due: 0 })
   })
 
   it('on the statement day it pays the bill issued that day, the day before the old one (JJ-58)', () => {

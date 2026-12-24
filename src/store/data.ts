@@ -1338,6 +1338,7 @@ export function archiveWallet(id: string) {
   const newId = wallet.is_default ? next.id : old?.id
   const s: Switch = { userId: user?.id, archive: id, target: next.id, oldId: old?.id, newId, shown: next.show_in_chat, pins: noPins() }
   let newDefault: string | undefined
+  let stale = false
   const saving = commit(
     (d) => {
       const switched = applySwitch(s, d)
@@ -1351,6 +1352,13 @@ export function archiveWallet(id: string) {
       const moved = await saveSwitch(s, () => accountService.archiveWallet(id, archived_at))
       // Signed out meanwhile: the store holds the next user's wallets, which this must not touch.
       if (userChanged(s)) return settled(s)
+      // JJ-48: no new default although the store moved it: the wallet was gone already (P0002),
+      // deleted on another device, which moved the default and pinned the rows itself, maybe to
+      // another wallet than the one shown. The store takes the server's wallets and rows instead.
+      if (moved === null && s.newId !== s.oldId) {
+        stale = true
+        return settled(s)
+      }
       newDefault = moved ?? (s.newId !== s.oldId ? s.newId : undefined)
       // The server picks the next default itself: follow it if it picked another wallet, e.g. one
       // whose delete failed after this was shown. Rows stay pinned to the old default, as there.
@@ -1358,10 +1366,33 @@ export function archiveWallet(id: string) {
       useData.setState((d) => resettle(s, moved, noPins(), d, moved))
     },
   )
-  return saving.then((saved) => {
+  return saving.then(async (saved) => {
+    if (saved && stale) newDefault = await reloadWallets(s.userId)
     if (saved && newDefault) forgetPickedDefault(newDefault)
     return saved
   })
+}
+
+/**
+ * JJ-48: the store's default and pins are a guess the server did not follow. Once every save waiting
+ * has answered, loads the wallets and rows from the server in their place; tried again if something
+ * changed meanwhile, kept as shown when offline or signed out. Returns the server's default.
+ */
+async function reloadWallets(userId: string | undefined) {
+  for (let tries = 0; tries < 3; tries++) {
+    while (pending) await lastSave
+    const before = version
+    try {
+      const [accounts, transactions] = await Promise.all([accountService.listAccounts(), transactionService.listTransactions()])
+      if (useData.getState().user?.id !== userId) return undefined
+      if (before !== version || pending) continue
+      useData.setState({ accounts, transactions })
+      return accounts.find((a) => a.is_default)?.id
+    } catch {
+      return undefined
+    }
+  }
+  return undefined
 }
 
 /** The wallet last picked, kept on this device for each user so the chat starts with it after a reload. */

@@ -25,6 +25,8 @@ import { BillAskRow } from './BillAskRow'
 import { billToAsk, leftLabel, paidInFullLine } from './billAsk'
 import { useLeftToSpend } from './billActions'
 import { sourceLabel } from './sourceLabel'
+import { MessageRow, SelectBar, SelectButton } from './MessageRow'
+import { stopSelect, useMessageSelect } from './messageSelect'
 import { amountLabel, chatWallet, chatWallets, loadPickedWallet, messageWalletBalances, saveChatMessage, savePickedWallet, signedAmount, walletsOfItems, type ChatTarget } from './payFrom'
 
 interface Group {
@@ -84,6 +86,9 @@ export function ChatTab() {
   const [waiting, setWaiting] = useState<Waiting[]>([])
   const [limit, setLimit] = useState(PAGE)
   const feed = useRef<HTMLDivElement>(null)
+  const selecting = useMessageSelect((s) => s.selecting) // JJ-05
+  const dropLocal = (ids: string[]) => setUnread((u) => u.filter((g) => !ids.includes(g.id)))
+  useEffect(() => stopSelect, [])
 
   // Start with the wallet the user last picked on this device, and again when the user changes.
   const loadedFor = useRef<string | null | undefined>(undefined)
@@ -111,7 +116,7 @@ export function ChatTab() {
   const askAtEnd = !shown.some((g) => g.at.toDateString() === todayKey)
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <Summary />
+      {selecting ? <SelectBar messages={shown} dropLocal={dropLocal} /> : <Summary />}
       <div ref={feed} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
         {groups.length > limit && (
           <button onClick={() => setLimit(limit + PAGE)} className="h-10 shrink-0 self-center rounded-full bg-white px-4 text-[13px] font-semibold text-indigo-700">
@@ -136,7 +141,9 @@ export function ChatTab() {
                 </div>
               )}
               {newDay && day === todayKey && ask && <BillAskRow key={ask.card.id} view={ask} />}
-              <MessageGroup group={g} cards={cards} cycles={cycles} isLast={g.id === lastId} balances={balances.get(g.id)} />
+              <MessageRow message={g} dropLocal={dropLocal}>
+                <MessageGroup group={g} cards={cards} cycles={cycles} isLast={g.id === lastId} balances={balances.get(g.id)} />
+              </MessageRow>
             </div>
           )
         })}
@@ -151,6 +158,8 @@ export function ChatTab() {
           </div>
         ))}
       </div>
+      {/* Hidden, not unmounted, in select mode so a message being typed or read by AI is kept. */}
+      <div className={selecting ? 'hidden' : 'contents'}>
       <Composer
         cards={cards}
         onUnread={(text) => setUnread((u) => [...u, { id: crypto.randomUUID(), at: new Date(), text, items: [] }])}
@@ -164,6 +173,7 @@ export function ChatTab() {
           }
         }}
       />
+      </div>
     </div>
   )
 }
@@ -179,6 +189,7 @@ function Summary() {
     <header className="flex shrink-0 flex-col gap-2.5 border-b border-slate-200 bg-white px-5 py-3.5">
       <div className="flex min-h-10 items-center gap-2">
         <h1 className="flex-1 text-[15px] font-semibold whitespace-nowrap text-slate-600">แชทจดบันทึก</h1>
+        <SelectButton />
         <AccountButton />
       </div>
       <div className="flex items-end justify-between gap-3">
