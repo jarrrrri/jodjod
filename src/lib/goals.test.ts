@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Account, Goal, Transaction } from '../types/database'
 import { cardDebt } from './calculators'
 import {
+  debtChoice,
   debtOptions,
   debtPaymentsByMonth,
   debtProgress,
@@ -11,6 +12,7 @@ import {
   monthsPassed,
   newCardSpending,
   noGoalState,
+  parseGoalMonths,
   saveProgress,
   targetMonthFor,
   type GoalCard,
@@ -138,7 +140,7 @@ describe('debtPaymentsByMonth', () => {
   it('no payments in the 3 months: no average, no "current" option', () => {
     const r = debtPaymentsByMonth([cardPay('a', 3000, at(2026, 8, 31)), cardPay('a', 900)], DEC24)
     expect(r).toEqual({ thisMonth: 900, average3: null, monthsUsed: 0 })
-    expect(debtOptions(60000, r.average3, DEC24).map((o) => o.key)).toEqual(['6', '9', '18'])
+    expect(debtOptions(60000, r.average3, DEC24).map((o) => o.key)).toEqual(['12', '24', '36'])
   })
   it('leaves out other expenses and card spending', () => {
     const rows = [tx({ type: 'EXPENSE', amount: 500, tx_date: at(2026, 11, 5) }), tx({ type: 'EXPENSE', payment_method: 'CREDIT_CARD', amount: 800 })]
@@ -154,18 +156,18 @@ describe('debtPaymentsByMonth', () => {
 describe('debtOptions', () => {
   const by = (total: number, avg: number | null) => Object.fromEntries(debtOptions(total, avg, DEC24).map((o) => [o.key, o]))
 
-  it('60,000 in 6 months = 10,000; 50,000 in 9 months = 5,556 (rounded up)', () => {
-    expect(by(60000, null)['6']).toMatchObject({ months: 6, monthly: 10000, targetMonth: '2027-05-01', diff: null, compare: null })
-    expect(by(60000, null)['9']).toMatchObject({ monthly: 6667 })
-    expect(by(60000, null)['18']).toMatchObject({ monthly: 3334, targetMonth: '2028-05-01' })
-    expect(by(50000, null)['9']).toMatchObject({ monthly: 5556 })
+  it('60,000 in 12, 24 and 36 months, rounded up to whole baht', () => {
+    expect(by(60000, null)['12']).toMatchObject({ months: 12, monthly: 5000, targetMonth: '2027-11-01', diff: null, compare: null })
+    expect(by(60000, null)['24']).toMatchObject({ months: 24, monthly: 2500, targetMonth: '2028-11-01' })
+    expect(by(60000, null)['36']).toMatchObject({ months: 36, monthly: 1667, targetMonth: '2029-11-01' })
   })
   it('"current" from the average, and each option compared with it', () => {
     const o = by(60000, 5000)
     expect(debtOptions(60000, 5000, DEC24)[0].key).toBe('current')
     expect(o.current).toMatchObject({ months: 12, monthly: 5000, diff: 0, compare: 'same', targetMonth: '2027-11-01' })
-    expect(o['6']).toMatchObject({ diff: 5000, compare: 'more' })
-    expect(o['18']).toMatchObject({ diff: -1666, compare: 'less' })
+    expect(o['12']).toMatchObject({ diff: 0, compare: 'same' })
+    expect(o['36']).toMatchObject({ diff: -3333, compare: 'less' })
+    expect(by(60000, 2000)['12']).toMatchObject({ diff: 3000, compare: 'more' })
   })
   it('no "current" with an average of 0', () => {
     expect(by(60000, 0).current).toBeUndefined()
@@ -176,6 +178,21 @@ describe('debtOptions', () => {
   })
   it('under 1 baht apart is the same', () => {
     expect(by(10000, 10000.5).current).toMatchObject({ months: 1, monthly: 10000, diff: -0.5, compare: 'same' })
+  })
+})
+
+describe('custom months (JJ-112)', () => {
+  it('takes whole numbers from 1 to 120 only', () => {
+    expect(['1', '6', '120', ' 12 '].map(parseGoalMonths)).toEqual([1, 6, 120, 12])
+    for (const bad of ['', ' ', '0', '121', '1.5', '6.0', '1,0', '-3', '1e1', 'abc']) expect(parseGoalMonths(bad)).toBeNull()
+  })
+  it('uses the same formula as the ready-made options', () => {
+    expect(debtChoice('custom', 12, 50000, 5000, DEC24)).toEqual({ ...debtOptions(50000, 5000, DEC24).find((o) => o.key === '12'), key: 'custom' })
+    expect(debtChoice('custom', 9, 50000, null, DEC24)).toMatchObject({ monthly: 5556, targetMonth: '2027-08-01', compare: null })
+  })
+  it('1 month is this month, 120 months ends in the 120th', () => {
+    expect(debtChoice('custom', 1, 60000, null, DEC24)).toMatchObject({ monthly: 60000, targetMonth: '2026-12-01' })
+    expect(debtChoice('custom', 120, 60000, null, DEC24)).toMatchObject({ monthly: 500, targetMonth: '2036-11-01' })
   })
 })
 

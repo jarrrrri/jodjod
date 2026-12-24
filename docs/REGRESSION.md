@@ -145,7 +145,7 @@ Tab "บัญชีของฉัน" > "กระเป๋าเงิน". R
 | WA-7 | Only one wallet. Open its details | "ลบ" is disabled and "ต้องมีอย่างน้อยหนึ่งบัญชี" shows (JJ-37) | smoke |
 | WA-8 | Main ฿1,000 + e-Wallet B ฿500. Details of B > "แก้ไข" > tick "ตั้งเป็นบัญชีหลัก" (chat switch turns on) > save | Toast "ตั้ง “B” เป็นบัญชีหลักแทน “…” แล้ว"; badge "บัญชีหลัก" moves to B, B is first in the list and the chat chip row ("· หลัก"); both balances unchanged (JJ-39) | smoke |
 | WA-9 | Edit the default wallet | "ตั้งเป็นบัญชีหลัก" is ticked and disabled, with the "เป็นบัญชีหลักอยู่" hint (JJ-39) | |
-| WA-11 | Main + wallets A, B (spending) + one savings. Tap "จัดลำดับ" on "กระเป๋าใช้จ่าย" (hidden with 1 wallet) | Sheet "จัดลำดับบัญชี": rows under both groups, main has a lock and no handle; drag B above A (or ArrowUp on its ☰) saves at once; list, chat "จ่ายจาก" chips and pickers show B first, also after reload; preset "ชื่อ ก–ฮ / A–Z" reorders each group, main stays first (JJ-101) | |
+| WA-11 | Main + wallets A, B (spending) + one savings. Tap "จัดลำดับ" on "กระเป๋าใช้จ่าย" (hidden with 1 wallet) | Sheet "จัดลำดับบัญชี": rows under both groups, main has a lock and no handle; drag B above A (or ArrowUp on its ☰) saves at once; list, chat "จ่ายจาก" chips and pickers show B first, also after reload; preset "ชื่อ ก–ฮ / A–Z" reorders each group, main stays first (JJ-101); the tapped preset gets a purple border and tint, dragging a row to a new place clears it (same in "จัดลำดับบัตร") | |
 | WA-10 | Add a wallet with "ตั้งเป็นบัญชีหลัก" ticked | Toast "เพิ่ม “…” และตั้งเป็นบัญชีหลักแล้ว"; it is first in its group with the badge, also in its details (JJ-39) | |
 
 ### accounts (R3, investments)
@@ -324,7 +324,7 @@ Use a fake statement, never a real one. Needs migration 0013. Unit tests: `src/l
 
 ### money inputs (JJ-46, no spec yet)
 
-Every amount field uses `MoneyField` / `MoneyInput` (`src/components/ui/MoneyField.tsx`): card limit and used amount, installment per period, PaySheet "ระบุเอง", transaction amount, loan balance and monthly payment, recurring amount, wallet in / out / transfer (with the quick amount buttons), wallet balance, savings / portfolio value, deposit / withdraw. Not money, unchanged: interest rates, last 4 digits, days, installment counts, months per cycle, statement-import `RowEditor` (follow-up). Run MI-1 to MI-4 on any one of them, MI-5 to MI-10 on the screen named.
+Every amount field uses `MoneyField` / `MoneyInput` (`src/components/ui/MoneyField.tsx`): card limit and used amount, installment per period, PaySheet "ระบุเอง", transaction amount, loan balance and monthly payment, recurring amount, wallet in / out / transfer (with the quick amount buttons), wallet balance, savings / portfolio value, deposit / withdraw, statement-import `RowEditor`. Not money, unchanged: interest rates, last 4 digits, days, installment counts, months per cycle. Run MI-1 to MI-4 on any one of them, MI-5 to MI-12 on the screen named.
 
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
@@ -338,6 +338,7 @@ Every amount field uses `MoneyField` / `MoneyInput` (`src/components/ui/MoneyFie
 | MI-8 | Wallet "เงินเข้า", tap a quick amount button | Field shows it formatted (e.g. `5,000.00`) | |
 | MI-9 | PaySheet "ระบุเอง" at 375px width, type `9999999.99` | `9,999,999.99` fits the box, not cut off | |
 | MI-10 | Type `1500` in a transaction amount and press Enter while the field still has focus | Saved ฿1,500, same as after leaving the field | |
+| MI-12 | Statement import: edit a row, look at the amount, save without changes; edit it again, type `12345`, leave the field, save | Prefill has commas and 2 decimals, amount unchanged after saving; shows `12,345` while typing, `12,345.00` after leaving; row saved as ฿12,345 | |
 
 ### recurring items · wallet (JJ-72, JJ-73, no spec yet)
 
@@ -372,7 +373,7 @@ Soft delete: a deleted card (`deleted_at`) or investment account (`archived_at`)
 | SD-4 | Open one of them to edit | "จ่ายด้วย" shows the card marked "(ลบแล้ว)" and selected; save without change keeps it; pick a wallet and the deleted chip disappears | |
 | SD-5 | Add a new expense | Deleted card is not offered | |
 | SD-6 | Card with no transactions: tap "ลบบัตร" | No ✓ line and no view button (D2b) | |
-| SD-7 | JJ-97: pop-up, tap "ดูรายการที่ผูกกับบัตรนี้" | Full-screen list of this card's rows from every month (refunds too), by day, newest first; header count and sum match; nothing deleted | |
+| SD-7 | JJ-97: pop-up, tap "ดูรายการที่ผูกกับบัตรนี้" | Full-screen list of this card's rows from every month (refunds too), by day, newest first; header count and sum match; the pop-up is fully covered by the list; nothing deleted | |
 | SD-8 | In the list tap a row, delete it (or move it to another card) | Row leaves the list; count and sum update; with none left: "ไม่มีรายการที่ผูกกับบัตรนี้แล้ว" | |
 | SD-9 | List: back arrow and "ลบบัตรนี้" return to the pop-up with the new count; "ไม่ลบบัตร" returns to the card page, no pop-up. Backdrop, Escape and "ยกเลิก ไม่ลบ" close the pop-up | Nothing changed | |
 | SD-10 | Savings account and an investment account, each with a deposit: delete each (savings from its details, investment from its form) | Confirm says "มี 1 รายการผูกกับบัญชีนี้ รายการจะยังอยู่"; account gone from the list and the invested total; deposit still in chat as "<name> (ลบแล้ว)"; cash left unchanged | |
@@ -405,15 +406,19 @@ Fake data: today 24 Dec 2569; card owing ฿30,000; personal loan with ฿70,000
 |---|---|---|---|
 | DG-1 | Open the app | Bottom bar has 4 items: แชทจดบันทึก, สรุปรายเดือน, บัญชีของฉัน, เป้าหมาย (JJ-91); each about 44 px or more tall; active item indigo | smoke |
 | DG-2 | Tap เป้าหมาย | Title "เป้าหมาย"; no "สุขภาพการเงิน" and no switch; card "หนี้ 2 ก้อน · รวม ฿100,000", button "ตั้งเป้าปลดหนี้"; below it "หนี้คงเหลือทั้งหมด" ฿100,000 (same total), then "ลำดับการปิดหนี้ที่แนะนำ" with its Avalanche/Snowball toggle | smoke |
-| DG-3 | DG-2, tap "ตั้งเป้าปลดหนี้" | "อยากปลดหนี้ให้หมดภายในเมื่อไร?"; "ตามที่จ่ายอยู่ตอนนี้" greyed with "ยังไม่มีข้อมูลการจ่าย 3 เดือนล่าสุด"; 6 / 9 / 18 months show "หมด พ.ค. 70 / ส.ค. 70 / พ.ค. 71" and "ต้องจ่ายเดือนละ ฿16,667 / ฿11,112 / ฿5,556"; no "ที่จ่ายอยู่" comparison; note "… ยังไม่รวมดอกเบี้ยที่จะเกิด …" | |
+| DG-3 | DG-2, tap "ตั้งเป้าปลดหนี้" | "อยากปลดหนี้ให้หมดภายในเมื่อไร?"; "ตามที่จ่ายอยู่ตอนนี้" greyed with "ยังไม่มีข้อมูลการจ่าย 3 เดือนล่าสุด"; 12 / 24 / 36 months show "หมด พ.ย. 70 / พ.ย. 71 / พ.ย. 72" and "ต้องจ่ายเดือนละ ฿8,334 / ฿4,167 / ฿2,778", 12 months picked; last row "กำหนดเอง" with no input until picked (JJ-112); no "ที่จ่ายอยู่" comparison; note "… ยังไม่รวมดอกเบี้ยที่จะเกิด …" | |
 | DG-4 | DG-3, tap "กลับ" | Back on DG-2, nothing saved | |
-| DG-5 | DG-3, pick "ภายใน 6 เดือน", tap "เริ่มเป้าปลดหนี้" | Back on the page: G3 (see GP-1) with "เป้าปลดหนี้ · ปลดหมดภายใน พ.ค. 70" and "แก้เป้า"; no "ตั้งเป้าปลดหนี้"; one active debt goal in `goals` (target_month 2027-05-01, start_amount 100000, 2 start_items); still after reload | |
-| DG-6 | DG-5, "แก้เป้า", pick 18 months, save | "ภายใน 6 เดือน" was pre-selected; after save G3 reads "ปลดหมดภายใน พ.ค. 71" and a lower "ต้องจ่ายเดือนละ"; `start_date`, `start_amount`, `start_items` unchanged | |
-| DG-7 | Total ฿90,000, loan payments ฿10,000 in each of Sep, Oct, Nov. Open G2 | "ตามที่จ่ายอยู่ตอนนี้": 9 เดือน, ฿10,000, "เท่าที่จ่ายอยู่"; 6 months ฿15,000 "มากกว่าที่จ่ายอยู่ ฿5,000"; 18 months ฿5,000 "น้อยกว่าที่จ่ายอยู่ ฿5,000" | |
+| DG-5 | DG-3, pick "ภายใน 12 เดือน", tap "เริ่มเป้าปลดหนี้" | Back on the page: G3 (see GP-1) with "เป้าปลดหนี้ · ปลดหมดภายใน พ.ย. 70" and "แก้เป้า"; no "ตั้งเป้าปลดหนี้"; one active debt goal in `goals` (target_month 2027-11-01, start_amount 100000, 2 start_items); still after reload | |
+| DG-6 | DG-5, "แก้เป้า", pick 24 months, save | "ภายใน 12 เดือน" was pre-selected; after save G3 reads "ปลดหมดภายใน พ.ย. 71" and a lower "ต้องจ่ายเดือนละ"; `start_date`, `start_amount`, `start_items` unchanged | |
+| DG-7 | Total ฿90,000, loan payments ฿10,000 in each of Sep, Oct, Nov. Open G2 | "ตามที่จ่ายอยู่ตอนนี้": 9 เดือน, ฿10,000, "เท่าที่จ่ายอยู่"; 12 months ฿7,500 "น้อยกว่าที่จ่ายอยู่ ฿2,500"; 36 months ฿2,500 "น้อยกว่าที่จ่ายอยู่ ฿7,500"; "กำหนดเอง" 6: ฿15,000 "มากกว่าที่จ่ายอยู่ ฿5,000" | |
 | DG-8 | No card or loan debt, no goal. Open เป้าหมาย | No "ตั้งเป้าปลดหนี้"; the savings start (S1, JJ-86) shows instead: see SG-1 | |
 | DG-9 | Offline, DG-3 confirm | Toast "บันทึกไม่สำเร็จ…"; stays on the choice screen; no goal | |
-| DG-10 | (JJ-89) No loan; the card has a credit of ฿500 on normal spending and one installment plan with ฿300 left. Open เป้าหมาย, then set a 6-month goal | Card reads "หนี้ 1 ก้อน · รวม ฿300" (never "0 ก้อน" beside a total above 0); "หนี้คงเหลือทั้งหมด" ฿300; the saved goal has 1 start_item (the card, balance 300) and 0% paid | |
+| DG-10 | (JJ-89) No loan; the card has a credit of ฿500 on normal spending and one installment plan with ฿300 left. Open เป้าหมาย, then set a 12-month goal | Card reads "หนี้ 1 ก้อน · รวม ฿300" (never "0 ก้อน" beside a total above 0); "หนี้คงเหลือทั้งหมด" ฿300; the saved goal has 1 start_item (the card, balance 300) and 0% paid | |
 | DG-11 | (JJ-90) DG-10 data, plus a second card with credit ฿100 and ฿300 installments left. Open เป้าหมาย, look at "ลำดับการปิดหนี้ที่แนะนำ" in both Avalanche and Snowball | Both cards listed, each "คงเหลือ ฿300" (not ฿0 / ฿200); "หนี้ 2 ก้อน · รวม ฿600"; the list adds up to "หนี้คงเหลือทั้งหมด" ฿600 | |
+| DG-12 | (JJ-112) DG-3, pick "กำหนดเอง", type 6, tap "เริ่มเป้าปลดหนี้" | Before typing: hint "ใส่ได้ 1–120 เดือน", save disabled. With 6: "หมด พ.ค. 70", "ต้องจ่ายเดือนละ ฿16,667". Saved: target_month 2027-05-01, monthly_amount 16667, 2 start_items; G3 "ปลดหมดภายใน พ.ค. 70" | |
+| DG-13 | (JJ-112) DG-3, "กำหนดเอง", type in turn 1, 120, 0, 121, 1.5, then clear it | 1: "หมด ธ.ค. 69", ฿100,000; 120: "หมด พ.ย. 79", ฿834; 0, 121, 1.5 and empty: no amount or month, hint "ใส่ได้ 1–120 เดือน", save disabled | |
+| DG-14 | (JJ-112) DG-12, "แก้เป้า" (also a goal saved earlier with 9 or 18 months) | "กำหนดเอง" picked with the months left (6) and the goal's own target month; change to 10 and save: "ปลดหมดภายใน ก.ย. 70"; `start_date`, `start_amount`, `start_items` unchanged | |
+| DG-15 | (JJ-112) DG-12 at 375 px, on an iPhone | Nothing overflows sideways; tapping the months field opens the number keypad without zooming | |
 
 ### เป้าเก็บเงิน (JJ-86, no spec yet)
 
@@ -422,12 +427,12 @@ Fake data: today 24 Dec 2569; no card or loan debt; default wallet "บัญช
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
 | SG-1 | Open เป้าหมาย | Praise line "ไม่มีหนี้คงค้างแล้ว เยี่ยมมาก!"; chips เที่ยว, เงินสำรองฉุกเฉิน, ของชิ้นใหญ่, ตั้งเอง; button "ตั้งเป้าเก็บเงิน" | smoke |
-| SG-2 | SG-1, tap "เที่ยว" | S2: ชื่อเป้า "เที่ยว"; month "พฤศจิกายน 2570 · 12 เดือน" picked (first choice มกราคม 2570); wallet "สร้างกระเป๋าเงินเก็บใหม่ชื่อ “เที่ยว”" picked, "ออมทั่วไป ฿12,000" also listed; start disabled until an amount | |
-| SG-3 | SG-2, amount 60000 | "ต้องเก็บเดือนละ ฿5,000"; pick "ออมทั่วไป": ฿4,000; amount 12000 with "ออมทั่วไป": "กระเป๋านี้มียอดถึงเป้าแล้ว" and start disabled | |
+| SG-2 | SG-1, tap "เที่ยว" | S2: ชื่อเป้า "เที่ยว"; month "พฤศจิกายน 2570 · 12 เดือน" picked (first choice มกราคม 2570), closed field with a chevron; tapping it opens the app's own list (not the phone's select menu) under the field at its width, one line per month, the picked month indigo and in view; picking, tapping outside or Esc closes it (keyboard: arrows, Enter, Esc); wallet "สร้างกระเป๋าเงินเก็บใหม่ชื่อ “เที่ยว”" picked, "ออมทั่วไป ฿12,000" also listed; start disabled until an amount | |
+| SG-3 | SG-2, amount 60000 | The field shows "60,000" while typing and "60,000.00" after leaving it (also prefilled so in "แก้เป้า"); "ต้องเก็บเดือนละ ฿5,000"; pick "ออมทั่วไป": ฿4,000; amount 12000 with "ออมทั่วไป": "กระเป๋านี้มียอดถึงเป้าแล้ว" and start disabled | |
 | SG-4 | SG-2, amount 60000, new wallet, "เริ่มเป้าเก็บเงิน" | S3 "เที่ยว": เก็บได้ 0%, เก็บได้แล้ว ฿0, ต้องเก็บเดือนละ ฿5,000, ถึงเป้าภายใน พฤศจิกายน 2570, "ตามแผนแล้ว"; บัญชีของฉัน › เงินเก็บ has a new wallet "เที่ยว" ฿0; still after reload | smoke |
 | SG-5 | SG-4, "โอนเข้าเป้านี้" | Transfer sheet in "โอน" mode from "บัญชีหลัก" with "เที่ยว" already picked as the destination; both can be changed. After a ฿15,000 transfer: ring "เก็บได้ 25%", "เก็บได้แล้ว ฿15,000" = the wallet row in บัญชีของฉัน; 25% "ผ่านแล้ว", 50% "ใกล้แล้ว" | smoke |
 | SG-6 | SG-5, from wallet "เที่ยว" transfer ฿5,000 out | ฿10,000, 16%; 25% back to "ใกล้แล้ว"; no red, no blaming words (amber "ยังขาดอีก…" only once a month has passed) | |
-| SG-7 | SG-5, "แก้เป้า", change name and month, save | No wallet field; the card shows the new name and month; `start_amount` and `start_date` unchanged | |
+| SG-7 | SG-5, "แก้เป้า", change name, and month from the dropdown (scroll to the last one and back), save | No wallet field; the card shows the new name and month; `start_amount` and `start_date` unchanged | |
 | SG-8 | SG-5, บัญชีของฉัน › "เที่ยว" › ลบ | Delete sheet shows "กระเป๋านี้ผูกกับเป้า “เที่ยว” อยู่" (warning, delete still allowed). Delete, open เป้าหมาย | "กระเป๋าของเป้านี้ถูกลบแล้ว" with "เลือกกระเป๋าใหม่" and "เลิกเป้านี้" | smoke |
 | SG-9 | SG-8, "เลือกกระเป๋าใหม่", pick "ออมทั่วไป", save | Only the wallet field shown; S3 back on "ออมทั่วไป" with its balance; goal `start_amount` = that balance, `start_date` today | |
 | SG-10 | Goal wallet balance ≥ target | "ถึงเป้าแล้ว!", 100%, "ตั้งเป้าใหม่" and "เสร็จ"; "เสร็จ" saves status `done` and S1 shows; the money stays in the wallet | |
@@ -437,7 +442,7 @@ Fake data: today 24 Dec 2569; no card or loan debt; default wallet "บัญช
 
 ### เป้าปลดหนี้: ระหว่างทาง (JJ-85, no spec yet)
 
-Fake data: as DG-5 (goal set 24 Dec 2569, 6 months, start ฿100,000 over a card ฿30,000 and a personal loan ฿70,000), no payments yet unless the row says so.
+Fake data: as DG-12 (goal set 24 Dec 2569, "กำหนดเอง" 6 months, target พ.ค. 70, start ฿100,000 over a card ฿30,000 and a personal loan ฿70,000), no payments yet unless the row says so.
 
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
@@ -448,10 +453,11 @@ Fake data: as DG-5 (goal set 24 Dec 2569, 6 months, start ฿100,000 over a card
 | GP-5 | GP-1, add a new loan with ฿30,000 left | "มีหนี้ก้อนใหม่เข้ามาในเป้า" (grey); "จาก 3 ก้อน"; "หนี้คงเหลือทั้งหมด ฿130,000" | |
 | GP-6 | GP-1, delete the card | It leaves the list and milestones; "จาก 1 ก้อน"; ring stays 0%; no celebration | |
 | GP-7 | Pay the card and the loan off | Ring 100% green, every milestone ✓, "ปลดหนี้หมดแล้ว!", button "เสร็จ"; tap it: goal status `done`, page shows "ไม่มีหนี้คงค้าง" | |
-| GP-8 | Set the device date to Jun 2570 (after the target), debt left | Amber "เลยเดือนเป้ามาแล้ว · ยังเหลือ ฿X"; "ต้องจ่ายเดือนละ" = X; "ตั้งเดือนเป้าใหม่" opens G2 with "หนี้ที่เหลือตอนนี้ ฿X" and 6 months picked | |
+| GP-8 | Set the device date to Jun 2570 (after the target), debt left | Amber "เลยเดือนเป้ามาแล้ว · ยังเหลือ ฿X"; "ต้องจ่ายเดือนละ" = X; "ตั้งเดือนเป้าใหม่" opens G2 with "หนี้ที่เหลือตอนนี้ ฿X" and 12 months picked | |
 | GP-9 | GP-1, "เลิกเป้านี้" › "เลิกเป้า" | Goal status `ended`; G1 "ตั้งเป้าปลดหนี้" and the Avalanche/Snowball plan are back | |
 | GP-10 | Card ฿30,000 paid ฿10,000 but ฿8,000 new spending on it | One grey line "มียอดรูดใหม่ ฿8,000 ตั้งแต่เริ่มเป้า" | |
 | GP-11 | GP-7 (reached, no savings goal) | "ตั้งเป้าเก็บเงินต่อ" shows under "เสร็จ"; tap: S2 "ตั้งเป้าเก็บเงิน" opens with an empty name; back: reached screen intact, goal still active; start a goal: back on the reached screen, savings card shows, the button is gone, "เสร็จ" still works. Hidden when a savings goal exists or the goal is not reached. No spec yet | |
+| GP-12 | Debt goal card at 0% paid, then after a partial payment | At 0% the whole ring track is clearly visible (medium indigo) on the light indigo card; after a partial payment the dark indigo arc is easy to tell apart from the track. No spec yet | |
 
 ### cards-and-debt · R6 (JJ-45b)
 
