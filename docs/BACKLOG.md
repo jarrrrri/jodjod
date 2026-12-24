@@ -117,8 +117,8 @@
 | JJ-94 | ทรัพย์สินสุทธิในหน้าบัญชีของฉันนับหนี้บัตรไม่เหมือนยอดหนี้รวม (หักเครดิตกับผ่อน) | เสร็จ (PR #183) ขึ้น prod แล้ว |
 | JJ-95 | เพิ่ม unit test ตรงให้ `newCardSpending` (ตอนนี้ทดสอบทางอ้อมอย่างเดียว) | พร้อมทำ · ขนาด S · test only · `junior-dev` ได้ |
 | JJ-96 | หน้ารายการทั้งหมด: จัดชิปกรองให้อยู่กลาง | เสร็จ (PR #185) ขึ้น prod แล้ว |
-| JJ-97 | ลบบัตร: pop-up แจ้งว่ารายการที่บันทึกไว้ไม่ถูกลบ มีปุ่ม "ดูรายการที่ผูกกับบัตรนี้" | พร้อมทำ (ดีไซน์ D1–D3 แล้ว) |
-| JJ-98 | หน้ารายการทั้งหมด: ส่วนหัวเป็นแถบพื้นขาวเดียว สรุป 3 คอลัมน์ ตามดีไซน์ | พร้อมทำ · ขนาด S · `bug-fixer` |
+| JJ-97 | ลบบัตร: pop-up แจ้งว่ารายการที่บันทึกไว้ไม่ถูกลบ มีปุ่ม "ดูรายการที่ผูกกับบัตรนี้" | เสร็จ (PR #196) |
+| JJ-98 | หน้ารายการทั้งหมด: ส่วนหัวเป็นแถบพื้นขาวเดียว สรุป 3 คอลัมน์ ตามดีไซน์ | เสร็จ (PR #194) |
 | JJ-99 | หน้ารายการทั้งหมด: กลุ่มวันเป็นการ์ดขาวมุมมน + เครื่องหมาย − หน้ารายจ่าย | พร้อมทำ (หลัง JJ-98) · ขนาด S · `bug-fixer` |
 | JJ-100 | หน้ารายการที่ผูกกับบัตร: เลือกหลายรายการแล้วลบทีเดียว | รอ JJ-97 |
 
@@ -392,51 +392,6 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 4. ผู้ใช้โหมดทดลอง (`isDemo`) ต้องเห็น tutorial ด้วยไหม? (แนะนำ: เห็น ใช้กติกาเดียวกัน)
 5. ส่วน "ปรับหน้าแรก" ของ JJ-12 เดิม ยังต้องทำไหม? ถ้าต้องทำ แนะนำเปิด ticket ใหม่เมื่อมีดีไซน์ (JJ-32 ขึ้นไป) และ JJ-12 นี้เหลือแค่ tutorial
 6. ระหว่าง tutorial กดปุ่มย้อนกลับของเบราว์เซอร์/Android หรือ Esc: แนะนำให้นับเป็น "ข้าม" · แถบหลังจบ (step 6) หายเองเมื่อไหร่: แนะนำหายเองหลัง 6 วินาที หรือเมื่อแตะที่อื่น
-
-### JJ-97 · Card delete pop-up: say that recorded transactions stay, and let the user view them first
-
-| | |
-|---|---|
-| Status | **Ready** (design D1–D3 approved by PO 24 Dec) |
-| Phase / Priority | Enhance (follow-up of JJ-82, PR #156) |
-| Size | M |
-| Owner | `feature-dev` |
-| Branch | `feat/card-delete-popup` |
-| Depends on | none. JJ-100 (multi-select delete) builds on this |
-| Design | claude.ai artifact "Design" (slug `cc4346fd-7b81-4968-93a9-ceb48cd0f395`), frames D1, D2, D2b, D3 (`project/DelCard*.dc.html`; logic in `project/Main.dc.html`, search `dc2`) |
-| Likely files | `src/features/cards-and-debt/CardsTab.tsx`, `src/lib/deletedLabel.ts` (`cardDeleteBody`, `linkedCount`), a new card-delete dialog (keep `src/components/ui/ConfirmDialog.tsx` unchanged), a new linked-transactions screen, `docs/REGRESSION.md` (CD-5, SD-1, SD-2, SD-6) |
-
-**User story:** As a user deleting a card I want a pop-up that clearly says my recorded transactions will not be deleted with it, so that I can look at them and delete the ones I don't want before I delete the card.
-
-**Now:** "ลบบัตร" opens the shared `ConfirmDialog` with "ยกเลิก" / "ลบเลย". Its body (`cardDeleteBody`) packs the linked count, the plans sentence and the debt sentence into one paragraph, and there is no way to see the linked transactions.
-
-**Design (D1–D3), decided with PO 24 Dec:**
-- **D2 pop-up:** trash icon, title as today, then a list of effect lines, each with a mark:
-  - ✓ (green) `รายการที่บันทึกด้วยบัตรนี้ {n} รายการยังอยู่ในประวัติและสรุปรายเดือน` (only when n > 0)
-  - ✕ (red) `รายการผ่อน {a} รายการ และ รายจ่ายประจำ {b} รายการของบัตรนี้จะถูกลบด้วย` (each part only when > 0; line hidden when both are 0)
-  - ✕ (red) `ยอดค้าง {amount} ของบัตรนี้จะไม่นับในหนี้บัตรอีก` (only when the card owes > 0; PO-delegated decision: the design always shows it, we hide it at 0)
-  - Screen readers get "ยังอยู่: " / "จะถูกลบ: " before each line (the marks are `aria-hidden`).
-  - Stacked full-width buttons: "ยืนยัน ลบบัตร" (red), "ดูรายการที่ผูกกับบัตรนี้ ({n})" (indigo, only when n > 0), "ยกเลิก ไม่ลบ".
-- **D2b:** card with no linked transactions: no ✓ line, no view button.
-- **D3 linked list:** full screen over the card page. Header: back arrow, `รายการที่ผูกกับบัตร {card name}`, sub-line `{n} รายการ · รวม {sum}`. Blue note: `ถ้าลบบัตร รายการเหล่านี้ยังอยู่ในประวัติและสรุปรายเดือน · แตะรายการเพื่อแก้ไขหรือลบก่อนได้`. Rows grouped by day, newest first, across every month, each day with its total; row = name, category chip, time, amount, chevron. Bottom bar: "ไม่ลบบัตร" and "ลบบัตรนี้" (red).
-- **Linked rows rule (PO decision 24 Dec):** every row counted by `linkedCount(transactions, 'card', id)`, income rows (refunds, cashback) included. The design mock leaves income out; we don't, so the count in the pop-up, the list and the existing count always agree.
-
-**Acceptance criteria:**
-- [ ] "ลบบัตร" opens the new pop-up (D2) in place of the current message.
-- [ ] Effect lines show and hide by the rules above (✓ only with linked rows, plans line only with plans, debt line only with debt > 0).
-- [ ] "ยืนยัน ลบบัตร" deletes the card with the same result as today (JJ-82): linked rows stay, plans deleted, rollback when saving fails.
-- [ ] "ยกเลิก ไม่ลบ", tapping the backdrop and Escape close the pop-up; nothing changes.
-- [ ] "ดูรายการที่ผูกกับบัตรนี้ ({n})" closes the pop-up and opens D3; opening it deletes nothing. Hidden when n = 0 (D2b).
-- [ ] D3 shows every linked row of this card from every month and no other card's rows; header count and sum match the rows.
-- [ ] Tapping a row opens the existing edit form (`TransactionForm.tsx`); deleting there removes the row from D3 and updates the count and sum; editing it to another card also removes it.
-- [ ] D3 with no rows left shows `ไม่มีรายการที่ผูกกับบัตรนี้แล้ว` / `ลบบัตรได้เลย ไม่มีรายการไหนได้รับผลกระทบ`.
-- [ ] D3 back arrow and "ลบบัตรนี้" return to the pop-up (with the new count); "ไม่ลบบัตร" returns to the card page with no pop-up.
-- [ ] Other confirm dialogs (`ConfirmDialog` users: accounts, wallets, loans, transactions) look and work as before.
-- [ ] Unit tests for the effect-line rules and the linked-row filter; `docs/REGRESSION.md` flows updated; `npm test`, `npm run lint` and `npm run build` pass.
-
-**Out of scope:** selecting several rows to delete at once (JJ-100); the same pop-up for accounts, wallets and loans; restoring a deleted card.
-
----
 
 ### JJ-100 · Linked-transactions list: select and delete several rows at once
 
@@ -1236,45 +1191,6 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 **junior can do:** the whole test block (pure-function tests, one file) per `docs/JUNIOR.md`.
 
 **Out of scope (noted):** changing `newCardSpending` behaviour; component tests.
-
-### JJ-98 · "รายการทั้งหมด" top area: one white band with a 3-column summary (match design)
-
-| | |
-|---|---|
-| Status | Ready (PR #185 merged) |
-| Phase / Priority | UI polish (follow-up of JJ-79 / JJ-80) · Low |
-| Size | S |
-| Owner | `bug-fixer` or main session |
-| Branch | `fix/alltx-header-band` |
-| Design | N2 (canvas, not in the repo); PO screenshot of the design |
-| Depends on | JJ-96 (PR #185, now merged; rebase on main) |
-| Likely files | `src/features/monthly-summary/AllTransactions.tsx`, `docs/REGRESSION.md` (AT-x only if wording changes) |
-
-**User story:** As a user I want the top of "รายการทั้งหมด" to look like the design, so that the summary reads at a glance.
-
-**Now:** In `AllTransactions.tsx` (`AllTransactions`, about lines 66-100) the page is slate gray. The title row sits on gray. The summary is a separate `rounded-[14px] border border-slate-200 bg-white` pill with one inline row "รับ ฿0 · จ่าย ฿1,250.00 · 6 รายการ" (`text-[13px] font-bold`). The chips sit on gray. The design has none of this.
-
-**Design (PO screenshot):**
-- Title row, summary and chips together form one full-width white band (`bg-white`) with a thin bottom border (`border-b border-slate-200`). No card or pill around the summary. Below the band, the list area stays gray.
-- Summary is 3 equal columns. Each has a small gray label on top (`รับ` / `จ่าย` / `ทั้งหมด`) and a larger bold value below: `รับ` green (`฿0`), `จ่าย` rose (`฿1,250`), `ทั้งหมด` dark text (`6 รายการ`). Amounts use the existing `baht()`.
-- Chips sit inside the white band under the summary (keep JJ-96 centering).
-
-**Findings / suggested fix:**
-- Wrap title row, summary and tablist in one `bg-white border-b border-slate-200` container (`shrink-0`). Keep the list panel `#tx-panel` as the scrolling gray area.
-- Keep the summary `role="group"` and its `aria-label` (`สรุป ${monthName}: รับ ... จ่าย ... N รายการ`) unchanged; keep the visible spans `aria-hidden`.
-- The chip row keeps `mx-4`; the band needs bottom padding so chips do not touch the border.
-- The `ทั้งหมด` label in the summary is not the chip `ทั้งหมด`; no clash since the summary is `aria-hidden`.
-
-**Acceptance criteria:**
-- [ ] Title row, summary and chips share one white full-width background with a thin slate-200 bottom border; the list below is gray.
-- [ ] Summary has no border, rounding or own background; it shows 3 equal columns: label (small, gray) over value (larger, bold).
-- [ ] Colors: `รับ` value emerald, `จ่าย` value rose, `ทั้งหมด` value default text; the third value reads "N รายการ".
-- [ ] The summary `aria-label` text is unchanged; the empty month still shows "รับ ฿0 / จ่าย ฿0 / 0 รายการ" in the new layout.
-- [ ] No change to filtering, chip keys, month picker, infinite scroll or sticky day headers.
-- [ ] At 320, 375 and 430px wide, large amounts such as ฿1,234,567.89 do not clip or wrap badly.
-- [ ] `npm test`, `npm run lint` and `npm run build` pass.
-
-**Out of scope (noted):** day cards and the minus sign (now JJ-99); chip centering (JJ-96); new e2e spec.
 
 ### JJ-99 · "รายการทั้งหมด": day groups as white cards, and a minus sign on expenses
 
