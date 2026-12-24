@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CategoryBadge } from '../../components/ui/CategoryBadge'
-import { allTransactions, dayTitle, dayTotalsText, daysForLimit, howPaid, kindSign, kindWord, txKind } from '../../lib/allTransactions'
+import { allTransactions, dayTitle, dayTotalsText, daysForLimit, howPaid, kindSign, kindWord, neighborId, txKind } from '../../lib/allTransactions'
 import { categoryStyle } from '../../lib/categories'
 import { baht, monthYear, timeOf } from '../../lib/format'
 import { useData } from '../../store/data'
@@ -31,6 +31,16 @@ function Page({ onBack }: { onBack: () => void }) {
   const sentinel = useRef<HTMLDivElement>(null)
   const shown = daysForLimit(data.days, limit)
   const more = shown < data.days.length
+  // Focus goes back to the tapped row when its sheet closes (or to its neighbour if the row is gone).
+  const tapped = useRef<{ id: string; next: string | null } | null>(null)
+  const sheetsOpen = useUi((s) => s.sheets.length)
+  useEffect(() => {
+    const t = tapped.current
+    if (sheetsOpen > 0 || !t) return
+    tapped.current = null
+    const q = (id: string) => document.querySelector<HTMLElement>(`[data-tx-id="${CSS.escape(id)}"]`)
+    ;(q(t.id) ?? (t.next ? q(t.next) : null))?.focus()
+  }, [sheetsOpen])
 
   useEffect(() => {
     const el = sentinel.current
@@ -81,7 +91,7 @@ function Page({ onBack }: { onBack: () => void }) {
                 <ul className="flex flex-col bg-white px-4">
                   {g.rows.map((t) => (
                     <li key={t.id}>
-                      <Row t={t} custom={custom} />
+                      <Row t={t} custom={custom} onOpen={() => (tapped.current = { id: t.id, next: neighborId(data.days, t.id) })} />
                     </li>
                   ))}
                 </ul>
@@ -95,7 +105,7 @@ function Page({ onBack }: { onBack: () => void }) {
   )
 }
 
-function Row({ t, custom }: { t: Transaction; custom: ReturnType<typeof useData.getState>['categories'] }) {
+function Row({ t, custom, onOpen }: { t: Transaction; custom: ReturnType<typeof useData.getState>['categories']; onOpen: () => void }) {
   const kind = txKind(t)
   const sign = kindSign(kind)
   const how = howPaid(t)
@@ -104,7 +114,11 @@ function Row({ t, custom }: { t: Transaction; custom: ReturnType<typeof useData.
   return (
     <button
       aria-label={`${t.item_title}, ${label}, ${kindWord(kind)} ${baht(t.amount)}, ${time}, ${how}`}
-      onClick={() => openSheet({ kind: 'tx', tx: t, date: new Date(t.tx_date) })}
+      data-tx-id={t.id}
+      onClick={() => {
+        onOpen()
+        openSheet({ kind: 'tx', tx: t, date: new Date(t.tx_date) })
+      }}
       className="flex w-full items-center gap-3 border-b border-slate-100 py-2.5 text-left"
     >
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
