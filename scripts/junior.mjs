@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // junior-dev: hand a small, clear task to a cheap model so Claude spends fewer tokens.
-// Uses Groq (free tier) when GROQ_API_KEY is set, else local Ollama. When Groq fails, only --exact tasks fall back to Ollama.
-// Usage: npm run junior -- "task" <file to edit>... [--ref <read-only file or file:start-end>]... [--exact] [--retries N] [--keep]
+// Tiers: 1. Groq (free tier, when GROQ_API_KEY is set) 2. Ollama on the home PC (OLLAMA_HOST in .env.local)
+// 3. both down → JUNIOR: UNAVAILABLE, and the Claude session hands the task to a haiku agent.
+// Usage: npm run junior -- "task" <file to edit>... [--ref <read-only file or file:start-end>]... [--retries N] [--keep]
+// --exact is still accepted from old instructions and does nothing.
 // See docs/JUNIOR.md for which tasks may go to junior.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -33,7 +35,6 @@ const GROQ_URL = `${process.env.GROQ_BASE_URL ?? 'https://api.groq.com/openai/v1
 // JUNIOR_PROVIDER=ollama forces local even with a key.
 let provider = process.env.JUNIOR_PROVIDER === 'ollama' || !GROQ_KEY ? 'ollama' : 'groq'
 let fallbackNote = ''
-let exact = false // --exact: every case has its input and output spelled out, so the local 7b model may try it
 
 // Free-tier limits reset every minute, and a wait is still faster and better than the local model.
 const MAX_WAIT_SECS = 90
@@ -96,17 +97,17 @@ async function askGroq(prompt) {
 }
 
 async function ollamaUp() {
-  try { await fetch(`${OLLAMA}/api/version`); return true } catch { return false }
+  // Short timeout: when the PC is off, the LAN address would otherwise hang for a minute.
+  try { await fetch(`${OLLAMA}/api/version`, { signal: AbortSignal.timeout(3000) }); return true } catch { return false }
 }
 
 async function ask(prompt) {
   if (provider === 'groq') {
     const answer = await askGroq(prompt)
     if (answer !== null) return answer
-    if (!exact) throw new Error(`${fallbackNote} · งานนี้ไม่ได้ใส่ --exact จึงไม่สลับไป ${MODEL} ให้ Claude ทำเอง`)
     // Stay on Ollama for the rest of this run so every attempt uses the same model.
     provider = 'ollama'
-    if (!(await ollamaUp())) throw new Error(`${fallbackNote} · และต่อ Ollama ไม่ได้ให้ใช้แทน`)
+    if (!(await ollamaUp())) throw new Error(`${fallbackNote} · และต่อ PC (${OLLAMA}) ไม่ได้`)
   }
   return askOllama(prompt)
 }
@@ -213,15 +214,9 @@ async function main() {
   }
   const bad = checkPaths(args.edit)
   if (bad) { console.log(`JUNIOR: REFUSED · ${bad}`); process.exit(2) }
-  exact = args.exact
-  if (provider === 'ollama' && !exact && process.env.JUNIOR_PROVIDER !== 'ollama') {
-    console.log(`JUNIOR: REFUSED · ไม่มี GROQ_API_KEY และ ${MODEL} รับเฉพาะงานที่ระบุ input กับผลลัพธ์ครบทุกเคส (--exact)`)
-    process.exit(2)
-  }
-
   if (provider === 'ollama' && !(await ollamaUp())) {
-    console.log('JUNIOR: ERROR · ต่อ Ollama ไม่ได้ ให้เปิดแอป Ollama หรือรัน `ollama serve` (หรือใส่ GROQ_API_KEY ใน .env.local)')
-    process.exit(2)
+    console.log(`JUNIOR: UNAVAILABLE · ไม่มี GROQ_API_KEY และต่อ PC (${OLLAMA}) ไม่ได้ · ส่งงานเดิมให้ Agent model haiku ทำแทน`)
+    process.exit(3)
   }
 
   const badRef = checkRefs(args.ref)
@@ -320,7 +315,12 @@ async function main() {
         if (c === null) { if (existsSync(p)) execFileSync('rm', [p]) } else writeFileSync(p, c)
       }
     }
-    console.log(`JUNIOR: FAIL · ${down ? attempt : attempt - 1} รอบ · ${secs} วินาที · ${via} · ${args.keep ? 'เก็บไฟล์ไว้' : 'คืนไฟล์เดิมแล้ว'}`)
+    if (down) {
+      console.log(`JUNIOR: UNAVAILABLE · ${tail(down, 300)} · ${args.keep ? 'เก็บไฟล์ไว้' : 'คืนไฟล์เดิมแล้ว'} · ส่งงานเดิมให้ Agent model haiku ทำแทน`)
+      console.log(`log: ${log}`)
+      process.exit(3)
+    }
+    console.log(`JUNIOR: FAIL · ${attempt - 1} รอบ · ${secs} วินาที · ${via} · ${args.keep ? 'เก็บไฟล์ไว้' : 'คืนไฟล์เดิมแล้ว'}`)
     console.log(`log: ${log}`)
     console.log(`ปัญหาล่าสุด:\n${tail(feedback, 1500)}`)
     process.exit(1)

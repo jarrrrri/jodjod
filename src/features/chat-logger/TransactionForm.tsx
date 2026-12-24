@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Chip, ErrorNote, Field, FormButtons, moneyOnly } from '../../components/ui/controls'
 import { CardSwatch, Sheet } from '../../components/ui/Sheet'
 import { categoryStyle, customRef, type CategoryRef } from '../../lib/categories'
-import { baht, dateInput, longDate, shortDate, timeOf, toNumber } from '../../lib/format'
+import { atDayTime, baht, dateInput, longDate, shortDate, timeOf, toNumber } from '../../lib/format'
 import { walletColor, walletLabel, walletOf } from '../../lib/wallets'
 import { addTransaction, deleteTransaction, editPayment, editTransaction, payBillFromSlip, useCardViews, useData } from '../../store/data'
 import { closeSheet, openSheet, showToast } from '../../store/ui'
@@ -39,6 +39,7 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
   const [title, setTitle] = useState(tx?.item_title ?? slip?.payee ?? '')
   const [amount, setAmount] = useState(String(tx?.amount ?? slip?.amount ?? ''))
   const [day, setDay] = useState(dateInput(date))
+  const canPickDay = !!slip || !!tx
   const [time, setTime] = useState(timeOf(tx || slip ? date : new Date()))
   // A slip doesn't say what the money was for, so the user has to pick.
   const [picked, setPicked] = useState<CategoryRef | null>(tx ?? (slip ? null : builtIn('อาหาร')))
@@ -72,14 +73,11 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
   function save(e: FormEvent) {
     e.preventDefault()
     if (!valid || (!category && !paying)) return setTried(true)
-    const [h, m] = (time || '12:00').split(':').map(Number)
-    const when = new Date(date)
-    if (slip) {
-      const [year, month, dayOfMonth] = day.split('-').map(Number)
-      when.setFullYear(year, month - 1, dayOfMonth)
+    const when = atDayTime(date, day, time)
+    // The row leaves the day it was opened from, so say where it went.
+    const moved = (saved: boolean) => {
+      if (saved && dateInput(when) !== dateInput(date)) showToast(`ย้ายไปวันที่ ${shortDate(when)} แล้ว`)
     }
-    // Keep the seconds of an unchanged time, so chat order stays the same.
-    if (h !== date.getHours() || m !== date.getMinutes()) when.setHours(h, m, 0, 0)
     closeSheet()
     if (slip && paying) {
       void payBillFromSlip(billCard, value, when, slip.ref, payFrom).then((saved) => {
@@ -95,10 +93,10 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
         if (saved) showToast(`บันทึก ${baht(value)} ลงวันที่ ${shortDate(when)} แล้ว`)
       })
     } else if (!tx) void addTransaction(input)
-    else if (isPayment) void editPayment(tx.id, input)
+    else if (isPayment) void editPayment(tx.id, input).then(moved)
     // Their wallets are not picked here, so they are left as they are.
-    else if (isTransfer || isLoan) void editPayment(tx.id, { ...input, walletId: undefined })
-    else void editTransaction(tx.id, input)
+    else if (isTransfer || isLoan) void editPayment(tx.id, { ...input, walletId: undefined }).then(moved)
+    else void editTransaction(tx.id, input).then(moved)
   }
 
   const remove =
@@ -145,7 +143,7 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
         {!paying && <Field label="ชื่อรายการ" placeholder="เช่น ข้าวมันไก่" value={title} onValue={setTitle} />}
         <div className="grid grid-cols-2 gap-3">
           <Field label="จำนวนเงิน (บาท)" inputMode="decimal" placeholder="0" value={amount} onValue={(v) => setAmount(moneyOnly(v))} />
-          {slip && <Field label="วันที่" type="date" value={day} onValue={setDay} />}
+          {canPickDay && <Field label="วันที่" type="date" value={day} onValue={setDay} />}
           <Field label="เวลา" type="time" value={time} onValue={setTime} />
         </div>
         {billCard && (
@@ -173,7 +171,7 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
           <>
             <PayFromChips accounts={accounts} walletId={payFrom} onPick={(id) => setMethod(pickWallet(id))} savedId={tx.account_id} />
             <p className="rounded-xl bg-indigo-50 px-3 py-2.5 text-[13px] leading-relaxed text-indigo-800">
-              ชำระบัตร {tx.card_name_snapshot} แก้ยอดหรือกระเป๋าที่จ่ายแล้ว ยอดค้างของบัตรและยอดในกระเป๋าจะคำนวณใหม่ให้
+              ชำระบัตร {tx.card_name_snapshot} แก้ยอด วันที่ หรือกระเป๋าที่จ่ายแล้ว ยอดค้างของบัตร งวดผ่อน และยอดในกระเป๋าจะคำนวณใหม่ให้
             </p>
           </>
         ) : isLoan ? (
@@ -262,7 +260,7 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
             </div>
           </>
         )}
-        {tried && !valid && <ErrorNote>กรุณากรอกชื่อรายการ{slip ? ' จำนวนเงิน และวันที่' : 'และจำนวนเงิน'}</ErrorNote>}
+        {tried && !valid && <ErrorNote>กรุณากรอกชื่อรายการ{canPickDay ? ' จำนวนเงิน และวันที่' : 'และจำนวนเงิน'}</ErrorNote>}
         {tried && valid && !category && !paying && <ErrorNote>กรุณาเลือกหมวด</ErrorNote>}
         <FormButtons saveLabel={tx ? 'บันทึกการแก้ไข' : paying ? 'บันทึกการชำระ' : 'เพิ่มรายการ'} onDelete={remove} />
       </form>

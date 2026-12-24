@@ -11,8 +11,8 @@ Steps
 2. Look for untested edge cases: 0, negatives, days 29–31, month or year rollover, decimal amounts, empty lists, cards sharing a credit limit.
 3. Write the tests and run `npm test`. For a new test file of a pure function with 5+ cases, list the cases first, then hand writing them to junior (rules in `docs/JUNIOR.md`):
    `npm run junior -- "write vitest tests for <fn>: <case list with inputs and expected outputs>" <new test file> --ref <source file> --ref <an existing test file>`
-   If the ticket already lists the cases, don't retype them: pass `--ref docs/BACKLOG.md:<start>-<end>`. Add `--exact` only when every case has its exact input and output.
-   On `JUNIOR: PASS` review only the script's output (warnings, then cases) and fix mistakes yourself. On `FAIL` or `REFUSED` write the tests yourself; never resend. Never for `src/lib/calculators*`, parsers or `src/store/data*` (refused anyway).
+   If the ticket already lists the cases, don't retype them: pass `--ref docs/BACKLOG.md:<start>-<end>`.
+   On `JUNIOR: PASS` review only the script's output (warnings, then cases) and fix mistakes yourself. On `FAIL` or `REFUSED` write the tests yourself; never resend. On `UNAVAILABLE` (Groq and the PC both down), hand the same instruction to `Agent` with `model: "haiku"`, or if you can't spawn agents, write them yourself. Never for `src/lib/calculators*`, parsers or `src/store/data*` (refused anyway).
 4. Report back: tests added (and whether junior wrote them), pass or fail, and if failing, whether the code or the test is wrong.
 
 Rules

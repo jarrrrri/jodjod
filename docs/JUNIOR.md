@@ -1,6 +1,12 @@
 # junior-dev: hand small tasks to a local model
 
-junior-dev is a cheap non-Claude model: Groq's free tier (`openai/gpt-oss-120b`) when a key is set, otherwise local Ollama (default `qwen2.5-coder:7b` on localhost; the main checkout's `.env.local` points it at `qwen35-cpu:latest`, qwen3.5 9B, on the home PC). It costs no Claude tokens. Use it for small tasks that can be specified precisely, then have Claude review only the diff.
+junior-dev is a cheap non-Claude model, tried in this order:
+
+1. Groq's free tier (`openai/gpt-oss-120b`) when a key is set.
+2. Ollama on the home PC (`qwen35-cpu:latest`, qwen3.5 9B, set by `OLLAMA_HOST`/`JUNIOR_MODEL` in the main checkout's `.env.local`). The PC is not always on.
+3. Both down: `JUNIOR: UNAVAILABLE`. Claude hands the same instruction to an `Agent` with `model: "haiku"` instead of doing it on its own model.
+
+ It costs no Claude tokens. Use it for small tasks that can be specified precisely, then have Claude review only the diff.
 
 It is not an agent in `.claude/agents`, because Claude Code agents can't use non-Claude models. The main session and the `tester` agent call it through a script instead.
 
@@ -11,25 +17,21 @@ Groq (recommended: faster, a 120B model, no local queue between sessions):
 1. Get a free key at console.groq.com.
 2. Add `GROQ_API_KEY=...` to `.env.local` in the **main checkout** (not in git; every worktree reads it from there).
 
-Ollama (fallback, and the only option without a key):
-
-```bash
-ollama pull qwen2.5-coder:7b   # the Ollama app must be open, or run ollama serve
-```
+Ollama (tier 2) runs on the home PC, reached over the LAN; nothing runs on the Mac. Without `OLLAMA_HOST` the script tries `localhost:11434`.
 
 Settings (env var or `.env.local`): `GROQ_MODEL=...` changes the Groq model (list yours: `GET https://api.groq.com/openai/v1/models`; `llama-3.3-70b-versatile` is gone); `JUNIOR_PROVIDER=ollama` forces local; `JUNIOR_MODEL=...` and `OLLAMA_HOST=...` set the local model and address (also read from `.env.local`); thinking is off by default (`JUNIOR_THINK=1` turns it on: a trivial task took 90 s with thinking vs 3 s without on the PC's CPU, same answer).
 
 How the switch works:
 - A 429 with `retry-after` of 90 s or less: wait and retry Groq, up to 180 s of waiting per run.
-- Any other Groq failure (bad key, request too big for the free tier, retired model, outage): stop with `FAIL` so Claude does it. With `--exact`, switch to Ollama for the rest of that run instead.
-- `--exact` means every case has its exact input and output written out; qwen 7B invents values otherwise. Without a Groq key, only `--exact` tasks are accepted. The output line shows which model ran and why it switched; the log has every Groq error and which provider gave each answer.
+- Any other Groq failure (bad key, request too big for the free tier, retired model, outage): switch to the PC for the rest of that run. If the PC doesn't answer within 3 s, stop with `UNAVAILABLE`.
+- `--exact` is no longer needed (qwen3.5 9B passed the 17-case displayName task in 1 round, 54 s, where qwen2.5-coder 7B took 2 rounds, 94 s); it is accepted and ignored. The output line shows which model ran and why it switched; the log has every Groq error and which provider gave each answer.
 - Free-tier limits are shared by every session and run. Large requests (near the 60,000-character cap) may exceed the per-minute token limit and fail. Seen on 2026-12-23: 8,000 tokens per minute for `gpt-oss-120b`, prompt included. A single request over that gets a 413 at once and waiting does not help, so pass big files such as `src/lib/calculators.ts` as `--ref file:start-end`. After a 413, resending once with smaller refs is fine (nothing was generated).
 - Code in the given range and `--ref` files leaves the machine. That's acceptable because test data is fake (CLAUDE.md), and forbidden files are still refused before anything is sent.
 
 ## Usage
 
 ```bash
-npm run junior -- "task" <file or line range>... [--ref <read-only file or range>] [--exact] [--retries 2] [--keep]
+npm run junior -- "task" <file or line range>... [--ref <read-only file or range>] [--retries 2] [--keep]
 ```
 
 - Files over 150 lines need a line range, e.g. `src/features/x/Form.tsx:235-245`. Find line numbers with `grep -n` first. junior sees that range plus 12 lines either side.
@@ -47,7 +49,8 @@ npm run junior -- "task" <file or line range>... [--ref <read-only file or range
 
 The first output line is one of
 - `JUNIOR: PASS`: the output already holds what to review: `⚠️` warnings (type or lint checks switched off, skipped tests, tests without `expect`), then the diff, or for a new test file just its cases. No second command needed.
-- `JUNIOR: FAIL`: files restored. Don't resend; Claude does it.
+- `JUNIOR: FAIL`: the model answered but checks kept failing; files restored. Don't resend; Claude does it.
+- `JUNIOR: UNAVAILABLE` (exit 3): Groq and the PC are both down; files restored. Send the same instruction and files to `Agent` with `model: "haiku"`, then review its diff as usual.
 - `JUNIOR: REFUSED`: task not eligible (forbidden file, long file without range, or too big).
 
 ## Writing tasks that pass (from real trials)
