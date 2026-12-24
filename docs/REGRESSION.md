@@ -351,8 +351,8 @@ Soft delete: a deleted card (`deleted_at`) or investment account (`archived_at`)
 | SD-7 | JJ-97: pop-up, tap "ดูรายการที่ผูกกับบัตรนี้" | Full-screen list of this card's rows from every month (refunds too), by day, newest first; header count and sum match; nothing deleted | |
 | SD-8 | In the list tap a row, delete it (or move it to another card) | Row leaves the list; count and sum update; with none left: "ไม่มีรายการที่ผูกกับบัตรนี้แล้ว" | |
 | SD-9 | List: back arrow and "ลบบัตรนี้" return to the pop-up with the new count; "ไม่ลบบัตร" returns to the card page, no pop-up. Backdrop, Escape and "ยกเลิก ไม่ลบ" close the pop-up | Nothing changed | |
-| SD-7 | Savings account and an investment account, each with a deposit: delete each (savings from its details, investment from its form) | Confirm says "มี 1 รายการผูกกับบัญชีนี้ รายการจะยังอยู่"; account gone from the list and the invested total; deposit still in chat as "<name> (ลบแล้ว)"; cash left unchanged | |
-| SD-8 | Delete while offline | Toast, card with its installments and recurring items comes back; rows unchanged | |
+| SD-10 | Savings account and an investment account, each with a deposit: delete each (savings from its details, investment from its form) | Confirm says "มี 1 รายการผูกกับบัญชีนี้ รายการจะยังอยู่"; account gone from the list and the invested total; deposit still in chat as "<name> (ลบแล้ว)"; cash left unchanged | |
+| SD-11 | Delete while offline | Toast, card with its installments and recurring items comes back; rows unchanged | |
 
 ### เป้าหมาย data (JJ-83, no UI yet, no spec yet)
 
