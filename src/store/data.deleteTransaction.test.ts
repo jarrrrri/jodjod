@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CreditCard, Installment, PayType, Transaction } from '../types/database'
 
 vi.mock('../lib/supabase', () => ({ supabase: null, isDemo: true }))
-vi.mock('../services/transactionService', () => ({ addTransactions: vi.fn(), updateTransaction: vi.fn(), deleteTransaction: vi.fn(), listTransactions: vi.fn(async () => []) }))
+vi.mock('../services/transactionService', () => ({ addTransactions: vi.fn(), updateTransaction: vi.fn(), deleteTransaction: vi.fn(), deleteTransactions: vi.fn(), listTransactions: vi.fn(async () => []) }))
 vi.mock('../services/accountService', () => ({ listAccounts: vi.fn(async () => []) }))
 vi.mock('../services/loanService', () => ({ listLoans: vi.fn(async () => []) }))
 vi.mock('../services/categoryService', () => ({ listCategories: vi.fn(async () => []) }))
@@ -14,7 +14,7 @@ vi.mock('../services/subscriptionService', () => ({ listSubscriptions: vi.fn(asy
 vi.mock('../services/profileService', () => ({ loadProfile: vi.fn(async () => null), setAiConsent: vi.fn(), setDisplayName: vi.fn(), setPayoffStrategy: vi.fn() }))
 vi.stubGlobal('window', globalThis)
 
-const { deleteTransaction, useData } = await import('./data')
+const { deleteTransaction, deleteTransactions, useData } = await import('./data')
 const service = await import('../services/transactionService')
 const { allocatePayment, cardView } = await import('../lib/calculators')
 
@@ -74,6 +74,7 @@ beforeEach(() => {
     })
   vi.mocked(service.updateTransaction).mockReset().mockImplementation((id, p) => wait(() => void (db = db.map((r) => (r.id === id ? { ...r, ...p } : r)))))
   vi.mocked(service.deleteTransaction).mockReset().mockImplementation((id) => wait(() => void (db = db.filter((r) => r.id !== id))))
+  vi.mocked(service.deleteTransactions).mockReset().mockImplementation((ids) => wait(() => void (db = db.filter((r) => !ids.includes(r.id)))))
 })
 
 /** 2,000 on 6 Jan, then 2,000 on 7 Jan: the second ticks the period (repro of the ticket). */
@@ -221,5 +222,76 @@ describe('a save that fails puts every row back as it was', () => {
     expect(stored('a')).toEqual(list[0])
     expect(stored('b')!.metadata.payment).toEqual(TICK)
     expect(stored('b')!.is_edited).toBe(false)
+  })
+})
+
+describe('JJ-100: several rows deleted together, all or none', () => {
+  const expense = (id: string): Transaction => ({ ...two()[0], id, type: 'EXPENSE', category: 'อาหาร', payment_method: 'CREDIT_CARD', metadata: {} })
+  const batches = () => vi.mocked(service.deleteTransactions).mock.calls
+  const sorted = () => [...rows()].sort((p, q) => p.id.localeCompare(q.id))
+
+  it('deletes exactly the ticked rows in one request', async () => {
+    start([...two(), expense('x'), expense('y')])
+    const done = deleteTransactions(['x', 'y'])
+    expect(rows().map((t) => t.id)).toEqual(['a', 'b'])
+    await settle()
+    expect(await done).toBe(true)
+    expect(batches()).toEqual([[['x', 'y']]])
+    expect(deletes()).toEqual([])
+    expect(updates()).toEqual([])
+    expect(db.map((t) => t.id)).toEqual(['a', 'b'])
+  })
+
+  it('a bill payment among them: the payments left are split again in the same change', async () => {
+    start([...two(), expense('x')])
+    const done = deleteTransactions(['a', 'x'])
+    expect(row('b')!.metadata.payment).toEqual(NO_TICK)
+    await settle()
+    expect(await done).toBe(true)
+    expect(updates().map((u) => u[0])).toEqual(['b'])
+    expect(batches()).toEqual([[['a', 'x']]])
+    expect(stored('b')!.metadata.payment).toEqual(NO_TICK)
+  })
+
+  it('every payment of the bill deleted: no row is rewritten', async () => {
+    start(two())
+    const done = deleteTransactions(['a', 'b'])
+    await settle()
+    expect(await done).toBe(true)
+    expect(updates()).toEqual([])
+    expect(db).toEqual([])
+  })
+
+  it('the delete fails: every row comes back on screen and the re-split is taken back in the database', async () => {
+    const list = [...two(), expense('x')]
+    start(list)
+    const done = deleteTransactions(['a', 'x'])
+    await settle((n) => n === 1)
+    expect(await done).toBe(false)
+    expect(sorted()).toEqual(list)
+    expect(stored('a')).toEqual(list[0])
+    expect(stored('x')).toEqual(list[2])
+    expect(stored('b')!.metadata.payment).toEqual(TICK)
+  })
+
+  it('the re-split save fails: nothing is deleted', async () => {
+    const list = [...two(), expense('x')]
+    start(list)
+    const done = deleteTransactions(['a', 'x'])
+    await settle(() => true)
+    expect(await done).toBe(false)
+    expect(batches()).toEqual([])
+    expect(db).toEqual(list)
+    expect(sorted()).toEqual(list)
+  })
+
+  it('unknown and repeated ids are dropped; one row left goes as a single delete', async () => {
+    start([...two(), expense('x')])
+    expect(await deleteTransactions(['nope'])).toBe(false)
+    const done = deleteTransactions(['x', 'x', 'nope'])
+    await settle()
+    expect(await done).toBe(true)
+    expect(batches()).toEqual([])
+    expect(deletes().map((d) => d[0])).toEqual(['x'])
   })
 })
