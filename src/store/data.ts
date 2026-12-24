@@ -542,6 +542,8 @@ export async function importBankStatement(input: BankStatementImport): Promise<B
     // The other wallet was deleted meanwhile: never save a transfer as income or spending.
     if (r.toWalletId && r.toWalletId !== wallet.id && !other) continue
     const card = !r.income && r.cardId ? find(cards, r.cardId) : undefined
+    // Nor a card's bill as spending, when the card was deleted meanwhile.
+    if (!other && !r.income && r.cardId && !card) continue
     if (other) {
       items.push({
         ...base,

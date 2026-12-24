@@ -98,8 +98,8 @@ const ISSUERS: Issuer[] = [
   { words: ['central', 'เซ็นทรัล'], card: ['the 1'] },
 ]
 const CREDIT_WORD = /credit|card|บัตร/i
-/** Spending with a debit card, whatever shop or bank the row names. */
-const DEBIT_WORD = /debit|เดบิต/i
+/** Spending with a debit card, whatever shop or bank the row names. A "direct debit" is not one: it often pays a card bill. */
+const DEBIT_WORD = /(?<!direct\s*)debit|เดบิต/i
 
 const issuersIn = (text: string) => {
   const t = text.toLowerCase()
