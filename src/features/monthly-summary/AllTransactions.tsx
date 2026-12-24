@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CategoryBadge } from '../../components/ui/CategoryBadge'
-import { allTransactions, dayTitle, dayTotalsText, daysForLimit, howPaid, kindSign, kindWord, neighborId, txKind } from '../../lib/allTransactions'
+import { allTransactions, dayTitle, dayTotalsText, daysForLimit, howPaid, kindSign, kindWord, neighborId, TX_FILTERS, txKind, type TxFilter } from '../../lib/allTransactions'
 import { categoryStyle } from '../../lib/categories'
 import { baht, monthYear, timeOf } from '../../lib/format'
 import { useData } from '../../store/data'
@@ -14,11 +14,13 @@ const PAGE = 100
 
 /** "รายการทั้งหมด" (JJ-79): every row of the selected month, newest first, opened from the monthly summary. */
 export function AllTransactions({ onBack }: { onBack: () => void }) {
+  // The filter lives here so it survives a month change (Page is keyed by the month) and resets on leaving the page.
+  const [filter, setFilter] = useState<TxFilter>('all')
   // Keyed by the month, so another month starts again at the first page.
-  return <Page key={useUi((s) => s.summaryBack)} onBack={onBack} />
+  return <Page key={useUi((s) => s.summaryBack)} onBack={onBack} filter={filter} setFilter={setFilter} />
 }
 
-function Page({ onBack }: { onBack: () => void }) {
+function Page({ onBack, filter, setFilter }: { onBack: () => void; filter: TxFilter; setFilter: (f: TxFilter) => void }) {
   const transactions = useData((s) => s.transactions)
   const custom = useData((s) => s.categories)
   const today = useUi((s) => s.today)
@@ -26,7 +28,7 @@ function Page({ onBack }: { onBack: () => void }) {
   const month = new Date(today.getFullYear(), today.getMonth() - back, 1)
   const year = month.getFullYear()
   const index = month.getMonth()
-  const data = useMemo(() => allTransactions(transactions, year, index, today), [transactions, year, index, today])
+  const data = useMemo(() => allTransactions(transactions, year, index, today, filter), [transactions, year, index, today, filter])
   const [limit, setLimit] = useState(PAGE)
   const sentinel = useRef<HTMLDivElement>(null)
   const shown = daysForLimit(data.days, limit)
@@ -51,6 +53,15 @@ function Page({ onBack }: { onBack: () => void }) {
   }, [more, shown])
 
   const monthName = monthYear(month)
+  const onChipKey = (e: React.KeyboardEvent) => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    const at = TX_FILTERS.findIndex((f) => f.id === filter)
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? TX_FILTERS.length - 1 : step ? (at + step + TX_FILTERS.length) % TX_FILTERS.length : -1
+    if (next < 0) return
+    e.preventDefault()
+    setFilter(TX_FILTERS[next].id)
+    document.getElementById(`tx-chip-${TX_FILTERS[next].id}`)?.focus()
+  }
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="relative flex shrink-0 items-center gap-1 px-4 pt-[18px] pb-2">
@@ -69,8 +80,24 @@ function Page({ onBack }: { onBack: () => void }) {
         <span aria-hidden="true" className="text-rose-700">จ่าย {baht(data.expense)}</span>
         <span aria-hidden="true" className="text-muted">{data.count} รายการ</span>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto pb-6">
-        {data.count === 0 ? (
+      <div role="tablist" aria-label="กรองรายการ" className="mx-4 mb-2 flex shrink-0 gap-2 overflow-x-auto" onKeyDown={onChipKey}>
+        {TX_FILTERS.map((f) => (
+          <button
+            key={f.id}
+            id={`tx-chip-${f.id}`}
+            role="tab"
+            aria-selected={filter === f.id}
+            aria-controls="tx-panel"
+            tabIndex={filter === f.id ? 0 : -1}
+            onClick={() => setFilter(f.id)}
+            className={`min-h-9 shrink-0 rounded-full border px-3 text-[13px] font-semibold ${filter === f.id ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300 bg-white text-slate-700'}`}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+      <div id="tx-panel" role="tabpanel" aria-labelledby={`tx-chip-${filter}`} className="min-h-0 flex-1 overflow-y-auto pb-6">
+        {data.days.length === 0 ? (
           <div className="flex flex-col items-center gap-1 px-4 py-12 text-center">
             <span className="text-[15px] font-semibold">ยังไม่มีรายการในเดือนนี้</span>
             <span className="text-[13px] text-muted">ลองเลือกเดือนอื่น หรือพิมพ์จดในแชท</span>

@@ -243,6 +243,13 @@ Seed: rows on 3 days of the current month (income, cash expense, card expense wi
 | AT-13 | AT-10, delete the row (also the only row of a day, and the last of the month) | Row disappears; empty day header disappears; last row shows the empty state | |
 | AT-14 | Close the sheet by save, cancel or delete | Focus is on the tapped row, or the next row after a delete | |
 | AT-15 | Tap a bill payment, a transfer, a loan payment, a row with a deleted card | Same sheet and save/delete behaviour as from the calendar; no crash | |
+| AT-16 | Page opens | Chips "ทั้งหมด" (indigo, selected) · "รายจ่าย" · "รายรับ" · "ชำระบัตร / โอนเก็บ" under the totals bar; tablist/tab/`aria-selected`; list is a tabpanel labelled by the selected chip | |
+| AT-17 | Tap "รายจ่าย" | Only expense rows; days without them hidden; day headers show only "จ่าย ฿X"; totals bar unchanged | |
+| AT-18 | Tap "รายรับ" | Only income rows; headers "รับ ฿Y" | |
+| AT-19 | Tap "ชำระบัตร / โอนเก็บ" | Only bill payments, savings deposit/withdraw, wallet moves, loan payments; headers show no total | |
+| AT-20 | Filter with no rows in the month | Empty state "ยังไม่มีรายการในเดือนนี้" | |
+| AT-21 | Pick "รายจ่าย", change month; then back and reopen the page | Filter stays on month change; reopened page starts on "ทั้งหมด" | |
+| AT-22 | Focus a chip, press ←/→ (Home/End) | Selection and focus move between chips (wraps) | |
 
 ### bank-statement-import (JJ-43, JJ-44, no spec yet)
 
