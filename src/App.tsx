@@ -1,4 +1,4 @@
-import { CalendarDays, MessageSquare, Wallet } from 'lucide-react'
+import { CalendarDays, MessageSquare, Target, Wallet } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AttachSheet } from './features/statement-import/AttachSheet'
 import { BankStatementPage } from './features/statement-import/BankStatementPage'
@@ -25,6 +25,7 @@ import { PinSheet } from './features/chat-logger/PinSheet'
 import { TransactionForm } from './features/chat-logger/TransactionForm'
 import { DaySheet } from './features/monthly-summary/DaySheet'
 import { SummaryTab } from './features/monthly-summary/SummaryTab'
+import { GoalsTab } from './features/goals/GoalsTab'
 import { SubscriptionForm } from './features/subscriptions/SubscriptionForm'
 import { SubscriptionsPage } from './features/subscriptions/SubscriptionsPage'
 import { WalletDeleteSheet } from './features/wallets/WalletDeleteSheet'
@@ -99,6 +100,7 @@ function Toast() {
 const TABS: { id: Tab; label: string; icon: typeof Wallet }[] = [
   { id: 'chat', label: 'แชทจดบันทึก', icon: MessageSquare },
   { id: 'summary', label: 'สรุปรายเดือน', icon: CalendarDays },
+  { id: 'goals', label: 'เป้าหมาย', icon: Target },
   { id: 'cards', label: 'บัญชีของฉัน', icon: Wallet },
 ]
 
@@ -147,8 +149,9 @@ function Main({ user }: { user: AuthUser }) {
       <main className="flex min-h-0 flex-1 flex-col" inert={sheets.length > 0 || askConsent}>
         {tab === 'chat' && <ChatTab />}
         {tab === 'summary' && <SummaryTab />}
+        {tab === 'goals' && <GoalsTab />}
         {tab === 'cards' && (walletDetailId ? <WalletDetail walletId={walletDetailId} /> : <CardsTab />)}
-        <nav aria-label="เมนูหลัก" className="grid shrink-0 grid-cols-3 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]">
+        <nav aria-label="เมนูหลัก" className="grid shrink-0 grid-cols-4 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]">
           {TABS.map(({ id, label, icon: Icon }) => (
             <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => selectTab(id)} className={`flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${tab === id ? 'text-indigo-600' : 'text-slate-500'}`}>
               <Icon size={22} />

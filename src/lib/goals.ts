@@ -123,6 +123,19 @@ export function debtOptions(total: number, average3: number | null, today: Date)
   return [...options, option('6', 6), option('9', 9), option('18', 18)]
 }
 
+/** The row G2 saves for a new debt goal: today's debt and items are its start (JJ-84). */
+export const newDebtGoal = (today: Date, total: number, items: GoalStartItem[], option: { targetMonth: string; monthly: number }) => ({
+  kind: 'debt' as const,
+  name: null,
+  target_amount: null,
+  target_month: option.targetMonth,
+  account_id: null,
+  start_date: dateInput(today),
+  start_amount: total,
+  start_items: items,
+  monthly_amount: option.monthly,
+})
+
 export interface DebtGoalItem {
   kind: 'card' | 'loan'
   id: string

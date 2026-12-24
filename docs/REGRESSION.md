@@ -165,7 +165,8 @@ Opened from the avatar at the top of the chat > "หมวดหมู่".
 | CD-3 | Card with 1 or 2 payments | No history button | |
 | CD-4 | Tap a payment row, collapsed or expanded | Edit/cancel sheet opens for that payment | |
 | CD-5 | Account with one card. Open its detail, tap "ลบบัตร", then "ลบเลย" | Button shows next to "แก้ไขบัตร"; card is gone; "เพิ่มบัตรใบแรก..." prompt; "บัตรเครดิต 0 ใบ"; past rows keep the card name with "(ลบแล้ว)"; still gone after reload | |
-| CD-6 | CD-5, then open chat, monthly summary, "หนี้ & แผน" and add a card again | No error or NaN; debt tab shows loans only; the new card saves normally | |
+| CD-6 | CD-5, then open chat, monthly summary, เป้าหมาย › "หนี้ & แผน" (JJ-84) and add a card again | No error or NaN; the debt plan shows loans only; the new card saves normally | |
+| CD-29 | บัญชีของฉัน › บัตร & สินเชื่อ, with a card owing and a loan (JJ-84) | Switch has only "บัตรเครดิต" and "สินเชื่อ" (2 columns); under "บิลที่ยังต้องจ่าย" a row "หนี้ทั้งหมด ฿X · ดูแผนปลดหนี้ ›" with X = the debt total; tapping it opens เป้าหมาย on "หนี้ & แผน". With no card or loan debt: no row | smoke |
 
 JJ-51 flows use the JJ-50 worked example (fake data): today 20 Dec 2569; card A statement 3 / due 23, `initial_balance` 9,300 + chat charges 1 Dec ฿400, 3 Dec ฿300, 4 Dec ฿1,000, 20 Dec ฿800; card B statement 24 / due 10, charge 10 Nov ฿3,000, paid ฿3,000 on 8 Dec, charges 5 and 15 Dec ฿2,500; card C statement 10 / due 25, balance 0, charge 19 Dec ฿400; car loan ฿6,200 due 28 Dec, unpaid.
 
@@ -339,6 +340,22 @@ Goal table, store actions and goal math only; the screens come with JJ-84 to JJ-
 | GD-4 | Delete a test user | Their goals are gone | |
 | GD-5 | Log in after the deploy, before the migration ran | App loads as before (no goals table: no goals, no error) | |
 | GD-6 | (JJ-88, unit tests until JJ-86) Set a savings goal today with a monthly amount, deposit nothing; check again the day before and on the same day next month (month-end start: the last day of next month) | On track from the start day until the day before the mark; behind by one monthly amount from the mark day; on track again once that amount is deposited. A withdrawal below the start balance before the mark shows behind | |
+
+### เป้าปลดหนี้: ตั้งเป้า (JJ-84, no spec yet)
+
+Fake data: today 24 Dec 2569; card owing ฿30,000; personal loan with ฿70,000 left; no payments in the last 3 months unless the row says so.
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| DG-1 | Open the app | Bottom bar has 4 items: แชทจดบันทึก, สรุปรายเดือน, เป้าหมาย, บัญชีของฉัน; each about 44 px or more tall; active item indigo | smoke |
+| DG-2 | Tap เป้าหมาย | Title "เป้าหมาย"; no "สุขภาพการเงิน" and no switch; card "หนี้ 2 ก้อน · รวม ฿100,000", button "ตั้งเป้าปลดหนี้"; below it "หนี้คงเหลือทั้งหมด" ฿100,000 (same total), then "ลำดับการปิดหนี้ที่แนะนำ" with its Avalanche/Snowball toggle | smoke |
+| DG-3 | DG-2, tap "ตั้งเป้าปลดหนี้" | "อยากปลดหนี้ให้หมดภายในเมื่อไร?"; "ตามที่จ่ายอยู่ตอนนี้" greyed with "ยังไม่มีข้อมูลการจ่าย 3 เดือนล่าสุด"; 6 / 9 / 18 months show "หมด พ.ค. 70 / ส.ค. 70 / พ.ค. 71" and "ต้องจ่ายเดือนละ ฿16,667 / ฿11,112 / ฿5,556"; no "ที่จ่ายอยู่" comparison; note "… ยังไม่รวมดอกเบี้ยที่จะเกิด …" | |
+| DG-4 | DG-3, tap "กลับ" | Back on DG-2, nothing saved | |
+| DG-5 | DG-3, pick "ภายใน 6 เดือน", tap "เริ่มเป้าปลดหนี้" | Back on the page: "ตั้งเป้าไว้ · ปลดหมดภายใน พ.ค. 70" and "แก้เป้า"; no "ตั้งเป้าปลดหนี้"; one active debt goal in `goals` (target_month 2027-05-01, start_amount 100000, 2 start_items); still after reload | |
+| DG-6 | DG-5, "แก้เป้า", pick 18 months, save | "ภายใน 6 เดือน" was pre-selected; after save the line reads "พ.ค. 71"; `start_date`, `start_amount`, `start_items` unchanged | |
+| DG-7 | Total ฿90,000, loan payments ฿10,000 in each of Sep, Oct, Nov. Open G2 | "ตามที่จ่ายอยู่ตอนนี้": 9 เดือน, ฿10,000, "เท่าที่จ่ายอยู่"; 6 months ฿15,000 "มากกว่าที่จ่ายอยู่ ฿5,000"; 18 months ฿5,000 "น้อยกว่าที่จ่ายอยู่ ฿5,000" | |
+| DG-8 | No card or loan debt, no goal. Open เป้าหมาย | "ไม่มีหนี้คงค้าง"; no "ตั้งเป้าปลดหนี้" | |
+| DG-9 | Offline, DG-3 confirm | Toast "บันทึกไม่สำเร็จ…"; stays on the choice screen; no goal | |
 
 ### Other features
 

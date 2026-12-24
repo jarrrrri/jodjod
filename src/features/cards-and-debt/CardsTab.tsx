@@ -12,7 +12,7 @@ import { loanStyle, type LoanView } from '../../lib/loans'
 import { cardDeleteBody, linkedCount } from '../../lib/deletedLabel'
 import { isArchived, walletsTotal } from '../../lib/wallets'
 import { changeStrategy, deleteCard, deleteTransaction, payLoan, useCardViews, useCycleViews, useData, useLoanViews } from '../../store/data'
-import { openSheet, useUi, type AccountTab, type DebtTab, type Sheet } from '../../store/ui'
+import { openDebtPlan, openSheet, useUi, type AccountTab, type DebtTab, type Sheet } from '../../store/ui'
 import { AccountList } from '../accounts/AccountList'
 import { WalletList } from '../wallets/WalletList'
 import { AccountButton } from '../auth/Account'
@@ -115,13 +115,12 @@ function CardsList({ cards, loans }: { cards: CardView[]; loans: LoanView[] }) {
   const selectedCycle = selected && cycleOf(selected)
   const toPay = billsToPay(cycles, loans)
   const today = useUi((s) => s.today)
-  const cardDue = total(cards, (c) => c.remaining)
-  const loanDue = round2(loans.reduce((n, l) => n + l.due, 0))
-  const tab = useUi((s) => s.debtTab)
+  // "หนี้ & แผน" moved to the goals tab (JJ-84): an old or unknown value shows the cards.
+  const tab: DebtTab = useUi((s) => (s.debtTab === 'loan' ? 'loan' : 'card'))
+  const debt = debtParts(cards, loans.map((l) => l.balance)).total
   const tabs: { id: DebtTab; label: string; count: number }[] = [
     { id: 'card', label: 'บัตรเครดิต', count: cards.length },
     { id: 'loan', label: 'สินเชื่อ', count: loans.length },
-    { id: 'debt', label: 'หนี้ & แผน', count: cards.length + loans.length },
   ]
 
   return (
@@ -140,9 +139,19 @@ function CardsList({ cards, loans }: { cards: CardView[]; loans: LoanView[] }) {
             <span className="text-[13px] text-muted">ไม่มีบิลที่ยังต้องจ่าย</span>
           )}
         </div>
+        {debt > 0 && (
+          <button onClick={openDebtPlan} className="-mt-1 flex min-h-11 items-center justify-between gap-2 rounded-[14px] px-3.5 text-left text-[13px]">
+            <span className="min-w-0 text-slate-700">
+              หนี้ทั้งหมด <b className="font-bold text-slate-900">{baht(debt)}</b>
+            </span>
+            <span className="flex shrink-0 items-center gap-0.5 font-semibold text-indigo-700">
+              ดูแผนปลดหนี้ <ChevronRight size={16} />
+            </span>
+          </button>
+        )}
       </div>
 
-      <div role="tablist" aria-label="บัตรเครดิต สินเชื่อ และหนี้" className="mx-4 mt-3.5 grid grid-cols-3 gap-1 rounded-[14px] bg-slate-200 p-1">
+      <div role="tablist" aria-label="บัตรเครดิต และสินเชื่อ" className="mx-4 mt-3.5 grid grid-cols-2 gap-1 rounded-[14px] bg-slate-200 p-1">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -176,12 +185,6 @@ function CardsList({ cards, loans }: { cards: CardView[]; loans: LoanView[] }) {
         </>
       )}
       {tab === 'loan' && <LoanList loans={loans} />}
-      {tab === 'debt' && (
-        <>
-          <DebtSummary cards={cards} loans={loans} due={round2(cardDue + loanDue)} />
-          <PayoffPlan cards={cards} loans={loans} />
-        </>
-      )}
     </>
   )
 }
@@ -567,7 +570,8 @@ function PartRow({ color, label, note, amount, className = '' }: { color: string
   )
 }
 
-function DebtSummary({ cards, loans, due }: { cards: CardView[]; loans: LoanView[]; due: number }) {
+/** "หนี้คงเหลือทั้งหมด"; shown on the goals tab's "หนี้ & แผน" (JJ-84). */
+export function DebtSummary({ cards, loans, due }: { cards: CardView[]; loans: LoanView[]; due: number }) {
   const d = debtParts(cards, loans.map((l) => l.balance))
   const pct = (n: number) => (d.total > 0 ? (n / d.total) * 100 : 0)
   return (
@@ -599,7 +603,8 @@ function DebtSummary({ cards, loans, due }: { cards: CardView[]; loans: LoanView
 /** "สินเชื่อรถ", "สินเชื่อบ้าน"...; a personal loan is already "สินเชื่อส่วนบุคคล". */
 const loanLabel = (type: LoanView['type']) => (type === 'personal' ? loanStyle(type).label : `สินเชื่อ${loanStyle(type).short}`)
 
-function PayoffPlan({ cards, loans }: { cards: CardView[]; loans: LoanView[] }) {
+/** Avalanche or snowball order; shown on the goals tab's "หนี้ & แผน" (JJ-84). */
+export function PayoffPlan({ cards, loans }: { cards: CardView[]; loans: LoanView[] }) {
   const strategy = useData((s) => s.profile?.payoff_strategy ?? 'AVALANCHE')
   const order = payoffOrder(cards, loans, strategy)
   const options = [
