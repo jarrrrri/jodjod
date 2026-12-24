@@ -260,22 +260,19 @@ export function reallocatePayment(
 
   // Plans a statement import reconciled count the periods billed before it in `paid_months` (JJ-75):
   // a payment now dated before that statement ticks none of theirs anew, and keeps the ticks it had
-  // if it was dated before it already. Their part never exceeds what is left of the payment.
+  // if it was dated before it already. A kept tick keeps its full period, even when the payment is
+  // now lower: the shortfall goes back on normal spending, so the card's total owed stays right.
   const since = statementDay(card.id, transactions)
   const held = since && startOfDay(date) < since ? plans.filter((i) => i.statement_ref) : []
   const wasBefore = !!since && startOfDay(new Date(t.tx_date)) < since
   const kept = wasBefore ? before.installments.filter((e) => held.some((i) => i.id === e.id)) : []
-  const goneKept = keepGone ? goneAmount : 0
-  const keptAmount = Math.min(
-    round2(amount - goneKept),
-    sumBy(kept, (e) => (installments.find((i) => i.id === e.id)?.monthly_amount ?? 0) * e.periods),
-  )
+  const keptAmount = sumBy(kept, (e) => (installments.find((i) => i.id === e.id)?.monthly_amount ?? 0) * e.periods)
   const fixed = [...(keepGone ? gone : []), ...kept]
-  const fixedAmount = round2(goneKept + keptAmount)
+  const fixedAmount = round2((keepGone ? goneAmount : 0) + keptAmount)
 
   const others = transactions.filter((o) => o.id !== t.id)
   const open = plans.filter((i) => !held.includes(i))
-  const split = allocatePayment(cardView(card, open, [], others, date), round2(amount - fixedAmount), before.pay_type)
+  const split = allocatePayment(cardView(card, open, [], others, date), Math.max(0, round2(amount - fixedAmount)), before.pay_type)
   return fixed.length
     ? { ...split, installment_amount: round2(split.installment_amount + fixedAmount), installments: [...fixed, ...split.installments] }
     : split

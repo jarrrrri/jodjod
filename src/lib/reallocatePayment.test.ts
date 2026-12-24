@@ -159,8 +159,11 @@ describe('after a statement import', () => {
     // The tick counts already: the import left paid_months at 1, so the plan shows 2/10.
     const plans = [reconciled(1)]
     const low = edit3([t, dec3], t, 1000, nov(10), plans)
-    expect(low[0].metadata.payment).toEqual({ pay_type: 'full', installment_amount: 1000, installments: [{ id: 'i1', periods: 1 }] })
+    expect(low[0].metadata.payment).toEqual({ pay_type: 'full', installment_amount: 3500, installments: [{ id: 'i1', periods: 1 }] })
     expect(paid3(low, plans)).toBe(2)
+    // The payment went down by 8,500: so does what it paid off.
+    const owed = (rows: Transaction[]) => cardView(C3, plans, [], rows, today).owed
+    expect(owed(low) - owed([t, dec3])).toBe(8500)
     expect(paid3(edit3([t, dec3], t, 9500, nov(12), plans), plans)).toBe(2)
   })
 
