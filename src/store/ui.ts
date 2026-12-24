@@ -3,11 +3,13 @@ import type { Slip } from '../features/qr-slip-scanner/readSlip'
 import type { CategoryRef } from '../lib/categories'
 import type { Transaction } from '../types/database'
 
-export type Tab = 'chat' | 'summary' | 'cards'
+export type Tab = 'chat' | 'summary' | 'goals' | 'cards'
 /** Which list the accounts tab shows. */
 export type AccountTab = 'wallets' | 'cards' | 'invest'
-/** Which part of "บัตร & สินเชื่อ" shows. */
-export type DebtTab = 'card' | 'loan' | 'debt'
+/** Which part of "บัตร & สินเชื่อ" shows. "หนี้ & แผน" moved to the goals tab (JJ-84). */
+export type DebtTab = 'card' | 'loan'
+/** Which part of "เป้าหมาย" shows; `health` is hidden until JJ-06. */
+export type GoalsTab = 'health' | 'debt'
 
 /** What a new recurring item starts with. */
 export interface SubscriptionDraft {
@@ -70,6 +72,7 @@ interface UiState {
   tab: Tab
   accountTab: AccountTab
   debtTab: DebtTab
+  goalsTab: GoalsTab
   /** Card shown in the cards tab. */
   cardId: string | null
   /** Wallet whose details show over the accounts tab; null: none. */
@@ -95,6 +98,7 @@ export const useUi = create<UiState>(() => ({
   tab: 'chat',
   accountTab: 'wallets',
   debtTab: 'card',
+  goalsTab: 'debt',
   cardId: null,
   walletDetailId: null,
   chatWalletId: null,
@@ -164,6 +168,12 @@ export function selectTab(tab: Tab) {
     useUi.setState({ walletDetailId: null })
   }
   useUi.setState({ tab })
+}
+
+/** "ดูแผนปลดหนี้": the goals tab on "หนี้ & แผน". */
+export function openDebtPlan() {
+  selectTab('goals')
+  useUi.setState({ goalsTab: 'debt' })
 }
 
 /** Shows `sheet` in place of the top one, in the same history entry. */

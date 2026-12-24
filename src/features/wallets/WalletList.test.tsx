@@ -338,19 +338,23 @@ describe('Net worth and the other tabs', () => {
     useUi.setState({ accountTab: 'cards', debtTab: 'card' })
     useData.setState({ cards: [aCard], loans: [aLoan] } as never)
     const html = renderToStaticMarkup(<CardsTab />)
-    for (const label of ['บัตรเครดิต', 'สินเชื่อ', 'หนี้ &amp; แผน', 'บิลที่ยังต้องจ่าย']) expect(html).toContain(label)
+    for (const label of ['บัตรเครดิต', 'สินเชื่อ', 'บิลที่ยังต้องจ่าย']) expect(html).toContain(label)
+    // "หนี้ & แผน" moved to the goals tab (JJ-84).
+    expect(html).not.toContain('>หนี้ &amp; แผน<')
     expect(html).not.toContain('เงินในทุกกระเป๋ารวมกัน')
     expect(html).not.toContain('พอร์ตลงทุน')
   })
 
-  it('keeps the loan and debt sub-tabs working', () => {
+  it('keeps the card and loan sub-tabs working, and an old "debt" value shows the cards', () => {
     useData.setState({ cards: [aCard], loans: [{ ...aLoan, base_balance: 2000 }] } as never)
     useUi.setState({ accountTab: 'cards', debtTab: 'loan' })
     expect(renderToStaticMarkup(<CardsTab />)).toContain('สินเชื่อทดลอง')
     useUi.setState({ debtTab: 'card' })
     expect(renderToStaticMarkup(<CardsTab />)).toContain('บัตรทดลอง')
-    useUi.setState({ debtTab: 'debt' })
-    expect(renderToStaticMarkup(<CardsTab />)).toContain('หนี้คงเหลือทั้งหมด')
+    useUi.setState({ debtTab: 'debt' as never })
+    const html = renderToStaticMarkup(<CardsTab />)
+    expect(html).toContain('บัตรทดลอง')
+    expect(html).not.toContain('หนี้คงเหลือทั้งหมด')
   })
 
   it('falls back to the wallet tab for an unknown tab value', () => {
