@@ -1,0 +1,128 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { CategoryBadge } from '../../components/ui/CategoryBadge'
+import { allTransactions, dayTitle, dayTotalsText, daysForLimit, howPaid, kindSign, kindWord, txKind } from '../../lib/allTransactions'
+import { categoryStyle } from '../../lib/categories'
+import { baht, monthYear, timeOf } from '../../lib/format'
+import { useData } from '../../store/data'
+import { openSheet, useUi } from '../../store/ui'
+import type { Transaction } from '../../types/database'
+import { MonthPicker } from './MonthPicker'
+
+/** Rows rendered first; more whole days are added each time the bottom sentinel scrolls into view. */
+const PAGE = 100
+
+/** "รายการทั้งหมด" (JJ-79): every row of the selected month, newest first, opened from the monthly summary. */
+export function AllTransactions({ onBack }: { onBack: () => void }) {
+  // Keyed by the month, so another month starts again at the first page.
+  return <Page key={useUi((s) => s.summaryBack)} onBack={onBack} />
+}
+
+function Page({ onBack }: { onBack: () => void }) {
+  const transactions = useData((s) => s.transactions)
+  const custom = useData((s) => s.categories)
+  const today = useUi((s) => s.today)
+  const back = useUi((s) => s.summaryBack)
+  const month = new Date(today.getFullYear(), today.getMonth() - back, 1)
+  const year = month.getFullYear()
+  const index = month.getMonth()
+  const data = useMemo(() => allTransactions(transactions, year, index, today), [transactions, year, index, today])
+  const [limit, setLimit] = useState(PAGE)
+  const sentinel = useRef<HTMLDivElement>(null)
+  const shown = daysForLimit(data.days, limit)
+  const more = shown < data.days.length
+
+  useEffect(() => {
+    const el = sentinel.current
+    if (!more || !el || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver((e) => e[0]?.isIntersecting && setLimit((n) => n + PAGE), { rootMargin: '400px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [more, shown])
+
+  const monthName = monthYear(month)
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="relative flex shrink-0 items-center gap-1 px-4 pt-[18px] pb-2">
+        <button aria-label="กลับไปสรุปรายเดือน" onClick={onBack} className="-ml-2.5 grid size-11 shrink-0 place-items-center rounded-xl">
+          <ChevronLeft size={22} />
+        </button>
+        <h1 className="min-w-0 flex-1 text-[22px] font-bold">รายการทั้งหมด</h1>
+        <MonthPicker back={back} today={today} onChange={(n) => useUi.setState({ summaryBack: n })} />
+      </div>
+      <div
+        role="group"
+        aria-label={`สรุป ${monthName}: รับ ${baht(data.income)} จ่าย ${baht(data.expense)} ${data.count} รายการ`}
+        className="mx-4 mb-2 flex shrink-0 items-center justify-between gap-2 rounded-[14px] border border-slate-200 bg-white px-3 py-2 text-[13px] font-bold"
+      >
+        <span aria-hidden="true" className="text-emerald-700">รับ {baht(data.income)}</span>
+        <span aria-hidden="true" className="text-rose-700">จ่าย {baht(data.expense)}</span>
+        <span aria-hidden="true" className="text-muted">{data.count} รายการ</span>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto pb-6">
+        {data.count === 0 ? (
+          <div className="flex flex-col items-center gap-1 px-4 py-12 text-center">
+            <span className="text-[15px] font-semibold">ยังไม่มีรายการในเดือนนี้</span>
+            <span className="text-[13px] text-muted">ลองเลือกเดือนอื่น หรือพิมพ์จดในแชท</span>
+          </div>
+        ) : (
+          data.days.slice(0, shown).map((g) => {
+            const totals = dayTotalsText(g, baht)
+            const isToday = g.date.toDateString() === today.toDateString()
+            return (
+              <section key={g.key} aria-labelledby={`day-${g.key}`}>
+                <div className="sticky top-0 z-[1] flex items-baseline justify-between gap-2 bg-slate-100 px-4 py-1.5 text-xs font-semibold text-slate-700">
+                  <h2 id={`day-${g.key}`}>
+                    {dayTitle(g.date)}
+                    {isToday && ' · วันนี้'}
+                  </h2>
+                  {totals && <span className="shrink-0">{totals}</span>}
+                </div>
+                <ul className="flex flex-col bg-white px-4">
+                  {g.rows.map((t) => (
+                    <li key={t.id}>
+                      <Row t={t} custom={custom} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )
+          })
+        )}
+        {more && <div ref={sentinel} aria-hidden="true" className="h-8" />}
+      </div>
+    </div>
+  )
+}
+
+function Row({ t, custom }: { t: Transaction; custom: ReturnType<typeof useData.getState>['categories'] }) {
+  const kind = txKind(t)
+  const sign = kindSign(kind)
+  const how = howPaid(t)
+  const time = timeOf(new Date(t.tx_date))
+  const label = categoryStyle(t, custom).label
+  return (
+    <button
+      aria-label={`${t.item_title}, ${label}, ${kindWord(kind)} ${baht(t.amount)}, ${time}, ${how}`}
+      onClick={() => openSheet({ kind: 'tx', tx: t, date: new Date(t.tx_date) })}
+      className="flex w-full items-center gap-3 border-b border-slate-100 py-2.5 text-left"
+    >
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+        <span className="max-w-full text-[15px] font-semibold break-words">{t.item_title}</span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <CategoryBadge of={t} />
+          <span className="text-[11px] text-muted">
+            {time} · {how}
+            {t.metadata.subscription_id && ' · บันทึกอัตโนมัติ'}
+            {t.is_edited && ' · แก้ไขแล้ว'}
+          </span>
+        </div>
+      </div>
+      <span className={`shrink-0 text-[15px] font-bold ${kind === 'income' ? 'text-emerald-700' : kind === 'deposit' || kind === 'withdraw' || kind === 'wallet' ? 'text-teal-700' : ''}`}>
+        {sign}
+        {baht(t.amount)}
+      </span>
+      <ChevronRight size={16} className="shrink-0 text-slate-400" />
+    </button>
+  )
+}

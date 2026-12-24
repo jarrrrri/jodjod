@@ -222,6 +222,23 @@ Seed: the JJ-50 worked example moved to the e2e clock (cards A statement 3 / due
 | AS-9 | Tap back on the page | Back on the monthly summary at the same month as before | |
 | AS-10 | Card with charges this month, delete the card, open the page | (จ) shows one "บัตรที่ลบแล้ว" row with those charges before "รวมทุกใบ" (no statement/due/bill lines); "รวมทุกใบ" still = รูดบัตร + งวดผ่อน + ยังไม่ตัดรอบบิล of (ข) | |
 
+### monthly-summary · รายการทั้งหมด (JJ-78, JJ-79, no spec yet)
+
+Seed: rows on 3 days of the current month (income, cash expense, card expense with card name, card bill payment, loan payment, deposit to savings, withdraw, wallet move), one older month with a row, one empty month. Open from the summary: "รายการทั้งหมด" next to "ใช้จ่ายรายวัน". Unit tests: `src/lib/allTransactions.test.ts`.
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| AT-1 | Summary on month X > "รายการทั้งหมด" | Page "รายการทั้งหมด"; dropdown shows X; only rows of X | |
+| AT-2 | Read the totals bar | "รับ" = เงินเข้า of the summary (no "รอเข้า"); "จ่าย" = pie total; count = every row of the month; bill payments, savings, wallet moves and loan payments not in "จ่าย" | |
+| AT-3 | Rows on 3 days | Days newest first, rows inside a day newest time first; header "อาทิตย์ที่ 20 ธ.ค." with " · วันนี้" on today only; right side "จ่าย ฿X · รับ ฿Y", a 0 part left out; header stays at the top while scrolling | |
+| AT-4 | Read each row | Title wraps; badge; "HH:MM · เข้าบัญชี" / card name / "โอน/เงินสด"; income +green, deposit −, withdraw +, others plain; " · บันทึกอัตโนมัติ" / " · แก้ไขแล้ว" where set | |
+| AT-5 | Pick another month on the page, tap back | Summary shows that month | |
+| AT-6 | Pick an empty month | Totals ฿0 · ฿0 · 0 รายการ; "ยังไม่มีรายการในเดือนนี้" and "ลองเลือกเดือนอื่น หรือพิมพ์จดในแชท" | |
+| AT-7 | Row with a future date | Listed in the top day | |
+| AT-8 | Delete a card used by a row | Row shows the stored card name, or "บัตร" when empty | |
+| AT-9 | Seed 1,000 rows in a month, open the page, scroll to the end | Opens without a freeze (first ~100 rows, more days load on scroll); totals use every row | |
+| AT-10 | Tap a row | The edit sheet of that row opens | |
+
 ### bank-statement-import (JJ-43, JJ-44, no spec yet)
 
 Use a fake statement, never a real one. Needs migration 0013. Unit tests: `src/lib/bankStatement/match.test.ts`, `review.test.ts`, `src/store/data.bank.test.ts`, `src/features/statement-import/BankStatementPage.test.tsx`.
