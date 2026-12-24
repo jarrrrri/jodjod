@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { Account, Goal, Transaction } from '../types/database'
 import {
+  cardDebt,
   debtOptions,
   debtPaymentsByMonth,
   debtProgress,
   debtStartItems,
+  debtTotal,
   monthsBetween,
   monthsPassed,
   noGoalState,
@@ -193,6 +195,64 @@ describe('debtProgress', () => {
     ])
   })
 
+  describe('JJ-89: items follow the total', () => {
+    // owed = max(0, normalSigned + instRemain) nets credit against installments; the total does not.
+    const mixed = (normalSigned: number, instRemain: number, id = 'k') =>
+      card(id, Math.max(0, normalSigned + instRemain), { normalSigned, instRemain })
+
+    it('credit 500, installments 300 left: one item of 300, total 300', () => {
+      const cards = [mixed(-500, 300)]
+      expect(debtStartItems(cards, [])).toEqual([{ kind: 'card', id: 'k', balance: 300 }])
+      expect(debtTotal(cards, [])).toBe(300)
+    })
+
+    it('plain spending stays; credit alone is no item', () => {
+      expect(debtStartItems([mixed(1000, 0)], [])).toEqual([{ kind: 'card', id: 'k', balance: 1000 }])
+      expect(debtStartItems([mixed(-500, 0)], [])).toEqual([])
+      expect(cardDebt({ normalSigned: -500, instRemain: 0 })).toBe(0)
+    })
+
+    it('credit equal to installments left: contribution 300, one item although owed is 0', () => {
+      const c = mixed(-300, 300)
+      expect(c.owed).toBe(0)
+      expect(cardDebt(c)).toBe(300)
+      expect(debtStartItems([c], [])).toEqual([{ kind: 'card', id: 'k', balance: 300 }])
+    })
+
+    it('over a mix of cards and loans the items add up to the total', () => {
+      const cases: [GoalCard[], GoalLoan[]][] = [
+        [[mixed(-500, 300, 'a'), mixed(1200.5, 0, 'b'), mixed(-50, 0, 'c'), mixed(400, 600, 'd')], [loan('l', 40000), loan('m', 0)]],
+        [[mixed(-500, 0, 'a'), mixed(0, 0, 'b')], [loan('m', 0)]],
+        [[mixed(-300, 300, 'a')], []],
+        [[], [loan('l', 99.99)]],
+        [[], []],
+      ]
+      for (const [cards, loans] of cases) {
+        const items = debtStartItems(cards, loans)
+        const total = debtTotal(cards, loans)
+        expect(Math.round(items.reduce((n, i) => n + i.balance, 0) * 100) / 100).toBe(total)
+        expect(items.length === 0).toBe(total === 0)
+      }
+    })
+
+    it('a goal saved in that case keeps the card and its progress stays within 0..100', () => {
+      const cards = [mixed(-500, 300, 'a'), mixed(2000, 0, 'b')]
+      const start_items = debtStartItems(cards, [])
+      expect(start_items.map((i) => i.id)).toEqual(['a', 'b'])
+      const saved = goal({ start_amount: debtTotal(cards, []), start_items })
+      const p0 = debtProgress(saved, cards, [], [], DEC24)
+      expect(p0.paidPercent).toBe(0)
+      expect(p0.items.find((i) => i.id === 'a')).toMatchObject({ balance: 300, startBalance: 300, closed: false })
+      // One installment period paid on card a.
+      const later = [mixed(-500, 200, 'a'), mixed(2000, 0, 'b')]
+      const p1 = debtProgress(saved, later, [], [cardPay('a', 100)], DEC24)
+      expect(p1.current).toBe(2200)
+      expect(p1.paidPercent).toBeGreaterThanOrEqual(0)
+      expect(p1.paidPercent).toBeLessThanOrEqual(100)
+      expect(p1.items.find((i) => i.id === 'a')?.balance).toBe(200)
+    })
+  })
+
   it('75,000 left of 100,000: 25%, 10 and 25 passed, 50 near', () => {
     const p = debtProgress(g, [card('a', 5000), card('b', 15000), card('c', 25000)], [loan('l', 30000)], [], DEC24)
     expect(p.current).toBe(75000)
@@ -235,7 +295,7 @@ describe('debtProgress', () => {
   it('a card with a credit balance is closed; the total floors its normal spending', () => {
     const credit = card('a', -500, { normalSigned: -500 })
     const p = debtProgress(g, [credit, card('b', 20000), card('c', 30000)], [loan('l', 40000)], [], DEC24)
-    expect(p.items.find((i) => i.id === 'a')).toMatchObject({ closed: true, balance: -500 })
+    expect(p.items.find((i) => i.id === 'a')).toMatchObject({ closed: true, balance: 0 })
     expect(p.current).toBe(90000)
     expect(p.paidPercent).toBe(10)
   })

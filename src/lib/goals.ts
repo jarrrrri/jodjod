@@ -1,7 +1,7 @@
 /**
  * JJ-83: goal math. Pure functions on data the app already has; `today` is always passed in.
- * Shared rules (BACKLOG, JJ-83 to JJ-87): debt = `debtParts(...).total`; a debt item is a card with
- * `owed > 0` or a loan with `balance > 0`; payments are card bill payments plus loan payments;
+ * Shared rules (BACKLOG, JJ-83 to JJ-87, JJ-89): debt = `debtParts(...).total`; a debt item is a card
+ * whose `cardDebt` is above 0 or a loan with `balance > 0`, so the items always add up to the total; payments are card bill payments plus loan payments;
  * the current month is month 1; monthly amounts round up to whole baht.
  */
 import type { Account, Goal, GoalStartItem, Transaction } from '../types/database'
@@ -65,11 +65,14 @@ const floorPercent = (part: number, whole: number) => (whole <= 0 ? 100 : Math.m
 export const debtTotal = (cards: Pick<CardView, 'normalSigned' | 'instRemain'>[], loans: Pick<LoanView, 'balance'>[]) =>
   debtParts(cards, loans.map((l) => l.balance)).total
 
+/** A card's part of `debtTotal`: credit on normal spending is not netted against installments left (JJ-89). */
+export const cardDebt = (c: Pick<CardView, 'normalSigned' | 'instRemain'>) => round2(Math.max(0, c.normalSigned) + c.instRemain)
+
 export const isDebtPayment = (t: Pick<Transaction, 'type' | 'metadata'>) => t.type === 'CARD_BILL_PAYMENT' || isLoanPayment(t)
 
 /** The cards and loans with debt now, as they are kept in `start_items` when a debt goal is set. */
 export const debtStartItems = (cards: GoalCard[], loans: GoalLoan[]): GoalStartItem[] => [
-  ...cards.filter((c) => c.owed > 0).map((c) => ({ kind: 'card' as const, id: c.id, balance: c.owed })),
+  ...cards.filter((c) => cardDebt(c) > 0).map((c) => ({ kind: 'card' as const, id: c.id, balance: cardDebt(c) })),
   ...loans.filter((l) => l.balance > 0).map((l) => ({ kind: 'loan' as const, id: l.id, balance: l.balance })),
 ]
 
@@ -178,7 +181,7 @@ export function debtProgress(goal: Goal, cards: GoalCard[], loans: GoalLoan[], t
     }, null)
 
   const live = new Map<string, { kind: 'card' | 'loan'; id: string; name: string; balance: number }>()
-  for (const c of cards) live.set(itemKey('card', c.id), { kind: 'card', id: c.id, name: c.card_name, balance: c.owed })
+  for (const c of cards) live.set(itemKey('card', c.id), { kind: 'card', id: c.id, name: c.card_name, balance: cardDebt(c) })
   for (const l of loans) live.set(itemKey('loan', l.id), { kind: 'loan', id: l.id, name: l.name, balance: l.balance })
 
   const startKeys = new Set(goal.start_items.map((s) => itemKey(s.kind, s.id)))

@@ -57,6 +57,16 @@ describe('GoalsTab', () => {
     expect(html.indexOf('หนี้คงเหลือทั้งหมด')).toBeLessThan(html.indexOf('ลำดับการปิดหนี้ที่แนะนำ'))
   })
 
+  it('JJ-89: a card with credit on spending but installments left counts as one item', () => {
+    // initial_balance -500 is credit; one plan with periods left.
+    const inst = { id: 'i1', user_id: 'u', card_id: 'c1', item_name: 'ผ่อนทดลอง', total_amount: 300, monthly_amount: 100, total_months: 3, paid_months: 0, created_at: '' }
+    useData.setState({ cards: [{ ...card, initial_balance: -500 }], loans: [], installments: [inst] } as never)
+    const html = render()
+    const m = html.match(/หนี้ (\d+) ก้อน · รวม ฿([\d,]+)/)
+    expect(m?.[1]).toBe('1')
+    expect(m?.[2]).not.toBe('0')
+  })
+
   it('with an active goal: the goal line and "แก้เป้า", no start button', () => {
     useData.setState({ goals: [goal()] })
     const html = render()
