@@ -364,6 +364,7 @@ Fake data: today 24 Dec 2569; card owing ฿30,000; personal loan with ฿70,000
 | DG-7 | Total ฿90,000, loan payments ฿10,000 in each of Sep, Oct, Nov. Open G2 | "ตามที่จ่ายอยู่ตอนนี้": 9 เดือน, ฿10,000, "เท่าที่จ่ายอยู่"; 6 months ฿15,000 "มากกว่าที่จ่ายอยู่ ฿5,000"; 18 months ฿5,000 "น้อยกว่าที่จ่ายอยู่ ฿5,000" | |
 | DG-8 | No card or loan debt, no goal. Open เป้าหมาย | "ไม่มีหนี้คงค้าง"; no "ตั้งเป้าปลดหนี้" | |
 | DG-9 | Offline, DG-3 confirm | Toast "บันทึกไม่สำเร็จ…"; stays on the choice screen; no goal | |
+| DG-10 | (JJ-89) No loan; the card has a credit of ฿500 on normal spending and one installment plan with ฿300 left. Open เป้าหมาย, then set a 6-month goal | Card reads "หนี้ 1 ก้อน · รวม ฿300" (never "0 ก้อน" beside a total above 0); "หนี้คงเหลือทั้งหมด" ฿300; the saved goal has 1 start_item (the card, balance 300) and 0% paid | |
 
 ### Other features
 
