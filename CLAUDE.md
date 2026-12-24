@@ -36,7 +36,7 @@ BOARD="$(git rev-parse --path-format=absolute --git-common-dir)/../.claude/team-
 ```
 
 Update it
-1. **Before starting:** read the board, check nobody is editing the same files, then write what you will do and which files or areas you will touch.
+1. **Before starting:** read the board's tail (`tail -60`) and `grep -n` your files or branch, never the whole file; check nobody is editing the same files, then write what you will do and which files or areas you will touch.
 2. **Done or handing off:** what you did, files changed, test results, who it goes to next.
 3. **Blocked:** what you're stuck on and who you're waiting for.
 
@@ -45,6 +45,7 @@ How
 - Never edit or delete other people's entries.
 - Keep it short, no real statement or slip data.
 - Time from `date '+%Y-%m-%d %H:%M'`.
+- Entries older than 12 hours, except branches with an open PR or worktree, move to `.claude/board-archive/<date>.md` every 10 minutes (`scripts/board-rotate.mjs`, run by the auto-close job). `grep` there for history.
 
 Format
 ```

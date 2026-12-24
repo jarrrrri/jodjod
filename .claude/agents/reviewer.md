@@ -21,6 +21,6 @@ Report
 
 Team board (details in CLAUDE.md)
 - File: `"$(git rev-parse --path-format=absolute --git-common-dir)/../.claude/team-board.md"`
-- Before starting, read the board, then append what you'll do and which files you'll touch.
+- Before starting, read the board's tail (`tail -60`) and `grep -n` your files or branch, never the whole file; then append what you'll do and which files you'll touch.
 - When done, handing off or blocked, append status, task, files, migration, test results and who's next.
 - Append only with `cat >> ... <<'EOF'`. Never overwrite or edit others' entries.
