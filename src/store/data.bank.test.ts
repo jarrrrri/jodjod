@@ -251,6 +251,29 @@ describe('importBankStatement', () => {
     expect(walletBalance(acc('main'), state().transactions)).toBe(2500)
   })
 
+  it('a wallet added in this import starts at the opening balance and ends at the closing one', async () => {
+    useData.setState({ accounts: [main, wallet({ id: 'new', base_amount: 9999 })] })
+    const s = statement()
+    expect(await importBankStatement({ statement: s, walletId: 'new', rows: rowsFor(s, 'new'), addedNow: true })).toEqual({ ok: true, saved: 3 })
+    expect(acc('new')).toMatchObject({ base_amount: 2500, statement_bank: 'scb', account_last4: '1234' })
+    expect(walletBalance(acc('new'), state().transactions)).toBe(2749.5)
+  })
+
+  it('an existing wallet keeps its opening balance', async () => {
+    useData.setState({ accounts: [main, wallet({ id: 'old', base_amount: 9999 })] })
+    await run(statement(), rowsFor(statement(), 'old'), 'old')
+    expect(acc('old').base_amount).toBe(9999)
+  })
+
+  it('a wallet added now: its typed balance comes back when saving fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(transactionService.addTransactions).mockRejectedValueOnce(new Error('offline'))
+    useData.setState({ accounts: [main, wallet({ id: 'new', base_amount: 9999 })] })
+    const s = statement()
+    expect((await importBankStatement({ statement: s, walletId: 'new', rows: rowsFor(s, 'new'), addedNow: true })).ok).toBe(false)
+    expect(acc('new')).toMatchObject({ base_amount: 9999, statement_bank: null })
+  })
+
   it('an unknown wallet id: refused', async () => {
     expect(await run(statement(), [], 'gone')).toEqual({ ok: false, reason: expect.any(String) })
   })
