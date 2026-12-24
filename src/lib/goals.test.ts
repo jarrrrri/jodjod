@@ -6,6 +6,7 @@ import {
   debtProgress,
   debtStartItems,
   monthsBetween,
+  monthsPassed,
   noGoalState,
   saveProgress,
   targetMonthFor,
@@ -90,6 +91,26 @@ describe('monthsBetween / targetMonthFor', () => {
     [new Date(2027, 0, 31), 2, '2027-02-01'],
     [DEC24, 0, '2026-12-01'],
   ])('targetMonthFor(%s, %i) = %s', (today, months, want) => expect(targetMonthFor(today, months)).toBe(want))
+
+  it.each([
+    ['2026-12-24', new Date(2026, 11, 24, 10), 0],
+    ['2026-12-24', new Date(2027, 0, 23, 23), 0],
+    ['2026-12-24', new Date(2027, 0, 24), 1],
+    ['2026-12-24', new Date(2027, 1, 23), 1],
+    ['2026-12-24', new Date(2027, 1, 24), 2],
+    ['2026-12-24', new Date(2026, 11, 1), 0],
+    ['2027-01-31', new Date(2027, 1, 27), 0],
+    ['2027-01-31', new Date(2027, 1, 28), 1],
+    ['2027-01-31', new Date(2027, 2, 30), 1],
+    ['2027-01-31', new Date(2027, 2, 31), 2],
+    ['2027-01-31', new Date(2027, 3, 30), 3],
+    ['2028-01-31', new Date(2028, 1, 28), 0],
+    ['2028-01-31', new Date(2028, 1, 29), 1],
+    ['2027-03-31', '2027-04-30', 1],
+    ['2027-03-31', '2027-05-30', 1],
+    ['2027-03-31', '2027-05-31', 2],
+    ['2026-12-24', '2027-12-24', 12],
+  ] as const)('monthsPassed(%s, %s) = %i', (start, today, want) => expect(monthsPassed(start, today)).toBe(want))
 
   it('set on 24 Dec 2569 for 6 months: May 2570, 6 left in Dec, 1 in May, 1 in June', () => {
     const target = targetMonthFor(DEC24, 6)
@@ -376,7 +397,7 @@ describe('saveProgress', () => {
   })
 
   it('need this month uses the balance at the start of the month, so it holds during the month', () => {
-    const twelve = goal({ ...s, target_amount: 60000, target_month: '2027-11-01', start_date: '2026-11-15', start_amount: 0, monthly_amount: 5000 })
+    const twelve = goal({ ...s, target_amount: 60000, target_month: '2027-11-01', start_date: '2026-10-15', start_amount: 0, monthly_amount: 5000 })
     const p = saveProgress(twelve, wallet(0), [toW(5000, at(2026, 11, 20)), toW(3000, at(2026, 12, 3))], DEC24)
     expect(p.saved).toBe(8000)
     expect(p.savedThisMonth).toBe(3000)
@@ -387,10 +408,52 @@ describe('saveProgress', () => {
   })
 
   it('on track when saved meets the plan; expected is capped at the target', () => {
-    const p = saveProgress(goal({ ...s, start_amount: 0, monthly_amount: 30000 }), wallet(40000), [], new Date(2027, 1, 1))
+    const p = saveProgress(goal({ ...s, start_amount: 0, monthly_amount: 30000 }), wallet(40000), [], new Date(2027, 1, 24))
     expect(p.expectedByNow).toBe(50000)
     expect(p.gap).toBe(10000)
     expect(saveProgress(s, wallet(8334), [], DEC24).state).toBe('onTrack')
+  })
+
+  describe('JJ-88: one month of grace from the start day', () => {
+    // fake plan: 60,000 at 5,000 a month from 24 Dec 2569, target Nov 2570
+    const plan = goal({ ...s, target_amount: 60000, target_month: '2027-11-01', start_date: '2026-12-24', start_amount: 0, monthly_amount: 5000 })
+
+    it('start day, nothing deposited: onTrack, gap 0, expected = start_amount', () => {
+      const p = saveProgress(plan, wallet(0), [], DEC24)
+      expect([p.state, p.gap, p.expectedByNow]).toEqual(['onTrack', 0, 0])
+    })
+
+    it('day before the first mark (23 Jan) is still onTrack', () => {
+      const p = saveProgress(plan, wallet(0), [], new Date(2027, 0, 23, 23))
+      expect([p.state, p.gap, p.expectedByNow]).toEqual(['onTrack', 0, 0])
+    })
+
+    it('on the first mark (24 Jan): behind by monthly_amount, onTrack once it is deposited', () => {
+      const p = saveProgress(plan, wallet(0), [], new Date(2027, 0, 24, 0))
+      expect([p.state, p.gap, p.expectedByNow]).toEqual(['behind', 5000, 5000])
+      expect(saveProgress(plan, wallet(0), [toW(5000, at(2027, 1, 10))], new Date(2027, 0, 24, 9)).state).toBe('onTrack')
+    })
+
+    it.each([
+      ['2027-01-31', new Date(2027, 1, 27), 'onTrack'],
+      ['2027-01-31', new Date(2027, 1, 28), 'behind'],
+      ['2028-01-31', new Date(2028, 1, 28), 'onTrack'],
+      ['2028-01-31', new Date(2028, 1, 29), 'behind'],
+    ] as const)('month-end start %s, today %s: %s', (start_date, today, want) => {
+      const p = saveProgress({ ...plan, start_date, target_month: '2028-12-01' }, wallet(0), [], today)
+      expect(p.state).toBe(want)
+    })
+
+    it('start_amount > 0 is onTrack on day one with expected = start_amount', () => {
+      const p = saveProgress({ ...plan, start_amount: 12000 }, wallet(12000), [], DEC24)
+      expect([p.state, p.gap, p.expectedByNow]).toEqual(['onTrack', 0, 12000])
+    })
+
+    it('withdrawal below start_amount before the first mark is behind by the shortfall', () => {
+      const out = tx({ type: 'EXPENSE', amount: 2000, account_id: 'w', tx_date: at(2027, 1, 5) })
+      const p = saveProgress({ ...plan, start_amount: 12000 }, wallet(12000), [out], new Date(2027, 0, 10))
+      expect([p.state, p.gap, p.expectedByNow]).toEqual(['behind', 2000, 12000])
+    })
   })
 
   it('JJ-86 edge 3: saved ≥ target is reached, all milestones passed', () => {

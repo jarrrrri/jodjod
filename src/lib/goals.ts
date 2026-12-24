@@ -33,6 +33,24 @@ const monthStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1)
 export const monthsBetween = (from: Date | string, toMonth: Date | string) =>
   Math.max(1, monthIndex(parseDay(toMonth)) - monthIndex(parseDay(from)) + 1)
 
+/** The `k`-th monthly mark of `start`: same day `k` months later, clamped to that month's last day. */
+const monthMark = (start: Date, k: number) => {
+  const y = start.getFullYear()
+  const m = start.getMonth() + k
+  const last = new Date(y, m + 1, 0).getDate()
+  return new Date(y, m, Math.min(start.getDate(), last))
+}
+
+/** Full months passed since `start`: how many marks `k ≥ 1` fall on or before `today` (the mark day counts). */
+export function monthsPassed(start: Date | string, today: Date | string) {
+  const s = parseDay(start)
+  const t = parseDay(today)
+  const from = new Date(s.getFullYear(), s.getMonth(), s.getDate())
+  let k = monthIndex(t) - monthIndex(from)
+  if (k > 0 && monthMark(from, k) > t) k -= 1
+  return Math.max(0, k)
+}
+
 /** The target month of an `n`-month goal set today, counting this month as month 1, as `YYYY-MM-01`. */
 export const targetMonthFor = (today: Date, n: number) => dateInput(new Date(today.getFullYear(), today.getMonth() + Math.max(1, n) - 1, 1))
 
@@ -104,6 +122,19 @@ export function debtOptions(total: number, average3: number | null, today: Date)
   }
   return [...options, option('6', 6), option('9', 9), option('18', 18)]
 }
+
+/** The row G2 saves for a new debt goal: today's debt and items are its start (JJ-84). */
+export const newDebtGoal = (today: Date, total: number, items: GoalStartItem[], option: { targetMonth: string; monthly: number }) => ({
+  kind: 'debt' as const,
+  name: null,
+  target_amount: null,
+  target_month: option.targetMonth,
+  account_id: null,
+  start_date: dateInput(today),
+  start_amount: total,
+  start_items: items,
+  monthly_amount: option.monthly,
+})
 
 export interface DebtGoalItem {
   kind: 'card' | 'loan'
@@ -233,8 +264,9 @@ export function saveProgress(goal: Goal, wallet: GoalWallet | null | undefined, 
   )
   const percent = target > 0 ? floorPercent(saved, target) : 0
   const needMonthly = Math.ceil(round2(Math.max(0, target - savedAtMonthStart)) / monthsLeft)
-  const elapsed = monthsBetween(goal.start_date, today)
-  const expectedByNow = Math.min(target, round2(goal.start_amount + goal.monthly_amount * elapsed))
+  // JJ-88: one full month of grace from the start day; nothing is due before the first mark.
+  const dueMonths = monthsPassed(goal.start_date, today)
+  const expectedByNow = Math.min(target, round2(goal.start_amount + goal.monthly_amount * dueMonths))
   const gap = round2(Math.max(0, expectedByNow - saved))
   const state: GoalState = saved >= target ? 'reached' : pastTarget(goal, today) ? 'overdue' : gap > 0 ? 'behind' : 'onTrack'
   return {
