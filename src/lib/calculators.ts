@@ -285,12 +285,14 @@ export function reallocateBills(
   // A payment on the statement day pays the bill issued that day (JJ-58), as in `cardView`.
   const billOf = (r: Transaction) => lastDate(card.statement_day, new Date(r.tx_date)).getTime()
   const bills = [...new Set([billOf(t), billOf(moved)])].sort((a, b) => a - b)
-  for (const bill of bills) {
-    const again = rows
+  const resplit = (bill: number) =>
+    rows
       .filter((r) => r.type === 'CARD_BILL_PAYMENT' && r.card_id === card.id && billOf(r) === bill && !keepsSplit(r))
       .sort((a, b) => time(a) - time(b) || a.created_at.localeCompare(b.created_at))
-    const later = new Set(again.map((r) => r.id))
-    for (const r of again) {
+  // Not split again yet, so not seen: in the later bill too, or its old ticks could block the older one.
+  const later = new Set(bills.flatMap((bill) => resplit(bill).map((r) => r.id)))
+  for (const bill of bills) {
+    for (const r of resplit(bill)) {
       later.delete(r.id)
       const seen = rows.filter((o) => !later.has(o.id))
       const split = splitAt(r.id === t.id ? t : r, r.amount, new Date(r.tx_date), card, installments, seen)

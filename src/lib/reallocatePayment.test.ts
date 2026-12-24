@@ -308,6 +308,22 @@ describe('the other payments of the bill', () => {
     expect(splits.get(last.id)!.installments).toEqual([])
   })
 
+  it('the last period of a plan goes to the older bill when its payment moves to the next one', () => {
+    const last = plan({ paid_months: 9 })
+    const rows = enter([{ amount: 3500, on: day(4) }, { amount: 3500, on: day(6) }], [last])
+    expect(ticks(rows)).toEqual([['i1'], []])
+    const after = editAll(rows, rows[0], 3500, jan(5), [last])
+    expect(ticks(after)).toEqual([[], ['i1']])
+  })
+
+  it('a payment of one plan moved away keeps its split, and the bill it left is split again', () => {
+    const month = row(3500, day(4), { pay_type: 'installment', installment_amount: 3500, installments: [{ id: 'i1', periods: 1 }] })
+    const s = row(9500, day(6))
+    const splits = reallocateBills(month, 3500, nov(10), C3, [fresh], [month, s])
+    expect([...splits.keys()]).toEqual([s.id])
+    expect(splits.get(s.id)!.installments).toEqual([{ id: 'i1', periods: 1 }])
+  })
+
   it('a title or wallet edit, same amount and day, splits nothing again', () => {
     const rows = enter([{ amount: 2000, on: day(4) }, { amount: 2000, on: day(5) }])
     expect(reallocateBills(rows[0], 2000, new Date(2026, 11, 4, 22), C3, [fresh], rows).size).toBe(0)
