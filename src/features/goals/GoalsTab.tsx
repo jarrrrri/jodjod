@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { round2 } from '../../lib/calculators'
-import { debtPaymentsByMonth, debtStartItems, debtTotal } from '../../lib/goals'
+import { debtPaymentsByMonth, debtProgress, debtStartItems, debtTotal } from '../../lib/goals'
 import { activeGoal, useCardViews, useData, useLoanViews } from '../../store/data'
 import { useUi, type GoalsTab as GoalsTabId } from '../../store/ui'
 import { AccountButton } from '../auth/Account'
 import { DebtSummary, PayoffPlan } from '../cards-and-debt/CardsTab'
+import { DebtGoalOrder, DebtGoalProgress } from './DebtGoalProgress'
 import { DebtGoalSetup } from './DebtGoalSetup'
 import { DebtGoalStart } from './DebtGoalStart'
 
@@ -48,7 +49,7 @@ export function GoalsTab() {
   )
 }
 
-/** "หนี้ & แผน": G1 (or the goal line until G3 ships), then the debt summary and payoff order. */
+/** "หนี้ & แผน": G1 and the payoff order without a goal; G3 with an active debt goal (JJ-85). */
 function DebtPlan() {
   const cards = useCardViews()
   const loans = useLoanViews()
@@ -69,11 +70,20 @@ function DebtPlan() {
     return <p className="mx-4 mt-3 rounded-[20px] border border-slate-200 bg-white p-5 text-center text-[13px] text-muted">ไม่มีหนี้คงค้าง</p>
   }
   const due = round2(cards.reduce((n, c) => n + c.remaining, 0) + loans.reduce((n, l) => n + l.due, 0))
+  if (goal) {
+    const progress = debtProgress(goal, cards, loans, transactions, today)
+    return (
+      <>
+        <DebtGoalProgress goal={goal} progress={progress} onEdit={() => setSetting(true)} />
+        <DebtSummary cards={cards} loans={loans} due={due} />
+        <DebtGoalOrder goal={goal} progress={progress} loans={loans} />
+      </>
+    )
+  }
   return (
     <>
-      <DebtGoalStart total={total} itemCount={items.length} goal={goal} onSet={() => setSetting(true)} />
+      <DebtGoalStart total={total} itemCount={items.length} onSet={() => setSetting(true)} />
       <DebtSummary cards={cards} loans={loans} due={due} />
-      {/* G3's snowball list replaces this while a goal is active (JJ-85). */}
       <PayoffPlan cards={cards} loans={loans} />
     </>
   )
