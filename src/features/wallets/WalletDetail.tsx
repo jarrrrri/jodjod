@@ -1,8 +1,9 @@
 // JJ-15: a wallet's details (W2). Shown by App in place of the accounts tab while
 // `useUi.walletDetailId` is set; see `openWalletDetail`.
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronLeft, Pencil, Trash2 } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronLeft, ChevronRight, FileText, Pencil, Trash2 } from 'lucide-react'
 import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import { Segmented } from '../../components/ui/controls'
+import { hasStatements } from '../../lib/bankStatement/review'
 import { baht, signed } from '../../lib/format'
 import { findWallet, isArchived, isLastWallet, walletBalance, walletColor, walletMonthFlow, WALLET_KIND_LABEL } from '../../lib/wallets'
 import { useData } from '../../store/data'
@@ -145,6 +146,18 @@ function Details({ walletId, initialFilter = 'all' }: Props) {
               <ArrowLeftRight size={15} /> โอน
             </FlowButton>
           </div>
+          {hasStatements(wallet) && (
+            <button onClick={() => openSheet({ kind: 'bankStatement', walletId: wallet.id })} className="flex w-full items-center gap-2.5 rounded-[14px] border border-indigo-200 bg-indigo-50 py-2.5 pr-2.5 pl-3 text-left text-indigo-800">
+              <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-indigo-100 text-indigo-700">
+                <FileText size={17} />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col gap-px">
+                <span className="text-[13px] font-bold">นำเข้า Statement บัญชี (PDF)</span>
+                <span className="truncate text-xs text-indigo-700">ดึงรายการเงินเข้า–ออกทั้งเดือนอัตโนมัติ</span>
+              </span>
+              <ChevronRight size={16} className="shrink-0" />
+            </button>
+          )}
         </section>
 
         <Segmented label="กรองรายการ" options={WALLET_FILTERS} value={filter} onValue={pickFilter} />

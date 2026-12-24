@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { CONSENT_VERSION } from '../lib/consent'
 import type { ImportRow } from '../lib/statement/match'
 import { buildBankRows, walletMatch, type BankRow } from '../lib/bankStatement/match'
+import { startsAtOpening } from '../lib/bankStatement/review'
 import type { BankStatement } from '../lib/bankStatement/types'
 import { cycleView, type CycleView } from '../lib/billingCycle'
 import { allocatePayment, cardView, monthIncome, plansToTick, reallocateBills, round2, type CardView, type InstallmentView } from '../lib/calculators'
@@ -537,6 +538,8 @@ export interface BankStatementImport {
   statement: BankStatement
   walletId: string
   rows: BankRow[]
+  /** The wallet was added during this import: with nothing in it yet, it starts at the statement's opening balance (JJ-44). */
+  addedNow?: boolean
 }
 
 export type BankImportResult = { ok: true; saved: number } | { ok: false; reason: string }
@@ -622,10 +625,16 @@ export async function importBankStatement(input: BankStatementImport): Promise<B
 
   // Remember which bank account the wallet is; never replace a different one.
   const match = walletMatch(statement, wallet, accounts)
-  const patch: Partial<Account> | null = match.status === 'unknown' && !match.owner && /^[0-9]{4}$/.test(statement.accountLast4) ? { statement_bank: statement.bank, account_last4: statement.accountLast4 } : null
+  const pair = match.status === 'unknown' && !match.owner && /^[0-9]{4}$/.test(statement.accountLast4)
+  const opening = startsAtOpening(input.addedNow ?? false, wallet, transactions)
+  const patch: Partial<Account> | null =
+    pair || opening ? { ...(pair && { statement_bank: statement.bank, account_last4: statement.accountLast4 }), ...(opening && baseFields(statement.openingBalance)) } : null
   const rows = items.map((i) => ({ ...i, ...serverFields() }))
   const ids = new Set(items.map((i) => i.id))
-  const old = { statement_bank: wallet.statement_bank ?? null, account_last4: wallet.account_last4 ?? null }
+  const old: Partial<Account> = {
+    ...(pair && { statement_bank: wallet.statement_bank ?? null, account_last4: wallet.account_last4 ?? null }),
+    ...(opening && { base_amount: wallet.base_amount, value_updated_at: wallet.value_updated_at }),
+  }
   const ok = await commit(
     (d) => ({ transactions: [...d.transactions, ...rows], accounts: patch ? patched(d.accounts, wallet.id, patch) : d.accounts }),
     (d) => ({ transactions: d.transactions.filter((t) => !ids.has(t.id)), accounts: patch ? patched(d.accounts, wallet.id, old) : d.accounts }),

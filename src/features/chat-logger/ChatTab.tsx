@@ -6,7 +6,8 @@ import { accountBalance } from '../../lib/accounts'
 import type { CycleView } from '../../lib/billingCycle'
 import { round2, type CardView } from '../../lib/calculators'
 import { baht, dateInput, shortDate, signed, timeOf } from '../../lib/format'
-import { isArchived, walletBalance, walletColor } from '../../lib/wallets'
+import { importedWalletId } from '../../lib/bankStatement/review'
+import { isArchived, walletBalance, walletColor, walletLabel } from '../../lib/wallets'
 import { keywordsAreSure, mayHaveAmount, parseMessage, type ParsedItem } from '../../lib/multiParser'
 import { aiConsent } from '../../lib/consent'
 import { recurringCandidate } from '../../lib/subscriptions'
@@ -203,13 +204,17 @@ function MessageGroup({ group, cards, cycles, isLast, balances }: GroupProps) {
 
 const IMPORT_SHOWN = 5
 
-/** Rows saved from a card statement, as one compact card. */
+/** Rows saved from a card or bank account statement, as one compact card. */
 function ImportGroup({ group, cards }: { group: Group; cards: CardView[] }) {
   const [all, setAll] = useState(false)
   const { items, at } = group
   const source = items[0].metadata.statement
   const period = source?.period ?? source?.until
-  const names = [...new Set(items.map((t) => cards.find((c) => c.id === t.card_id)?.card_name ?? t.card_name_snapshot ?? 'บัตรที่ลบแล้ว'))]
+  const accounts = useData((s) => s.accounts)
+  // JJ-44: a bank statement's rows all belong to one wallet.
+  const walletId = importedWalletId(items[0])
+  const into = items.filter((t) => t.type === 'INCOME')
+  const names = walletId ? [walletLabel(accounts.find((a) => a.id === walletId))] : [...new Set(items.map((t) => cards.find((c) => c.id === t.card_id)?.card_name ?? t.card_name_snapshot ?? 'บัตรที่ลบแล้ว'))]
   const spent = round2(items.filter((t) => t.type === 'EXPENSE').reduce((n, t) => n + t.amount, 0))
   const list = [...items].sort((a, b) => a.tx_date.localeCompare(b.tx_date))
   const shown = all ? list : list.slice(0, IMPORT_SHOWN)
@@ -225,11 +230,11 @@ function ImportGroup({ group, cards }: { group: Group; cards: CardView[] }) {
         <FileText size={18} className="shrink-0 text-indigo-700" />
         <span className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="text-[13px] font-bold">
-            {items.length} รายการ · {baht(spent)}
+            {items.length} รายการ · {walletId ? `รับ ${baht(round2(into.reduce((n, t) => n + t.amount, 0)))} · จ่าย ${baht(spent)}` : baht(spent)}
           </span>
           <span className="truncate text-xs text-indigo-700">
             {names.join(', ')}
-            {period && ` · รอบบิล ${shortDate(new Date(`${period}T12:00:00`))}`}
+            {period && ` · ${walletId ? 'ถึง' : 'รอบบิล'} ${shortDate(new Date(`${period}T12:00:00`))}`}
           </span>
         </span>
       </div>

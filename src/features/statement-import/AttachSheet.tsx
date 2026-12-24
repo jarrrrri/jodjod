@@ -14,7 +14,7 @@ import { slipCategory, slipMessage, slipPayMethod, slipTitle } from '../qr-slip-
 import { ATTACH_FEATURES } from './attachFeatures'
 
 /**
- * What the "+" in the chat can read: a slip picture first (used most often), then a card statement.
+ * What the "+" in the chat can read: a slip picture first (used most often), then a card or bank account statement.
  * A clean slip is shown below and saved into the chat from here. Entries without a reader yet show as "เร็วๆ นี้" (`ATTACH_FEATURES`).
  */
 export function AttachSheet() {
@@ -71,7 +71,20 @@ export function AttachSheet() {
         </span>
         <ChevronRight size={16} strokeWidth={2.4} className="shrink-0 text-indigo-500" />
       </button>
-      {!ATTACH_FEATURES.bankStatement && <ComingSoonTile icon={Landmark} title="นำเข้า Statement บัญชีธนาคาร" />}
+      {ATTACH_FEATURES.bankStatement ? (
+        <button onClick={() => replaceSheet({ kind: 'bankStatement' })} className="flex w-full items-center gap-2.5 rounded-2xl border border-indigo-200 bg-white p-3 text-left">
+          <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-indigo-50 text-indigo-700">
+            <Landmark size={19} />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col gap-px">
+            <span className="text-[13px] font-bold">นำเข้า Statement บัญชีธนาคาร</span>
+            <span className="text-[11px] text-muted">ดึงรายการเงินเข้า–ออกทั้งเดือนอัตโนมัติ</span>
+          </span>
+          <ChevronRight size={16} strokeWidth={2.4} className="shrink-0 text-indigo-500" />
+        </button>
+      ) : (
+        <ComingSoonTile icon={Landmark} title="นำเข้า Statement บัญชีธนาคาร" />
+      )}
       {reading ? (
         <span role="status" className="text-xs font-semibold text-slate-600">
           กำลังอ่านสลิป{progress > 0 && ` ${progress}%`}

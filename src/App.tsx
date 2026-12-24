@@ -1,6 +1,7 @@
 import { CalendarDays, MessageSquare, Wallet } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AttachSheet } from './features/statement-import/AttachSheet'
+import { BankStatementPage } from './features/statement-import/BankStatementPage'
 import { StatementPage } from './features/statement-import/StatementPage'
 import { ConfirmDialog } from './components/ui/ConfirmDialog'
 import { ConsentSheet } from './features/ai/ConsentSheet'
@@ -214,7 +215,7 @@ function SheetView({ sheet }: { sheet: Sheet }) {
     case 'walletDelete':
       return <WalletDeleteSheet walletId={sheet.walletId} />
     case 'walletForm':
-      return <WalletForm id={sheet.id} />
+      return <WalletForm id={sheet.id} onAdded={sheet.onAdded} />
     case 'addDebt':
       return <AddDebtSheet />
     case 'loanForm':
@@ -231,6 +232,8 @@ function SheetView({ sheet }: { sheet: Sheet }) {
       return <AttachSheet />
     case 'statement':
       return <StatementPage />
+    case 'bankStatement':
+      return <BankStatementPage walletId={sheet.walletId} />
     case 'confirm':
       return <ConfirmDialog sheet={sheet} />
     case 'leftToSpend':

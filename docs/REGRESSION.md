@@ -222,9 +222,9 @@ Seed: the JJ-50 worked example moved to the e2e clock (cards A statement 3 / due
 | AS-9 | Tap back on the page | Back on the monthly summary at the same month as before | |
 | AS-10 | Card with charges this month, delete the card, open the page | (จ) shows one "บัตรที่ลบแล้ว" row with those charges before "รวมทุกใบ" (no statement/due/bill lines); "รวมทุกใบ" still = รูดบัตร + งวดผ่อน + ยังไม่ตัดรอบบิล of (ข) | |
 
-### bank-statement-import · data layer (JJ-43, no spec yet, no screen until JJ-44)
+### bank-statement-import (JJ-43, JJ-44, no spec yet)
 
-The data layer has no screen yet: it is covered by unit tests (`src/lib/bankStatement/match.test.ts`, `src/store/data.bank.test.ts`). Once JJ-44 adds the screens, run these flows by hand or in e2e with a fake statement (never a real one). Needs migration 0013.
+Use a fake statement, never a real one. Needs migration 0013. Unit tests: `src/lib/bankStatement/match.test.ts`, `review.test.ts`, `src/store/data.bank.test.ts`, `src/features/statement-import/BankStatementPage.test.tsx`.
 
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
@@ -240,6 +240,14 @@ The data layer has no screen yet: it is covered by unit tests (`src/lib/bankStat
 | BS-10 | Saving fails (offline) | No rows and no bank/last-4 change stay in the wallet, error toast | |
 | BS-11 | Card with a 1,000 x 10 plan and normal spending; bank statement with a payment of the full bill, then a small one | The plan moves one period, not two; next bill still has the plan's 1,000 | |
 | BS-12 | Import a card statement with its payment row ticked, switch the default wallet, then import the old default wallet's bank statement with the same payment | The bank row starts unticked "อาจบันทึกไว้แล้ว", card debt not lowered twice | |
+| BS-13 | Chat "+" → "นำเข้า Statement บัญชีธนาคาร" → pick a wallet → file → password → read → save | Steps 1/4 to 4/4; ‹ on step 1 returns to the chat; e-wallets and cash are not listed; ends on the wallet's details with the new rows and a toast; the chat has one "นำเข้า Statement แล้ว" card naming the wallet | smoke |
+| BS-14 | Wallet details (bank or savings) → "นำเข้า Statement บัญชี (PDF)" | Opens at the file step, 1/3; no such button on e-wallet and cash; back from the details after saving goes to the wallet list, not to the import | smoke |
+| BS-15 | BS-13, "เป็นบัญชีใหม่ที่ยังไม่มีในแอป", type any balance, save, then import | Form offers only bank and savings; returns to the file step with the new wallet; after import it ends exactly at the bank's closing balance | |
+| BS-16 | "เปลี่ยน" on the file step, both ways in, with a file and password already there | Account list opens (4 steps from then on); file and password are kept | |
+| BS-17 | File of an account another wallet is tied to | "ไฟล์นี้เป็นของบัญชีอื่น" before the review, with a button to use the right wallet | |
+| BS-18 | Review: untick a row, tick it again | "เทียบยอด" goes amber "ต่างจากธนาคาร ฿X", then green; saving is allowed while amber; nothing ticked disables the button | |
+| BS-19 | Tick a row marked "อาจเป็นการโอนระหว่างบัญชีตัวเอง" | The editor opens on the wallets; saved as a transfer to the one picked | |
+| BS-20 | Wrong password, locked file without one, another bank's file, a picture renamed .pdf | Each shows its own message on the file step; can try again | |
 
 ### money inputs (JJ-46, no spec yet)
 
