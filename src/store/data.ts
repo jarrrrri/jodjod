@@ -1594,7 +1594,7 @@ export async function createGoal(input: GoalInput) {
 }
 
 /** Changes what the user set, e.g. the target month. */
-export const updateGoal = (id: string, patch: Partial<Pick<Goal, 'name' | 'target_amount' | 'target_month' | 'account_id' | 'start_amount' | 'monthly_amount'>>) =>
+export const updateGoal = (id: string, patch: Partial<Pick<Goal, 'name' | 'target_amount' | 'target_month' | 'account_id' | 'start_date' | 'start_amount' | 'monthly_amount'>>) =>
   setGoal(id, patch)
 
 /** The user stopped the goal ("เลิกเป้านี้"). */

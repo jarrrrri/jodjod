@@ -57,6 +57,16 @@ describe('GoalsTab', () => {
     expect(html.indexOf('หนี้คงเหลือทั้งหมด')).toBeLessThan(html.indexOf('ลำดับการปิดหนี้ที่แนะนำ'))
   })
 
+  it('JJ-89: a card with credit on spending but installments left counts as one item', () => {
+    // initial_balance -500 is credit; one plan with periods left.
+    const inst = { id: 'i1', user_id: 'u', card_id: 'c1', item_name: 'ผ่อนทดลอง', total_amount: 300, monthly_amount: 100, total_months: 3, paid_months: 0, created_at: '' }
+    useData.setState({ cards: [{ ...card, initial_balance: -500 }], loans: [], installments: [inst] } as never)
+    const html = render()
+    const m = html.match(/หนี้ (\d+) ก้อน · รวม ฿([\d,]+)/)
+    expect(m?.[1]).toBe('1')
+    expect(m?.[2]).not.toBe('0')
+  })
+
   it('with an active goal: G3 replaces G1 and the avalanche plan; the total still matches "หนี้คงเหลือทั้งหมด"', () => {
     const items = [{ kind: 'card' as const, id: 'c1', balance: 30000 }, { kind: 'loan' as const, id: 'l1', balance: 70000 }]
     useData.setState({ goals: [goal({ start_items: items })] })
@@ -98,8 +108,8 @@ describe('GoalsTab', () => {
     expect(html).not.toContain('NaN')
   })
 
-  it('does not link to the savings goal yet (JJ-86)', () => {
-    expect(render()).not.toContain('ตั้งเป้าเก็บเงิน')
+  it('JJ-86: links to the savings goal under the debt goal', () => {
+    expect(render()).toContain('หรือตั้งเป้าเก็บเงินควบคู่ไปด้วย')
   })
 })
 

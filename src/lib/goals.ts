@@ -1,14 +1,14 @@
 /**
  * JJ-83: goal math. Pure functions on data the app already has; `today` is always passed in.
- * Shared rules (BACKLOG, JJ-83 to JJ-87): debt = `debtParts(...).total`; a debt item is a card with
- * `owed > 0` or a loan with `balance > 0`; payments are card bill payments plus loan payments;
+ * Shared rules (BACKLOG, JJ-83 to JJ-87, JJ-89): debt = `debtParts(...).total`; a debt item is a card
+ * whose `cardDebt` is above 0 or a loan with `balance > 0`, so the items always add up to the total; payments are card bill payments plus loan payments;
  * the current month is month 1; monthly amounts round up to whole baht.
  */
 import type { Account, Goal, GoalStartItem, Transaction } from '../types/database'
-import { debtParts, round2, type CardView } from './calculators'
+import { cardDebt, debtParts, round2, type CardView } from './calculators'
 import { dateInput } from './format'
 import { isLoanPayment, type LoanView } from './loans'
-import { isArchived, isWallet, walletBalance } from './wallets'
+import { activeWallets, isArchived, isWallet, walletBalance, walletGroups } from './wallets'
 
 /** One enum for both kinds. `setting` is for the UI only and never stored. */
 export type GoalState = 'none' | 'setting' | 'onTrack' | 'behind' | 'overdue' | 'reached' | 'noDebt' | 'walletGone'
@@ -69,7 +69,7 @@ export const isDebtPayment = (t: Pick<Transaction, 'type' | 'metadata'>) => t.ty
 
 /** The cards and loans with debt now, as they are kept in `start_items` when a debt goal is set. */
 export const debtStartItems = (cards: GoalCard[], loans: GoalLoan[]): GoalStartItem[] => [
-  ...cards.filter((c) => c.owed > 0).map((c) => ({ kind: 'card' as const, id: c.id, balance: c.owed })),
+  ...cards.filter((c) => cardDebt(c) > 0).map((c) => ({ kind: 'card' as const, id: c.id, balance: cardDebt(c) })),
   ...loans.filter((l) => l.balance > 0).map((l) => ({ kind: 'loan' as const, id: l.id, balance: l.balance })),
 ]
 
@@ -178,7 +178,7 @@ export function debtProgress(goal: Goal, cards: GoalCard[], loans: GoalLoan[], t
     }, null)
 
   const live = new Map<string, { kind: 'card' | 'loan'; id: string; name: string; balance: number }>()
-  for (const c of cards) live.set(itemKey('card', c.id), { kind: 'card', id: c.id, name: c.card_name, balance: c.owed })
+  for (const c of cards) live.set(itemKey('card', c.id), { kind: 'card', id: c.id, name: c.card_name, balance: cardDebt(c) })
   for (const l of loans) live.set(itemKey('loan', l.id), { kind: 'loan', id: l.id, name: l.name, balance: l.balance })
 
   const startKeys = new Set(goal.start_items.map((s) => itemKey(s.kind, s.id)))
@@ -301,3 +301,62 @@ export function saveProgress(goal: Goal, wallet: GoalWallet | null | undefined, 
 
 /** The state with no active goal of that kind: debt with nothing owed is `noDebt`. */
 export const noGoalState = (kind: Goal['kind'], total: number): GoalState => (kind === 'debt' && total <= 0 ? 'noDebt' : 'none')
+
+// Savings goal screens (JJ-86) ------------------------------------------------
+
+/** S1's idea chips; "ตั้งเอง" leaves the name empty. */
+export const SAVE_IDEAS = ['เที่ยว', 'เงินสำรองฉุกเฉิน', 'ของชิ้นใหญ่', 'ตั้งเอง'] as const
+export const SAVE_NAME_MAX = 40
+/** S2's month picker: next month (2 months counting this one) up to 10 years; 12 by default. */
+export const SAVE_MONTHS_MIN = 2
+export const SAVE_MONTHS_MAX = 120
+export const SAVE_MONTHS_DEFAULT = 12
+
+/** "ต้องเก็บเดือนละ": what is still missing, spread over the months to the target month (this one counted). */
+export const saveMonthly = (target: number, balance: number, months: number) =>
+  Math.ceil(round2(Math.max(0, target - balance)) / Math.max(1, months))
+
+/** S2's target month choices, as `YYYY-MM-01` with their month count. */
+export const saveMonthChoices = (today: Date) =>
+  Array.from({ length: SAVE_MONTHS_MAX - SAVE_MONTHS_MIN + 1 }, (_, i) => {
+    const months = SAVE_MONTHS_MIN + i
+    return { months, targetMonth: targetMonthFor(today, months) }
+  })
+
+/** A new savings goal; its wallet's balance now is where progress starts. */
+export const newSaveGoal = (today: Date, input: { name: string; target: number; targetMonth: string; accountId: string; balance: number }) => ({
+  kind: 'save' as const,
+  name: input.name.trim(),
+  target_amount: input.target,
+  target_month: input.targetMonth,
+  account_id: input.accountId,
+  start_date: dateInput(today),
+  start_amount: input.balance,
+  start_items: [],
+  monthly_amount: saveMonthly(input.target, input.balance, monthsBetween(today, input.targetMonth)),
+})
+
+/**
+ * "แก้เป้า": name, amount and month change; the start stays, and the monthly amount is the plan
+ * from that start, so "ตามแผน" keeps measuring against it.
+ */
+export const editSaveGoal = (goal: Pick<Goal, 'start_date' | 'start_amount'>, input: { name: string; target: number; targetMonth: string }) => ({
+  name: input.name.trim(),
+  target_amount: input.target,
+  target_month: input.targetMonth,
+  monthly_amount: saveMonthly(input.target, goal.start_amount, monthsBetween(goal.start_date, input.targetMonth)),
+})
+
+/** "เลือกกระเป๋าใหม่" after the wallet was deleted: progress starts again from the new wallet today. */
+export const rebindSaveGoal = (goal: Pick<Goal, 'target_amount' | 'target_month'>, today: Date, accountId: string, balance: number) => ({
+  account_id: accountId,
+  start_date: dateInput(today),
+  start_amount: balance,
+  monthly_amount: saveMonthly(goal.target_amount ?? 0, balance, monthsBetween(today, goal.target_month)),
+})
+
+/** "โอนเข้าเป้านี้" sends from the default wallet, or the first other active wallet when the goal's is the default. */
+export function saveTransferSource(accounts: Account[], goalWalletId: string): Account | undefined {
+  const others = walletGroups(activeWallets(accounts).filter((a) => a.id !== goalWalletId)).flatMap((g) => g.wallets)
+  return others.find((a) => a.is_default) ?? others[0]
+}

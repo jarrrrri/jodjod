@@ -15,7 +15,8 @@ const cardService = await import('../services/cardService')
 const { cardView } = await import('../lib/calculators')
 const { buildRows, normalFromStatement } = await import('../lib/statement/match')
 const { matchPlans, plansOf } = await import('../lib/statement/installments')
-const { cardDraftFrom } = await import('../lib/statement/newCard')
+const { cardDraftFrom, cardRowFrom } = await import('../lib/statement/newCard')
+const { limitPools } = await import('../lib/calculators')
 type Statement = import('../lib/statement/types').Statement
 type StatementLine = import('../lib/statement/types').StatementLine
 
@@ -250,5 +251,46 @@ describe('importStatement records the statement on the card', () => {
     vi.mocked(cardService.updateCard).mockRejectedValueOnce(new Error('offline'))
     expect(await run('2026-12-10', [])).toBeNull()
     expect(saved().last_statement_date).toBeUndefined()
+  })
+})
+
+describe('JJ-93: two new cards from one UOB statement', () => {
+  const uob: Statement = {
+    fingerprint: 'fp-uob', bank: 'uob', statementDate: '2026-12-10', dueDate: '2026-12-28', creditLimit: 80000,
+    cards: [
+      { last4: '1111', product: 'FAKE ONE', previousBalance: null, totalBalance: 1000, balanceChecks: null, lines: [line({ description: 'FAKE A', amount: 1000 })] },
+      { last4: '2222', product: 'FAKE TWO', previousBalance: null, totalBalance: 2500, balanceChecks: null, lines: [line({ description: 'FAKE B', amount: 500 }), line({ description: 'FAKE C', amount: 2000 })] },
+    ],
+  }
+
+  it('adds them one after another sharing one limit, then saves each row on its own card', async () => {
+    useData.setState({ cards: [], installments: [] })
+    // As StatementPage.addCards: draft each card from what is in the store now.
+    const ids: (string | null)[] = [null, null]
+    for (const i of [0, 1]) {
+      const draft = cardDraftFrom(uob, i, ids.map((id) => useData.getState().cards.find((c) => c.id === id) ?? null))
+      ids[i] = await saveCard(null, cardRowFrom(draft)!, draft.shareWith)
+    }
+    const [a, b] = ids as string[]
+    const cards = useData.getState().cards
+    expect(cards).toHaveLength(2)
+    expect(cards[0].limit_group).toBeTruthy()
+    expect(cards[1].limit_group).toBe(cards[0].limit_group)
+    const views = [view(a), view(b)]
+    const pools = [...limitPools(views).values()]
+    expect(pools).toHaveLength(1)
+    expect(pools[0].limit).toBe(80000)
+
+    const rows = buildRows(uob, views, { transactions: [], subscriptions: [], custom: [] })
+    await importStatement({
+      fingerprint: uob.fingerprint, statementDate: uob.statementDate, rows, cardIds: [a, b],
+      normals: new Map([[a, normalFromStatement(uob, 0, views[0], [])], [b, normalFromStatement(uob, 1, views[1], [])]]),
+      installments: { add: [], update: [] },
+    })
+    const tx = useData.getState().transactions
+    expect(tx.filter((t) => t.card_id === a).map((t) => t.amount)).toEqual([1000])
+    expect(tx.filter((t) => t.card_id === b).map((t) => t.amount).sort()).toEqual([2000, 500])
+    expect(view(a).normal).toBe(1000)
+    expect(view(b).normal).toBe(2500)
   })
 })

@@ -100,8 +100,8 @@ function Toast() {
 const TABS: { id: Tab; label: string; icon: typeof Wallet }[] = [
   { id: 'chat', label: 'แชทจดบันทึก', icon: MessageSquare },
   { id: 'summary', label: 'สรุปรายเดือน', icon: CalendarDays },
-  { id: 'goals', label: 'เป้าหมาย', icon: Target },
   { id: 'cards', label: 'บัญชีของฉัน', icon: Wallet },
+  { id: 'goals', label: 'เป้าหมาย', icon: Target },
 ]
 
 function Main({ user }: { user: AuthUser }) {
@@ -214,7 +214,7 @@ function SheetView({ sheet }: { sheet: Sheet }) {
       return account && <TransferSheet account={account} direction={sheet.direction} />
     }
     case 'walletFlow':
-      return <WalletFlowSheet walletId={sheet.walletId} mode={sheet.mode} amount={sheet.amount} />
+      return <WalletFlowSheet walletId={sheet.walletId} mode={sheet.mode} amount={sheet.amount} toId={sheet.toId} />
     case 'walletDelete':
       return <WalletDeleteSheet walletId={sheet.walletId} />
     case 'walletForm':

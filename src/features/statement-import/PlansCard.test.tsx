@@ -10,7 +10,7 @@ vi.mock('../../lib/supabase', () => ({ supabase: null, isDemo: true }))
 vi.stubGlobal('window', globalThis)
 
 const { PlansCard } = await import('./PlansCard')
-const { NewCardChoice } = await import('./NewCardChoice')
+const { NewCardChoice, NewCardsList } = await import('./NewCardChoice')
 
 const inst = (over: Partial<InstallmentView> = {}): InstallmentView => ({
   id: 'i1', user_id: 'u', card_id: 'c1', item_name: 'ทีวีสมมติ', total_amount: 35000, monthly_amount: 3500, total_months: 10, paid_months: 4, created_at: '',
@@ -159,5 +159,26 @@ describe('JJ-21 edge cases: NewCardChoice', () => {
     const h = render({ choice: 'existing', cards: [{ ...card, last_four_digits: null } as unknown as CardView] })
     expect(h).toContain('บัตรสมมติ')
     expect(h).not.toContain('•• ')
+  })
+})
+
+describe('NewCardsList (JJ-93)', () => {
+  const list = (unticked: number[]) =>
+    renderToStaticMarkup(
+      <NewCardsList cards={[{ index: 0, name: 'FAKE ONE', last4: '1111', balance: 1000 }, { index: 1, name: 'FAKE TWO', last4: '2222', balance: 2500 }]} unticked={unticked} onTick={vi.fn()} />,
+    )
+
+  it('shows the count and every card ticked to begin with', () => {
+    const h = list([])
+    expect(h).toContain('พบบัตรใหม่ 2 ใบ')
+    expect(h).toContain('FAKE ONE •••• 1111')
+    expect(h).toContain('FAKE TWO •••• 2222')
+    expect(h.match(/aria-checked="true"/g)).toHaveLength(2)
+  })
+
+  it('shows an unticked card unticked', () => {
+    const h = list([1])
+    expect(h.match(/aria-checked="true"/g)).toHaveLength(1)
+    expect(h).toContain('aria-checked="false" aria-label="FAKE TWO •••• 2222"')
   })
 })

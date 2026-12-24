@@ -117,6 +117,14 @@ describe('WalletFlowSheet', () => {
     for (const mode of ['in', 'out', 'xfer'] as const) expect(render(mode)).not.toContain('role="alert"')
   })
 
+  it('JJ-86: opens with the destination already picked when given toId, still changeable', () => {
+    const html = renderToStaticMarkup(<WalletFlowSheet walletId="main" mode="xfer" toId="save" />)
+    const checked = [...html.matchAll(/<button[^>]*role="radio"[^>]*aria-checked="true"[^>]*>(.*?)<\/button>/g)].map((m) => text(m[1]))
+    expect(checked).toHaveLength(1)
+    expect(checked[0]).toContain('เงินเก็บ')
+    expect(html.match(/role="radio"/g)?.length).toBeGreaterThan(1)
+  })
+
   it('says so when the wallet is gone', () => {
     expect(text(render('out', 'nope'))).toContain('ไม่พบกระเป๋านี้')
     expect(text(render('out', 'fund'))).toContain('ไม่พบกระเป๋านี้')

@@ -6,7 +6,7 @@ import { linkedCount, linkedLine } from '../../lib/deletedLabel'
 import { baht } from '../../lib/format'
 import { recurringMoving } from '../../lib/subscriptions'
 import { findWallet, nextDefaultWallet, walletBalance } from '../../lib/wallets'
-import { useData } from '../../store/data'
+import { activeGoal, useData } from '../../store/data'
 import { closeSheet } from '../../store/ui'
 import { deleteWallet, transferFirst } from './WalletDeleteModel'
 
@@ -17,6 +17,7 @@ export function WalletDeleteSheet({ walletId }: { walletId: string }) {
   const transactions = useData((s) => s.transactions)
   const accounts = useData((s) => s.accounts)
   const subscriptions = useData((s) => s.subscriptions)
+  const goal = useData((s) => activeGoal(s.goals, 'save'))
 
   if (!wallet) {
     return (
@@ -33,6 +34,8 @@ export function WalletDeleteSheet({ walletId }: { walletId: string }) {
   return (
     <Sheet title={`ลบ “${wallet.name}” ?`} closeButton={false}>
       <div className={`flex flex-col gap-1.5 ${BOX}`}>
+        {/* JJ-86: a warning, not a block; the goal then asks for a new wallet. */}
+        {goal && goal.account_id === wallet.id && <p className="font-semibold text-amber-800">กระเป๋านี้ผูกกับเป้า “{goal.name}” อยู่</p>}
         {balance > 0 && (
           <p>
             ยอดคงเหลือ <b className="font-bold">{baht(balance)}</b> จะหายไปจากยอดรวมทุกกระเป๋า

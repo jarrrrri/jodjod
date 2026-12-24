@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BANKS } from '../banks'
-import { CARD_BANK, cardDraftFrom } from './newCard'
+import { CARD_BANK, cardDraftFrom, cardRowFrom, DEFAULT_APR, newCardIndexes, tickedCards } from './newCard'
 import type { Statement, StatementBank, StatementCard } from './types'
 
 // Fake statements only.
@@ -101,5 +101,51 @@ describe('JJ-21 edge cases: cardDraftFrom', () => {
 
   it('still offers the limit of the statement to a UOB card with nothing to share with', () => {
     expect(cardDraftFrom(statement('uob', { creditLimit: 120000 }), 0, [null]).limit).toBe(120000)
+  })
+})
+
+describe('JJ-93: several new cards from one statement', () => {
+  const uob = statement('uob', { cards: [sc({ last4: '1111', product: 'FAKE ONE', totalBalance: 1000 }), sc({ last4: '2222', product: 'FAKE TWO', totalBalance: 2500 })] })
+
+  it('gives card 1 the shared limit of card 0 just created, and not the other way round', () => {
+    const first = cardDraftFrom(uob, 0, [null, null])
+    expect(first.shareWith).toBeNull()
+    // Card 0 is now in the app with the id it got; card 1 is drafted next.
+    expect(cardDraftFrom(uob, 1, [{ id: 'new-1', bank_name: first.bank }, null]).shareWith).toBe('new-1')
+  })
+
+  it('makes a card row from a full draft, with its own balance', () => {
+    expect(cardRowFrom(cardDraftFrom(uob, 1, [null, null]))).toEqual({
+      bank_name: 'UOB', card_name: 'FAKE TWO', last_four_digits: '2222', card_color: cardDraftFrom(uob, 1, [null, null]).color,
+      credit_limit: 80000, initial_balance: 2500, interest_rate: DEFAULT_APR, statement_day: 25, due_day: 12, is_pinned: false,
+    })
+  })
+
+  it('needs the form when the statement has no limit, no due day or no 4 digits', () => {
+    const d = cardDraftFrom(uob, 0, [null, null])
+    expect(cardRowFrom({ ...d, limit: null })).toBeNull()
+    expect(cardRowFrom({ ...d, limit: 0 })).toBeNull()
+    expect(cardRowFrom({ ...d, dueDay: null })).toBeNull()
+    expect(cardRowFrom({ ...d, last4: '' })).toBeNull()
+    expect(cardRowFrom({ ...d, last4: '12' })).toBeNull()
+  })
+
+  it('lists every unmatched card when the app has no cards', () => {
+    expect(newCardIndexes([null, null], ['new', 'existing'], false)).toEqual([0, 1])
+  })
+
+  it('lists only the unmatched cards picked as new', () => {
+    expect(newCardIndexes([null, null], ['new', 'new'], true)).toEqual([0, 1])
+    expect(newCardIndexes(['app-1', null], ['new', 'new'], true)).toEqual([1])
+    expect(newCardIndexes([null, null], ['existing', 'new'], true)).toEqual([1])
+    expect(newCardIndexes([null], [], true)).toEqual([0])
+    expect(newCardIndexes(['a', 'b'], ['new', 'new'], true)).toEqual([])
+  })
+
+  it('keeps the ticked ones in statement order', () => {
+    expect(tickedCards([0, 1, 2], [])).toEqual([0, 1, 2])
+    expect(tickedCards([0, 1, 2], [1])).toEqual([0, 2])
+    expect(tickedCards([0, 1], [0, 1])).toEqual([])
+    expect(tickedCards([1], [0])).toEqual([1])
   })
 })

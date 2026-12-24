@@ -77,7 +77,7 @@
 | JJ-54 | รอบบิลจริง 5/6: หน้าใหม่ สรุปบัตรทุกใบ | เสร็จ (PR #106) ขึ้น prod แล้ว (deploy รอบแรกล้มจาก GitHub รันใหม่ผ่าน) |
 | JJ-55 | รอบบิลจริง 6/6: W1 ยอดเข้า/ออกเดือนนี้ใช้รายการชุดเดียวกับสรุปรายเดือน (เดฟ ไม่มีดีไซน์) | เสร็จ (PR #100) ขึ้น prod แล้ว · ไม่มีบั๊ก เพิ่ม test เทียบ W1 กับสรุปรายเดือน |
 | JJ-56 | รอบบิลจริง ต่อเนื่อง: แผนผ่อนที่จดหลังวันตัดรอบไม่ควรเพิ่มงวดในบิลที่ตัดแล้ว | เสร็จ (PR #154) ขึ้น prod แล้ว |
-| JJ-57 | รอบบิลจริง ต่อเนื่อง: นำเข้า Statement แล้วบิลยังขึ้น "~" (all-dup / วันที่ตัดรอบเลื่อน) | **พร้อมทำ** · PO ตอบคำถามแล้ว (24 ธ.ค.) · หลัง JJ-56 merge · มี migration · ขนาด M · `feature-dev` opus |
+| JJ-57 | รอบบิลจริง ต่อเนื่อง: นำเข้า Statement แล้วบิลยังขึ้น "~" (all-dup / วันที่ตัดรอบเลื่อน) | เสร็จ (PR #160) ขึ้น prod แล้ว |
 | JJ-58 | รอบบิลจริง ต่อเนื่อง (บั๊ก): `allocatePayment` แบ่งยอดตามเดือนปฏิทิน ไม่ใช่รอบบิล | เสร็จ (PR #107) ขึ้น prod แล้ว · PO ตัดสิน: จ่ายวันตัดรอบ = จ่ายบิลที่ออกวันนั้น · follow-up อยู่ใน JJ-65–JJ-69 |
 | JJ-59 | ลบ `limitUse`/`LimitUse` ที่ไม่ได้ใช้จาก `calculators.ts` | เสร็จ (PR #113) ขึ้น prod แล้ว |
 | JJ-60 | e2e specs + page objects: CD-7..16, MS-1..8, AS-1..10 + แก้คำใน CL-2/3/5–8 | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · หลัง JJ-51–54 · ขนาด M–L · `tester` |
@@ -93,7 +93,7 @@
 | JJ-70 | แก้ไขรายการ: เปลี่ยนวันที่ได้ | เสร็จ (PR #118) ขึ้น prod แล้ว |
 | JJ-71 | บั๊ก: กล่องประวัติชำระบิลในรายละเอียดบัตรสีเขียวอ่อนหายไป กลายเป็นเทา | เสร็จ (PR #119) ขึ้น prod แล้ว |
 | JJ-72 | บั๊ก: รายการประจำยังขึ้น "โอน/เงินสด" แทนชื่อบัญชีหลัก | เสร็จ (PR #129) ขึ้น prod แล้ว |
-| JJ-73 | รายการประจำ: เลือกกระเป๋าได้ ทั้งรายจ่ายและรายรับ | **พร้อมทำ** · หลัง JJ-72 merge · ขนาด M · `feature-dev` opus · มี migration (น่าจะ `0014`) |
+| JJ-73 | รายการประจำ: เลือกกระเป๋าได้ ทั้งรายจ่ายและรายรับ | เสร็จ (PR #166) ขึ้น prod แล้ว |
 | JJ-74 | บั๊ก: แก้ยอด/วันที่จ่ายบิลหนึ่งรายการ แล้วรายการจ่ายอื่นของบิลเดียวกันไม่จัดงวดใหม่ | เสร็จ (PR #134) ขึ้น prod แล้ว |
 | JJ-75 | บั๊ก: แก้รายการจ่ายเก่าหลังนำเข้า Statement แล้วนับงวดผ่อนซ้ำ | เสร็จ (PR #130) ขึ้น prod แล้ว |
 | JJ-76 | บั๊ก: ย้ายรายการ "ผ่อนเดือนนี้แล้ว" ไปรอบที่ติ๊กแล้ว ได้สองงวดในรอบเดียว | **รอ PO** · ความสำคัญต่ำ · ขนาด S |
@@ -103,11 +103,17 @@
 | JJ-80 | หน้ารายการทั้งหมด: ชิปกรอง | เสร็จ (PR #148) ขึ้น prod แล้ว |
 | JJ-81 | หน้ารายการทั้งหมด: แตะแก้ไข/ลบแล้วกลับมาหน้านี้ | เสร็จ (PR #147) ขึ้น prod แล้ว |
 | JJ-82 | ลบบัตร/บัญชีแล้วรายการยังผูกอยู่ (soft delete) แสดงชื่อ "(ลบแล้ว)" | เสร็จ (PR #156) ขึ้น prod แล้ว |
-| JJ-83 | Lab เป้าหมาย: ตาราง goals + สูตรคำนวณ (ไม่มี UI) | **รอ PO สั่งเริ่ม** · ขนาด M · `feature-dev` opus · มี migration |
-| JJ-84 | Lab เป้าหมาย: เมนูล่าง "เป้าหมาย" ย้ายหนี้ & แผน + G1, G2 | **รอ PO สั่งเริ่ม** · ขนาด M · หลัง JJ-83 |
+| JJ-83 | Lab เป้าหมาย: ตาราง goals + สูตรคำนวณ (ไม่มี UI) | เสร็จ (PR #161) ขึ้น prod แล้ว |
+| JJ-84 | Lab เป้าหมาย: เมนูล่าง "เป้าหมาย" ย้ายหนี้ & แผน + G1, G2 | เสร็จ (PR #167) ขึ้น prod แล้ว |
 | JJ-85 | Lab เป้าหมาย: เป้าปลดหนี้ระหว่างทาง G3 | **รอ PO สั่งเริ่ม** · ขนาด M · หลัง JJ-84 |
 | JJ-86 | Lab เป้าหมาย: เป้าเก็บเงิน S1–S3 | **รอ PO สั่งเริ่ม** · ขนาด M–L · หลัง JJ-84 |
 | JJ-87 | Lab เป้าหมาย: การ์ดฉลองในแชท G4 | **รอ PO สั่งเริ่ม** · enhance ลำดับหลังสุด · หลัง JJ-85 |
+| JJ-88 | เป้าเก็บเงิน: ไม่ขึ้น "ช้ากว่าแผน" ในวันแรก | เสร็จ (PR #165) ขึ้น prod แล้ว |
+| JJ-89 | เป้าหมาย G1: "หนี้ 0 ก้อน" ทั้งที่ยอดรวม > 0 (นับก้อนกับยอดรวมใช้กฎต่างกัน) | เสร็จ (PR #170) ขึ้น prod แล้ว |
+| JJ-90 | รายการ "ลำดับการปิดหนี้ที่แนะนำ" ตกการ์ดที่เครดิตมากกว่าผ่อนคงเหลือ (ไม่ตรงกับยอดรวม) | เสร็จ (PR #177) ขึ้น prod แล้ว |
+| JJ-91 | เมนูล่าง: เรียงใหม่ แชท > สรุป > บัญชี > เป้าหมาย | เสร็จ (PR #174) ขึ้น prod แล้ว |
+| JJ-92 | เป้าปลดหนี้ G3 ถึงเป้าแล้ว: ปุ่ม "ตั้งเป้าเก็บเงินต่อ" ไปหน้าตั้งเป้าเก็บเงิน S2 | พร้อมทำ · ขนาด S · `feature-dev` sonnet · รอ #171, #175 merge (#175 merge แล้ว เหลือ #171) |
+| JJ-93 | นำเข้า Statement: เลือกเพิ่มบัตรใหม่ได้หลายใบในครั้งเดียว (UOB เจอ 2 ใบ) | เสร็จ (PR #178) ขึ้น prod แล้ว |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -724,55 +730,6 @@ Expected:
 - Cards tab box: บิลที่ยังต้องจ่าย (บัตร + สินเชื่อ) ฿16,200 (A 10,000 + loan 6,200) · ครบถัดไป 23 ธ.ค.
 - Monthly summary: จ่ายสด/โอน ฿5,000 · รูดบัตรอยู่ในบิลแล้ว ฿700 · งวดผ่อนในบิล ฿0 · ยังไม่ตัดรอบบิล ~฿4,700 (1,800 + 2,500 + 400) · ใช้ไป ฿10,400.
 
-### JJ-57 · After a statement import the bill can still show "~" (not exact) (follow-up of JJ-50 review)
-
-| | |
-|---|---|
-| Status | **พร้อมทำ** · PO answered a, b on 24 Dec · after JJ-56 merged |
-| Phase / Priority | Phase 1 · medium |
-| Size | M |
-| Owner | `feature-dev` **model opus** (statement import + migration) then `tester` |
-| Branch | `feat/statement-exact-bill` |
-| Design | none (the "จาก Statement" label and "ตรงกับใบแจ้งยอดที่นำเข้าเมื่อ …" already exist in R8/JJ-51) |
-| Depends on | **JJ-50** merged. Run after JJ-56 (both touch `billingCycle.ts`). Statement import files below must not be edited by another open PR (check JJ-43/JJ-44 first) |
-| Likely files | new `supabase/migrations/00NN_card_last_statement.sql`, `src/types/database.ts`, `src/store/data.ts` (`importStatement`), `src/lib/billingCycle.ts` (`cycleView` exact part), `src/lib/billingCycle.test.ts`, `src/features/statement-import/StatementPage.tsx` (only if the hint in question a is accepted), demo-mode data, `docs/REGRESSION.md` |
-| Migration | yes. Pick the number per CLAUDE.md at start (`git fetch`, check main and every open branch; JJ-43 plans 0013). Nullable columns, `if not exists`, begin/commit |
-
-**User story:** As a user who imported my statement, I want the latest bill shown as exact ("จาก Statement", no `~`), so that I can trust the number.
-
-**Now:** `cycleView` (JJ-50) sets `exactSource = 'statement'` only when a transaction of the card has `metadata.statement.period` equal to the latest statement date computed from `statement_day`. It misses two cases:
-1. **Every line was already recorded in chat.** `buildRows` marks them `dup` and unticked (`src/lib/statement/match.ts:98-99`). `importStatement` (`src/store/data.ts` ~394) then saves no row with `period` and only adjusts `initial_balance`. So no row carries the period and the bill keeps `~`.
-2. **The printed statement date differs from `statement_day`.** The bank moves the date to a working day, or the user set the wrong day. The `period` never equals the computed date.
-
-**Findings / suggested fix:**
-- Record the import on the card, not only on rows. New nullable columns on `credit_cards`: `last_statement_date date`, `last_statement_imported_at timestamptz`. `importStatement` sets both on every successful import, **even when zero rows are saved**. Use the printed statement date of the file, not the computed one.
-- `cycleView`: exact (`exactSource = 'statement'`, `importedAt = last_statement_imported_at`) when `last_statement_date` is in the latest cycle window `(previousStatementDate, statementDate]`, or within ±3 days of `statementDate` (window edge for shifted dates, e.g. printed 5 Jan against day 3, or printed 2 Jan against day 3). Keep the old `metadata.statement.period` check as another way to be exact (rows imported before this ticket have no card columns).
-- An older statement must not make the latest bill exact: `last_statement_date` of the cycle before, more than 3 days outside the window, → not exact.
-- Importing an older file after a newer one must not overwrite the card columns with the older date (keep the later date).
-- Trap: a date within ±3 days of two cuts can't happen (cycles are about 30 days), but check short months (statement day 31 in Feb).
-
-**PO answers (24 Dec): both as recommended, hint included.**
-a. If the printed date differs from `statement_day` by more than 3 days: **PO: show the hint, no button, no auto-change** (changing `statement_day` moves every bill and `isUnbilled`). Copy (PO approved, on the import result for that card): "วันตัดรอบในใบแจ้งยอดคือวันที่ {printedDay} ต่างจากที่ตั้งไว้ในบัตร (วันที่ {statement_day})". Add an acceptance test for it and a flow in `docs/REGRESSION.md`.
-b. Is ±3 days the right tolerance? **PO: yes, ±3 days** (weekends and holidays).
-
-**Acceptance criteria:**
-- [ ] Given every line of the statement already exists in chat (all `dup`, zero rows saved) and I import it, then the latest bill shows "จาก Statement" with no `~`, and `importedAt` is the import time.
-- [ ] Given the printed statement date is 1–2 days away from `statement_day` (before or after), then the bill is exact.
-- [ ] Given I import the statement of the previous cycle only, then the latest bill is not exact (still `~` or `typed` by the old rule).
-- [ ] Given a newer statement was imported and I then import an older one, then the card keeps the newer `last_statement_date`.
-- [ ] Given a card never imported (new card, or imported before this ticket and no row with `period`), then behaviour is exactly as JJ-50.
-- [ ] Given the statement day has not been reached this month, then the check uses last month's statement window (and a file dated in the current month before that day is outside it, not exact for the latest bill).
-- [ ] Given I delete the card, then its columns go with it (no extra table, no orphan). Deleting an imported row does not clear the columns.
-- [ ] Demo mode: importing in demo mode sets the same fields in the in-memory store and the bill turns exact.
-- [ ] Migration file new, RLS unchanged (columns on an existing table), `0xxx` number checked against main and open branches.
-- [ ] Tests: all-dup import, shifted date ±1, ±2, ±3, ±4 (not exact), older statement, newer-then-older import, statement day 31 in February, no import.
-- [ ] A flow added or updated in `docs/REGRESSION.md` (import a statement, bill shows "จาก Statement"). The e2e spec is optional; if skipped, `ba` opens a follow-up.
-- [ ] `npm test`, lint, build pass.
-
-**Edge cases:** new card with no bill (`noBill`, no exact flag needed) · card deleted · statement day not reached this month · import on a card whose `statement_day` is later changed (the window moves; exact may drop, that's fine) · two files for the same cycle (keep the later import time).
-
-**Out of scope (noted):** auto-changing `statement_day` · reading the statement date as the cycle boundary for `isUnbilled` · re-checking old imports to backfill the columns · any change to how rows are matched or saved.
-
 ### JJ-60 · e2e specs and page objects for the billing-cycle flows
 
 | | |
@@ -931,88 +888,6 @@ a. Restyle the chip to a neutral colour (same text), change the text, or keep it
 **Acceptance criteria (after answer):**
 - [ ] The chip follows the PO answer; no rose/red left on the screen. `npm test`, lint, build pass.
 
-### JJ-73 · Choose which wallet a recurring item uses, money out and money in (feature)
-
-| | |
-|---|---|
-| Status | **พร้อมทำ** · after JJ-72 is merged |
-| Phase / Priority | Phase 1 · normal |
-| Size | M |
-| Owner | `feature-dev` (opus: migration + money), then `tester`, `reviewer` |
-| Branch | `feat/recurring-wallet` |
-| Design | none; same chips and labels as "จ่ายด้วย" / "เข้ากระเป๋า" in `TransactionForm.tsx` |
-| Depends on | JJ-72 (same two screens), which waits for PR #116. JJ-43 (`feat/bank-statement-import-data`) also edits `src/types/database.ts`, `src/store/data.ts` and `docs/REGRESSION.md`: don't work on both at once |
-| Likely files | new migration, `src/types/database.ts`, `src/services/subscriptionService.ts`, `src/lib/subscriptions.ts` (+test), `src/store/data.ts`, `src/store/ui.ts`, `src/lib/db.ts`, `SubscriptionForm.tsx`, `SubscriptionsPage.tsx`, `ChatTab.tsx` (`SuggestRecurring`), `e2e/support/seed.ts`, `src/features/wallets/WalletDelete*`, `docs/REGRESSION.md` |
-| Migration | yes, probably `0014` (main is at 0012, JJ-43 holds 0013). Recheck when starting, local branches too: the JJ-43 branch is not on origin |
-
-**User story:** As a user with several wallets I want to pick the wallet of each recurring item, so that YouTube comes out of my e-Wallet and my salary goes into my bank account without fixing the row every month.
-
-**Decided by PO (24 Dec 2026):** the user can choose the wallet, for recurring expenses and for recurring income. Switching the default wallet does not move recurring items; the user moves them by hand. Deleting a wallet that recurring items use warns that they will move.
-
-**Now:** `Subscription` has `card_id` but no wallet. `dueCharges` (`src/lib/subscriptions.ts`) creates the row without `account_id`, so every non-card item counts as the default wallet's (`walletOf` / `walletEffect`). The only way out is to edit each recorded row by hand.
-
-**Rules**
-
-1. **Schema.** `subscriptions.account_id uuid`, nullable, same name as on `transactions`. `null` on a non-card item = the default wallet at the time of recording; only a fallback (saved by an old app version, or no wallet loaded).
-   - Backfill in the same migration: every non-card item (`card_id is null`, both kinds) with no `account_id` gets the user's current default wallet, so existing items also stay put after a switch. Running it again changes nothing already set.
-   - FK as in 0007: `(account_id, user_id)` → `accounts (id, user_id)` `on delete set null (account_id)`, plus an index on `account_id`.
-   - Check `subscriptions_card_or_wallet`: `card_id is null or account_id is null`. It allows a wallet for both kinds; `subscriptions_income_no_card` (0006) stays.
-   - No new table: the RLS policy "own subscriptions" and the `user_id` cascade from 0001 already cover the column. `begin/commit`, `if not exists`, `drop constraint if exists` before each add.
-2. **Migration not applied yet.** Merging deploys at once, so apply it before `/merge`; say so in the PR. As a safety net, read with `account_id ?? null` in `listSubscriptions`, leave `account_id` out of an insert when null and out of an update when unchanged. Then the list loads and card items still save; adding an item on a wallet fails with the normal "บันทึกไม่สำเร็จ" toast and rollback.
-3. **One resolver.** Add a pure helper in `src/lib/subscriptions.ts`, e.g. `subscriptionWallet(sub, accounts)`: `findWallet(accounts, sub.account_id)`, else the default wallet. The form, list, "รอบยาว" box and JJ-72's texts all use it.
-4. **Recording.** `dueCharges` takes `accounts` and always writes the `account_id` key: the chosen wallet's id if it is in use, else `null`; `null` for card items. Same for `EXPENSE` and `INCOME`. `billSubscriptions` passes `accounts`.
-5. **Choices.** Use `walletChoices` (`src/features/chat-logger/payMethod.ts`: every wallet in use, spending first, then savings) for both kinds, **not** `payWallets`. `payWallets` hides wallets with `show_in_chat` off, which savings wallets are by default, so a salary into savings could not be picked. That switch is only about the chat's "จ่ายจาก" row, and `TransactionForm` already ignores it for both kinds.
-   - Money out: "จ่ายด้วย" = wallets, then cards; exactly one is active. Picking a card clears the wallet and the reverse.
-   - Money in: chips labelled "เข้ากระเป๋า" (existing wording in `TransactionForm`), wallets only.
-   - Switching รายจ่าย / รายรับ keeps the picked wallet; coming from a card, income starts on the default wallet.
-6. **Saving the wallet.** A non-card item always saves the id of the wallet shown as picked, the default wallet included. `null` is saved only when no wallet is loaded.
-7. **Default wallet switched (PO).** Recurring items stay on the wallet they have; the user moves them in the form. The saved id and the backfill do this, so `pinDefaultRows`, `set_default_wallet` and the switch queue in `store/data.ts` need no change.
-8. **Chosen wallet deleted** (soft delete, no undo). The next charge and all screens use the default wallet. Never record into a deleted wallet: `walletsTotal` leaves it out, so the money would vanish from "เหลือใช้ได้". The resolver handles this, so `archive_wallet` needs no change. The form opens on the default wallet, without a "(ลบแล้ว)" chip (it is about future charges), and saving stores that wallet's id. Until the user saves it, such an item uses whichever wallet is the default.
-9. **Chosen wallet hidden from chat.** No effect: still listed, still used.
-10. **Not enough money.** Record anyway and let the balance go below zero, as the default wallet does today. The real charge has happened; skipping it would lose it, as `billed_through` moves on. No `checkSpend` block.
-11. **Warning when deleting a wallet (PO).** If active non-card items (out or in) resolve to the wallet being deleted, the confirm sheet adds a line with the count and the wallet they go to: "รายการประจำ {n} รายการที่ใช้กระเป๋านี้จะเปลี่ยนไปใช้ {กระเป๋า}" (BA draft, PO may adjust). {กระเป๋า} is the default wallet, or `nextDefaultWallet` when the default itself is deleted. No line when n is 0 or when it is the last wallet (which cannot be deleted).
-12. **Editing the wallet** changes charges not recorded yet, including missed dates recorded on the next open. Rows already recorded stay; the user can change them one by one in "แก้ไขรายการ".
-
-**Where the choice must be followed (read in code)**
-
-| Place | Change |
-|---|---|
-| `SubscriptionForm.tsx` | picker for both kinds; the hint under the chips, the "บันทึกอัตโนมัติ" text and JJ-72's income line name the picked wallet |
-| `SubscriptionsPage.tsx` list badge and "รอบยาว" box | resolver instead of the default wallet: name and colour, "จะตัดจาก …" / "จะเข้า …" |
-| `SuggestRecurring` in `ChatTab.tsx` + `SubscriptionDraft` in `store/ui.ts` | add `walletId` to the draft from the chat row's `account_id`, for out and in. A chat row with no `account_id` starts on the default wallet |
-| Delete-wallet confirm sheet (`src/features/wallets/WalletDelete*`) | the line in rule 11 |
-| `src/lib/db.ts` (demo) | `remove('accounts')` must null `subscriptions.account_id`, like the FK. Demo needs nothing else |
-| `e2e/support/seed.ts` | new field in `subscription()` |
-| Duplicate check in `dueCharges` | **keep ignoring the wallet**: a charge typed by hand from another wallet is still the same charge. `chargeId` stays the same |
-| `leftToSpend`, `recurringUnpaid`, `incomeToCome` | none: they work on the total of all wallets |
-| Wallet balance, detail, month flow, chat bubble "จ่ายจาก / เข้า {wallet}" | none: they read the row's `account_id` |
-| Card statement matching (`src/lib/statement/match.ts`), `CardsTab.tsx` | none: card items only |
-| Bank statement matching (JJ-43 branch) | none: it compares rows per wallet with `walletEffect`, so it gets more accurate |
-
-**Acceptance criteria:**
-- [ ] Migration follows rule 1 and is safe to run twice. A row with both a card and a wallet is refused; a wallet on `kind = 'in'` is accepted; another user's wallet is refused.
-- [ ] Expense: with main wallet ฿1,000 and e-Wallet ฿500, a ฿179 item on the e-Wallet recorded on its day leaves e-Wallet ฿321 and main ฿1,000. The row is an `EXPENSE` with the e-Wallet's `account_id`.
-- [ ] Income: a ฿30,000 salary into a savings wallet that is hidden from chat can be picked under "เข้ากระเป๋า", and on its day is recorded as `INCOME` with that wallet's `account_id`. Main does not change.
-- [ ] The form reopens on the saved wallet. Switching between wallet and card, or out and in, never saves both a card and a wallet.
-- [ ] List badge (out and in) and "รอบยาว" line show the chosen wallet's name and colour; long names truncate at 375px.
-- [ ] After the default wallet is switched, no recurring item moves: existing (backfilled) items, items saved on the old default and items on another wallet all keep their wallet in the list, the form and the next charge.
-- [ ] The migration gives existing non-card items the current default wallet of their own user, leaves card items alone, and moves no balance.
-- [ ] Deleting a wallet used by 2 recurring items shows the line in rule 11 with "2" and the right target wallet, also when deleting the default wallet. No line when none use it. Paused items and card items are not counted.
-- [ ] Chosen wallet deleted: list, form and the next charge use the default wallet. Rows recorded before keep the deleted wallet.
-- [ ] Wallet with too little money: the charge is still recorded and the balance goes negative.
-- [ ] Changing the wallet leaves recorded rows as they are and applies to the next charge. An item already typed by hand this month, from any wallet, is not recorded twice.
-- [ ] "ตั้งเป็นรายการประจำ" from a chat message starts on that message's wallet, for out and in.
-- [ ] "เหลือใช้ได้" is the same whichever wallet is chosen.
-- [ ] Without the new column, the list loads, and items on a card can still be added and edited.
-- [ ] Unit tests: resolver and `dueCharges` (chosen / null / deleted wallet, out and in, card item, typed by hand from another wallet, catch-up of two months), form save rules (rules 5, 6, 8), list badge, delete warning (rule 11), service payload (rule 2), demo delete. `npm test`, lint, build pass.
-- [ ] `docs/REGRESSION.md`: flows for an expense on an e-Wallet, income into a hidden savings wallet, deleting the chosen wallet (with the warning), switching the default (items stay). E2e spec optional; if skipped, `ba` opens a follow-up.
-
-**junior can do:** the `dueCharges` / resolver tests in `src/lib/subscriptions.test.ts`.
-
-**Out of scope (noted):** moving past rows to the new wallet · a low-balance warning before a recurring charge · the wallet name in the "บันทึก … แล้ว" toast · `dueCharges` skipping the second of two items with the same name in one month (happens today; may show up more once the same service is on two wallets).
-
-**PO questions:** none open. Both were answered on 24 Dec 2026 (rules 7 and 11).
-
 ### JJ-76 · Moving a "ผ่อนเดือนนี้แล้ว" payment into an already ticked cycle gives the plan two periods there (bug, follow-up of JJ-67)
 
 | | |
@@ -1112,150 +987,6 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 - **Interest is not modelled.** Every screen that shows a monthly debt amount shows "ยังไม่รวมดอกเบี้ยที่จะเกิด".
 - **Tone.** Behind plan = amber (`amber-*`) or neutral, on plan / passed = green (`emerald-*`). No red, no blaming words ("ไม่ถึง", "ล้มเหลว", "ต้องพยายามมากกว่านี้"). Behind copy states the gap only: "ยังขาดอีก ฿X เดือนนี้".
 - **Real data.** Tests and fixtures use made-up names and amounts only.
-
-### JJ-83 · Goals data: `goals` table and goal math (no UI)
-
-| | |
-|---|---|
-| Status | **รอ PO สั่งเริ่ม** (Lab) |
-| Phase / Priority | Lab · medium |
-| Size | M |
-| Owner | `feature-dev` **opus** (`scripts/dispatch.sh JJ-83 feat/goals-data --model opus --review-model opus`; migration + money math) |
-| Branch | `feat/goals-data` |
-| Design | none (data for `G2`, `G3`, `S2`, `S3`) |
-| Depends on | none. Migration number: next free one on main and every open branch at the time of the work (JJ-82 holds `0014`; probably `0015`) |
-| Likely files | new `supabase/migrations/00xx_goals.sql`, `src/types/database.ts`, new `src/services/goalService.ts`, `src/store/data.ts` (load + actions), new `src/lib/goals.ts` + tests |
-| Migration | yes: new table `goals` |
-
-**User story:** As the app, I need to keep one goal per user per kind and compute its progress from data the app already has, so that the goal screens show numbers that match the rest of the app.
-
-**New table `public.goals`**
-
-| Column | Type | Notes |
-|---|---|---|
-| `id` | `uuid` pk default `gen_random_uuid()` | |
-| `user_id` | `uuid not null references auth.users on delete cascade` | deleting the account deletes its goals |
-| `kind` | `text not null check (kind in ('debt','save'))` | |
-| `name` | `text` | savings only (e.g. "เที่ยวญี่ปุ่น"); debt: null |
-| `target_amount` | `numeric(14,2)` | savings: amount wanted (> 0); debt: null (target is 0 debt) |
-| `target_month` | `date not null` | first day of the target month |
-| `account_id` | `uuid references public.accounts on delete set null` | savings: the linked savings wallet; debt: null |
-| `start_date` | `date not null default current_date` | |
-| `start_amount` | `numeric(14,2) not null` | debt: "หนี้ทั้งหมด" at start; savings: wallet balance at start |
-| `start_items` | `jsonb not null default '[]'` | debt only: `[{ "kind": "card"\|"loan", "id": uuid, "balance": number }]` at start |
-| `monthly_amount` | `numeric(14,2) not null` | monthly amount shown when the goal was set (kept for history; screens recompute) |
-| `status` | `text not null default 'active' check (status in ('active','done','ended'))` | `done`: reached; `ended`: user stopped it |
-| `completed_at` | `timestamptz` | set with `done` |
-| `created_at`, `updated_at` | `timestamptz not null default now()` | |
-
-- At most one `active` goal per user per kind: `create unique index if not exists goals_one_active on public.goals (user_id, kind) where status = 'active'`.
-- **RLS on**, owner-only policies for select, insert, update, delete (`user_id = auth.uid()`), same style as `0001_init.sql`. `begin/commit`, `if not exists` throughout. No RPC needed.
-- `account_id` must belong to the same user: the client only offers the user's own wallets, and RLS on `accounts` hides others; the insert/update policy also checks `account_id is null or exists (select 1 from public.accounts a where a.id = account_id and a.user_id = auth.uid())`.
-
-**Pure functions in `src/lib/goals.ts`** (inputs are plain data; `today` passed in; tests in `goals.test.ts`)
-
-1. `monthsBetween(from, toMonth)` → months counted per the shared rule (≥ 1); `targetMonthFor(today, n)`.
-2. `debtPaymentsByMonth(transactions, today)` → `{ thisMonth, average3 | null, monthsUsed }` per the shared rules.
-3. `debtOptions(total, average3, today)` → the 4 `G2` options: `current` (only if `average3 > 0`: N = `ceil(total ÷ average3)`), `6`, `9`, `18`. Each: `{ months, targetMonth, monthly = ceil(total ÷ months), diff = monthly − average3 }` with `compare: 'more' | 'less' | 'same' | null` (`same` when |diff| < 1 baht; `null` without an average). `current` with N > 120 → `{ tooLong: true }`.
-4. `debtProgress(goal, cards, loans, transactions, today)` →
-   - `base` = `start_amount` − start balance of items deleted since start (gone from the live list as deleted, not as paid) + balance of items added after `start_date` (card or loan created after start with debt now, see JJ-85 edge cases). Never below the current total.
-   - `current` = live "หนี้ทั้งหมด"; `paidPercent` = `(base − current) ÷ base`, clamped 0–100, floored to whole %.
-   - `paidSince` = payments (shared rule) with `tx_date ≥ start_date`.
-   - `items`: every start item and every added item, with live balance, `closed` (live balance ≤ 0 and not deleted), sorted for display: closed first with ✓ in the order they closed, then open by balance ascending (snowball). `closedCount`, `itemCount` (deleted items not counted).
-   - `monthsLeft`, `needThisMonth` = `ceil(debt at the start of this month ÷ monthsLeft)` where debt at the start of this month = `current + thisMonth payments` (keeps the number stable during the month), `paidThisMonth`, `gap = max(0, needThisMonth − paidThisMonth)`, `state` (below).
-   - `milestones`: 10, 25, 50, 100% and one per item closed; each `passed` or not; the first not passed is `near` ("ใกล้แล้ว").
-5. `saveProgress(goal, wallet, transactions, today)` →
-   - `saved` = `walletBalance(wallet, transactions)` (`src/lib/wallets.ts:91`), the same number as the wallet row in บัญชีของฉัน.
-   - `percent` = `saved ÷ target_amount`, clamped 0–100, floored.
-   - `needMonthly` = `ceil(max(0, target − saved at the start of this month) ÷ monthsLeft)`; `expectedByNow` = `start_amount + monthly_amount × months elapsed including this month`, capped at target; `gap = max(0, expectedByNow − saved)`.
-   - `milestones`: 25, 50, 75, 100%, live from `saved` (a withdrawal can turn one back to not passed).
-6. **States** (one enum, both kinds): `none` (no active goal) · `setting` (UI only, never stored) · `onTrack` · `behind` (gap > 0) · `overdue` (today after the target month and not reached) · `reached` (debt total = 0, or saved ≥ target) · `noDebt` (debt kind, no goal and total = 0) · `walletGone` (savings, `account_id` null or wallet archived).
-
-**Store (`src/store/data.ts`):** load goals with the other tables; `createGoal`, `updateGoal`, `endGoal` (status `ended`), `completeGoal` (status `done`, `completed_at`), optimistic with rollback like the other actions. Creating a goal while one of the same kind is active ends the old one first (one call each, old one ended before insert).
-
-**Acceptance criteria**
-- [ ] Given the migration runs twice, then it succeeds both times; the table has RLS on and the 4 owner-only policies; deleting a user removes their goals.
-- [ ] Given user A, then A cannot select, insert or update a goal of user B, nor link B's wallet.
-- [ ] Given a second active goal of the same kind is inserted, then the database refuses it; the store's create flow ends the old one first and succeeds.
-- [ ] Given total 60,000 and 6 months, then monthly = 10,000; total 50,000 and 9 months → 5,556 (rounded up).
-- [ ] Given payments of 4,000 / 5,000 / 6,000 in the 3 months before this month, then `average3` = 5,000; given only one of those months has payments (3,000), then 3,000; given none, then null and no `current` option.
-- [ ] Given set on 24 Dec 2569 with 6 months, then the target month is May 2570 and `monthsLeft` is 6 in Dec, 1 in May, 1 (overdue) in June.
-- [ ] Given `debtProgress` after a payment that clears a card, then that item is `closed`, `closedCount` +1, and its milestone `passed`.
-- [ ] Given `saveProgress` for a wallet with balance 12,500 and target 50,000, then `percent` 25, milestone 25 passed, 50 near; after a withdrawal to 10,000, then 25 is not passed.
-- [ ] Unit tests cover every state, every option, the month boundary (31st to 1st), a card with a credit balance, and all edge cases of JJ-85 and JJ-86 that live in pure code.
-
-**junior can do:** the table-driven tests for `monthsBetween`, `targetMonthFor` and `debtOptions` (pure, longer than their instruction).
-
-**Out of scope:** any screen; interest; more than one active goal per kind.
-
----
-
-### JJ-84 · Bottom menu "เป้าหมาย", "หนี้ & แผน" moves there, `G1` and `G2`
-
-| | |
-|---|---|
-| Status | **รอ PO สั่งเริ่ม** (Lab) |
-| Phase / Priority | Lab · medium |
-| Size | M |
-| Owner | `feature-dev` **opus** (`scripts/dispatch.sh JJ-84 feat/goals-menu --model opus --review-model opus`) |
-| Branch | `feat/goals-menu` |
-| Design | `G1`, `G2` (`DebtGoal.dc.html`); tab place in the bottom bar as in the artboard |
-| Depends on | JJ-83 merged |
-| Likely files | `src/App.tsx` (`TABS`), `src/store/ui.ts` (`Tab`, a `goalsTab` state), new `src/features/goals/GoalsTab.tsx`, `DebtGoalStart.tsx` (`G1`), `DebtGoalSetup.tsx` (`G2`), `src/features/cards-and-debt/CardsTab.tsx` (debt tab removed, link row added), `src/features/financial-health/README.md` (note) |
-| Migration | none |
-
-**User story:** As a user with card or loan debt, I want a "เป้าหมาย" menu that shows my debt and lets me pick when I want to be debt-free, so that I know how much to pay each month.
-
-**1. Bottom menu**
-- New tab `goals`, label "เป้าหมาย", in the slot the design gives it (the slot planned for "สุขภาพการเงิน", JJ-06). The bar goes from 3 to 4 items; keep 44 px touch targets and the current active style.
-- Inside: a 2-tab switch "สุขภาพการเงิน | หนี้ & แผน" is built (state `goalsTab: 'health' | 'debt'`), but **the health tab is hidden** (not rendered, not focusable) and the switch itself is not shown while only one tab is visible. Only the "หนี้ & แผน" content shows. `G0` is what the page will look like when the health tab is turned on later (JJ-06). A single constant (e.g. `SHOW_HEALTH_TAB = false` in `GoalsTab.tsx`) turns it on.
-
-**2. Which screen shows** (in "หนี้ & แผน")
-
-| Data | Screen |
-|---|---|
-| debt total > 0, no active debt goal | `G1` |
-| active debt goal | `G3` (JJ-85; until JJ-85 ships, `G1` with the goal summary line "ตั้งเป้าไว้ · ปลดหมดภายใน <เดือน>" and "แก้เป้า") |
-| debt total = 0, no active debt goal | `S1` (JJ-86; until JJ-86 ships, the existing empty line "ไม่มีหนี้คงค้าง") |
-
-- With debt, the link "หรือตั้งเป้าเก็บเงินควบคู่ไปด้วย" under `G1`/`G3` opens `S2` (JJ-86). Until JJ-86 ships the link is not shown (no dead links). An active savings goal also shows its `S3` card below the debt part (JJ-86).
-
-**3. Old entry "หนี้ & แผน" in บัญชีของฉัน (`9k` / `W8`) · BA decision: move it, leave a link**
-- Remove the third tab "หนี้ & แผน" of the switch in บัญชีของฉัน (`CardsTab.tsx:120–124`, `:178–183`). The switch becomes "บัตรเครดิต | สินเชื่อ" (2 columns).
-- `DebtSummary` ("หนี้คงเหลือทั้งหมด") and `PayoffPlan` (avalanche/snowball) move to the Goals "หนี้ & แผน" page, below the goal card, in the order the artboard shows. While a debt goal is active, `G3`'s snowball list replaces `PayoffPlan` (one order on screen, not two that disagree); without a goal `PayoffPlan` stays as today with its toggle and `profiles.payoff_strategy`.
-- In บัญชีของฉัน, under the "บิลที่ยังต้องจ่าย" box, add one link row "หนี้ทั้งหมด ฿X · ดูแผนปลดหนี้ ›" that opens the Goals tab on "หนี้ & แผน". Shown only when debt total > 0.
-- Saved `debtTab === 'debt'` (persisted UI state) falls back to `'card'`.
-- **Why:** one place for the debt plan, so the goal ring and "หนี้ทั้งหมด" sit on the same screen and always agree; no second payoff list to keep in sync; users who knew the old path find it through the link. A pure link instead (keep the tab, link to Goals) would leave two pages with the same numbers. PO can overrule: "remove with no link" is the same work minus the link row.
-- Update tests that look for "หนี้ &amp; แผน" in บัญชีของฉัน (`WalletList.test.tsx:341`).
-
-**4. `G1` · debt, no goal yet**
-- Headline: number of debt items and the total: "หนี้ 4 ก้อน · รวม ฿X" (`itemCount`, `debtParts().total`).
-- Button "ตั้งเป้าปลดหนี้" → `G2`.
-- Text: the app tells you how much to pay each month and celebrates every debt you close (copy from the artboard).
-
-**5. `G2` · "อยากปลดหนี้ให้หมดภายในเมื่อไร?"**
-- Four options from `debtOptions` (JJ-83): "ตามที่จ่ายอยู่ตอนนี้" (average of the last 3 months), "ภายใน 6 เดือน", "ภายใน 9 เดือน", "ภายใน 18 เดือน". Each shows the target month (Thai short month + พ.ศ., e.g. "พ.ค. 70"), "ต้องจ่ายเดือนละ ฿X", and the comparison: "มากกว่าที่จ่ายอยู่ ฿Y" / "น้อยกว่าที่จ่ายอยู่ ฿Y" / "เท่าที่จ่ายอยู่". Without an average the comparison line is left out on all options.
-- "ตามที่จ่ายอยู่ตอนนี้": without an average it is disabled with "ยังไม่มีข้อมูลการจ่าย 3 เดือนล่าสุด"; when N > 120 it shows "มากกว่า 10 ปี" and is disabled.
-- Under the options: "ต้องจ่ายเดือนละ = หนี้ที่เหลือ ÷ จำนวนเดือน · ยังไม่รวมดอกเบี้ยที่จะเกิด · รวมค่างวดผ่อนและค่างวดสินเชื่อแล้ว".
-- Confirm button (artboard copy) saves via `createGoal({ kind: 'debt', target_month, start_amount: total, start_items, monthly_amount })` and goes to `G3`. Back leaves without saving.
-- From "แก้เป้า" (`G3`): the current choice is pre-selected; saving updates `target_month` and `monthly_amount` only, `start_date`, `start_amount` and `start_items` stay (progress keeps counting from the real start).
-
-**States:** none (`G1`) · setting (`G2`) · goal set (`G3`/temporary line) · no debt (`S1`/empty line).
-
-**Acceptance criteria**
-- [ ] Given the app opens, then the bottom bar shows 4 items with "เป้าหมาย" in the designed slot; tapping it shows "หนี้ & แผน" content and no "สุขภาพการเงิน" tab or switch.
-- [ ] Given a card owing 30,000 and a loan with 70,000 left, then `G1` says 2 items and ฿100,000, the same as "หนี้คงเหลือทั้งหมด" on the same page.
-- [ ] Given บัญชีของฉัน, then the switch has only "บัตรเครดิต" and "สินเชื่อ"; with debt there is a link row with the same total that opens Goals › หนี้ & แผน; without debt there is no link row.
-- [ ] Given `G2` with total 90,000 and an average of 10,000, then "ตามที่จ่ายอยู่" = 9 months, ฿10,000, "เท่าที่จ่ายอยู่"; "ภายใน 6 เดือน" = ฿15,000, "มากกว่าที่จ่ายอยู่ ฿5,000"; "ภายใน 18 เดือน" = ฿5,000, "น้อยกว่าที่จ่ายอยู่ ฿5,000".
-- [ ] Given no card payment or loan payment in the last 3 months, then "ตามที่จ่ายอยู่" is disabled with its reason and no option shows a comparison.
-- [ ] Given `G2` on any option, then "ยังไม่รวมดอกเบี้ยที่จะเกิด" is visible.
-- [ ] Given the user confirms "ภายใน 6 เดือน" on 24 Dec 2569, then one active debt goal is saved with target month May 2570 and the start total and items of that moment.
-- [ ] Given no debt, then Goals shows the no-debt screen and no "ตั้งเป้าปลดหนี้" button.
-- [ ] `docs/REGRESSION.md`: flow "เป้าปลดหนี้: ตั้งเป้า" (open Goals, check total matches, pick 6 months, check monthly and target month) and update the บัญชีของฉัน flows that used the "หนี้ & แผน" tab.
-
-**Out of scope:** the health tab and `G0`; interest in the monthly amount; other orders inside the goal; more than one debt goal.
-
----
 
 ### JJ-85 · Debt goal in progress (`G3`)
 
@@ -1406,52 +1137,42 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 
 ---
 
-### JJ-88 · Savings goal shows "behind" on its first day (bug)
+### JJ-92 · "ตั้งเป้าเก็บเงินต่อ" on the debt-goal reached screen (`G3` → `S2`)
 
 | | |
 |---|---|
-| Status | Ready (PO decided 24 Dec 2026, questions answered) |
-| Phase / Priority | Lab · P1 (fix before JJ-86 builds the savings screens on `state`) |
+| Status | Ready, starts after PR #171 (JJ-85) is merged (PR #175, JJ-86, is merged) |
+| Phase / Priority | Lab "เป้าหมาย" follow-up · Low |
 | Size | S |
-| Owner | `bug-fixer` (main session may do it, 2 files) |
-| Branch | `fix/save-goal-first-day` |
-| Design | none (no new UI; JJ-86 `S3` already has green "ตามแผนแล้ว" for `onTrack`) |
-| Depends on | JJ-83 merged (#161) |
-| Likely files | `src/lib/goals.ts` (`saveProgress`), `src/lib/goals.test.ts` |
+| Owner | `feature-dev` (sonnet) |
+| Branch | `feat/debt-goal-save-next` |
+| Design | none new: reuses S2 (`DebtGoal.dc.html`); only the button is new |
+| Depends on | #171 (JJ-85) and #175 (JJ-86) merged |
+| Likely files | `src/features/goals/DebtGoalProgress.tsx`, `src/features/goals/GoalsTab.tsx`, `src/features/goals/GoalsTab.test.tsx`, `docs/REGRESSION.md` |
 
-**User story:** As a user who just set a savings goal, I want it not to say I am behind before any deposit is due, so that the first thing I see is not a failure.
+**User story:** As someone who just cleared my debts, I want a button on the celebration screen that takes me straight to setting a savings goal, so that the momentum turns into saving.
 
-**Now:** `saveProgress` (`src/lib/goals.ts`, lines ~236-239) computes `elapsed = monthsBetween(goal.start_date, today)`. `monthsBetween` counts both months and returns at least 1, so on the start day `elapsed = 1`. Then `expectedByNow = min(target, start_amount + monthly_amount * 1)`, so the goal already "expects" a full month of saving on day one. With nothing saved, `saved = start_amount`, `gap = monthly_amount > 0` and `state = 'behind'`. The same happens for the whole start month. The JJ-83 spec says "months elapsed including this month", which is what causes it. The existing test "on track when saved meets the plan" (`saveProgress(s, wallet(8334), [], DEC24)`) hides it by already holding a month of savings.
+**Now:** PO approved on 24 Dec. When a debt goal reaches 100%, `DebtGoalProgress` (reached state, `p.state === 'reached'`) shows "ปลดหนี้หมดแล้ว!" and only "เสร็จ" (`completeGoal`). The savings setup S2 (`SaveGoalSetup`, mode `'new'`) is opened from `DebtPlan` in `GoalsTab.tsx` through `saveSetup` state and `startSave(name?)`; the debt goal screen has no way in, so the user must press "เสร็จ" first and then find "ตั้งเป้าเก็บเงิน" / the S1 chips.
 
 **Findings / suggested fix:**
-- PO rule: a goal gets one full month of grace counted from the start DAY (not the start calendar month). A goal started on the 24th cannot be "behind" until the same day next month.
-- Deposit marks: the k-th mark is the start day plus k months, with the day clamped to the last day of that month (start 31 Jan: marks are 28 Feb (29 in a leap year), 31 Mar, 30 Apr, ...). Always compute from `start_date`, never chain from the previous mark.
-- `dueMonths` = how many marks `k >= 1` have `mark <= today` (the mark day itself counts). Add a small pure helper next to `monthsBetween` in `src/lib/goals.ts`, e.g. `monthsPassed(start, today)`, using `parseDay` and the clamp rule.
-- `expectedByNow = min(target, round2(start_amount + monthly_amount * dueMonths))`. Before the first mark `expectedByNow = start_amount`, so `gap = 0` unless the wallet fell below its start balance.
-- Withdrawing below `start_amount` before the first mark still gives `gap > 0` and `behind`. That is true; keep it.
-- `needMonthly`, `percent`, `savedThisMonth` stay as they are (they do not use the old `elapsed`).
-- Example (fake): target 60000, `monthly_amount` 5000, `start_amount` 0, start 24 Dec 2026, target month Nov 2027. 24 Dec, saved 0: `expectedByNow` 0, `onTrack`. 23 Jan 2027, saved 0: still `onTrack`. 24 Jan 2027, saved 0: expected 5000, `gap` 5000, `behind`; saved 5000: `onTrack`.
-- Existing tests that assert `expectedByNow` / `gap` / `behind` in `goals.test.ts` (around lines 380-395) shift by the new rule; update them.
-- PO: debt goal day-one wording is intended; `debtProgress` is not changed.
+- `saveSetup` state lives in `DebtPlan`, so pass a new optional prop `onSaveNext?: () => void` to `DebtGoalProgress` and call `startSave()` from `GoalsTab` (no name, same as the link row). Do not duplicate state in the child.
+- Show the button only in the reached state, below "เสร็จ" as a secondary (outlined) button, 44 px tall, label exactly "ตั้งเป้าเก็บเงินต่อ". "เสร็จ" stays the primary action and behaves as today.
+- Only when there is no active savings goal (`activeGoal(goals, 'save')` is empty). If one exists, hide the button: one savings goal at a time, and its card (S3) already shows under the debt goal.
+- Opening S2 does not complete the debt goal. Back (the "‹" in S2, `onClose`) returns to the reached screen with both buttons. After "เริ่มเป้าเก็บเงิน" S2 closes the same way: the reached screen is still there with "เสร็จ", the new savings card shows, and the new button is gone (rule above). The user presses "เสร็จ" when ready.
+- Edge: `SaveGoalSetup` needs no debt data, so nothing else changes. Debt can come back before "เสร็จ" (`p.state` leaves `reached`): the button disappears with the reached block, no special handling.
 
 **Acceptance criteria:**
-- [ ] Start day, nothing deposited, `start_amount` = wallet balance: `state` `onTrack`, `gap` 0, `expectedByNow` = `start_amount`.
-- [ ] Day before the 1-month mark (start 24 Dec, today 23 Jan), nothing deposited: `onTrack`.
-- [ ] Exactly the 1-month mark (24 Jan): nothing deposited gives `behind` with `gap` = `monthly_amount`; `monthly_amount` deposited gives `onTrack`.
-- [ ] Month-end start: start 31 Jan 2027: 27 Feb is `onTrack`, 28 Feb (clamped mark) is `behind` with nothing deposited; 31 Mar is the 2-month mark. Same check for a leap year (29 Feb).
-- [ ] A start with `start_amount` > 0 is `onTrack` on day one and `expectedByNow` = `start_amount`.
-- [ ] Withdrawal below `start_amount` before the first mark: `behind`, `gap` = the shortfall.
-- [ ] `expectedByNow` is still capped at the target; `reached`, `overdue`, `walletGone` behave as before; `debtProgress` unchanged.
-- [ ] Tests for each case above in `src/lib/goals.test.ts` (including the helper); `npm test` and `npm run lint` pass.
-- [ ] JJ-86 text "months elapsed including this month" is not edited here; the JJ-86 dev reads this ticket (BA aligns the wording when JJ-86 starts).
+- [ ] Reached debt goal with no active savings goal: "ตั้งเป้าเก็บเงินต่อ" shows under "เสร็จ"; tapping opens S2 "ตั้งเป้าเก็บเงิน" in `new` mode, name empty.
+- [ ] The button is absent in every non-reached state (on track, behind, overdue) and when an active savings goal exists.
+- [ ] Back from S2 returns to the reached screen; the debt goal is still active (`status` unchanged) and "เสร็จ" works as before.
+- [ ] Saving the savings goal from S2 creates it (as in JJ-86), returns to the reached screen, the savings card shows and the button is gone; the debt goal is still active until "เสร็จ".
+- [ ] "เสร็จ" is unchanged; after it, the savings card or S1 shows as in JJ-86.
+- [ ] Tests in `GoalsTab.test.tsx`: shown only when reached and no savings goal; tap opens S2; back returns; hidden when a savings goal exists. `npm test`, `npm run lint` and `npm run build` pass.
+- [ ] `docs/REGRESSION.md`: under the debt-goal flows (reached) add one flow: reach 100%, tap "ตั้งเป้าเก็บเงินต่อ", S2 opens; back, the reached screen is intact; start a goal, the button is gone and "เสร็จ" still works. Note "no spec yet" like its neighbours.
 
-**junior can do:** the test cases in the last-but-one item (pure function, fake data), per `docs/JUNIOR.md`.
+**junior can do:** the test cases in the sixth item (fixed setups above).
 
-**Out of scope (noted):** debt goal states (PO: day-one wording intended); any copy change; UI (JJ-86).
-
----
-
-**Out of scope for the whole Lab (noted):** the "สุขภาพการเงิน" tab (`G0`, screen `3`, JJ-06); exact interest in the plan; other debt orders inside the goal (e.g. highest interest first); more than one debt goal at once; push notifications.
+**Out of scope (noted):** pre-filling the S2 name or amount from the cleared debt (e.g. the former monthly payment); auto-completing the debt goal on the tap; the same button on the chat celebration card (JJ-87).
 
 ---
 
@@ -1528,3 +1249,8 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 | 24 ธ.ค. 69 | JJ-83 to JJ-87 | Lab feature "เป้าหมาย" from design G1–G4, S1–S3 (`DebtGoal.dc.html`): data, menu + G1/G2, G3, savings S1–S3, chat card G4 (enhance, last). All "รอ PO สั่งเริ่ม". BA decision: "หนี้ & แผน" tab leaves บัญชีของฉัน and moves to Goals, with a link row left behind. G0 and the health tab stay parked (JJ-06) |
 | 24 ธ.ค. 69 | JJ-88 | PO decided (JJ-83 review) a savings goal must not show "behind" on its first day. Root cause: `saveProgress` counts the start month as a month already elapsed, so `expectedByNow` includes a full `monthly_amount` on day one. Fix: the start month expects nothing, behind can first show in the next month. Size S, ready. Question: grace for late starters, and whether the debt goal needs a neutral start month too |
 | 24 ธ.ค. 69 | JJ-88 | PO answered: grace is one full month counted from the start day (not the calendar month); the first "behind" can show on the same day next month, month-end starts clamp to the last day. Debt goal needs no change (day-one wording intended). Questions removed, ticket rewritten |
+| 24 ธ.ค. 69 | JJ-89 | BA ticket from the JJ-84 worker report: G1 shows "หนี้ 0 ก้อน · รวม ฿X" when a card has credit on normal spending that is at least its installments left. Root cause: `debtParts` does not net credit against installments, `debtStartItems` does (`owed`). Fix: items follow the total |
+| 24 ธ.ค. 69 | JJ-90 | BA ticket from the JJ-89 worker: `payoffOrder` still nets credit against installments (`owed`), so a card with `normalSigned -500`, `instRemain 300` is in the debt total but not in "ลำดับการปิดหนี้ที่แนะนำ". Fix: share `cardDebt`; the list, count and total agree. Goals saved before JJ-89 show the card as "มีหนี้ก้อนใหม่": no special handling. |
+| 24 ธ.ค. 69 | JJ-91, JJ-92 | JJ-91 (bottom nav order chat > summary > accounts > goals) shipped in PR #174. PO approved JJ-92: on the JJ-85 reached screen a button "ตั้งเป้าเก็บเงินต่อ" opens S2. BA decisions: hidden when a savings goal already exists; does not complete the debt goal; no pre-filled values |
+
+| 24 ธ.ค. 69 | JJ-93 | PO request: a UOB statement with 2 unknown cards lets the user add only one; wants to tick and add both at once. Root cause: single `form` state in `StatementPage` and "เพิ่มบัตรและบันทึก" saves right after the shown card is added, skipping the other. Ticket written with 2 questions (edit per card or not, copy). |

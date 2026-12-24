@@ -398,13 +398,13 @@ export type PayoffItem =
   | { kind: 'loan'; id: string; name: string; rate: number; balance: number; loan: LoanView }
 
 /**
- * Cards still owing and loans with a balance left, in the order to pay them off.
+ * Cards still owing (`cardDebt`, as the debt total counts them) and loans with a balance left, in the order to pay them off.
  * Avalanche: highest interest first, then the bigger balance. Snowball: smallest balance first.
  * A loan without a rate counts as 0%, so Avalanche puts it last.
  */
 export function payoffOrder(cards: CardView[], loans: LoanView[], strategy: PayoffStrategy): PayoffItem[] {
   const items: PayoffItem[] = [
-    ...cards.filter((c) => c.owed > 0).map((c) => ({ kind: 'card' as const, id: c.id, name: c.card_name, rate: c.interest_rate, balance: c.owed, card: c })),
+    ...cards.filter((c) => cardDebt(c) > 0).map((c) => ({ kind: 'card' as const, id: c.id, name: c.card_name, rate: c.interest_rate, balance: cardDebt(c), card: c })),
     ...loans.filter((l) => l.balance > 0).map((l) => ({ kind: 'loan' as const, id: l.id, name: l.name, rate: l.interest_rate ?? 0, balance: l.balance, loan: l })),
   ]
   return items.sort((a, b) => (strategy === 'AVALANCHE' ? b.rate - a.rate || b.balance - a.balance : a.balance - b.balance))
@@ -431,6 +431,9 @@ export function limitPools(cards: CardView[]) {
   }
   return pools
 }
+
+/** A card's part of the debt total: credit on normal spending is not netted against installments left (JJ-89). */
+export const cardDebt = (c: Pick<CardView, 'normalSigned' | 'instRemain'>) => round2(Math.max(0, c.normalSigned) + c.instRemain)
 
 /** What the user owes across cards and loans, split the way the debt tab shows it. */
 export function debtParts(cards: Pick<CardView, 'normalSigned' | 'instRemain'>[], loanBalances: number[]) {
