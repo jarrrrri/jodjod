@@ -2186,3 +2186,86 @@ const openId = picked === undefined ? (groups[0]?.wallets[0]?.id ?? null) : pick
 **Acceptance criteria:**
 - [ ] `limitUse` and `LimitUse` removed; their tests removed or moved to the function that replaced them (JJ-50 limit breakdown), without losing coverage.
 - [ ] `grep -rn limitUse src` is empty. `npm test`, lint, build pass.
+
+### JJ-72 · Recurring items still say "โอน/เงินสด" instead of the default wallet (bug)
+
+| | |
+|---|---|
+| Status | **พร้อมทำ** · after PR #116 (JJ-46) is merged |
+| Phase / Priority | Phase 1 · normal |
+| Size | S |
+| Owner | `bug-fixer` or main session, then `tester` |
+| Branch | `fix/recurring-default-wallet` |
+| Design | none; same chip look as "จ่ายจาก" in `PayFromChips.tsx` |
+| Depends on | PR #116 (also edits `SubscriptionForm.tsx`) |
+| Likely files | `src/features/subscriptions/SubscriptionForm.tsx`, `SubscriptionsPage.tsx`, new tests, `docs/REGRESSION.md` |
+| Migration | none |
+
+**User story:** As a user with wallets I want a recurring item that is not on a card to show my default wallet, so that I know which money it comes out of.
+
+**Now:** in "แก้ไขรายการประจำ" the first "จ่ายด้วย" chip is a fixed green "โอน/เงินสด", and the list badge says the same. Chat and card bill payments already name the wallet.
+
+**Root cause:** the recurring screens were not updated when wallets came in. The text is hard-coded and `Subscription` has no wallet field. Balances are right: `dueCharges` saves the row with no `account_id`, which `walletOf` / `walletEffect` count as the default wallet's. This is a display bug only.
+
+**Acceptance criteria:**
+- [ ] Form, money out: the non-card chip shows the default wallet's name and colour. It is selected for a new item opened without a card and for a saved item with no `card_id`.
+- [ ] Form hints name the wallet too: the line under the chips and the "บันทึกอัตโนมัติ" text (now "หักจากเงินสดคงเหลือ").
+- [ ] Form, money in: "บันทึกเป็นรายรับเข้าบัญชี/เงินสด" names the default wallet.
+- [ ] List: the badge of a non-card item (out and in) and the "รอบยาวที่จะตัดเร็ว ๆ นี้" line name the default wallet.
+- [ ] After the default wallet is switched or renamed, all of these follow the new one, for old items too. (True until JJ-73 stores a wallet per item; from then on a switch does not move items.)
+- [ ] No wallet loaded: falls back to today's text. A long wallet name truncates and does not overflow at 375px.
+- [ ] Items on a card look and save as before. Saved data does not change (`card_id` null, no `account_id`), and no balance moves.
+- [ ] Unit tests for the above, flow added to `docs/REGRESSION.md`. `npm test`, lint, build pass.
+
+**Out of scope:** choosing another wallet per recurring item (JJ-73, done after this ticket). The same fixed text in `InstallmentSheets.tsx` and `DaySheet.tsx`.
+
+**PO question, answered 24 Dec 2026:** a recurring item can use a wallet other than the default, for money out and money in. See JJ-73. This ticket stays display only.
+
+
+### JJ-75 · Editing an old payment after a statement import counts a period twice (bug, follow-up of JJ-67)
+
+| | |
+|---|---|
+| Status | **พร้อมทำ** · do first of JJ-74–76 · one side question for the PO (slips), does not block |
+| Phase / Priority | Phase 1 · medium-high (plan progress and total owed become wrong) |
+| Size | S |
+| Owner | `bug-fixer` **model opus** (money) then `tester` |
+| Branch | `fix/realloc-after-statement` |
+| Design | none |
+| Depends on | #113 (JJ-59) merged, same file. Don't run with JJ-66 |
+| Likely files | `src/lib/calculators.ts` (`reallocatePayment`), `src/lib/reallocatePayment.test.ts` |
+| Migration | none expected |
+
+**User story:** As a user who imported a statement and then corrects an older payment, I want the installment progress to stay as the bank printed it.
+
+**Now:** a statement import moves the plan's `paid_months` so that periods billed before the statement count as paid (`matchFor` in `src/lib/statement/installments.ts`). `reallocatePayment` doesn't know this: a payment dated before that statement can gain a tick **on top of** `paid_months`, or lose one the import had counted on.
+
+**Repro (fake numbers):** statement day 3, today 12 Dec, plan 3,500 x 10 with `paid_months` 1. Payment 1,000 on 10 Nov (ticks nothing). Import the 3 Dec statement printing period 3/10: the plan shows 2/10. Edit the 10 Nov payment to 5,000.
+- Expected: still 2/10.
+- Actual: 3/10, although period 3 (on the 3 Dec bill) is unpaid.
+
+Same cause: (a) move a 4 Dec payment of 1,000 to 10 Nov and raise it to 5,000: 2/10 becomes 3/10; (b) a 10 Nov payment of 9,500 that had ticked, lowered to 1,000 after the import: 2/10 becomes 1/10.
+
+**Confirmed** on `main` (496718e) with `matchFor` + `reallocatePayment` + `cardView` (repro, (a) and (b)). Not tried: the full `importStatement` flow, a real file, a browser. A payment dated **on or after** the statement date is re-split correctly, don't change that.
+
+**Findings / suggested fix:**
+- "Reconciled" plan: it has `statement_ref`, and the card has an imported row (`metadata.statement.period`, `YYYY-MM-DD`). Let S = the card's latest such `period`.
+- For a reconciled plan: a payment whose new day is before S gets no new tick; if its old day was before S too, it keeps the entry it had. A payment moved from on/after S to before S drops its tick. New day on or after S: as today.
+- Money not used by a tick pays normal spending, as usual.
+- Plans without `statement_ref` behave as today. Plans created by the import are already excluded by `created_at`.
+- Known gap, accept and note in the PR: an import that saves plan changes but no rows leaves no `period` to read. Storing it needs a migration; stop and write it here if that turns out to be common.
+
+**Acceptance criteria:**
+- [ ] Repro and (a), (b): the plan stays 2/10.
+- [ ] Payment dated on S or later: ticks follow the amount as in JJ-67.
+- [ ] A plan without `statement_ref`, or a card with no imported row: unchanged behaviour. Existing tests stay green.
+- [ ] Two imports: the latest `period` counts.
+- [ ] Tests for all the above, including a payment on day S. `npm test`, lint, build pass.
+- [ ] `docs/REGRESSION.md`: add the repro as a step or flow. E2e spec optional; if skipped, `ba` opens a follow-up.
+
+**PO question:** a slip **dated before** an imported statement and logged after the import does the same (`payBillFromSlip` calls `allocatePayment`; checked: 2/10 becomes 3/10). It is not an edit, so not in the JJ-67 limits. Fix it here? **Recommend: yes**, same guard (adds `src/store/data.ts`); then add: that slip leaves the plan at 2/10.
+
+**Out of scope (noted):** repairing plans already double counted (user can edit the paid count in the plan form) · JJ-56 (hand-added plan on an already cut bill, different cause).
+
+---
+
