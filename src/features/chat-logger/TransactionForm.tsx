@@ -1,6 +1,7 @@
 import { Plus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Chip, ErrorNote, Field, FormButtons, moneyOnly } from '../../components/ui/controls'
+import { Chip, ErrorNote, Field, FormButtons } from '../../components/ui/controls'
+import { MoneyField } from '../../components/ui/MoneyField'
 import { CardSwatch, Sheet } from '../../components/ui/Sheet'
 import { categoryStyle, customRef, type CategoryRef } from '../../lib/categories'
 import { atDayTime, baht, dateInput, longDate, shortDate, timeOf, toNumber } from '../../lib/format'
@@ -142,7 +143,7 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
         )}
         {!paying && <Field label="ชื่อรายการ" placeholder="เช่น ข้าวมันไก่" value={title} onValue={setTitle} />}
         <div className="grid grid-cols-2 gap-3">
-          <Field label="จำนวนเงิน (บาท)" inputMode="decimal" placeholder="0" value={amount} onValue={(v) => setAmount(moneyOnly(v))} />
+          <MoneyField label="จำนวนเงิน (บาท)" placeholder="0" value={amount} onValue={setAmount} />
           {canPickDay && <Field label="วันที่" type="date" value={day} onValue={setDay} />}
           <Field label="เวลา" type="time" value={time} onValue={setTime} />
         </div>

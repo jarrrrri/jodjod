@@ -224,7 +224,8 @@ describe('the sheet', () => {
     transferFirst('b', 200)
     expect(useUi.getState().sheets).toEqual([{ kind: 'walletFlow', walletId: 'b', mode: 'xfer', amount: 200 }])
     const html = render(<WalletFlowSheet walletId="b" mode="xfer" amount={200} />)
-    expect(html).toContain('value="200"')
+    // JJ-46: shown with 2 decimals until tapped.
+    expect(html).toContain('value="200.00"')
     expect(html).not.toContain('role="radio" aria-checked="true"')
     // One entry for both sheets: back goes to the details, and nothing was deleted.
     history.go(-1)

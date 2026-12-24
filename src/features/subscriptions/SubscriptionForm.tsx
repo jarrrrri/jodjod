@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Chip, digitsOnly, ErrorNote, Field, FormButtons, moneyOnly, Segmented, Switch } from '../../components/ui/controls'
+import { Chip, digitsOnly, ErrorNote, Field, FormButtons, Segmented, Switch } from '../../components/ui/controls'
+import { MoneyField } from '../../components/ui/MoneyField'
 import { CardSwatch, Sheet } from '../../components/ui/Sheet'
 import { categoryStyle, customRef, type CategoryRef } from '../../lib/categories'
 import { baht, dateInput, monthShort, toNumber } from '../../lib/format'
@@ -166,7 +167,7 @@ export function SubscriptionForm({ cardId: initialCard, id, type, draft }: { car
           )}
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Field label={cycle === 1 ? 'ยอดต่อเดือน (บาท)' : cycle === 12 ? 'ยอดต่อปี (บาท)' : 'ยอดต่อรอบ (บาท)'} inputMode="decimal" placeholder="0" value={amountText} onValue={(v) => setAmount(moneyOnly(v))} />
+          <MoneyField label={cycle === 1 ? 'ยอดต่อเดือน (บาท)' : cycle === 12 ? 'ยอดต่อปี (บาท)' : 'ยอดต่อรอบ (บาท)'} placeholder="0" value={amountText} onValue={setAmount} />
           <Field label={cycle === 1 ? `${when}ทุกวันที่` : `${when}วันที่`} inputMode="numeric" placeholder="1–31" value={dayText} onValue={(v) => setDay(digitsOnly(v, 2))} />
           {isLong && amount > 0 && <span className="col-span-2 -mt-1.5 text-xs text-violet-800">≈ {baht(Math.round(amount / cycle))} / เดือน</span>}
         </div>

@@ -1,6 +1,7 @@
 import { ChevronLeft, Link2, Lock } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Chip, digitsOnly, ErrorNote, Field, moneyOnly, Switch } from '../../components/ui/controls'
+import { MoneyField } from '../../components/ui/MoneyField'
 import { BANKS } from '../../lib/banks'
 import { initialFromUsed, limitPools, round2, type CardView } from '../../lib/calculators'
 import { baht, toNumber } from '../../lib/format'
@@ -135,8 +136,8 @@ export function CardForm({ card, draft, onDone, focus }: { card?: CardView; draf
           <Field label="ชื่อบัตร / รุ่นบัตร" placeholder="เช่น Visa Signature" value={f.name} onValue={(name) => set({ name })} />
           <div className="grid grid-cols-2 gap-3">
             <Field label="เลข 4 หลักท้าย" placeholder="0000" inputMode="numeric" value={f.last4} onValue={(v) => set({ last4: digitsOnly(v, 4) })} />
-            <Field label={sharing ? 'วงเงินร่วม (บาท)' : 'วงเงิน (บาท)'} placeholder="เช่น 50,000" inputMode="decimal" value={f.limit} onValue={(v) => set({ limit: moneyOnly(v) })} />
-            <Field label="ยอดที่ใช้ไป" placeholder="0" inputMode="decimal" autoFocus={focus === 'balance'} value={f.balance} onValue={(v) => set({ balance: moneyOnly(v) })} />
+            <MoneyField label={sharing ? 'วงเงินร่วม (บาท)' : 'วงเงิน (บาท)'} placeholder="เช่น 50,000" value={f.limit} onValue={(limit) => set({ limit })} />
+            <MoneyField label="ยอดที่ใช้ไป" placeholder="0" autoFocus={focus === 'balance'} value={f.balance} onValue={(balance) => set({ balance })} />
             <Field label="ดอกเบี้ย (%/ปี)" placeholder="16" inputMode="decimal" value={f.apr} onValue={(v) => set({ apr: moneyOnly(v).slice(0, 5) })} />
             <Field label="วันสรุปยอด" placeholder="เช่น 25" inputMode="numeric" value={f.statement} onValue={(v) => set({ statement: digitsOnly(v, 2) })} />
             <Field label="วันครบกำหนด" placeholder="เช่น 15" inputMode="numeric" value={f.due} onValue={(v) => set({ due: digitsOnly(v, 2) })} />

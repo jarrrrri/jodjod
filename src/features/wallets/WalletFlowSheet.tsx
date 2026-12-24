@@ -1,7 +1,8 @@
 // JJ-16: money in, money out and transfers of a wallet (W3–W5), in one sheet with a tab per mode.
 // Opened with openSheet({ kind: 'walletFlow', walletId, mode }); `mode` is the tab it opens on.
 import { useId, useRef, useState, type FormEvent } from 'react'
-import { Chip, ErrorNote, Field, moneyOnly } from '../../components/ui/controls'
+import { Chip, ErrorNote, Field } from '../../components/ui/controls'
+import { MoneyField } from '../../components/ui/MoneyField'
 import { Sheet } from '../../components/ui/Sheet'
 import { categoryStyle, customRef, type CategoryRef } from '../../lib/categories'
 import { baht, toNumber } from '../../lib/format'
@@ -106,13 +107,12 @@ export function WalletFlowSheet({ walletId, mode: opened, amount: filledIn }: Wa
         ))}
       </div>
       <form id={`${ids}-panel`} role="tabpanel" aria-labelledby={`${ids}-tab-${mode}`} noValidate onSubmit={save} className="flex flex-col gap-3.5">
-        <Field
+        <MoneyField
           label="จำนวนเงิน (บาท)"
           autoFocus
-          inputMode="decimal"
           placeholder="0"
           value={amountText}
-          onValue={(v) => setAmount(moneyOnly(v))}
+          onValue={setAmount}
           style={{ borderColor: text.color, color: text.color, fontWeight: 700 }}
         />
         <div className="flex gap-2">

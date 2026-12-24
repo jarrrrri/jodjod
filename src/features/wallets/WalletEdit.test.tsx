@@ -61,7 +61,8 @@ describe('the form in edit mode', () => {
     expect(open('ew')).toEqual({ kind: 'ewallet', name: 'วอลเล็ต', institution: 'แอปตัวอย่าง', base: '700', baseTouched: false, color: 5, showInChat: false, primary: false })
     const html = renderToStaticMarkup(<WalletForm id="ew" />)
     expect(html).toMatch(/aria-pressed="true"[^>]*>(?:(?!<\/button>).)*>e-Wallet</)
-    for (const value of ['วอลเล็ต', 'แอปตัวอย่าง', '700']) expect(html).toContain(`value="${value}"`)
+    // JJ-46: the balance is shown with 2 decimals; the form state keeps '700' and is not touched.
+    for (const value of ['วอลเล็ต', 'แอปตัวอย่าง', '700.00']) expect(html).toContain(`value="${value}"`)
     expect(html).toMatch(/aria-pressed="true" aria-label="สีชมพู"/)
     expect(html).toMatch(/role="switch" aria-checked="false"/)
   })

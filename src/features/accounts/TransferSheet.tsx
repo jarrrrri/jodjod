@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { ErrorNote, Field, moneyOnly } from '../../components/ui/controls'
+import { ErrorNote } from '../../components/ui/controls'
+import { MoneyField } from '../../components/ui/MoneyField'
 import { Sheet } from '../../components/ui/Sheet'
 import { accountBalance, accountStyle } from '../../lib/accounts'
 import { cashSummary, round2 } from '../../lib/calculators'
@@ -52,7 +53,7 @@ export function TransferSheet({ account, direction }: { account: Account; direct
       }
     >
       <form noValidate onSubmit={save} className="flex flex-col gap-3.5">
-        <Field label="จำนวนเงิน (บาท)" autoFocus inputMode="decimal" placeholder="0" value={amountText} onValue={(v) => setAmount(moneyOnly(v))} />
+        <MoneyField label="จำนวนเงิน (บาท)" autoFocus placeholder="0" value={amountText} onValue={setAmount} />
         <div className="flex gap-2">
           {QUICK.map((q) => (
             <button key={q} type="button" onClick={() => setAmount(String(q))} className="h-10 flex-1 rounded-xl border border-slate-200 bg-white text-[13px] font-semibold text-slate-700">

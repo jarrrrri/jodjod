@@ -1,6 +1,6 @@
 import { Info } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
-import { moneyOnly } from '../../components/ui/controls'
+import { MoneyInput } from '../../components/ui/MoneyField'
 import { OnCard, Sheet } from '../../components/ui/Sheet'
 import { cycleView } from '../../lib/billingCycle'
 import { round2, type CardView } from '../../lib/calculators'
@@ -86,9 +86,9 @@ export function PaySheet({ card }: { card: CardView }) {
                   {!(on && o.type === 'custom') && <span className="shrink-0 font-bold">{o.amount}</span>}
                 </button>
                 {on && o.type === 'custom' && (
-                  <label className="mr-3 flex h-11 w-[124px] shrink-0 items-center gap-1 rounded-[10px] border-[1.5px] border-indigo-500 bg-white px-2.5 font-bold">
+                  <label className="mr-3 flex h-11 w-[148px] shrink-0 items-center gap-1 rounded-[10px] border-[1.5px] border-indigo-500 bg-white px-2.5 font-bold">
                     <span aria-hidden="true" className="text-slate-600">฿</span>
-                    <input autoFocus aria-label="ยอดที่จะชำระ (บาท)" inputMode="decimal" autoComplete="off" placeholder="0" value={custom} onChange={(e) => setCustom(moneyOnly(e.target.value))} className="w-full min-w-0 bg-transparent text-right text-base outline-none placeholder:text-slate-400" />
+                    <MoneyInput autoFocus aria-label="ยอดที่จะชำระ (บาท)" placeholder="0" value={custom} onValue={setCustom} className="w-full min-w-0 bg-transparent text-right text-base outline-none placeholder:text-slate-400" />
                   </label>
                 )}
               </div>
