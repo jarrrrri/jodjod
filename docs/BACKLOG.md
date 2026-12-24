@@ -1318,6 +1318,41 @@ The slip image is a generated fake (canvas text with a made-up amount, no real s
 
 **Out of scope (noted):** running `/regression`; app code changes.
 
+### JJ-109 · e2e specs for the card/account delete flows (JJ-97, JJ-100, JJ-82 base)
+
+| | |
+|---|---|
+| Status | Ready |
+| Phase / priority | Test coverage · low |
+| Size | M |
+| Owner | `tester` (test-only, sonnet: no money calculation logic) |
+| Branch | `test/card-delete-e2e` |
+| Design | none |
+| Migration | none |
+| Depends on | none (JJ-97 and JJ-100 are merged). WA-6b/WA-6c (JJ-48) are NOT here: they stay in JJ-108 |
+| Likely files | new `e2e/specs/card-delete.spec.ts`, `e2e/pages/cards.ts` (add locators), `e2e/support/seed.ts` (only if a seed builder is missing), `docs/REGRESSION.md` |
+
+**User story:** As the PO I want the delete-card flows covered by Playwright, so that `/regression` checks the delete pop-up, the linked-transactions list and multi-delete without manual steps.
+
+**Now:** `docs/REGRESSION.md` section "ลบบัตร/บัญชีแล้วรายการยังอยู่" has SD-1 to SD-17 (JJ-82 base, JJ-97 pop-up and linked list, JJ-100 multi-delete) marked "no spec yet". `e2e/specs/cards-and-debt.spec.ts` covers only CD-31..33; no `SD-*` test exists.
+
+**Findings / suggested fix:** one new spec file `e2e/specs/card-delete.spec.ts`, one `test()` per flow id, title starting with the id (e.g. `SD-3 ...`), following `e2e/specs/_template.spec.ts` and the fixtures in `e2e/support/fixtures.ts`. Seed cards and transactions with `seed.store(...)` (no clicking through other features); made-up names only. Demo mode has no network, so the two offline flows cannot reach a failing save.
+
+Scope (flow id → decision):
+- Real tests: SD-1, SD-2, SD-3, SD-4, SD-5, SD-6, SD-7, SD-8, SD-9, SD-10, SD-12, SD-13, SD-14, SD-15, SD-17. Tags as in the REGRESSION table (`smoke` on SD-1, SD-2, SD-3, SD-15) plus `@cards`.
+- `test.fixme` with reason "demo store has no remote, save cannot fail": SD-11 and SD-16. Each fixme body states the manual steps in a comment. Try `context.setOffline(true)` first; keep the fixme only if the toast and rollback cannot be reached.
+- Not here: WA-6b, WA-6c (JJ-108); CD-5 is already in `cards-and-debt.spec.ts`.
+
+**Acceptance criteria:**
+- [ ] `e2e/specs/card-delete.spec.ts` exists with a test for each flow id listed under "Real tests", each asserting that row's Expected column.
+- [ ] SD-11 and SD-16 are `test.fixme` with the reason above (or real tests if offline mode works in demo).
+- [ ] Tags: REGRESSION `smoke` rows tagged `@smoke`, all tagged with the feature tag used by existing specs.
+- [ ] `npx playwright test --list` shows every new test; the agent does not run them (only `/regression` does).
+- [ ] `docs/REGRESSION.md`: section header "(JJ-82, no spec yet)" updated to name the spec file; coverage table updated; SD-11/SD-16 marked as fixme.
+- [ ] `npm test`, `npm run lint`, `npm run build` pass.
+
+**Out of scope (noted):** WA-6b/WA-6c (JJ-108); running `/regression`; app code changes.
+
 ---
 
 ## บันทึกการเปลี่ยนแปลงจาก PO
@@ -1410,3 +1445,4 @@ The slip image is a generated fake (canvas text with a made-up amount, no real s
 | 24 ธ.ค. 69 | JJ-103 | PO: batch delete of linked rows (JJ-100) may hit URL length at several hundred rows; fails safely. Parked as a later enhance (RPC with id array), not urgent. |
 | 24 ธ.ค. 69 | JJ-104, JJ-105, JJ-106 | BA tickets from the JJ-45b worker (PR #208), one per `test.fixme`: SL-1 needs tesseract data served locally, AI-2 needs a test-only AI flag in demo mode, AC-2 portfolio value edit appends to the old value (money input, reproduce first). All Ready |
 | 24 ธ.ค. 69 | JJ-107, JJ-108 | BA tickets from the JJ-48 worker (PR #209): the delete toast can name a different next default than the server after P0002 (JJ-107, PO asked), and the e2e spec for WA-6b/WA-6c was skipped (JJ-108). Both wait for PO to start and for PR #209 |
+| 24 ธ.ค. 69 | JJ-109 | PO asked for e2e specs for the delete flows of JJ-97, JJ-100 and JJ-48. SD-1..SD-17 become JJ-109 (SD-11 and SD-16 fixme: demo has no remote); JJ-48 WA-6b/6c already is JJ-108. |
