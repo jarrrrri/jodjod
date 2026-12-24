@@ -304,7 +304,7 @@ Use a fake statement, never a real one. Needs migration 0013. Unit tests: `src/l
 
 ### money inputs (JJ-46, no spec yet)
 
-Every amount field uses `MoneyField` / `MoneyInput` (`src/components/ui/MoneyField.tsx`): card limit and used amount, installment per period, PaySheet "ระบุเอง", transaction amount, loan balance and monthly payment, recurring amount, wallet in / out / transfer (with the quick amount buttons), wallet balance, savings / portfolio value, deposit / withdraw, statement-import `RowEditor`. Not money, unchanged: interest rates, last 4 digits, days, installment counts, months per cycle. Run MI-1 to MI-4 on any one of them, MI-5 to MI-10 on the screen named.
+Every amount field uses `MoneyField` / `MoneyInput` (`src/components/ui/MoneyField.tsx`): card limit and used amount, installment per period, PaySheet "ระบุเอง", transaction amount, loan balance and monthly payment, recurring amount, wallet in / out / transfer (with the quick amount buttons), wallet balance, savings / portfolio value, deposit / withdraw, statement-import `RowEditor`. Not money, unchanged: interest rates, last 4 digits, days, installment counts, months per cycle. Run MI-1 to MI-4 on any one of them, MI-5 to MI-11 on the screen named.
 
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
