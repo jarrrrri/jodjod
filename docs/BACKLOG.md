@@ -76,7 +76,7 @@
 | JJ-53 | รอบบิลจริง 4/6: สรุปรายเดือน การ์ดสั้น 3 ช่อง + แถบแยกยอด + ปุ่มสรุปบัตรทุกใบ | เสร็จ (PR #105) ขึ้น prod แล้ว |
 | JJ-54 | รอบบิลจริง 5/6: หน้าใหม่ สรุปบัตรทุกใบ | เสร็จ (PR #106) ขึ้น prod แล้ว (deploy รอบแรกล้มจาก GitHub รันใหม่ผ่าน) |
 | JJ-55 | รอบบิลจริง 6/6: W1 ยอดเข้า/ออกเดือนนี้ใช้รายการชุดเดียวกับสรุปรายเดือน (เดฟ ไม่มีดีไซน์) | เสร็จ (PR #100) ขึ้น prod แล้ว · ไม่มีบั๊ก เพิ่ม test เทียบ W1 กับสรุปรายเดือน |
-| JJ-56 | รอบบิลจริง ต่อเนื่อง: แผนผ่อนที่จดหลังวันตัดรอบไม่ควรเพิ่มงวดในบิลที่ตัดแล้ว | **พร้อมทำ** · PO ตอบคำถามแล้ว (24 ธ.ค.) · ทำก่อน JJ-57 · ขนาด S–M · `feature-dev` opus |
+| JJ-56 | รอบบิลจริง ต่อเนื่อง: แผนผ่อนที่จดหลังวันตัดรอบไม่ควรเพิ่มงวดในบิลที่ตัดแล้ว | เสร็จ (PR #154) ขึ้น prod แล้ว |
 | JJ-57 | รอบบิลจริง ต่อเนื่อง: นำเข้า Statement แล้วบิลยังขึ้น "~" (all-dup / วันที่ตัดรอบเลื่อน) | **พร้อมทำ** · PO ตอบคำถามแล้ว (24 ธ.ค.) · หลัง JJ-56 merge · มี migration · ขนาด M · `feature-dev` opus |
 | JJ-58 | รอบบิลจริง ต่อเนื่อง (บั๊ก): `allocatePayment` แบ่งยอดตามเดือนปฏิทิน ไม่ใช่รอบบิล | เสร็จ (PR #107) ขึ้น prod แล้ว · PO ตัดสิน: จ่ายวันตัดรอบ = จ่ายบิลที่ออกวันนั้น · follow-up อยู่ใน JJ-65–JJ-69 |
 | JJ-59 | ลบ `limitUse`/`LimitUse` ที่ไม่ได้ใช้จาก `calculators.ts` | เสร็จ (PR #113) ขึ้น prod แล้ว |
@@ -718,53 +718,6 @@ Expected:
 - เหลือใช้ได้ = 50,000 − 10,000 (A) − 8,000 (rent) − 6,200 (loan) = **~฿25,800**.
 - Cards tab box: บิลที่ยังต้องจ่าย (บัตร + สินเชื่อ) ฿16,200 (A 10,000 + loan 6,200) · ครบถัดไป 23 ธ.ค.
 - Monthly summary: จ่ายสด/โอน ฿5,000 · รูดบัตรอยู่ในบิลแล้ว ฿700 · งวดผ่อนในบิล ฿0 · ยังไม่ตัดรอบบิล ~฿4,700 (1,800 + 2,500 + 400) · ใช้ไป ฿10,400.
-
-### JJ-56 · A hand-added installment plan created after the statement date adds a period to an already-cut bill (follow-up of JJ-50 review)
-
-| | |
-|---|---|
-| Status | **พร้อมทำ** · PO answered a, b on 24 Dec |
-| Phase / Priority | Phase 1 · medium (wrong money on the bill, but only for plans typed after the cut) |
-| Size | S–M |
-| Owner | `feature-dev` **model opus** (money) then `tester` |
-| Branch | `fix/cycle-installment-start` |
-| Design | none |
-| Depends on | **JJ-50** merged (needs `src/lib/billingCycle.ts`). Don't run with JJ-57 in parallel if JJ-57 also touches `billingCycle.ts` (it does, `cycleView`): do JJ-56 first, it is smaller |
-| Likely files | `src/lib/billingCycle.ts` (`billedInstallmentsAt`), `src/lib/billingCycle.test.ts` |
-| Migration | none |
-
-**User story:** As a user who adds an installment plan today, I want the bill that was already cut to stay as the bank printed it, so that "ต้องจ่ายรอบนี้" and "เหลือใช้ได้" aren't too high.
-
-**Now:** `billedInstallmentsAt(card, transactions, date)` adds `monthly_amount` for every plan still open at the statement date. It never checks when the plan started. Example (fake): today 20 Dec, statement day 3, the user adds a ฿1,000/month plan on 15 Dec with `paid_months` 0. The 3 Dec bill becomes ฿1,000 higher, so `due`, `stillToPay`, `leftToSpend` and `monthSpendSplit.installments` are all ฿1,000 too high, and `state` can change (e.g. `paid` → `partial`). The bank bills this plan for the first time on 3 Jan. Old `cardView` did the same, so this is not a regression from JJ-50.
-
-**Findings / suggested fix:**
-- A plan counts on the bill of statement date `D` when it already existed then. `created_at <= D` (end of day) is the base rule.
-- Trap: plans created by statement import (`statement_ref` set) are created after the statement date but are on that statement. They must count: `statement_ref` set → count.
-- Hand-typed plan with `paid_months > 0` is an existing plan typed in later (the user says "I already paid 3 of 12"), so it was billed on the latest statement too. See question a.
-- Apply the same rule everywhere `billedInstallmentsAt` is used (`cycleView.billedInstallments`, `breakdown.installments`, `monthSpendSplit.installments`). Check that `freeLimit` still counts the plan once in `instRemain`.
-
-**PO answers (24 Dec): both as recommended.**
-a. Hand-typed plan with `paid_months > 0`, created after the statement date: count it on the current bill? **PO: yes** (it is an existing plan, the bank did bill it). Hand-typed with `paid_months = 0` and created after the statement date: **PO: no**, it starts on the next bill.
-b. Plan with `paid_months = 0` that the user back-dates (start date in the past, if the form has one): treat by `created_at` only (**PO: yes**, keep simple). The form has no start date today, check before building.
-
-**Acceptance criteria:**
-- [ ] Given today 20 Dec, statement day 3, card with a ฿10,000 bill and a new ฿1,000/month plan added 15 Dec with `paid_months` 0 (and `statement_ref` empty), when I open the card, then the bill is still ฿10,000, `billedInstallments` excludes the plan, and on 4 Jan (after the 3 Jan cut) it is included.
-- [ ] Given the same plan but created by a statement import for the 3 Dec statement (`statement_ref` set), then it counts on the 3 Dec bill.
-- [ ] Given a hand-typed plan with `paid_months` 3 created after the statement date, then it counts or not exactly as the PO answers in a (recommended: counts).
-- [ ] Given a plan created before the statement date, then nothing changes (existing JJ-50 tests stay green, no test edited to fit).
-- [ ] `due`, `stillToPay`, `leftToSpend`, `monthSpendSplit.installments`, `freeLimit` use the same count (one shared test fixture).
-- [ ] Tests: plan created on the statement day itself (counts), the day before and the day after; plan with `statement_ref`; plan with `paid_months` 0 and > 0; plan whose last period is billed (`paid_months + periods = total_months - 1`).
-- [ ] `npm test`, lint, build pass.
-
-**Edge cases:** new card with no statement yet (no bill, nothing to add) · card deleted (its plans go with it, no orphan in totals) · statement day not reached this month (the latest statement is last month's: a plan created this month before the day is reached counts only from the next cut) · plan with missing `created_at` (old rows): treat as existing and count · closed plan (`closed`) unchanged.
-
-**Out of scope (noted):**
-- An unpaid installment period from an older bill is not carried as an extra period on the next bill (the same limitation as before JJ-50). Candidate to do together with JJ-01 (installment interest, same file area).
-- Adding a start-date field to the plan form.
-
-**When done:** flip the matching `it.fails` in `src/lib/allocatePayment.edge.test.ts` to a normal `it` (added by JJ-58).
-
----
 
 ### JJ-57 · After a statement import the bill can still show "~" (not exact) (follow-up of JJ-50 review)
 
