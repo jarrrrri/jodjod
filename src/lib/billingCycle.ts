@@ -35,6 +35,25 @@ export function previousStatementDate(card: Pick<CreditCard, 'statement_day'>, t
   return dayInMonth(latest.getFullYear(), latest.getMonth() - 1, card.statement_day)
 }
 
+/** Days a printed statement date may be off `statement_day` and still be that cut (weekends, holidays; JJ-57). */
+export const STATEMENT_SHIFT_DAYS = 3
+
+const dayGap = (a: Date, b: Date) => Math.abs(Math.round((startOfDay(a).getTime() - startOfDay(b).getTime()) / 86_400_000))
+const dayOf = (iso: string) => new Date(`${iso.slice(0, 10)}T00:00:00`)
+
+/** Days from a printed statement date to the nearest `statement_day` (that month or either side). */
+export function statementDayGap(statementDay: number, printed: string) {
+  const d = dayOf(printed)
+  return Math.min(...[-1, 0, 1].map((n) => dayGap(d, dayInMonth(d.getFullYear(), d.getMonth() + n, statementDay))))
+}
+
+/**
+ * The card's last imported statement is the latest bill's (JJ-57): printed within
+ * `STATEMENT_SHIFT_DAYS` of the latest statement date. An older or a later cut is too far away.
+ */
+const importedLatest = (card: Pick<CreditCard, 'last_statement_date'>, statementDate: Date) =>
+  !!card.last_statement_date && dayGap(dayOf(card.last_statement_date), statementDate) <= STATEMENT_SHIFT_DAYS
+
 /** Due date of the latest bill: the first `due_day` after the latest statement date (next month when it is earlier in the month). */
 export const billDueDate = (card: CycleCard, today: Date) => nextDate(card.due_day, addDays(latestStatementDate(card, today), 1))
 
@@ -185,9 +204,11 @@ export function cycleView(card: CardView, transactions: Transaction[], today: Da
   const state: CycleState =
     bill === 0 ? (paid > 0 ? 'paid' : 'noBill') : due === 0 ? 'paid' : startOfDay(today) > dueDate ? 'overdue' : paid > 0 ? 'partial' : 'unpaid'
 
+  // The card's own record of its last import (JJ-57), else a row imported with this period (JJ-50).
+  const onCard = importedLatest(card, statementDate)
   const imported = own.find((t) => t.metadata.statement?.period === dateInput(statementDate))
   const chatInBill = upTo(charges, statementDate).some((t) => !t.metadata.statement)
-  const exactSource = imported ? 'statement' : chatInBill ? null : 'typed'
+  const exactSource = onCard || imported ? 'statement' : chatInBill ? null : 'typed'
 
   return {
     card,
@@ -209,7 +230,7 @@ export function cycleView(card: CardView, transactions: Transaction[], today: Da
     state,
     exact: exactSource !== null,
     exactSource,
-    importedAt: imported?.metadata.statement?.at ?? null,
+    importedAt: (onCard ? card.last_statement_imported_at : null) ?? imported?.metadata.statement?.at ?? null,
     interestEstimate: due > 0 ? Math.round((due * card.interest_rate) / 100 / 12) : 0,
     breakdown,
     // = unpaid normal part of the bill + spending this cycle + installment periods left. `instRemain`

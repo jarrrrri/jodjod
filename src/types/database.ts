@@ -59,6 +59,10 @@ export interface CreditCard {
   limit_group: string | null
   /** JJ-82: when the user deleted the card; null: in use. The row stays so its history keeps its name. Missing before migration 0014. */
   deleted_at?: string | null
+  /** JJ-57: statement date printed on the latest imported statement (yyyy-mm-dd); null: never imported. Missing before migration 0015. */
+  last_statement_date?: string | null
+  /** JJ-57: when that statement was imported (ISO). */
+  last_statement_imported_at?: string | null
   created_at: string
 }
 

@@ -482,7 +482,8 @@ export interface StatementImport {
 
 /**
  * Saves the ticked rows on the statement's dates, as one chat message, with the installments to
- * add or move. All of it is taken back if saving fails.
+ * add or move, and records the import on each card of the file (JJ-57). All of it is taken back if
+ * saving fails.
  */
 export function importStatement(input: StatementImport) {
   const { cards } = useData.getState()
@@ -525,6 +526,14 @@ export function importStatement(input: StatementImport) {
     const after = round2(view.normalSigned + (added.get(id) ?? 0))
     if (after !== normal) patches.set(id, { initial_balance: round2(card.initial_balance + normal - after) })
   }
+  // JJ-57: every card of the file records this import, even when no row is saved, so its bill shows
+  // as exact. The printed date is kept; a file older than the card's last one changes nothing.
+  const importedAt = new Date().toISOString()
+  for (const id of new Set(input.cardIds)) {
+    const card = id ? find(cards, id) : undefined
+    if (!card || (card.last_statement_date && card.last_statement_date > input.statementDate)) continue
+    patches.set(card.id, { ...patches.get(card.id), last_statement_date: input.statementDate, last_statement_imported_at: importedAt })
+  }
   const rows = items.map((i) => ({ ...i, ...serverFields() }))
   const ids = new Set(items.map((i) => i.id))
   const before = cards.filter((c) => patches.has(c.id))
@@ -542,7 +551,12 @@ export function importStatement(input: StatementImport) {
     }),
     (d) => ({
       transactions: d.transactions.filter((t) => !ids.has(t.id)),
-      cards: before.reduce((list, c) => patched(list, c.id, c), d.cards),
+      // Only the fields this import set go back, also ones the card did not have yet (JJ-57).
+      cards: d.cards.map((c) => {
+        const old = before.find((b) => b.id === c.id)
+        const keys = Object.keys(patches.get(c.id) ?? {}) as (keyof CreditCard)[]
+        return old ? { ...c, ...Object.fromEntries(keys.map((k) => [k, old[k]])) } : c
+      }),
       installments: oldInst.reduce((list, i) => patched(list, i.id, i), d.installments.filter((i) => !instIds.has(i.id))),
     }),
     async () => {

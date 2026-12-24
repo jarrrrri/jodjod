@@ -4,6 +4,7 @@ import { CategoryBadge } from '../../components/ui/CategoryBadge'
 import { ErrorNote, Switch } from '../../components/ui/controls'
 import { CardSwatch } from '../../components/ui/Sheet'
 import { cardView, round2, type CardView } from '../../lib/calculators'
+import { STATEMENT_SHIFT_DAYS, statementDayGap } from '../../lib/billingCycle'
 import { baht, shortDate } from '../../lib/format'
 import { movedCount, paidAfterStatement, pairable, planChanges, planChosen, planRows, plansOf, type PlanRow } from '../../lib/statement/installments'
 import { buildRows, FLAG_LABEL, importedBefore, normalFromStatement, type ImportRow } from '../../lib/statement/match'
@@ -43,6 +44,8 @@ interface Saved {
   added: string[]
   instAdded: number
   instUpdated: number
+  /** JJ-57: printed statement date far from the card's statement day, one line per card. */
+  hints: string[]
 }
 
 /** What saving works on; passed in when saving right after a card was added, before a render. */
@@ -189,7 +192,8 @@ export function StatementPage() {
     const views = viewsOf(snap.cardIds)
     const chosen = snap.rows.filter((r) => r.on && !r.locked && snap.cardIds[r.card])
     const changes = planChanges(snap.plans, snap.cardIds)
-    if (!chosen.length && !changes.add.length && !movedCount(changes)) return
+    // Nothing ticked (every line already in chat) still confirms the statement for its cards (JJ-57).
+    if (!chosen.length && !changes.add.length && !movedCount(changes) && !snap.cardIds.some(Boolean)) return
     const now = useData.getState().transactions
     const normals = new Map<string, number>()
     statement.cards.forEach((_, i) => {
@@ -204,13 +208,21 @@ export function StatementPage() {
     const nameOf = (id: string | null | undefined) => views.find((v) => v?.id === id)?.card_name ?? useData.getState().cards.find((c) => c.id === id)?.card_name
     const used = [...chosen.map((r) => snap.cardIds[r.card]), ...changes.add.map((a) => a.card_id), ...snap.plans.filter((p) => p.inst && planChosen(p)).map((p) => snap.cardIds[p.card])]
     const names = (ids: (string | null | undefined)[]) => [...new Set(ids.map(nameOf).filter((n): n is string => !!n))]
+    const printedDay = dayOf(statement.statementDate).getDate()
+    const hints = [...new Set(snap.cardIds)].flatMap((id) => {
+      const card = useData.getState().cards.find((c) => c.id === id)
+      if (!card || statementDayGap(card.statement_day, statement.statementDate) <= STATEMENT_SHIFT_DAYS) return []
+      const text = `วันตัดรอบในใบแจ้งยอดคือวันที่ ${printedDay} ต่างจากที่ตั้งไว้ในบัตร (วันที่ ${card.statement_day})`
+      return [statement.cards.length > 1 ? `${card.card_name}: ${text}` : text]
+    })
     setSaved({
       count,
       total: round2(chosen.filter((r) => !r.payment).reduce((n, r) => n + r.amount, 0)),
-      cards: names(used),
+      cards: names(used.length ? used : snap.cardIds),
       added: names(snap.added),
       instAdded: changes.add.length,
       instUpdated: movedCount(changes),
+      hints,
     })
     setStep('done')
   }
@@ -415,6 +427,8 @@ function ReviewStep(p: ReviewProps) {
   const balance = isNew ? null : p.normalOf(shown)
   const ownPlans = card ? p.plans.filter((x) => x.card === shown) : []
   const total = chosen.length + p.plans.filter((x) => p.cardIds[x.card] && planChosen(x)).length
+  // Nothing to save but a card is linked: saving confirms the statement for the card (JJ-57).
+  const canSave = total > 0 || p.cardIds.some(Boolean)
   // No app card for the shown card yet: the button adds it (or asks to pick one) before saving.
   const pending = card ? null : p.cards.length ? p.choice : 'new'
   const pendingCount = total + ownChosen.length + plansOf(statement, shown).filter((x) => x.monthly > 0).length
@@ -560,8 +574,8 @@ function ReviewStep(p: ReviewProps) {
             บันทึก {total + ownChosen.length} รายการ
           </button>
         ) : (
-          <button aria-disabled={!total} onClick={() => total && p.onSave()} className={`h-[52px] rounded-[14px] text-[15px] font-bold ${total ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-600'}`}>
-            {total ? `บันทึก ${total} รายการ` : 'เลือกอย่างน้อย 1 รายการ'}
+          <button aria-disabled={!canSave} onClick={() => canSave && p.onSave()} className={`h-[52px] rounded-[14px] text-[15px] font-bold ${canSave ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-600'}`}>
+            {total ? `บันทึก ${total} รายการ` : canSave ? 'ยืนยันใบแจ้งยอดนี้' : 'เลือกอย่างน้อย 1 รายการ'}
           </button>
         )}
         <span className="text-center text-[11px] text-muted">บันทึกตามวันที่ในใบแจ้งยอด ดูได้ในปฏิทินหน้าสรุปรายเดือน</span>
@@ -571,6 +585,7 @@ function ReviewStep(p: ReviewProps) {
 }
 
 function DoneStep({ saved, follow }: { saved: Saved; follow: boolean }) {
+  const none = saved.count + saved.instAdded + saved.instUpdated === 0
   const go = (tab: 'chat' | 'summary') => {
     closeSheet()
     useUi.setState({ tab })
@@ -581,13 +596,18 @@ function DoneStep({ saved, follow }: { saved: Saved; follow: boolean }) {
         <CircleCheck size={36} />
       </span>
       <div className="flex flex-col gap-1">
-        <h2 className="text-xl font-bold">บันทึกแล้ว {saved.count + saved.instAdded + saved.instUpdated} รายการ</h2>
+        <h2 className="text-xl font-bold">{none ? 'ยืนยันใบแจ้งยอดแล้ว' : `บันทึกแล้ว ${saved.count + saved.instAdded + saved.instUpdated} รายการ`}</h2>
         <p className="text-[13px] leading-relaxed text-slate-600">
-          ยอดใช้จ่าย {baht(saved.total)} ลงบัตร {saved.cards.join(', ')} ตามวันที่ในใบแจ้งยอด{follow ? ' และอัปเดตยอดรูดบัตรแล้ว' : ''}
+          {none ? `รายการในใบแจ้งยอดมีอยู่แล้ว บันทึกว่านำเข้าใบแจ้งยอดของบัตร ${saved.cards.join(', ')} แล้ว${follow ? ' และอัปเดตยอดรูดบัตรแล้ว' : ''}` : <>ยอดใช้จ่าย {baht(saved.total)} ลงบัตร {saved.cards.join(', ')} ตามวันที่ในใบแจ้งยอด{follow ? ' และอัปเดตยอดรูดบัตรแล้ว' : ''}
           {saved.added.length > 0 && ` · เพิ่มบัตร ${saved.added.join(', ')} แล้ว`}
           {saved.instAdded > 0 && ` · เพิ่มรายการผ่อน ${saved.instAdded} รายการ`}
-          {saved.instUpdated > 0 && ` · อัปเดตรายการผ่อน ${saved.instUpdated} รายการ`}
+          {saved.instUpdated > 0 && ` · อัปเดตรายการผ่อน ${saved.instUpdated} รายการ`}</>}
         </p>
+        {saved.hints.map((h) => (
+          <p key={h} className="mt-1 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            {h}
+          </p>
+        ))}
       </div>
       <div className="flex w-full max-w-[300px] flex-col gap-2">
         <button onClick={() => go('chat')} className="h-[50px] rounded-[14px] bg-indigo-600 text-[15px] font-bold text-white">
