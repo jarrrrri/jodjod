@@ -104,3 +104,88 @@ describe('keeps the split', () => {
     expect(reallocatePayment(t, 9500, jan(5), C, [late], [t])?.installments).toEqual([])
   })
 })
+
+// JJ-75: a statement import set `paid_months` of the plans it reconciled; an older payment edited
+// afterwards must not tick their periods again, nor lose a tick the import counted on.
+describe('after a statement import', () => {
+  const C3: CreditCard = { ...C, statement_day: 3 }
+  const nov = (d: number) => day(d, 10)
+  const today = day(12)
+  const before = plan({ paid_months: 1 })
+  const imported = (period: string): Transaction => ({
+    id: `imp${period}`, user_id: 'u', tx_date: nov(20).toISOString(), type: 'EXPENSE', category: 'อาหาร', category_id: null, item_title: 'x', amount: 100,
+    payment_method: 'CREDIT_CARD', card_id: 'c', card_name_snapshot: null, account_id: null, is_edited: false, created_at: '',
+    metadata: { statement: { fp: 'f', line: '0:1', at: '', period } },
+  })
+  const pay3 = (insts: Installment[], rows: Transaction[], amount: number, on: Date): Transaction => {
+    const payment = allocatePayment(cardView(C3, insts, [], rows, on), amount, 'full')
+    return { ...pay([], [], amount, on), metadata: { payment } }
+  }
+  const edit3 = (rows: Transaction[], t: Transaction, amount: number, on: Date, insts: Installment[]) => {
+    const payment = reallocatePayment(t, amount, on, C3, insts, rows)
+    return rows.map((r) => (r.id === t.id ? { ...r, amount, tx_date: on.toISOString(), metadata: { ...r.metadata, ...(payment && { payment }) } } : r))
+  }
+  const paid3 = (rows: Transaction[], insts: Installment[]) => cardView(C3, insts, [], rows, today).installments[0].paid
+  /** The 3 Dec statement printed period 3/10: the import moved `paid_months` so the plan shows 2/10. */
+  const reconciled = (paid_months: number) => plan({ paid_months, statement_ref: 'fake-key' })
+  const dec3 = imported('2026-12-03')
+
+  it('the ticket: an older payment raised after the import ticks nothing', () => {
+    const t = pay3([before], [], 1000, nov(10))
+    expect(t.metadata.payment!.installments).toEqual([])
+    const plans = [reconciled(2)]
+    expect(paid3([t, dec3], plans)).toBe(2)
+    expect(paid3(edit3([t, dec3], t, 5000, nov(10), plans), plans)).toBe(2)
+  })
+
+  it('(a) a payment moved from after the statement to before it and raised ticks nothing', () => {
+    const t = pay3([before], [], 1000, day(4))
+    const plans = [reconciled(2)]
+    expect(paid3(edit3([t, dec3], t, 5000, nov(10), plans), plans)).toBe(2)
+  })
+
+  it('a payment that ticked on or after the statement drops its tick when moved before it', () => {
+    const plans = [reconciled(2)]
+    const t = pay3(plans, [dec3], 5000, day(4))
+    expect(paid3([t, dec3], plans)).toBe(3)
+    const moved = edit3([t, dec3], t, 5000, nov(10), plans)
+    expect(moved[0].metadata.payment).toMatchObject({ installment_amount: 0, installments: [] })
+    expect(paid3(moved, plans)).toBe(2)
+  })
+
+  it('(b) an older payment that had ticked keeps its tick when lowered or moved within the old bill', () => {
+    const t = pay3([before], [], 9500, nov(10))
+    expect(t.metadata.payment!.installments).toEqual([{ id: 'i1', periods: 1 }])
+    // The tick counts already: the import left paid_months at 1, so the plan shows 2/10.
+    const plans = [reconciled(1)]
+    const low = edit3([t, dec3], t, 1000, nov(10), plans)
+    expect(low[0].metadata.payment).toEqual({ pay_type: 'full', installment_amount: 1000, installments: [{ id: 'i1', periods: 1 }] })
+    expect(paid3(low, plans)).toBe(2)
+    expect(paid3(edit3([t, dec3], t, 9500, nov(12), plans), plans)).toBe(2)
+  })
+
+  it('a payment dated on the statement day or later follows its amount as in JJ-67', () => {
+    const plans = [reconciled(2)]
+    const t = pay3(plans, [dec3], 1000, day(4))
+    const onS = edit3([t, dec3], t, 5000, day(3), plans)
+    expect(paid3(onS, plans)).toBe(3)
+    expect(paid3(edit3(onS, onS[0], 1000, day(3), plans), plans)).toBe(2)
+    expect(paid3(edit3([t, dec3], t, 5000, day(5), plans), plans)).toBe(3)
+  })
+
+  it('the latest of two imports counts', () => {
+    const t = pay3([before], [], 1000, nov(10))
+    const plans = [reconciled(2)]
+    expect(paid3(edit3([t, imported('2026-11-03')], t, 5000, nov(10), plans), plans)).toBe(3)
+    const both = [t, imported('2026-11-03'), dec3]
+    expect(paid3(edit3(both, t, 5000, nov(10), plans), plans)).toBe(2)
+  })
+
+  it('a plan without statement_ref, or a card with no imported row, behaves as before', () => {
+    const t = pay3([before], [], 1000, nov(10))
+    const plain = [plan({ paid_months: 2 })]
+    expect(paid3(edit3([t, dec3], t, 5000, nov(10), plain), plain)).toBe(3)
+    const plans = [reconciled(2)]
+    expect(paid3(edit3([t], t, 5000, nov(10), plans), plans)).toBe(3)
+  })
+})
