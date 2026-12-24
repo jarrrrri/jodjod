@@ -1,0 +1,254 @@
+/**
+ * JJ-83: goal math. Pure functions on data the app already has; `today` is always passed in.
+ * Shared rules (BACKLOG, JJ-83 to JJ-87): debt = `debtParts(...).total`; a debt item is a card with
+ * `owed > 0` or a loan with `balance > 0`; payments are card bill payments plus loan payments;
+ * the current month is month 1; monthly amounts round up to whole baht.
+ */
+import type { Account, Goal, GoalStartItem, Transaction } from '../types/database'
+import { debtParts, round2, type CardView } from './calculators'
+import { dateInput } from './format'
+import { isLoanPayment, type LoanView } from './loans'
+import { isArchived, isWallet, walletBalance } from './wallets'
+
+/** One enum for both kinds. `setting` is for the UI only and never stored. */
+export type GoalState = 'none' | 'setting' | 'onTrack' | 'behind' | 'overdue' | 'reached' | 'noDebt' | 'walletGone'
+
+export type GoalCard = Pick<CardView, 'id' | 'card_name' | 'owed' | 'normalSigned' | 'instRemain' | 'created_at'>
+export type GoalLoan = Pick<LoanView, 'id' | 'name' | 'balance' | 'created_at'>
+export type GoalTx = Pick<Transaction, 'tx_date' | 'type' | 'amount' | 'card_id' | 'metadata'>
+
+// Months ---------------------------------------------------------------------
+
+/** A `YYYY-MM-DD` date as local midnight; anything else (e.g. an ISO time) as `new Date` reads it. */
+export function parseDay(value: Date | string) {
+  if (value instanceof Date) return value
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(value)
+}
+
+const monthIndex = (d: Date) => d.getFullYear() * 12 + d.getMonth()
+const monthStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1)
+
+/** Months from the month of `from` to `toMonth`, both included, at least 1. */
+export const monthsBetween = (from: Date | string, toMonth: Date | string) =>
+  Math.max(1, monthIndex(parseDay(toMonth)) - monthIndex(parseDay(from)) + 1)
+
+/** The target month of an `n`-month goal set today, counting this month as month 1, as `YYYY-MM-01`. */
+export const targetMonthFor = (today: Date, n: number) => dateInput(new Date(today.getFullYear(), today.getMonth() + Math.max(1, n) - 1, 1))
+
+/** Today is in a month after the target month. */
+const pastTarget = (goal: Pick<Goal, 'target_month'>, today: Date) => monthIndex(today) > monthIndex(parseDay(goal.target_month))
+
+const floorPercent = (part: number, whole: number) => (whole <= 0 ? 100 : Math.min(100, Math.max(0, Math.floor((part / whole) * 100 + 1e-9))))
+
+// Debt -----------------------------------------------------------------------
+
+/** "หนี้ทั้งหมด": the same number the debt tab shows. */
+export const debtTotal = (cards: Pick<CardView, 'normalSigned' | 'instRemain'>[], loans: Pick<LoanView, 'balance'>[]) =>
+  debtParts(cards, loans.map((l) => l.balance)).total
+
+export const isDebtPayment = (t: Pick<Transaction, 'type' | 'metadata'>) => t.type === 'CARD_BILL_PAYMENT' || isLoanPayment(t)
+
+/** The cards and loans with debt now, as they are kept in `start_items` when a debt goal is set. */
+export const debtStartItems = (cards: GoalCard[], loans: GoalLoan[]): GoalStartItem[] => [
+  ...cards.filter((c) => c.owed > 0).map((c) => ({ kind: 'card' as const, id: c.id, balance: c.owed })),
+  ...loans.filter((l) => l.balance > 0).map((l) => ({ kind: 'loan' as const, id: l.id, balance: l.balance })),
+]
+
+/** Debt payments this month, and the average of the 3 full months before it over the months that have any. */
+export function debtPaymentsByMonth(transactions: GoalTx[], today: Date) {
+  const now = monthIndex(today)
+  const byMonth = [0, 0, 0, 0] // this month, 1, 2 and 3 months before
+  const seen = [false, false, false, false]
+  for (const t of transactions) {
+    if (!isDebtPayment(t)) continue
+    const back = now - monthIndex(new Date(t.tx_date))
+    if (back < 0 || back > 3) continue
+    byMonth[back] += t.amount
+    seen[back] = true
+  }
+  const monthsUsed = seen.slice(1).filter(Boolean).length
+  const before = byMonth[1] + byMonth[2] + byMonth[3]
+  return { thisMonth: round2(byMonth[0]), average3: monthsUsed ? round2(before / monthsUsed) : null, monthsUsed }
+}
+
+export type DebtOptionKey = 'current' | '6' | '9' | '18'
+export type DebtOption =
+  | {
+      key: DebtOptionKey
+      tooLong?: false
+      months: number
+      targetMonth: string
+      monthly: number
+      /** `monthly − average3`; null without an average. */
+      diff: number | null
+      compare: 'more' | 'less' | 'same' | null
+    }
+  /** "ตามที่จ่ายอยู่ตอนนี้" would take more than 10 years. */
+  | { key: 'current'; tooLong: true }
+
+const MAX_MONTHS = 120
+
+/** The 4 choices of G2: as paid now (only with an average above 0), then 6, 9 and 18 months. */
+export function debtOptions(total: number, average3: number | null, today: Date): DebtOption[] {
+  const option = (key: DebtOptionKey, months: number): DebtOption => {
+    const monthly = Math.ceil(round2(total / months))
+    const diff = average3 == null ? null : round2(monthly - average3)
+    const compare = diff == null ? null : Math.abs(diff) < 1 ? 'same' : diff > 0 ? 'more' : 'less'
+    return { key, months, targetMonth: targetMonthFor(today, months), monthly, diff, compare }
+  }
+  const options: DebtOption[] = []
+  if (average3 != null && average3 > 0) {
+    const n = Math.max(1, Math.ceil(round2(total / average3)))
+    options.push(n > MAX_MONTHS ? { key: 'current', tooLong: true } : option('current', n))
+  }
+  return [...options, option('6', 6), option('9', 9), option('18', 18)]
+}
+
+export interface DebtGoalItem {
+  kind: 'card' | 'loan'
+  id: string
+  name: string
+  /** What it owed when the goal was set; null for an item that came in later. */
+  startBalance: number | null
+  /** Live balance; ≤ 0 when closed (a card with a credit goes below 0). */
+  balance: number
+  closed: boolean
+  /** Came in after the goal was set. */
+  added: boolean
+  /** The last payment to it, when closed; the order closed items are shown in. */
+  closedAt: Date | null
+}
+
+export type Milestone =
+  | { kind: 'percent'; percent: number; passed: boolean; near: boolean }
+  | { kind: 'item'; id: string; name: string; passed: boolean; near: boolean }
+
+const markNear = (list: Milestone[]) => {
+  const first = list.findIndex((m) => !m.passed)
+  return list.map((m, i) => ({ ...m, near: i === first }))
+}
+const percentMilestones = (steps: number[], percent: number) =>
+  steps.map((p): Milestone => ({ kind: 'percent', percent: p, passed: percent >= p, near: false }))
+
+const itemKey = (kind: string, id: string) => `${kind}:${id}`
+
+/** A debt goal's progress from the live cards, loans and transactions. */
+export function debtProgress(goal: Goal, cards: GoalCard[], loans: GoalLoan[], transactions: GoalTx[], today: Date) {
+  const start = parseDay(goal.start_date)
+  const current = debtTotal(cards, loans)
+  const since = transactions.filter((t) => isDebtPayment(t) && new Date(t.tx_date) >= start)
+  const paymentsTo = (kind: 'card' | 'loan', id: string) =>
+    since.filter((t) => (kind === 'card' ? t.type === 'CARD_BILL_PAYMENT' && t.card_id === id : isLoanPayment(t) && t.metadata.loan_id === id))
+  const lastPayment = (kind: 'card' | 'loan', id: string) =>
+    paymentsTo(kind, id).reduce<Date | null>((last, t) => {
+      const d = new Date(t.tx_date)
+      return !last || d > last ? d : last
+    }, null)
+
+  const live = new Map<string, { kind: 'card' | 'loan'; id: string; name: string; balance: number }>()
+  for (const c of cards) live.set(itemKey('card', c.id), { kind: 'card', id: c.id, name: c.card_name, balance: c.owed })
+  for (const l of loans) live.set(itemKey('loan', l.id), { kind: 'loan', id: l.id, name: l.name, balance: l.balance })
+
+  const startKeys = new Set(goal.start_items.map((s) => itemKey(s.kind, s.id)))
+  const items: DebtGoalItem[] = []
+  let base = goal.start_amount
+  // Gone from the live list: deleted, not paid. It leaves the goal, and what was left of its start
+  // balance leaves the base; what was paid on it since stays, so paying it off then deleting it keeps the %.
+  for (const s of goal.start_items) {
+    const now = live.get(itemKey(s.kind, s.id))
+    if (!now) {
+      const paid = paymentsTo(s.kind, s.id).reduce((n, t) => n + t.amount, 0)
+      base -= Math.max(0, s.balance - paid)
+      continue
+    }
+    items.push({ ...now, startBalance: s.balance, closed: now.balance <= 0, added: false, closedAt: null })
+  }
+  // Came in after the start: owes now, or was paid since (it owed after the start, so it counts as closed).
+  // It adds what it owes plus what was paid to it since, so paying it off does not move the ring back.
+  for (const [key, now] of live) {
+    if (startKeys.has(key)) continue
+    const paid = round2(paymentsTo(now.kind, now.id).reduce((n, t) => n + t.amount, 0))
+    if (now.balance <= 0 && paid <= 0) continue
+    base += Math.max(0, now.balance) + paid
+    items.push({ ...now, startBalance: null, closed: now.balance <= 0, added: true, closedAt: null })
+  }
+  for (const item of items) if (item.closed) item.closedAt = lastPayment(item.kind, item.id)
+  base = Math.max(round2(base), current)
+
+  const time = (d: Date | null) => d?.getTime() ?? Infinity
+  items.sort((a, b) =>
+    a.closed !== b.closed ? (a.closed ? -1 : 1) : a.closed ? time(a.closedAt) - time(b.closedAt) : a.balance - b.balance,
+  )
+
+  const reached = current <= 0
+  const paidPercent = reached ? 100 : floorPercent(base - current, base)
+  const { thisMonth } = debtPaymentsByMonth(transactions, today)
+  const monthsLeft = monthsBetween(today, goal.target_month)
+  // Debt at the start of this month, so the number stays the same while the month's payments come in.
+  const needThisMonth = Math.ceil(round2(current + thisMonth) / monthsLeft)
+  const gap = round2(Math.max(0, needThisMonth - thisMonth))
+  const state: GoalState = reached ? 'reached' : pastTarget(goal, today) ? 'overdue' : gap > 0 ? 'behind' : 'onTrack'
+  const milestones = markNear([
+    ...percentMilestones([10, 25, 50, 100], paidPercent),
+    ...items.map((i): Milestone => ({ kind: 'item', id: i.id, name: i.name, passed: i.closed, near: false })),
+  ])
+
+  return {
+    base,
+    current,
+    paidPercent,
+    paidSince: round2(since.reduce((n, t) => n + t.amount, 0)),
+    items,
+    closedCount: items.filter((i) => i.closed).length,
+    itemCount: items.length,
+    /** Some item came in after the goal was set: "มีหนี้ก้อนใหม่เข้ามาในเป้า". */
+    hasAdded: items.some((i) => i.added),
+    monthsLeft,
+    needThisMonth,
+    paidThisMonth: thisMonth,
+    gap,
+    state,
+    milestones,
+  }
+}
+
+// Savings --------------------------------------------------------------------
+
+type GoalWallet = Pick<Account, 'id' | 'kind' | 'base_amount' | 'is_default' | 'archived_at'>
+
+/** A savings goal's progress from its wallet; `walletGone` when the wallet was deleted. */
+export function saveProgress(goal: Goal, wallet: GoalWallet | null | undefined, transactions: Transaction[], today: Date) {
+  const target = goal.target_amount ?? 0
+  const monthsLeft = monthsBetween(today, goal.target_month)
+  if (!goal.account_id || !wallet || wallet.id !== goal.account_id || isArchived(wallet) || !isWallet(wallet)) {
+    return { state: 'walletGone' as GoalState, saved: 0, percent: 0, savedThisMonth: 0, monthsLeft, needMonthly: 0, expectedByNow: 0, gap: 0, milestones: [] as Milestone[] }
+  }
+  // The same number as the wallet row in บัญชีของฉัน.
+  const saved = walletBalance(wallet, transactions)
+  const monthFrom = monthStart(today)
+  const savedAtMonthStart = walletBalance(
+    wallet,
+    transactions.filter((t) => new Date(t.tx_date) < monthFrom),
+  )
+  const percent = target > 0 ? floorPercent(saved, target) : 0
+  const needMonthly = Math.ceil(round2(Math.max(0, target - savedAtMonthStart)) / monthsLeft)
+  const elapsed = monthsBetween(goal.start_date, today)
+  const expectedByNow = Math.min(target, round2(goal.start_amount + goal.monthly_amount * elapsed))
+  const gap = round2(Math.max(0, expectedByNow - saved))
+  const state: GoalState = saved >= target ? 'reached' : pastTarget(goal, today) ? 'overdue' : gap > 0 ? 'behind' : 'onTrack'
+  return {
+    state,
+    saved,
+    percent,
+    savedThisMonth: round2(saved - savedAtMonthStart),
+    monthsLeft,
+    needMonthly,
+    expectedByNow,
+    gap,
+    milestones: markNear(percentMilestones([25, 50, 75, 100], percent)),
+  }
+}
+
+/** The state with no active goal of that kind: debt with nothing owed is `noDebt`. */
+export const noGoalState = (kind: Goal['kind'], total: number): GoalState => (kind === 'debt' && total <= 0 ? 'noDebt' : 'none')

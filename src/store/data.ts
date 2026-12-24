@@ -22,6 +22,7 @@ import * as categoryService from '../services/categoryService'
 import * as cardService from '../services/cardService'
 import * as installmentService from '../services/installmentService'
 import * as loanService from '../services/loanService'
+import * as goalService from '../services/goalService'
 import { loadProfile, setAiConsent, setDisplayName, setPayoffStrategy } from '../services/profileService'
 import * as subscriptionService from '../services/subscriptionService'
 import * as transactionService from '../services/transactionService'
@@ -50,6 +51,7 @@ import {
   type TxMetadata,
   type WalletKind,
 } from '../types/database'
+import type { Goal, GoalKind, NewGoal } from '../types/database'
 import { showToast, useUi } from './ui'
 
 interface Data {
@@ -63,6 +65,8 @@ interface Data {
   installments: Installment[]
   subscriptions: Subscription[]
   transactions: Transaction[]
+  /** JJ-83: every goal, ended and done ones included; at most one active per kind. */
+  goals: Goal[]
   profile: Profile | null
 }
 interface DataState extends Data {
@@ -70,12 +74,12 @@ interface DataState extends Data {
   status: 'idle' | 'loading' | 'ready' | 'error'
 }
 
-const EMPTY: Data = { accounts: [], loans: [], categories: [], cards: [], deletedCards: [], installments: [], subscriptions: [], transactions: [], profile: null }
+const EMPTY: Data = { accounts: [], loans: [], categories: [], cards: [], deletedCards: [], installments: [], subscriptions: [], transactions: [], goals: [], profile: null }
 
 export const useData = create<DataState>(() => ({ ...EMPTY, user: null, status: 'idle' }))
 
 async function fetchAll(user: AuthUser): Promise<Data> {
-  const [profile, accounts, loans, categories, cards, installments, subscriptions, transactions] = await Promise.all([
+  const [profile, accounts, loans, categories, cards, installments, subscriptions, transactions, goals] = await Promise.all([
     loadProfile(user.id, user.name),
     accountService.listAccounts(),
     loanService.listLoans(),
@@ -84,10 +88,11 @@ async function fetchAll(user: AuthUser): Promise<Data> {
     installmentService.listInstallments(),
     subscriptionService.listSubscriptions(),
     transactionService.listTransactions(),
+    goalService.listGoals(),
   ])
   // JJ-82: deleted cards are split off here, once, so nothing else has to skip them.
   const deletedCards = cards.filter((c) => c.deleted_at != null)
-  return { profile, accounts, loans, categories, cards: cards.filter((c) => c.deleted_at == null), deletedCards, installments, subscriptions, transactions }
+  return { profile, accounts, loans, categories, cards: cards.filter((c) => c.deleted_at == null), deletedCards, installments, subscriptions, transactions, goals }
 }
 
 /** Loads everything for an account, or clears it all on logout. */
@@ -1546,6 +1551,52 @@ export function useIncomeToCome() {
     [subscriptions, transactions, profile, today],
   )
 }
+
+// Goals (JJ-83) -------------------------------------------------------------
+
+/** What the goal screens fill in; the rest is set here. */
+export type GoalInput = Omit<NewGoal, 'id' | 'status' | 'completed_at'>
+
+/** The user's active goal of that kind, if any. */
+export const activeGoal = (goals: Goal[], kind: GoalKind) => goals.find((g) => g.kind === kind && g.status === 'active')
+
+function setGoal(id: string, patch: Partial<Goal>) {
+  const before = find(useData.getState().goals, id)
+  if (!before) return Promise.resolve(false)
+  const full = { ...patch, updated_at: new Date().toISOString() }
+  return commit(
+    (d) => ({ goals: patched(d.goals, id, full) }),
+    (d) => ({ goals: patched(d.goals, id, before) }),
+    // updated_at is set by the database.
+    () => goalService.updateGoal(id, patch),
+  )
+}
+
+/** Starts a goal. An active goal of the same kind is ended first, as the database allows only one. */
+export async function createGoal(input: GoalInput) {
+  const old = activeGoal(useData.getState().goals, input.kind)
+  if (old && !(await endGoal(old.id))) return false
+  const row: NewGoal = { ...input, id: newId(), status: 'active', completed_at: null }
+  const now = new Date().toISOString()
+  const saved = await commit(
+    (d) => ({ goals: [...d.goals, { ...row, ...serverFields(), updated_at: now }] }),
+    (d) => ({ goals: without(d.goals, row.id) }),
+    () => goalService.addGoal(row),
+  )
+  // The new goal did not save: the old one comes back rather than leaving none.
+  if (!saved && old) await setGoal(old.id, { status: 'active' })
+  return saved
+}
+
+/** Changes what the user set, e.g. the target month. */
+export const updateGoal = (id: string, patch: Partial<Pick<Goal, 'name' | 'target_amount' | 'target_month' | 'account_id' | 'start_amount' | 'monthly_amount'>>) =>
+  setGoal(id, patch)
+
+/** The user stopped the goal ("เลิกเป้านี้"). */
+export const endGoal = (id: string) => setGoal(id, { status: 'ended' })
+
+/** The goal was reached and the user tapped "เสร็จ". */
+export const completeGoal = (id: string) => setGoal(id, { status: 'done', completed_at: new Date().toISOString() })
 
 /** Every loan with its balance and this month's payment worked out from the latest data. */
 export function useLoanViews(): LoanView[] {
