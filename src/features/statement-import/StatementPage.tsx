@@ -202,6 +202,8 @@ export function StatementPage() {
   async function addCards(indexes: number[]) {
     if (!statement || adding || !indexes.length) return
     setAdding(true)
+    // Leaving the page while a card is being added stops here: nothing more is added or imported.
+    const at = run.current
     const ids = [...cardIds]
     const nextAdded = [...added]
     const done: number[] = []
@@ -211,6 +213,7 @@ export function StatementPage() {
       const draft = cardDraftFrom(statement, i, ids.map((id) => store.find((c) => c.id === id) ?? null))
       const row = cardRowFrom(draft)
       const id = row ? await saveCard(null, row, draft.shareWith) : await new Promise<string | null>((resolve) => setForm({ index: i, thenSave: false, draft, resolve }))
+      if (at !== run.current) return
       if (!id) {
         failed = true
         break
@@ -507,7 +510,16 @@ function ReviewStep(p: ReviewProps) {
           </div>
         )}
 
-        {multi && <NewCardsList cards={p.newCards.map((i) => ({ index: i, name: statement.cards[i].product ?? BANK_LABEL[statement.bank], last4: statement.cards[i].last4, balance: statement.cards[i].totalBalance }))} unticked={p.unticked} onTick={p.onTick} />}
+        {multi && (
+          <NewCardsList
+            cards={p.newCards.map((i) => {
+              const d = cardDraftFrom(statement, i, [])
+              return { index: i, name: d.name, last4: d.last4, balance: d.balance }
+            })}
+            unticked={p.unticked}
+            onTick={p.onTick}
+          />
+        )}
 
         <section className="flex flex-col gap-2.5 rounded-[18px] border border-slate-200 bg-white p-3.5">
           <div className="flex items-center gap-2.5">
