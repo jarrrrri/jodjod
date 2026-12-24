@@ -70,7 +70,8 @@ describe('wallet actions', () => {
   it('still deletes the last investment: the one-wallet rule (JJ-37) is for wallets only', async () => {
     useData.setState({ accounts: [main, wallet({ id: 'fund', kind: 'invest', type: 'หุ้น', name: 'พอร์ต' })] })
     expect(await deleteAccount('fund')).toBe(true)
-    expect(useData.getState().accounts).toEqual([main])
+    // JJ-82: hidden, not removed.
+    expect(useData.getState().accounts.map((a) => [a.id, a.archived_at != null])).toEqual([['main', false], ['fund', true]])
   })
 
   it('never deletes the default wallet', async () => {
@@ -78,15 +79,17 @@ describe('wallet actions', () => {
     expect(useData.getState().accounts).toContain(main)
   })
 
-  it('unlinks both ends of transfers when a wallet is deleted', async () => {
+  it('keeps both ends of transfers when an account is deleted (JJ-82)', async () => {
     await recordWalletTransfer('ew', 'save', 100)
     await recordWalletTransfer('save', 'ew', 50)
     await deleteAccount('save')
     await whenSaved()
     expect(useData.getState().transactions.map((t) => [t.account_id, t.to_account_id])).toEqual([
-      ['ew', null],
-      [null, 'ew'],
+      ['ew', 'save'],
+      ['save', 'ew'],
     ])
+    expect(useData.getState().accounts.find((a) => a.id === 'save')?.archived_at).toBeTruthy()
+    expect(accountService.deleteAccount).toHaveBeenCalledWith('save', expect.any(String))
   })
 })
 
@@ -188,10 +191,10 @@ describe('deleteAccount, edges', () => {
     await whenSaved()
     const { transactions, accounts } = useData.getState()
     expect(transactions.map((t) => [t.account_id, t.to_account_id])).toEqual([
-      ['main', null],
-      [null, 'save'],
+      ['main', 'ew'],
+      ['ew', 'save'],
     ])
-    expect(accounts.map((a) => a.id)).toEqual(['main', 'save'])
+    expect(accounts.map((a) => [a.id, a.archived_at != null])).toEqual([['main', false], ['ew', true], ['save', false]])
   })
   it('puts both ends back when saving fails', async () => {
     await recordWalletTransfer('ew', 'save', 100)
@@ -199,16 +202,16 @@ describe('deleteAccount, edges', () => {
     vi.mocked(accountService.deleteAccount).mockRejectedValueOnce(new Error('offline'))
     await deleteAccount('save')
     await whenSaved()
-    expect(useData.getState().accounts.map((a) => a.id)).toContain('save')
+    expect(useData.getState().accounts.find((a) => a.id === 'save')?.archived_at ?? null).toBeNull()
     expect(useData.getState().transactions.map((t) => [t.account_id, t.to_account_id])).toEqual([
       ['ew', 'save'],
       ['save', 'ew'],
     ])
   })
-  it('a transfer from a wallet to itself loses both ends', async () => {
+  it('a transfer from a wallet to itself keeps both ends (JJ-82)', async () => {
     useData.setState({ transactions: [{ id: 't1', account_id: 'ew', to_account_id: 'ew' } as never] })
     await deleteAccount('ew')
-    expect(useData.getState().transactions[0]).toMatchObject({ account_id: null, to_account_id: null })
+    expect(useData.getState().transactions[0]).toMatchObject({ account_id: 'ew', to_account_id: 'ew' })
   })
 })
 

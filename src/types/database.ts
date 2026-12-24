@@ -57,6 +57,8 @@ export interface CreditCard {
   sort_order: number
   /** Cards with the same group share one credit limit; see `limitPools`. null: its own limit. */
   limit_group: string | null
+  /** JJ-82: when the user deleted the card; null: in use. The row stays so its history keeps its name. Missing before migration 0014. */
+  deleted_at?: string | null
   created_at: string
 }
 

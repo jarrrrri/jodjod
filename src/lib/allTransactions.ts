@@ -23,10 +23,10 @@ export const kindSign = (k: TxKind) => (k === 'income' || k === 'withdraw' ? '+'
 /** Word for screen readers. */
 export const kindWord = (k: TxKind) => (k === 'income' ? 'รับ' : k === 'expense' ? 'จ่าย' : 'ไม่นับเป็นรายจ่าย')
 
-/** "เข้าบัญชี" / card name ("บัตร" when empty) / "โอน/เงินสด". */
-export function howPaid(t: Pick<Transaction, 'type' | 'payment_method' | 'card_name_snapshot'>) {
+/** "เข้าบัญชี" / card name (`cardName`, from `cardLabel`; else the snapshot, "บัตร" when empty) / "โอน/เงินสด". */
+export function howPaid(t: Pick<Transaction, 'type' | 'payment_method' | 'card_name_snapshot'>, cardName?: string) {
   if (t.type === 'INCOME') return 'เข้าบัญชี'
-  if (t.payment_method === 'CREDIT_CARD') return t.card_name_snapshot?.trim() || 'บัตร'
+  if (t.payment_method === 'CREDIT_CARD') return cardName ?? (t.card_name_snapshot?.trim() || 'บัตร')
   return 'โอน/เงินสด'
 }
 

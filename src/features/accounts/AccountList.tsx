@@ -14,7 +14,8 @@ export function AccountList({ kind }: { kind: 'invest' }) {
   const transactions = useData((s) => s.transactions)
   const today = useUi((s) => s.today)
   const accounts = useData((s) => s.accounts)
-    .filter((a) => a.kind === kind)
+    // JJ-82: a deleted (archived) account stays in the store only to name its rows.
+    .filter((a) => a.kind === kind && a.archived_at == null)
     .sort((a, b) => a.sort_order - b.sort_order)
   const monthFlow = accounts.reduce((sum, a) => sum + accountMonthFlow(a, transactions, today), 0)
 

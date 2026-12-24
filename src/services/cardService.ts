@@ -8,5 +8,16 @@ export const listCards = async () =>
   sortCards((await db.list('credit_cards')).map((c) => ({ ...c, sort_order: c.sort_order ?? 0, limit_group: c.limit_group ?? null })))
 export const addCard = (card: NewCard) => db.insert('credit_cards', [card])
 export const updateCard = (id: string, patch: Partial<CreditCard>) => db.update('credit_cards', id, patch)
-/** Installments and subscriptions go with the card; past transactions stay. */
-export const deleteCard = (id: string) => db.remove('credit_cards', id)
+/**
+ * JJ-82: hides the card (`delete_card`, migration 0014). Its installments and subscriptions are
+ * deleted with it; its transactions keep `card_id`. One already deleted, e.g. on another device,
+ * answers P0002: it is gone as asked, so that is not an error.
+ */
+export async function deleteCard(id: string, deleted_at: string) {
+  try {
+    await db.rpc('delete_card', { p_card: id, p_deleted_at: deleted_at })
+  } catch (err) {
+    if ((err as { code?: string }).code === 'P0002') return
+    throw err
+  }
+}

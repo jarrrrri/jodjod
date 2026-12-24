@@ -525,14 +525,15 @@ describe('JJ-33: two edits of the same row, one after the other', () => {
     expect(rows()).toStrictEqual([other])
   })
 
-  it('leaves a row off the card that was deleted while its edit was waiting', async () => {
+  it('keeps a row on the card that was deleted while its edit was waiting (JJ-82)', async () => {
     const onCard = tx({ payment_method: 'CREDIT_CARD', card_id: 'c1', card_name_snapshot: 'บัตรสมมติ' })
     useData.setState({ cards: [myCard, { ...card, id: 'c2' } as never], transactions: [onCard] })
     saves(false)
     const saving = edit({ amount: 400 })
     const deleting = deleteCard('c1')
     expect([await saving, await deleting]).toEqual([false, true])
-    expect(rows()).toStrictEqual([{ ...onCard, card_id: null }])
+    // JJ-82: a soft delete keeps the row on its card.
+    expect(rows()).toStrictEqual([onCard])
   })
 
   it('leaves nothing behind for the next user', async () => {

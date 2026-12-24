@@ -309,6 +309,21 @@ Display only: a recurring item with no card is counted in the default wallet; sa
 | RW-5 | Wallet with a very long name, 375px width | Name truncates, nothing overflows | |
 | RW-6 | Save an item with no card, check balances | Saved with `card_id` null and no wallet; no balance moves | |
 
+### ลบบัตร/บัญชีแล้วรายการยังอยู่ (JJ-82, no spec yet)
+
+Soft delete: a deleted card (`deleted_at`) or investment account (`archived_at`) is hidden but its transactions keep the link.
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| SD-1 | Record 2 expenses on a card, note the month total, open the card and tap "ลบบัตร" | Confirm says "มี 2 รายการผูกกับบัตรนี้ รายการจะยังอยู่" plus the installments sentence | smoke |
+| SD-2 | Confirm the delete | Card gone from the cards tab, card debt, limit totals and the chat pay picker; its installments and recurring items are gone | smoke |
+| SD-3 | Check the chat feed, the day sheet and "รายการทั้งหมด" | Both expenses still there, card shown as "<name> (ลบแล้ว)"; month total, category pie and calendar unchanged | smoke |
+| SD-4 | Open one of them to edit | "จ่ายด้วย" shows the card marked "(ลบแล้ว)" and selected; save without change keeps it; pick a wallet and the deleted chip disappears | |
+| SD-5 | Add a new expense | Deleted card is not offered | |
+| SD-6 | Card with no transactions: tap "ลบบัตร" | No count line | |
+| SD-7 | Savings account and an investment account, each with a deposit: delete each (savings from its details, investment from its form) | Confirm says "มี 1 รายการผูกกับบัญชีนี้ รายการจะยังอยู่"; account gone from the list and the invested total; deposit still in chat as "<name> (ลบแล้ว)"; cash left unchanged | |
+| SD-8 | Delete while offline | Toast, card with its installments and recurring items comes back; rows unchanged | |
+
 ### Other features
 
 Not covered yet (JJ-45b: R6-R12). Add a section here (table: Id, Steps, Expected, Tags) when the spec is written.

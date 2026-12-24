@@ -15,8 +15,11 @@ export async function listAccounts(): Promise<Account[]> {
 }
 export const addAccount = (item: NewAccount) => db.insert('accounts', [item])
 export const updateAccount = (id: string, patch: Partial<Account>) => db.update('accounts', id, patch)
-/** The database keeps its transfers, without the account. For investments: a wallet is archived instead. */
-export const deleteAccount = (id: string) => db.remove('accounts', id)
+/**
+ * JJ-82: hides an investment account by setting `archived_at` (0010); the row and the links of its
+ * transfers stay. For wallets see `archiveWallet`, which also moves the default wallet.
+ */
+export const deleteAccount = (id: string, archived_at: string) => db.update('accounts', id, { archived_at })
 /** JJ-38: makes the wallet the default, keeping every balance; see `set_default_wallet` in 0012. */
 export const setDefaultWallet = async (id: string) => {
   await db.rpc('set_default_wallet', { p_wallet: id })

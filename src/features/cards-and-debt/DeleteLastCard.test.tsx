@@ -16,6 +16,7 @@ afterAll(() => Object.assign(React, { useSyncExternalStore }))
 
 const { deleteCard, useData } = await import('../../store/data')
 const { useUi } = await import('../../store/ui')
+const { monthSummary } = await import('../../lib/calculators')
 const cardService = await import('../../services/cardService')
 const { CardsTab } = await import('./CardsTab')
 const { SummaryTab } = await import('../monthly-summary/SummaryTab')
@@ -41,7 +42,7 @@ const loan = {
 
 beforeEach(() => {
   vi.mocked(cardService.deleteCard).mockReset().mockResolvedValue(undefined)
-  useData.setState({ cards: [card], installments: [installment], subscriptions: [subscription], transactions: [paid], loans: [], accounts: [] })
+  useData.setState({ cards: [card], deletedCards: [], installments: [installment], subscriptions: [subscription], transactions: [paid], loans: [], accounts: [] })
   useUi.setState({ cardId: 'c1', payWith: 'c1', accountTab: 'cards', debtTab: 'card', today: new Date(2026, 11, 23, 12) })
 })
 
@@ -52,9 +53,10 @@ describe('deleteCard on the last card', () => {
     expect(d.cards).toEqual([])
     expect(d.installments).toEqual([])
     expect(d.subscriptions).toEqual([])
-    expect(d.transactions).toEqual([{ ...paid, card_id: null }])
-    expect(d.transactions[0].card_name_snapshot).toBe('บัตรทดสอบ')
-    expect(cardService.deleteCard).toHaveBeenCalledWith('c1')
+    // JJ-82: soft delete; the row keeps card_id and the card moves to deletedCards.
+    expect(d.transactions).toEqual([paid])
+    expect(d.deletedCards).toEqual([{ ...card, deleted_at: expect.any(String) }])
+    expect(cardService.deleteCard).toHaveBeenCalledWith('c1', expect.any(String))
     expect(useUi.getState()).toMatchObject({ cardId: null, payWith: null })
   })
 
@@ -64,6 +66,7 @@ describe('deleteCard on the last card', () => {
     expect(await deleteCard('c1')).toBe(false)
     const d = useData.getState()
     expect(d.cards).toEqual([card])
+    expect(d.deletedCards).toEqual([])
     expect(d.installments).toEqual([installment])
     expect(d.subscriptions).toEqual([subscription])
     expect(d.transactions).toEqual([paid])
@@ -126,5 +129,21 @@ describe('other screens with 0 cards', () => {
     const html = renderToStaticMarkup(<TransactionForm tx={{ ...paid, card_id: null }} date={new Date(2026, 11, 10)} />)
     expect(html).toMatch(/บัตรทดสอบ<\/span> <span[^>]*>\(ลบแล้ว\)/)
     expect(html).not.toContain('NaN')
+  })
+})
+
+describe('JJ-82: soft delete keeps the row on its card', () => {
+  const today = new Date(2026, 11, 23, 12)
+  it('keeps totals, hides the card from the new-row picker, and marks it as the value of its own row', async () => {
+    const before = monthSummary(useData.getState().transactions, 2026, 11, today)
+    await deleteCard('c1')
+    const d = useData.getState()
+    expect(monthSummary(d.transactions, 2026, 11, today)).toEqual(before)
+    expect(d.transactions[0].card_id).toBe('c1')
+    // Renamed snapshot: the deleted row's name wins.
+    const own = renderToStaticMarkup(<TransactionForm tx={{ ...paid, card_name_snapshot: 'ชื่อเก่า' }} date={new Date(2026, 11, 10)} />)
+    expect(own).toMatch(/บัตรทดสอบ<\/span> <span[^>]*>\(ลบแล้ว\)/)
+    expect(renderToStaticMarkup(<TransactionForm date={new Date(2026, 11, 10)} />)).not.toContain('บัตรทดสอบ')
+    expect(renderToStaticMarkup(<TransactionForm tx={{ ...paid, id: 't2', payment_method: 'CASH_TRANSFER', card_id: null }} date={new Date(2026, 11, 10)} />)).not.toContain('บัตรทดสอบ')
   })
 })
