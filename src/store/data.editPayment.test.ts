@@ -54,6 +54,11 @@ async function answer(ok: boolean) {
   } else save.reject(new Error('offline'))
   await tick()
 }
+/** Every save waiting, and those that follow them, gets its answer: for an edit that saves several rows. */
+async function settle(ok = true) {
+  await tick()
+  while (waiting.length) await answer(ok)
+}
 function start(transactions: Transaction[], installments = [plan()], cards = [CARD]) {
   db = transactions
   waiting = []
@@ -243,7 +248,7 @@ describe('several plans and payments, with satang', () => {
         for (const amount of AMOUNTS) {
           start([a, b, c], plans, [card])
           void edit({ date, amount }, id)
-          await answer(true)
+          await settle()
           check()
         }
   })
@@ -256,7 +261,7 @@ describe('several plans and payments, with satang', () => {
     const next = (n: number) => (seed = (seed * 1103515245 + 12345) % 2147483648) % 65536 % n
     for (let n = 0; n < 300; n++) {
       void edit({ date: DAYS[next(DAYS.length)], amount: AMOUNTS[next(AMOUNTS.length)] }, 'abc'[next(3)])
-      await answer(true)
+      await settle()
       check()
     }
   })
@@ -269,9 +274,69 @@ describe('several plans and payments, with satang', () => {
     const view = () => cycleView(cardView(card, two, [], rows(), jan(10)), rows(), jan(10))
     expect(view()).toMatchObject({ bill: 3024.11, paid: 3024.11, due: 0, state: 'paid' })
     void edit({ amount: 200 }, 'a')
-    await answer(true)
+    await settle()
     expect(row('a').metadata.payment!.installments).toEqual([])
     expect(row('b').metadata.payment!.installments).toEqual([{ id: 'i2', periods: 1 }])
     expect(view()).toMatchObject({ bill: 3024.11, paid: 1989.55, due: 1034.56, state: 'partial' })
+  })
+})
+
+// JJ-74: the other payments of the bill are split again and saved with the edited one, or not at all.
+describe('the other payments of the bill', () => {
+  // 2,000 on 6 Jan, then 2,000 on 7 Jan: the second ticks the January period (4,000 >= 3,500).
+  const two = () => {
+    const a = pay('a', 2000, jan(6))
+    return [a, pay('b', 2000, jan(7), [a])]
+  }
+  const view = () => cardView(CARD, [plan()], [], rows(), jan(10)).installments[0]
+
+  it('lowering the first unticks the period the second ticked with it, and both are saved', async () => {
+    start(two())
+    expect(row('b').metadata.payment).toEqual(TICK)
+    void edit({ amount: 500 }, 'a')
+    expect(row('b').metadata.payment).toEqual(NO_TICK)
+    await settle()
+    expect(vi.mocked(updateTransaction).mock.calls.map((c) => c[0])).toEqual(['a', 'b'])
+    expect(patch(1)).toEqual({ metadata: { slip: SLIP, payment: NO_TICK } })
+    expect(db.map((t) => t.metadata.payment)).toEqual([NO_TICK, NO_TICK])
+    expect(view()).toMatchObject({ paid: 4, paidThisCycle: false })
+  })
+
+  it('a title or wallet edit saves the edited row only', async () => {
+    start(two())
+    void editPayment('a', { title: 'ชื่อใหม่', amount: 2000, date: jan(6), walletId: 'other' })
+    await settle()
+    expect(vi.mocked(updateTransaction).mock.calls.map((c) => c[0])).toEqual(['a'])
+  })
+
+  it('a row whose split stays the same is not saved', async () => {
+    start(two())
+    void edit({ amount: 2500 }, 'a')
+    await settle()
+    expect(vi.mocked(updateTransaction).mock.calls.map((c) => c[0])).toEqual(['a'])
+    expect(row('b').metadata.payment).toEqual(TICK)
+  })
+
+  it('the first save fails: nothing else is sent, both rows are back on screen', async () => {
+    const list = two()
+    start(list)
+    const saved = edit({ amount: 500 }, 'a')
+    await answer(false)
+    expect(await saved).toBe(false)
+    expect(vi.mocked(updateTransaction).mock.calls.map((c) => c[0])).toEqual(['a'])
+    expect(rows()).toEqual(list)
+  })
+
+  it('a later save fails: the rows saved already are put back, in the database and on screen', async () => {
+    const list = two()
+    start(list)
+    const saved = edit({ amount: 500 }, 'a')
+    await answer(true)
+    await answer(false)
+    await settle()
+    expect(await saved).toBe(false)
+    expect(vi.mocked(updateTransaction).mock.calls.map((c) => c[0])).toEqual(['a', 'b', 'a'])
+    expect(db).toEqual(list)
+    expect(rows()).toEqual(list)
   })
 })

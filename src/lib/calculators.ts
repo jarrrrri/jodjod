@@ -212,16 +212,19 @@ export function cardView(
  * the bill without ticking a period, so a full payment of the bill always leaves each billed period
  * paid exactly once.
  */
-export function allocatePayment(card: CardView, amount: number, payType: PayType): PaymentDetails {
+export function allocatePayment(card: CardView, amount: number, payType: PayType, prefer: string[] = []): PaymentDetails {
   const ticked = new Set(card.cyclePayments.flatMap((t) => paymentOf(t)?.installments.map((i) => i.id) ?? []))
   const paidNormal = sumBy(card.cyclePayments, (t) => t.amount - installmentPart(t))
   let pool = round2(amount + Math.max(0, card.billCredit + paidNormal))
   const paid: InstallmentView[] = []
-  for (const inst of card.installments) {
+  // `prefer`: plans tried first, e.g. those a payment split again ticked before (JJ-74).
+  const first = card.installments.filter((i) => prefer.includes(i.id))
+  for (const inst of [...first, ...card.installments.filter((i) => !first.includes(i))]) {
     if (inst.closed || ticked.has(inst.id) || inst.monthly_amount > pool) continue
     pool = round2(pool - inst.monthly_amount)
     paid.push(inst)
   }
+  paid.sort((a, b) => card.installments.indexOf(a) - card.installments.indexOf(b))
   return {
     pay_type: payType,
     installment_amount: sumBy(paid, (i) => i.monthly_amount),
@@ -230,11 +233,20 @@ export function allocatePayment(card: CardView, amount: number, payType: PayType
 }
 
 /**
- * How bill payment `t` is split once it is `amount` on `date` (JJ-67): as if it were made then, with
- * the other payments as they are. Null keeps the split it has:
- * - neither the amount nor the day changed;
+ * A bill payment whose split is never worked out again:
  * - it pays one plan only ("ผ่อนเดือนนี้แล้ว", "ปิดยอดผ่อน"), so its periods stay whatever the amount;
  * - it came from a statement, whose periods are counted in the plan's `paid_months`.
+ */
+function keepsSplit(t: Transaction) {
+  const p = paymentOf(t)
+  return !p || !!t.metadata.statement || p.pay_type === 'installment' || p.pay_type === 'installment_close'
+}
+
+/**
+ * How bill payment `t` is split once it is `amount` on `date` (JJ-67): as if it were made then, after
+ * the payments of its bill made before it (JJ-74). Null keeps the split it has: neither the amount nor
+ * the day changed, or it is a payment that keeps its split. `reallocateBills` also gives the other
+ * payments of the bills it leaves and joins.
  */
 export function reallocatePayment(
   t: Transaction,
@@ -244,10 +256,54 @@ export function reallocatePayment(
   installments: Installment[],
   transactions: Transaction[],
 ): PaymentDetails | null {
-  const before = paymentOf(t)
-  if (!before || t.metadata.statement || before.pay_type === 'installment' || before.pay_type === 'installment_close') return null
-  if (amount === t.amount && startOfDay(date).getTime() === startOfDay(new Date(t.tx_date)).getTime()) return null
+  if (keepsSplit(t)) return null
+  return reallocateBills(t, amount, date, card, installments, transactions).get(t.id) ?? null
+}
 
+/**
+ * Bill payment `t` becomes `amount` on `date` (JJ-74): the new split of every payment of the bill it
+ * leaves and of the bill it joins, `t` included, by id. Older bill first; within a bill the payments
+ * are split again in the order they were made (`tx_date`, then `created_at`), each seeing only those
+ * before it plus the payments that keep their split, whose periods count as ticked already. So the
+ * ticks come out as if the payments had been entered one by one. Empty when neither the amount nor
+ * the day changed: a title or wallet edit splits nothing again.
+ */
+export function reallocateBills(
+  t: Transaction,
+  amount: number,
+  date: Date,
+  card: CreditCard,
+  installments: Installment[],
+  transactions: Transaction[],
+): Map<string, PaymentDetails> {
+  const splits = new Map<string, PaymentDetails>()
+  if (t.type !== 'CARD_BILL_PAYMENT') return splits
+  if (amount === t.amount && startOfDay(date).getTime() === startOfDay(new Date(t.tx_date)).getTime()) return splits
+  const moved = { ...t, amount, tx_date: date.toISOString() }
+  let rows = transactions.map((r) => (r.id === t.id ? moved : r))
+  const time = (r: Transaction) => new Date(r.tx_date).getTime()
+  // A payment on the statement day pays the bill issued that day (JJ-58), as in `cardView`.
+  const billOf = (r: Transaction) => lastDate(card.statement_day, new Date(r.tx_date)).getTime()
+  const bills = [...new Set([billOf(t), billOf(moved)])].sort((a, b) => a - b)
+  for (const bill of bills) {
+    const again = rows
+      .filter((r) => r.type === 'CARD_BILL_PAYMENT' && r.card_id === card.id && billOf(r) === bill && !keepsSplit(r))
+      .sort((a, b) => time(a) - time(b) || a.created_at.localeCompare(b.created_at))
+    const later = new Set(again.map((r) => r.id))
+    for (const r of again) {
+      later.delete(r.id)
+      const seen = rows.filter((o) => !later.has(o.id))
+      const split = splitAt(r.id === t.id ? t : r, r.amount, new Date(r.tx_date), card, installments, seen)
+      splits.set(r.id, split)
+      rows = rows.map((o) => (o.id === r.id ? { ...o, metadata: { ...o.metadata, payment: split } } : o))
+    }
+  }
+  return splits
+}
+
+/** The split of bill payment `t` once it is `amount` on `date`, with `transactions` as the rows there are. */
+function splitAt(t: Transaction, amount: number, date: Date, card: CreditCard, installments: Installment[], transactions: Transaction[]) {
+  const before = paymentOf(t)!
   const had = new Set(before.installments.map((i) => i.id))
   // A plan added after the payment was recorded has it in `paid_months` already.
   const plans = installments.filter((i) => had.has(i.id) || i.created_at <= t.created_at)
@@ -272,7 +328,9 @@ export function reallocatePayment(
 
   const others = transactions.filter((o) => o.id !== t.id)
   const open = plans.filter((i) => !held.includes(i))
-  const split = allocatePayment(cardView(card, open, [], others, date), Math.max(0, round2(amount - fixedAmount)), before.pay_type)
+  // The plans it ticked come first: lowering one payment unticks its own plan, not another's.
+  const prefer = before.installments.map((e) => e.id)
+  const split = allocatePayment(cardView(card, open, [], others, date), Math.max(0, round2(amount - fixedAmount)), before.pay_type, prefer)
   return fixed.length
     ? { ...split, installment_amount: round2(split.installment_amount + fixedAmount), installments: [...fixed, ...split.installments] }
     : split

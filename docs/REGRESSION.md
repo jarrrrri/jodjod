@@ -188,6 +188,7 @@ JJ-51 flows use the JJ-50 worked example (fake data): today 20 Dec 2569; card A 
 | CD-21 | CD-20 before the date edit: edit the amount to ฿3,000, then back to ฿9,500 (JJ-67) | ฿3,000: plan 4/10, period unticked. ฿9,500: plan 5/10, "จ่ายครบแล้ว" | |
 | CD-22 | Statement day 3, plan ฿3,500 x 10 (1/10). Pay ฿1,000 dated 10 Nov. Import the 3 Dec statement that prints the plan's period 3/10 (plan shows 2/10). Edit the 10 Nov payment to ฿5,000; then move a 4 Dec ฿1,000 payment to 10 Nov at ฿5,000 (JJ-75) | Plan stays 2/10 after both edits. Editing a payment dated 3 Dec or later to ฿5,000 does tick: 3/10 | |
 | CD-23 | CD-22 after the import: log a slip of ฿2,000 dated 20 Nov (JJ-75) | Plan stays 2/10; the slip pays normal spending | |
+| CD-24 | Statement day 3, typed ฿6,000, plan ฿3,500 x 10 (0/10), today 12 Dec. Pay ฿2,000 dated 4 Dec, then ฿2,000 dated 5 Dec (plan 1/10, ticked). Edit the 4 Dec payment to ฿500; reload (JJ-74) | Plan 0/10, "ผ่อนเดือนนี้แล้ว" offered again, still after reload. Moving the 4 Dec payment to 10 Nov instead also gives 0/10. With two ฿3,500 payments (4 and 5 Dec), moving the 4 Dec one to 10 Nov gives 2/10 (one tick per bill). Offline while editing: toast "บันทึกไม่สำเร็จ…", both payments as before. Deleting a payment does not re-split the others yet (pending PO, follow-up) | |
 
 ### monthly-summary (JJ-53, no spec yet)
 
