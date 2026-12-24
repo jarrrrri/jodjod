@@ -258,11 +258,46 @@ export function reallocatePayment(
   const goneAmount = gone.length ? Math.max(0, round2(before.installment_amount - known)) : 0
   const keepGone = gone.length > 0 && goneAmount <= amount
 
+  // Plans a statement import reconciled count the periods billed before it in `paid_months` (JJ-75):
+  // a payment now dated before that statement ticks none of theirs anew, and keeps the ticks it had
+  // if it was dated before it already. A kept tick keeps its full period, even when the payment is
+  // now lower: the shortfall goes back on normal spending, so the card's total owed stays right.
+  const since = statementDay(card.id, transactions)
+  const held = since && startOfDay(date) < since ? plans.filter((i) => i.statement_ref) : []
+  const wasBefore = !!since && startOfDay(new Date(t.tx_date)) < since
+  const kept = wasBefore ? before.installments.filter((e) => held.some((i) => i.id === e.id)) : []
+  const keptAmount = sumBy(kept, (e) => (installments.find((i) => i.id === e.id)?.monthly_amount ?? 0) * e.periods)
+  const fixed = [...(keepGone ? gone : []), ...kept]
+  const fixedAmount = round2((keepGone ? goneAmount : 0) + keptAmount)
+
   const others = transactions.filter((o) => o.id !== t.id)
-  const split = allocatePayment(cardView(card, plans, [], others, date), keepGone ? round2(amount - goneAmount) : amount, before.pay_type)
-  return keepGone
-    ? { ...split, installment_amount: round2(split.installment_amount + goneAmount), installments: [...gone, ...split.installments] }
+  const open = plans.filter((i) => !held.includes(i))
+  const split = allocatePayment(cardView(card, open, [], others, date), Math.max(0, round2(amount - fixedAmount)), before.pay_type)
+  return fixed.length
+    ? { ...split, installment_amount: round2(split.installment_amount + fixedAmount), installments: [...fixed, ...split.installments] }
     : split
+}
+
+/**
+ * The latest statement date imported on the card (JJ-75): the `period` of its newest row from a
+ * statement. Null when none was imported, or an import saved only plan changes (known gap).
+ */
+export function statementDay(cardId: string, transactions: Transaction[]): Date | null {
+  let latest: Date | null = null
+  for (const t of transactions) {
+    const period = t.card_id === cardId ? t.metadata.statement?.period : undefined
+    const [y, m, d] = period?.split('-').map(Number) ?? []
+    if (!y || !m || !d) continue
+    const day = new Date(y, m - 1, d)
+    if (!latest || day > latest) latest = day
+  }
+  return latest
+}
+
+/** The plans a new bill payment on `date` may tick: none a statement dated after it reconciled (JJ-75). */
+export function plansToTick(cardId: string, installments: Installment[], transactions: Transaction[], date: Date) {
+  const since = statementDay(cardId, transactions)
+  return since && startOfDay(date) < since ? installments.filter((i) => !(i.card_id === cardId && i.statement_ref)) : installments
 }
 
 /** One debt in the payoff order: a card or a loan. */

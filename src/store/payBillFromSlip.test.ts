@@ -68,3 +68,27 @@ describe('payBillFromSlip (JJ-58)', () => {
     expect(cycleView(viewToday(today), rows(), today).due).toBe(0)
   })
 })
+
+describe('payBillFromSlip after a statement import (JJ-75)', () => {
+  // The 25 Dec statement printed period 3/10: the import set paid_months to 3.
+  const reconciled = { ...plan, paid_months: 3, statement_ref: 'fake-key' }
+  const imported = { id: 'imp', user_id: 'u', tx_date: day(20).toISOString(), type: 'EXPENSE', category: 'อาหาร', category_id: null, item_title: 'x', amount: 100,
+    payment_method: 'CREDIT_CARD', card_id: 'c', card_name_snapshot: null, account_id: null, is_edited: false, created_at: '',
+    metadata: { statement: { fp: 'f', line: '0:1', at: '2026-12-26T00:00:00.000Z', period: '2026-12-25' } } } as Transaction
+  const paidNow = (today: Date) => cardView(card, [reconciled], [], rows(), today).installments[0].paid
+  beforeEach(() => useData.setState({ installments: [reconciled], transactions: [imported] }))
+
+  it('a slip dated before the imported statement, logged after the import, leaves the plan as printed', async () => {
+    const today = day(28)
+    await payBillFromSlip(cardView(card, [reconciled], [], rows(), today), 2000, day(20), 'REF-FAKE-6')
+    expect(rows().at(-1)!.metadata.payment).toMatchObject({ installment_amount: 0, installments: [] })
+    expect(paidNow(today)).toBe(3)
+  })
+
+  it('a slip dated on the statement day still ticks the bill it pays', async () => {
+    const today = day(28)
+    await payBillFromSlip(cardView(card, [reconciled], [], rows(), today), 1100, day(25), 'REF-FAKE-7')
+    expect(rows().at(-1)!.metadata.payment?.installments).toEqual([{ id: 'i1', periods: 1 }])
+    expect(paidNow(today)).toBe(4)
+  })
+})
