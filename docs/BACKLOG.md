@@ -65,7 +65,7 @@
 | JJ-41 | ชำระบิลบัตร: เลือกได้ว่าจ่ายจากกระเป๋าไหน หรือเงินสด | เสร็จ (PR #63) ขึ้น prod แล้ว |
 | JJ-42 | นำเข้า Statement บัญชีธนาคาร 1/3: ตัวอ่าน SCB, KBank (ไทย/อังกฤษ) | เสร็จ (PR #93) ขึ้น prod แล้ว · ยังไม่มีหน้าจอ (JJ-44) · หลายหน้า / เดือนว่าง / SCB อังกฤษ ยังไม่ได้ลองกับไฟล์จริง |
 | JJ-43 | นำเข้า Statement บัญชีธนาคาร 2/3: จับคู่กระเป๋า เช็กซ้ำ บันทึก + migration `0013` | เสร็จ (PR #132) ขึ้น prod แล้ว |
-| JJ-44 | นำเข้า Statement บัญชีธนาคาร 3/3: หน้าจอจากแชท (B1–B4) และหน้ากระเป๋า (B5) | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ทำหลัง JJ-43, JJ-39, JJ-37 · ขนาด L · `feature-dev` sonnet · PO ตอบ a–d แล้ว (ตามที่แนะนำ) · ดีไซน์ B1–B5 |
+| JJ-44 | นำเข้า Statement บัญชีธนาคาร 3/3: หน้าจอจากแชท (B1–B4) และหน้ากระเป๋า (B5) | เสร็จ (PR #133) ขึ้น prod แล้ว |
 | JJ-45 | Regression e2e (Playwright) ทั้งแอป + /regression · แยก 45a (เครื่องมือ, skill, กฎ, R1–R5) และ 45b (R6–R12) | 45a เสร็จ (PR #78) ขึ้น prod แล้ว · 45b (R6–R12 + WA-8–WA-10 ของ JJ-39) พร้อมทำ · **รอ PO สั่งเริ่ม** · `tester` sonnet · รันเฉพาะเมื่อผู้ใช้พิมพ์ `/regression` · ฟีเจอร์ใหม่ทุกตัวต้องเพิ่มโฟลว์ใน `docs/REGRESSION.md` |
 | JJ-46 | ช่องกรอกจำนวนเงินทุกช่อง: ใส่ `,` ระหว่างพิมพ์ และเติม `.00` เมื่อออกจากช่อง | **เสร็จบางส่วน** (PR #116) ขึ้น prod แล้ว · เหลือช่องใน `RowEditor` (นำเข้า Statement), ทดสอบบน iPhone จริง และ e2e |
 | JJ-48 | JJ-47 reviewer follow-ups: toast ลบหลังเปลี่ยนผู้ใช้, P0002 บนบัญชีหลัก, test sweep ไม่เริ่มจากบัญชีที่แสดงในแชท | **เปิดไว้ ยังไม่ต้องทำ · รอ PO สั่งเริ่ม** · priority ต่ำ · ขนาด S · `bug-fixer` opus (แตะ `data.ts`) |
@@ -531,63 +531,6 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 > **All three tickets: เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม.** Answers JJ-31 PO question 4 ("when to open the bank statement ticket"): design B1–B5 exists (23 Dec 2026) and sample files are in `example data/account-statement/`.
 > Order: **JJ-42** (parser, done) · **JJ-43** (data + migration, after JJ-38) · **JJ-44** (screens, after JJ-43, JJ-39 and JJ-37). Split so each ships alone and no two touch the same file at once.
 > Design (canvas https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ, file `project/Wallet.dc.html`, row "เปิดนำเข้า Statement บัญชีธนาคาร"): board W13 verified by the main session on 23 Dec 2026 (see JJ-44 review). The BA still cannot open the canvas, so whoever takes JJ-44 compares the other screens (B1–B5, W10, W10b, W10c, W11, W12, W2) and reports anything that differs.
-
-### JJ-44 · Bank statement import screens: from chat (B1–B4) and from wallet detail (B5)
-
-| | |
-|---|---|
-| Status | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · after JJ-43, JJ-39 and JJ-37 merge · PO answered a–d (23 Dec) |
-| Phase / Priority | Phase 1 · medium |
-| Size | L |
-| Owner | `feature-dev` sonnet (UI; money logic is in JJ-43) then `tester` |
-| Branch | `feat/bank-statement-import-ui` |
-| Design | B1–B5 (new row "เปิดนำเข้า Statement บัญชีธนาคาร"), reusing W10 (pick account), W10b (add account), W10c (pick file), W11–W13 (read, review), W2 (wallet detail button). **W13 "ตรวจรายการ: ใหม่ / บันทึกแล้ว / โอน / จ่ายบัตร + เทียบยอด" verified by the main session on 23 Dec 2026.** The other screens are not verified by the BA: the dev compares them with the canvas first and reports differences. No design for the `balanceChecks` false, wrong password and unknown file states |
-| Depends on | **JJ-43** (`buildBankRows`, `importBankStatement`, `walletMatch`) · **JJ-39** (add-account step reuses `WalletForm`) · **JJ-37** (edits `WalletDetail.tsx` too) |
-| Likely files | `src/features/statement-import/attachFeatures.ts`, `AttachSheet.tsx` (+ test), new `BankStatementPage.tsx` (+ test), shared steps split out of `StatementPage.tsx` (`PickStep`, `LoadStep`, row list), `RowEditor.tsx`, `src/features/wallets/WalletDetail.tsx` (+ test), `src/store/ui.ts` (new sheet kind) |
-
-**User story:** As a user I want to import my bank statement from the chat or straight from a wallet, so that I can fill a whole month of a bank account in one go.
-
-**Now:** `ATTACH_FEATURES.bankStatement = false` (`attachFeatures.ts`), so `AttachSheet.tsx:74` shows the disabled "นำเข้า Statement บัญชีธนาคาร" tile ("เร็วๆ นี้"). **There is no "นำเข้า Statement บัญชี" button on wallet detail in `main` today** (`WalletDetail.tsx` has edit/delete in the header and the in/out/transfer buttons at lines 124-130 only), so phase 1 has nothing to hide there. `StatementPage.tsx` (644 lines) is the card flow: steps pick → load → review → done, ‹ = "กลับไปหน้าแชท".
-
-**Findings / suggested fix (from the PO's note; check against the design):**
-1. **Turn on:** `ATTACH_FEATURES.bankStatement = true`; the tile becomes a button like "นำเข้า Statement บัตรเครดิต" (B1) and opens the bank import with no wallet. Update the JJ-31 test that asserts it is off.
-2. **Path 1, from chat, 4 steps:** pick account (W10, B2) → pick file + password (W10c) → read (W11) → review (W12–W13). ‹ on step 1 goes back to chat. Accounts listed: active wallets of kind `bank` and `save` (assumption: verify which kinds W10 shows). "บัญชีใหม่" (B3) opens add-account (W10b = `WalletForm` from JJ-39, kind preset `bank`); after saving, return to pick file with the new wallet selected.
-3. **Path 2, from wallet detail, 3 steps:** add "นำเข้า Statement บัญชี" on `WalletDetail` (W2, placement per design; only for kinds in point 2). Opens the import at pick file with that wallet, skipping pick account (B5).
-4. **"เปลี่ยน" on pick file** (both paths, as revised on the design page): changes the account (path 1: back to step 1; path 2: opens the same picker). Keep file and password if already chosen.
-5. **After reading:** `walletMatch` = `'other'` → warn before review that the file is another account (show bank + masked last 4), offer to switch to `owner` if there is one or go back. Copy from the design; if the design has none, ask the PO, don't invent.
-6. **Review (W13, verified):** same layout as card review: summary (opening, in, out, closing), rows with flag labels from JJ-43 in groups (ใหม่ / โอน / จ่ายบัตร), tick/untick, `RowEditor` (title, category, amount locked like card import; card picker for `pay` rows). Whole file already imported → banner like card's "นำเข้าไฟล์นี้แล้ว".
-   - **"เทียบยอด" box** compares the bank's closing balance with the app balance computed from the rows the user ticked. Match → green "ยอดตรงกับธนาคาร". Mismatch → amber "ต่างจากธนาคาร ฿X เช็กรายการที่ติ๊กออกหรือติ๊กเพิ่ม". Warning only: saving stays allowed on amber; the save button is disabled only when no row is ticked. (This is question d's "show the difference".)
-   - **Group "บันทึกไว้แล้ว N รายการ"** with the sub-text "ยอดและวันที่ตรงกับในแอป จึงไม่นำเข้าซ้ำ" lists rows already saved (`done`/`dup`); they are not imported again.
-   - **Error states (not in design, separate from the เทียบยอด box):** `balanceChecks === false` (file read wrong, PO decision on JJ-43 question e) → no review, no save, an error state with a way back to pick file. Wrong PDF password, locked file and unknown/unsupported file: reuse the card import handling (`ERRORS` in `StatementPage.tsx`: `locked`, `wrong`, `unknown_bank`, `not_pdf`, `no_lines`). Reuse the card error UI as is; flag to the PO that a design is needed if it doesn't fit. Copy trap: `unknown_bank` today lists only card banks ("รองรับ ttb, UOB, CardX และกรุงศรี"); the bank flow needs its own supported list (SCB, KBank), copy from the PO.
-7. **After saving (both paths):** go to that wallet's detail (`openWalletDetail(walletId)`) so the new rows show. Toast per design. (Question a may change path 1.)
-8. Split shared step components out of `StatementPage.tsx` instead of copying 600 lines; card import behaviour and tests must not change.
-
-**Acceptance criteria:**
-- [ ] Attach sheet: bank statement entry enabled, opens path 1; card entry unchanged
-- [ ] Path 1 shows 4 steps, ‹ on step 1 returns to chat; new account via W10b comes back to pick file with it selected
-- [ ] Path 2 button on wallet detail (bank/save kinds) opens pick file with that wallet, 3 steps
-- [ ] "เปลี่ยน" changes the account in both paths
-- [ ] Wrong-account file is caught before review (`'other'`)
-- [ ] "เทียบยอด" box: ticked rows' app balance equals the bank's closing balance → green "ยอดตรงกับธนาคาร"; otherwise amber "ต่างจากธนาคาร ฿X เช็กรายการที่ติ๊กออกหรือติ๊กเพิ่ม" with the right X; it updates when rows are ticked/unticked
-- [ ] Saving is allowed while the box is amber; the save button is disabled only when no row is ticked
-- [ ] Group "บันทึกไว้แล้ว N รายการ" with "ยอดและวันที่ตรงกับในแอป จึงไม่นำเข้าซ้ำ" lists already-saved rows and they are not imported again
-- [ ] `balanceChecks === false` shows an error state (no review, no save, can go back), with a test; a file with a correct chain but an amber box still saves
-- [ ] Wrong password, locked file and unknown/unsupported file show the card import's error handling (bank-specific supported list for `unknown_bank`), with tests
-- [ ] Review shows flags, flagged rows unticked, re-importing the same file or its other-language copy marks every row "นำเข้าแล้ว"
-- [ ] Saving lands on the wallet detail with the new rows and the balance from JJ-43 example 5
-- [ ] Locked PDF asks for the password; cancel behaves like card import
-- [ ] Card statement import tests still pass; new tests for both paths (React Testing Library, fake statement objects, no real data)
-- [ ] `npm test`, `npm run lint`, `npm run build` pass; tried in the browser with one real file per bank (nothing from it in the PR)
-
-**junior can do:** the `AttachSheet.test.tsx` change in point 1 (flip the "off" assertion to "opens the bank import"), and the wallet-detail button test once the button exists.
-
-**Out of scope (noted):** phase 1 stays as is until this ships (menu disabled, no wallet-detail button) · more banks (JJ-42 follow-ups) · bulk-moving rows between wallets · receipts (JJ-04).
-
-**Questions (PO answered 23 Dec 2026: all four as recommended):**
-- a. After saving from the chat path, go to the wallet detail (as designed) or back to the chat? **PO answer (= recommended):** wallet detail for both paths, as designed: the user sees the rows and the new balance; the chat still gets the "นำเข้า Statement แล้ว" line.
-- b. The "นำเข้า Statement บัญชี" button on wallet detail (W2) is enabled in the design. Must phase 1 hide or disable it like the chat menu? **Finding:** the button doesn't exist on `main`, so nothing to hide now. **PO answer (= recommended):** JJ-44 adds it, so it appears only when the feature ships; no disabled state needed.
-- c. A row that looks like a transfer between the user's own accounts (counterparty = account holder): what happens? **PO answer (= recommended):** unticked with a flag like "อาจเป็นการโอนระหว่างบัญชีตัวเอง"; if the user ticks it, the row editor lets them pick the other wallet and it is saved as a wallet transfer (not income/expense). Copy needs PO/design.
-- d. Statement closing balance ≠ app balance of that wallet at the period end: show it, fix it, or ignore? **PO answer (= recommended):** show the difference on the review/done step only, no automatic change this round; exception: a wallet just added in this flow (B3) with no rows yet gets `base_amount` = statement opening balance on save, so it ends exactly at the closing balance. Copy needs PO/design.
 
 ### JJ-45 · On-demand regression: whole-app Playwright e2e suite + `/regression` skill (tooling)
 
