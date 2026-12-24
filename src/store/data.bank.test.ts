@@ -213,6 +213,8 @@ describe('importBankStatement', () => {
     expect(await run(s, rows)).toEqual({ ok: true, saved: 1 })
     const [t] = state().transactions
     expect(t).toMatchObject({ type: 'CARD_BILL_PAYMENT', card_id: 'cx', card_name_snapshot: 'CardX สมมติ', account_id: 'main', payment_method: 'CASH_TRANSFER', amount: 3000 })
+    // A `period` on a card's row means that card's own statement was imported.
+    expect(t.metadata.statement).toEqual({ fp: 'fp-en', line: pay.key, at: expect.any(String) })
     expect(walletBalance(acc('main'), state().transactions)).toBe(-500)
     expect(cardView(cardx, [], [], state().transactions, today).normalSigned).toBe(before - 3000)
     expect(monthFlowAll(state().accounts, state().transactions, today)).toEqual({ in: 0, out: 3000, transfer: 0 })

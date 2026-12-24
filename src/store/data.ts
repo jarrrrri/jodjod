@@ -514,7 +514,8 @@ export async function importBankStatement(input: BankStatementImport): Promise<B
   const done = new Set(fresh.rows.filter((r) => r.flag === 'done').map((r) => r.id))
 
   const message_id = newId()
-  const meta = (line: string) => ({ fp: statement.fingerprint, line, at: new Date().toISOString(), period: statement.periodTo })
+  const at = new Date().toISOString()
+  const meta = (line: string) => ({ fp: statement.fingerprint, line, at, period: statement.periodTo })
   const items: NewTransaction[] = []
   for (const r of input.rows) {
     if (!r.on || done.has(r.id)) continue
@@ -553,7 +554,8 @@ export async function importBankStatement(input: BankStatementImport): Promise<B
         payment_method: 'CASH_TRANSFER',
         card_id: card.id,
         card_name_snapshot: card.card_name,
-        metadata: { ...metadata, payment: { pay_type: 'custom', installment_amount: 0, installments: [] } },
+        // No `period`: on a card's row it would pass for a statement of that card.
+        metadata: { ...metadata, statement: { fp: statement.fingerprint, line: r.line.key, at }, payment: { pay_type: 'custom', installment_amount: 0, installments: [] } },
       })
     } else {
       items.push({ ...base, type: r.income ? 'INCOME' : 'EXPENSE', category: r.category.category, category_id: r.category.category_id ?? null, payment_method: 'CASH_TRANSFER', metadata })

@@ -130,10 +130,12 @@ export interface TxMetadata {
   /** Set on items read from a slip. `ref` is "bank:reference" from its QR code. */
   slip?: { ref?: string }
   /**
-   * Set on items imported from a card statement: `fp` is the file's fingerprint, `line` the row in it,
-   * `at` when it was imported and `period` the statement date, for the chat.
+   * Set on items imported from a card or bank account statement: `fp` is the file's fingerprint, `line`
+   * the row in it, `at` when it was imported and `period` the card's statement date, or the last day of
+   * the bank statement, for the chat. No `period` on a card bill paid from a bank statement: on a card's
+   * row it means "this card's statement was imported" (JJ-43).
    */
-  statement?: { fp: string; line: string; at: string; period: string }
+  statement?: { fp: string; line: string; at: string; period?: string }
   /** Set on items recorded automatically on a recurring item's day. */
   subscription_id?: string
   /**
