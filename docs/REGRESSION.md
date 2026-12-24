@@ -237,6 +237,8 @@ The data layer has no screen yet: it is covered by unit tests (`src/lib/bankStat
 | BS-8 | Wallet with no bank saved, import; then import another account's file into it | First import remembers bank + last 4; the second does not overwrite them | |
 | BS-9 | File whose running balance does not add up (`balanceChecks` false) | Nothing saved, an error is shown | |
 | BS-10 | Saving fails (offline) | No rows and no bank/last-4 change stay in the wallet, error toast | |
+| BS-11 | Card with a 1,000 x 10 plan and normal spending; bank statement with a payment of the full bill, then a small one | The plan moves one period, not two; next bill still has the plan's 1,000 | |
+| BS-12 | Import a card statement with its payment row ticked, switch the default wallet, then import the old default wallet's bank statement with the same payment | The bank row starts unticked "อาจบันทึกไว้แล้ว", card debt not lowered twice | |
 
 ### money inputs (JJ-46, no spec yet)
 

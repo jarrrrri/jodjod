@@ -234,7 +234,7 @@ export function allocatePayment(card: CardView, amount: number, payType: PayType
  * the other payments as they are. Null keeps the split it has:
  * - neither the amount nor the day changed;
  * - it pays one plan only ("ผ่อนเดือนนี้แล้ว", "ปิดยอดผ่อน"), so its periods stay whatever the amount;
- * - it came from a statement, whose periods are counted in the plan's `paid_months`.
+ * - it came from a card statement, whose periods are counted in the plan's `paid_months`.
  */
 export function reallocatePayment(
   t: Transaction,
@@ -245,7 +245,7 @@ export function reallocatePayment(
   transactions: Transaction[],
 ): PaymentDetails | null {
   const before = paymentOf(t)
-  if (!before || t.metadata.statement || before.pay_type === 'installment' || before.pay_type === 'installment_close') return null
+  if (!before || t.metadata.statement?.period || before.pay_type === 'installment' || before.pay_type === 'installment_close') return null
   if (amount === t.amount && startOfDay(date).getTime() === startOfDay(new Date(t.tx_date)).getTime()) return null
 
   const had = new Set(before.installments.map((i) => i.id))

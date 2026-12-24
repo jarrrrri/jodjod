@@ -70,7 +70,7 @@ describe('importBankStatement', () => {
       ['EXPENSE', 'CASH_TRANSFER', 'main', null, 300],
       ['EXPENSE', 'CASH_TRANSFER', 'main', null, 450.5],
     ])
-    expect(txs.map((t) => t.metadata.statement)).toEqual([IN, OUT1, OUT2].map((l) => ({ fp: 'fp-en', line: l.key, at: expect.any(String), period: '2026-12-15' })))
+    expect(txs.map((t) => t.metadata.statement)).toEqual([IN, OUT1, OUT2].map((l) => ({ fp: 'fp-en', line: l.key, at: expect.any(String), until: '2026-12-15' })))
     expect(new Set(txs.map((t) => t.metadata.message_id)).size).toBe(1)
     expect(txs.map((t) => new Date(t.tx_date).getHours())).toEqual([12, 12, 12])
     expect(new Date(txs[2].tx_date).getDate()).toBe(8)
@@ -213,11 +213,26 @@ describe('importBankStatement', () => {
     expect(await run(s, rows)).toEqual({ ok: true, saved: 1 })
     const [t] = state().transactions
     expect(t).toMatchObject({ type: 'CARD_BILL_PAYMENT', card_id: 'cx', card_name_snapshot: 'CardX สมมติ', account_id: 'main', payment_method: 'CASH_TRANSFER', amount: 3000 })
-    // A `period` on a card's row means that card's own statement was imported.
-    expect(t.metadata.statement).toEqual({ fp: 'fp-en', line: pay.key, at: expect.any(String) })
+    // `period` on a card's row means that card's own statement was imported.
+    expect(t.metadata.statement).toEqual({ fp: 'fp-en', line: pay.key, at: expect.any(String), until: '2026-12-15' })
     expect(walletBalance(acc('main'), state().transactions)).toBe(-500)
     expect(cardView(cardx, [], [], state().transactions, today).normalSigned).toBe(before - 3000)
     expect(monthFlowAll(state().accounts, state().transactions, today)).toEqual({ in: 0, out: 3000, transfer: 0 })
+  })
+
+  it('pay rows tick installment periods as a slip does, one period per bill', async () => {
+    // Statement day 10; 1,000 x 10 with 2 paid, on top of 5,000 of normal spending.
+    const plan = { id: 'p1', user_id: 'u', card_id: 'cx', item_name: 'ของผ่อนสมมติ', total_amount: 10000, monthly_amount: 1000, total_months: 10, paid_months: 2, start_date: '2026-10-05', created_at: '2026-10-05T00:00:00Z' }
+    useData.setState({ installments: [plan] } as never)
+    const a = line('2026-12-12', '11:00', -6000, -3500, 'ชำระบัตรเครดิต CARDX')
+    const b = line('2026-12-14', '11:00', -500, -4000, 'ชำระบัตรเครดิต CARDX')
+    // Newest first in the file: still split oldest first.
+    const s = statement([b, a])
+    expect(await run(s, rowsFor(s))).toEqual({ ok: true, saved: 2 })
+    const paid = (n: number) => state().transactions.find((t) => t.amount === n)!.metadata.payment!
+    expect(paid(6000).installments).toEqual([{ id: 'p1', periods: 1 }])
+    expect(paid(6000).installment_amount).toBe(1000)
+    expect(paid(500).installments).toEqual([])
   })
 
   it('a pay row with no card picked is saved as an expense', async () => {

@@ -5,6 +5,7 @@ import { INCOME_CATEGORY, type Account, type CreditCard, type Transaction } from
 import { KBANK_EN_FOOT, KBANK_EN_HEAD, KBANK_EN_ROWS } from './kbank.fixtures'
 import { buildBankRows, cardPaidBy, looksLikeSelf, UNREADABLE_REASON, walletMatch, type BankRow } from './match'
 import { parseBankLines } from './parse'
+import { pinDefaultRows } from '../wallets'
 import type { BankLine, BankStatement } from './types'
 
 const wallet = (over: Partial<Account>): Account => ({
@@ -38,7 +39,7 @@ const tx = (over: Partial<Transaction>): Transaction => ({
 })
 /** A row already imported from a bank statement into `account_id`. */
 const imported = (l: BankLine, account_id: string, fp = 'fp-en') =>
-  tx({ type: l.amount > 0 ? 'INCOME' : 'EXPENSE', amount: Math.abs(l.amount), tx_date: new Date(`${l.date}T12:00:00`).toISOString(), account_id, metadata: { statement: { fp, line: l.key, at: '', period: '2026-12-15' } } })
+  tx({ type: l.amount > 0 ? 'INCOME' : 'EXPENSE', amount: Math.abs(l.amount), tx_date: new Date(`${l.date}T12:00:00`).toISOString(), account_id, metadata: { statement: { fp, line: l.key, at: '', until: '2026-12-15' } } })
 
 const build = (s: BankStatement, w: Account, transactions: Transaction[] = [], cards: CreditCard[] = []) => {
   const r = buildBankRows(s, w, { transactions, cards, custom: [] })
@@ -122,7 +123,7 @@ describe('buildBankRows', () => {
     })
 
     it('a transfer into the wallet saved from its statement is done there', () => {
-      const t = tx({ type: 'TRANSFER', amount: 1000, account_id: 'ew', to_account_id: 'main', metadata: { transfer: 'wallet', statement: { fp: 'fp-en', line: b.key, at: '', period: '2026-12-15' } } })
+      const t = tx({ type: 'TRANSFER', amount: 1000, account_id: 'ew', to_account_id: 'main', metadata: { transfer: 'wallet', statement: { fp: 'fp-en', line: b.key, at: '', until: '2026-12-15' } } })
       expect(flags(build(statement([b]), main, [t]))).toEqual([['done', false]])
     })
   })
@@ -197,6 +198,10 @@ describe('buildBankRows', () => {
       const fromCard = tx({ type: 'CARD_BILL_PAYMENT', amount: 3000, card_id: 'cx', item_title: 'PAYMENT THANK YOU', tx_date: new Date(2026, 11, 11, 12).toISOString(), metadata: { statement: { fp: 'fp-card', line: '0-4', at: '', period: '2026-12-10' } } })
       const pay = line('2026-12-12', '11:00', -3000, 1000, 'ชำระบัตรเครดิต CARDX')
       expect(build(statement([pay]), main, [fromCard], [cardx])[0]).toMatchObject({ flag: 'dup', on: false })
+      // Switching the default wallet writes account_id on the card statement's row: still a twin.
+      const [pinned] = pinDefaultRows([fromCard], 'main')
+      expect(pinned.account_id).toBe('main')
+      expect(build(statement([pay]), { ...main, is_default: false }, [pinned], [cardx])[0]).toMatchObject({ flag: 'dup', on: false })
     })
   })
 
@@ -223,6 +228,12 @@ describe('buildBankRows', () => {
   })
 
   describe('cardPaidBy', () => {
+    it('debit card spending and shops with a similar name are not card payments', () => {
+      const the1 = { ...cardx, id: 'c1', bank_name: 'Central The 1', card_name: 'The 1 สมมติ' }
+      for (const text of ['Debit Card Spending EDC CENTRAL WORLD', 'ชำระด้วยบัตรเดบิต เซ็นทรัล', 'THE 101 COFFEE']) expect(cardPaidBy(text, [the1])).toEqual({ pays: false, card: null })
+      expect(cardPaidBy('Bill Payment THE 1', [the1]).card).toBe(the1)
+    })
+
     it('a plain bank name counts with the card last 4', () => {
       expect(cardPaidBy('โอนไป SCB x9876', [cardx])).toEqual({ pays: true, card: cardx })
       expect(cardPaidBy('โอนไป SCB x1111', [cardx])).toEqual({ pays: false, card: null })
