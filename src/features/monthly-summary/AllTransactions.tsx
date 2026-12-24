@@ -65,7 +65,8 @@ function Page({ onBack, filter, setFilter }: { onBack: () => void; filter: TxFil
   }
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="relative flex shrink-0 items-center gap-1 px-4 pt-[18px] pb-2">
+      <div className="shrink-0 border-b border-slate-200 bg-white">
+      <div className="relative flex items-center gap-1 px-4 pt-[18px] pb-2">
         <button aria-label="กลับไปสรุปรายเดือน" onClick={onBack} className="-ml-2.5 grid size-11 shrink-0 place-items-center rounded-xl">
           <ChevronLeft size={22} />
         </button>
@@ -75,13 +76,22 @@ function Page({ onBack, filter, setFilter }: { onBack: () => void; filter: TxFil
       <div
         role="group"
         aria-label={`สรุป ${monthName}: รับ ${baht(data.income)} จ่าย ${baht(data.expense)} ${data.count} รายการ`}
-        className="mx-4 mb-2 flex shrink-0 items-center justify-between gap-2 rounded-[14px] border border-slate-200 bg-white px-3 py-2 text-[13px] font-bold"
+        className="mx-4 mb-3 grid grid-cols-3 gap-1 text-center"
       >
-        <span aria-hidden="true" className="text-emerald-700">รับ {baht(data.income)}</span>
-        <span aria-hidden="true" className="text-rose-700">จ่าย {baht(data.expense)}</span>
-        <span aria-hidden="true" className="text-muted">{data.count} รายการ</span>
+        <div aria-hidden="true" className="min-w-0">
+          <div className="text-xs text-muted">รับ</div>
+          <div className="break-words text-sm font-bold text-emerald-700">{baht(data.income)}</div>
+        </div>
+        <div aria-hidden="true" className="min-w-0">
+          <div className="text-xs text-muted">จ่าย</div>
+          <div className="break-words text-sm font-bold text-rose-700">{baht(data.expense)}</div>
+        </div>
+        <div aria-hidden="true" className="min-w-0">
+          <div className="text-xs text-muted">ทั้งหมด</div>
+          <div className="break-words text-sm font-bold">{data.count} รายการ</div>
+        </div>
       </div>
-      <div role="tablist" aria-label="กรองรายการ" className="mx-4 mb-2 flex shrink-0 gap-2 overflow-x-auto" onKeyDown={onChipKey}>
+      <div role="tablist" aria-label="กรองรายการ" className="mx-4 mb-3 flex gap-2 overflow-x-auto" onKeyDown={onChipKey}>
         {TX_FILTERS.map((f) => (
           <button
             key={f.id}
@@ -96,6 +106,7 @@ function Page({ onBack, filter, setFilter }: { onBack: () => void; filter: TxFil
             {f.label}
           </button>
         ))}
+      </div>
       </div>
       <div id="tx-panel" role="tabpanel" aria-labelledby={`tx-chip-${filter}`} className="min-h-0 flex-1 overflow-y-auto pb-6">
         {data.days.length === 0 ? (
