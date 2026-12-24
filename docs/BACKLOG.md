@@ -117,6 +117,7 @@
 | JJ-94 | ทรัพย์สินสุทธิในหน้าบัญชีของฉันนับหนี้บัตรไม่เหมือนยอดหนี้รวม (หักเครดิตกับผ่อน) | พร้อมทำ · ขนาด S · `bug-fixer` opus (เรื่องเงิน) |
 | JJ-95 | เพิ่ม unit test ตรงให้ `newCardSpending` (ตอนนี้ทดสอบทางอ้อมอย่างเดียว) | พร้อมทำ · ขนาด S · test only · `junior-dev` ได้ |
 | JJ-96 | หน้ารายการทั้งหมด: จัดชิปกรองให้อยู่กลาง | พร้อมทำ · ขนาด S · worker หรือ main session |
+| JJ-97 | ลบบัตร: pop-up แจ้งว่ารายการที่บันทึกไว้ไม่ถูกลบ มีปุ่ม "ดูรายการที่ผูกกับบัตรนี้" | บล็อก: รอดีไซน์จาก PO |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -388,6 +389,50 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 4. ผู้ใช้โหมดทดลอง (`isDemo`) ต้องเห็น tutorial ด้วยไหม? (แนะนำ: เห็น ใช้กติกาเดียวกัน)
 5. ส่วน "ปรับหน้าแรก" ของ JJ-12 เดิม ยังต้องทำไหม? ถ้าต้องทำ แนะนำเปิด ticket ใหม่เมื่อมีดีไซน์ (JJ-32 ขึ้นไป) และ JJ-12 นี้เหลือแค่ tutorial
 6. ระหว่าง tutorial กดปุ่มย้อนกลับของเบราว์เซอร์/Android หรือ Esc: แนะนำให้นับเป็น "ข้าม" · แถบหลังจบ (step 6) หายเองเมื่อไหร่: แนะนำหายเองหลัง 6 วินาที หรือเมื่อแตะที่อื่น
+
+### JJ-97 · Card delete pop-up: say that recorded transactions stay, and let the user view them first
+
+| | |
+|---|---|
+| Status | **Blocked: waiting for design** (PO is making it) |
+| Phase / Priority | Enhance (follow-up of JJ-82, PR #156) |
+| Size | M (estimate; confirm after the design) |
+| Owner | `feature-dev` |
+| Branch | `feat/card-delete-popup` |
+| Depends on | PO design |
+| Likely files | `src/features/cards-and-debt/CardsTab.tsx`, `src/lib/deletedLabel.ts` (`cardDeleteBody`), `src/components/ui/ConfirmDialog.tsx` or a new dialog, a list of the card's transactions (new), `docs/REGRESSION.md` (CD-5, SD-1, SD-2, SD-6) |
+
+**User story:** As a user deleting a card I want a pop-up that clearly says my recorded transactions will not be deleted with it, so that I can look at them and delete the ones I don't want before I delete the card.
+
+**Now:** "ลบบัตร" already opens the shared `ConfirmDialog` with "ยกเลิก" / "ลบเลย". Its body (`cardDeleteBody`) packs the linked count, the plans sentence and the debt sentence into one paragraph, and there is no way to see the linked transactions.
+
+**Requested by PO (24 Dec):** the new pop-up replaces the current message and has 3 actions:
+
+1. **Confirm delete:** deletes the card. Linked transactions stay, as in JJ-82.
+2. **"ดูรายการที่ผูกกับบัตรนี้":** opens the transactions linked to this card, where the user can delete them before deleting the card.
+3. **"ยกเลิก":** closes the pop-up, nothing is deleted.
+
+**Findings:**
+- "รายการทั้งหมด" (`AllTransactions.tsx`) shows one month at a time and filters by kind only, so it cannot show a card's rows as it is. The list here needs every month of one card.
+- Linked rows are those counted by `linkedCount(transactions, 'card', id)`. The list must use the same rule so that the count and the list agree.
+- Tapping a row can reuse the existing edit form and its delete confirm (`TransactionForm.tsx`).
+- `ConfirmDialog` is shared by other deletes; those must not change.
+
+**Draft acceptance criteria (finalize with the design):**
+- [ ] "ลบบัตร" opens the new pop-up in place of the current message; it says that recorded transactions are not deleted with the card.
+- [ ] Confirm deletes the card with the same result as today (JJ-82), including rollback when saving fails.
+- [ ] "ดูรายการที่ผูกกับบัตรนี้" shows all transactions of this card from every month, and only this card's. Opening it deletes nothing.
+- [ ] A transaction can be deleted from that list; the list and the linked count update.
+- [ ] "ยกเลิก" closes the pop-up and changes nothing.
+- [ ] Other confirm dialogs look and work as before.
+- [ ] `docs/REGRESSION.md` flows updated; `npm test`, `npm run lint` and `npm run build` pass.
+
+**To settle in the design:**
+1. The current message also warns that the card's installments and recurring items **are** deleted and that its debt leaves the total. Keep this in the new pop-up? (BA suggests yes: this data is really lost.)
+2. Card with no linked transactions: hide the "ดูรายการ" button and the "transactions stay" line? (BA suggests yes.)
+3. Look of the list (page or sheet), and where back goes: to the pop-up or to the card.
+
+**Out of scope:** deleting all linked transactions at once; the same pop-up for accounts, wallets and loans; restoring a deleted card.
 
 ---
 
@@ -1365,3 +1410,4 @@ The user wrote "ตรงที่วงสีแดงไว้มันไม�
 | 24 ธ.ค. 69 | JJ-94 | PO confirmed: net worth on บัญชีของฉัน must count card debt like the debt total (`cardDebt`). BA ticket: line 44 of `CardsTab.tsx` still sums netted `c.owed`, so ฿500 credit + ฿300 installments counts ฿0 there and ฿300 in the total. |
 | 24 ธ.ค. 69 | JJ-95 | BA ticket (test only): add direct unit tests for `newCardSpending` in `src/lib/goals.test.ts` (normal, overpaid credit, before start, card added later, loans). No PO decision needed. |
 | 24 ธ.ค. 69 | JJ-96 | User report: the filter chips on "รายการทั้งหมด" are not centered. Cause: the `tablist` row has no centering (follow-up of JJ-80). User confirmed it means horizontal (left-right); vertical spacing is out of scope. |
+| 24 ธ.ค. 69 | JJ-97 | PO request (enhance): deleting a card shows a pop-up saying recorded transactions stay, with confirm, "ดูรายการที่ผูกกับบัตรนี้" (view and delete them first) and cancel; replaces the current message. PO makes the design. |
