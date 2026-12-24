@@ -5,5 +5,13 @@
   "statusLine": {
     "type": "command",
     "command": "node \"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/scripts/statusline.mjs\""
+  },
+  "hooks": {
+    "PreToolUse": [
+      { "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/scripts/ctx-guard.mjs\" pre", "timeout": 10 }] }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/scripts/ctx-guard.mjs\" prompt", "timeout": 10 }] }
+    ]
   }
 }
