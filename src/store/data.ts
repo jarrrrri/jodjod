@@ -546,8 +546,12 @@ export function importStatement(input: StatementImport) {
     }),
     (d) => ({
       transactions: d.transactions.filter((t) => !ids.has(t.id)),
-      // Whole cards back: a field the card did not have yet (JJ-57) must go again.
-      cards: d.cards.map((c) => before.find((b) => b.id === c.id) ?? c),
+      // Only the fields this import set go back, also ones the card did not have yet (JJ-57).
+      cards: d.cards.map((c) => {
+        const old = before.find((b) => b.id === c.id)
+        const keys = Object.keys(patches.get(c.id) ?? {}) as (keyof CreditCard)[]
+        return old ? { ...c, ...Object.fromEntries(keys.map((k) => [k, old[k]])) } : c
+      }),
       installments: oldInst.reduce((list, i) => patched(list, i.id, i), d.installments.filter((i) => !instIds.has(i.id))),
     }),
     async () => {
