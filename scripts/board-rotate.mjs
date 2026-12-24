@@ -2,8 +2,9 @@
 // Keeps .claude/team-board.md small: moves old entries to .claude/board-archive/<YYYY-MM-DD>.md.
 // Kept: entries from the last 12 hours (--hours), and every entry of a branch still in play
 // (open PR or existing worktree), so merge desk and auto-close still see reviewer verdicts
-// and latest statuses. Runs from close-idle-sessions.mjs --auto (launchd, every 10 min).
-//   node scripts/board-rotate.mjs [--hours 12] [--dry]
+// and latest statuses. If the board is still over --max-lines, the oldest of the remaining
+// entries (active branches excepted) move too. Runs from close-idle-sessions.mjs --auto (launchd, every 10 min).
+//   node scripts/board-rotate.mjs [--hours 12] [--max-lines 800] [--dry]
 // Aborts without changes if gh fails or the board changes while it works.
 import { appendFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -11,6 +12,7 @@ import { join, resolve } from 'node:path'
 
 const args = process.argv.slice(2)
 const hours = Number(args[args.indexOf('--hours') + 1]) || 12
+const maxLines = Number(args[args.indexOf('--max-lines') + 1]) || 800
 const dry = args.includes('--dry')
 
 const sh = (cmd, a) => execFileSync(cmd, a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
@@ -44,6 +46,16 @@ for (const e of entries) {
   const branch = head.split(' · ').pop().trim()
   if (!stamp || stamp >= cutoff || active.has(branch)) keep.push(e)
   else moved.set(date, (moved.get(date) || '') + e)
+}
+const lines = (s) => s.split('\n').length - 1
+let total = lines(header) + keep.reduce((n, e) => n + lines(e), 0)
+for (let i = 0; i < keep.length && total > maxLines; i++) {
+  const head = keep[i].split('\n')[0]
+  const date = head.match(/^## (\d{4}-\d{2}-\d{2}) /)?.[1]
+  if (!date || active.has(head.split(' · ').pop().trim())) continue
+  total -= lines(keep[i])
+  moved.set(date, (moved.get(date) || '') + keep[i])
+  keep.splice(i--, 1)
 }
 const count = [...moved.values()].reduce((n, s) => n + s.split(/^## /m).length - 1, 0)
 if (!count) { console.log('board-rotate: nothing to move'); process.exit(0) }
