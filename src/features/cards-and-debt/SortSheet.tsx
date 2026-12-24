@@ -1,5 +1,6 @@
 import { Menu } from 'lucide-react'
 import { useState, type PointerEvent } from 'react'
+import { PresetChip } from '../../components/ui/PresetChip'
 import { CardSwatch, Sheet } from '../../components/ui/Sheet'
 import type { CardView } from '../../lib/calculators'
 import { baht, shortDate } from '../../lib/format'
@@ -19,6 +20,9 @@ const PRESETS: { label: string; compare: (a: CardView, b: CardView) => number }[
 export function SortSheet() {
   const cards = useCardViews()
   const [drag, setDrag] = useState<{ id: string; startY: number; dy: number } | null>(null)
+  // The preset tapped last and the order it gave: a manual move or a failed save changes the order and clears the highlight.
+  const [picked, setPicked] = useState<{ label: string; order: string } | null>(null)
+  const order = cards.map((c) => c.id).join()
   const from = cards.findIndex((c) => c.id === drag?.id)
   const clamp = (i: number) => Math.max(0, Math.min(cards.length - 1, i))
   const to = drag ? clamp(from + Math.round(drag.dy / STEP)) : from
@@ -42,15 +46,19 @@ export function SortSheet() {
     setDrag({ ...drag, dy })
   }
 
+  function pick(p: (typeof PRESETS)[number]) {
+    const ids = [...cards].sort(p.compare).map((c) => c.id)
+    setPicked({ label: p.label, order: ids.join() })
+    void reorderCards(ids)
+  }
+
   return (
     <Sheet title="จัดลำดับบัตร" subtitle="ใช้ลำดับนี้ทั้งหน้าบัตร ปุ่มด่วนในแชท และหน้าเลือกบัตร">
       <div className="flex flex-col gap-2">
         <span className="text-xs font-semibold text-slate-700">เรียงอัตโนมัติ</span>
         <div className="flex flex-wrap gap-2">
           {PRESETS.map((p) => (
-            <button key={p.label} onClick={() => void reorderCards([...cards].sort(p.compare).map((c) => c.id))} className="h-[38px] rounded-full border-[1.5px] border-slate-200 px-3 text-[13px] font-semibold text-slate-700">
-              {p.label}
-            </button>
+            <PresetChip key={p.label} label={p.label} selected={picked?.label === p.label && picked.order === order} onClick={() => pick(p)} />
           ))}
         </div>
       </div>
