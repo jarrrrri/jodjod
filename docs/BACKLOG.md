@@ -98,6 +98,10 @@
 | JJ-75 | บั๊ก: แก้รายการจ่ายเก่าหลังนำเข้า Statement แล้วนับงวดผ่อนซ้ำ | เสร็จ (PR #130) ขึ้น prod แล้ว |
 | JJ-76 | บั๊ก: ย้ายรายการ "ผ่อนเดือนนี้แล้ว" ไปรอบที่ติ๊กแล้ว ได้สองงวดในรอบเดียว | **รอ PO** · ความสำคัญต่ำ · ขนาด S |
 | JJ-77 | บั๊ก: ลบรายการจ่ายบิลหนึ่งรายการ แล้วรายการจ่ายอื่นของบิลเดียวกันไม่จัดงวดใหม่ | **พร้อมทำ** · หลัง JJ-74 (PR #134) · ขนาด S-M · `bug-fixer` opus |
+| JJ-78 | หน้าสรุปรายเดือน: ลิงก์ "ดูทั้งหมด" | **พร้อมทำ** · PR เดียวกับ JJ-79 · ขนาด S · `feature-dev` · ดีไซน์ `N1` |
+| JJ-79 | หน้ารายการทั้งหมด: เลือกเดือน แถบสรุป รายการตามวัน | **พร้อมทำ** · ขนาด M · `feature-dev` · ดีไซน์ `N2` |
+| JJ-80 | หน้ารายการทั้งหมด: ชิปกรอง | **พร้อมทำ** · หลัง JJ-79 · ขนาด S · ดีไซน์ `N3` |
+| JJ-81 | หน้ารายการทั้งหมด: แตะแก้ไข/ลบแล้วกลับมาหน้านี้ | **พร้อมทำ** · หลัง JJ-79 · ขนาด S |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -1134,6 +1138,175 @@ Payday / "ก่อนเงินเดือนเข้า" (PO 23 Dec: users
 
 ---
 
+## New feature: รายการทั้งหมด (design N1–N3)
+
+Design: canvas row "ฟีเจอร์ใหม่ · รายการทั้งหมด" · `N1` = `AllTxEntry.dc.html`, `N2` = `AllTxList.dc.html`, `N3` = `AllTxFilter.dc.html`. Prototype code is in `Main.dc.html` behind the prop `allTxOn` (state `allTx`, `atFilter`, view model `atVM`).
+
+**Flag decision:** no feature flag in code (the app has no flag system). The page is on for everyone. To avoid a link to a page that does not exist, JJ-78 and JJ-79 ship in **one PR**; JJ-80 and JJ-81 follow.
+
+**Shared rules for JJ-78 to JJ-81**
+
+- **One source of rows.** The page reads `useData((s) => s.transactions)`, the same rows as the monthly summary and the calendar (`monthSummary` in `src/lib/calculators.ts`, `DaySheet.tsx`). No new fetch, no copy of the list.
+- **Kind of each row** (one pure function in `src/lib/`, e.g. `allTransactions.ts`, with tests):
+
+  | Row | Kind | Amount shown |
+  |---|---|---|
+  | `INCOME` | รายรับ | `+฿` green (`text-emerald-700`) |
+  | `EXPENSE` without `metadata.loan_id` | รายจ่าย | `−฿` dark |
+  | `EXPENSE` with `metadata.loan_id` (loan payment) | ชำระบัตร / โอนเก็บ (PO 24 Dec) | no sign, grey |
+  | `CARD_BILL_PAYMENT` | ชำระบัตร / โอนเก็บ | no sign, grey |
+  | `TRANSFER` (deposit, withdraw, wallet) | ชำระบัตร / โอนเก็บ | no sign, grey |
+
+- **Totals match the summary (PO 24 Dec):** "รับ" = `monthSummary(...).income` (= box "เงินเข้า", without "รอเข้า"); "จ่าย" = `monthSummary(...).expense` (= total of the category pie, rows only). It is **not** the "ใช้ไป" box: "ใช้ไป" also holds installment periods billed this month, which are not rows. Count = all rows of the month, every kind. Reuse `monthSummary`, don't recompute the rules.
+
+---
+
+### JJ-78 · Monthly summary: "ดูทั้งหมด" link to the all-transactions page (feature)
+
+| | |
+|---|---|
+| Status | **พร้อมทำ** · same PR as JJ-79 |
+| Phase / Priority | Phase 1 · medium |
+| Size | S |
+| Owner | `feature-dev` (sonnet) |
+| Branch | `feat/all-transactions` (shared with JJ-79) |
+| Design | `N1` |
+| Depends on | JJ-79 (same PR) |
+| Likely files | `src/features/monthly-summary/SummaryTab.tsx` (card header line 90) |
+| Migration | none |
+
+**User story:** As a user looking at a month, I want a link next to the calendar to open every row of that month as a list, so that I don't have to tap day by day.
+
+**Now:** the header of the card "ใช้จ่ายรายวัน" says only "แตะวันที่เพื่อดูรายการ".
+
+**Acceptance criteria:**
+- [ ] Given the monthly summary, when it renders, then the header reads "แตะวันที่เพื่อดูรายการ หรือ" followed by a text link "ดูทั้งหมด" (indigo, same size as the hint). Nothing else on the summary changes.
+- [ ] Given month X is selected on the summary, when the user taps "ดูทั้งหมด", then the all-transactions page (JJ-79) opens on month X.
+- [ ] Given the page is open, when the user taps back, then the summary shows again on the month that is selected on the page (JJ-79), scrolled to the top like on first open.
+- [ ] The link is a real `<button>` (or link) with accessible name "ดูรายการทั้งหมดของ {เดือน ปี}", reachable by keyboard, tap target at least 40 px high (padding allowed).
+- [ ] The link shows for empty months too (the page shows the empty state).
+
+**Out of scope:** any other change on the summary.
+
+---
+
+### JJ-79 · All-transactions page: layout, month picker, totals bar, rows grouped by day (feature)
+
+| | |
+|---|---|
+| Status | **พร้อมทำ** |
+| Phase / Priority | Phase 1 · medium |
+| Size | M |
+| Owner | `feature-dev` (sonnet; totals reuse `monthSummary`, no new money rule) |
+| Branch | `feat/all-transactions` (with JJ-78) |
+| Design | `N2` |
+| Depends on | none. JJ-78 goes in the same PR |
+| Likely files | `src/features/monthly-summary/AllTransactions.tsx` (new), `SummaryTab.tsx` (open the page like `AllCardsSummary`; lift the month), `src/store/ui.ts` (selected month), `src/lib/allTransactions.ts` + test (new: kind, grouping, totals) |
+| Migration | none |
+
+**User story:** As a user, I want to see every row of a month in one list, newest first, with the month totals on top, so that I can check what I recorded.
+
+**Behaviour:**
+- Opens like the "สรุปบัตรทุกใบ" page (`AllCardsSummary`, a full page inside the summary tab, not a sheet). Back arrow top left returns to the summary.
+- **Selected month is shared:** move `back` (months before the current one) out of `SummaryTab` local state into `useUi` (or pass it down and up), so a month changed on this page is the month the summary shows after back. Changing tab and coming back may reset it as today.
+- **Header:** title "รายการทั้งหมด" + the same month dropdown as the summary (12 months, current month with the chip "เดือนนี้", `role="listbox"`). Extract the summary's dropdown into one component and use it on both pages; don't copy it.
+- **Totals bar:** "รับ ฿X" · "จ่าย ฿Y" · "{n} รายการ" for the selected month (shared rules above). The bar ignores the filter (JJ-80).
+- **Rows:** grouped by day of `tx_date`, latest day on top; inside a day latest time first (ties: `created_at` newest first). Only days with rows are shown.
+- **Day header:** `{วัน}ที่ {d} {เดือนย่อ}` e.g. "อาทิตย์ที่ 20 ธ.ค.", plus " · วันนี้" when it is `today`. Right side: "จ่าย ฿X · รับ ฿Y" for that day's shown rows; a part that is 0 is left out; both 0 shows nothing. Header is sticky at the top while scrolling.
+- **Row:** item title (wraps, no cut), `CategoryBadge` (same colours as today), line "{HH:MM} · {how paid}", amount by the kind table above. How paid: `INCOME` "เข้าบัญชี"; `CREDIT_CARD` `card_name_snapshot`; otherwise "โอน/เงินสด". Keep the DaySheet suffixes " · บันทึกอัตโนมัติ" (`metadata.subscription_id`) and " · แก้ไขแล้ว" (`is_edited`). Chevron right.
+- **Empty:** no rows in the month → "ยังไม่มีรายการในเดือนนี้" and below "ลองเลือกเดือนอื่น หรือพิมพ์จดในแชท".
+
+**Edge cases:**
+- Month with no rows: totals ฿0 · ฿0 · 0 รายการ, empty state.
+- Current month not finished: only days that have rows; a row dated later than today (typed with a future date) is listed at the top, the same as in the calendar. "รอเข้า" income is not in "รับ".
+- Card deleted later: the row shows `card_name_snapshot` as stored; never "undefined" or blank. If the snapshot is empty show "บัตร".
+- Recurring rows saved by the app (`metadata.subscription_id`): listed like any row, with " · บันทึกอัตโนมัติ".
+- Many rows (over 300 in a month): all rows are already in the store, so the cost is rendering. Dev proposes and notes in the PR one approach, e.g. render the first ~100 rows (whole days) and add more days on scroll with an `IntersectionObserver` sentinel, or a virtual list that keeps sticky day headers. Totals always use every row. Acceptance: with 1,000 seeded rows the page opens without a visible freeze on a mid-range phone and scroll stays smooth.
+
+**Screen reader:**
+- Page `<h1>` "รายการทั้งหมด"; totals bar `aria-label` "สรุป {เดือน}: รับ ฿X จ่าย ฿Y {n} รายการ".
+- Each day is a `<section>` / list with its header as heading.
+- Each row is one `<button>` with `aria-label` "{title}, {category}, {จ่าย|รับ|ไม่นับเป็นรายจ่าย} ฿{amount}, {HH:MM}, {how paid}".
+
+**Acceptance criteria:**
+- [ ] Given month X on the summary, when the page opens, then the dropdown shows X and the rows are those of X only.
+- [ ] Given any month, then "รับ" equals the summary's "เงินเข้า" (without "รอเข้า"), "จ่าย" equals the category pie total, and the count equals the number of rows of the month. Card bill payments, transfers to and from savings, wallet moves and loan payments are not in "จ่าย".
+- [ ] Given rows on 3 days, then days show newest first and rows inside a day newest time first; the day header has the right weekday, "· วันนี้" only on today, and the day totals.
+- [ ] Given the user picks month Y on the page and taps back, then the summary shows month Y.
+- [ ] Rows follow the kind table: sign, colour, "เข้าบัญชี" / card name / "โอน/เงินสด".
+- [ ] Empty month shows the empty state text.
+- [ ] Unit tests in `src/lib/allTransactions.test.ts`: kind of every type (incl. loan payment and the 3 transfer kinds), grouping and order (same time ties), day totals, month totals equal `monthSummary`, empty month, deleted-card row. Fake data only.
+- [ ] `npm test`, lint, build pass. `docs/REGRESSION.md`: new flow "monthly-summary · รายการทั้งหมด" (AT-1…); e2e spec optional (if skipped, `ba` opens a follow-up).
+
+**Out of scope:** search box, filter by category or card, custom date range, export, multi-select delete, other changes to the summary.
+
+---
+
+### JJ-80 · All-transactions page: filter chips (feature)
+
+| | |
+|---|---|
+| Status | **พร้อมทำ** · after JJ-79 is merged |
+| Phase / Priority | Phase 1 · medium |
+| Size | S |
+| Owner | `feature-dev` (sonnet) |
+| Branch | `feat/all-transactions-filter` |
+| Design | `N3` (filter "รายจ่าย"), chips also in `N2` |
+| Depends on | JJ-79 |
+| Likely files | `src/features/monthly-summary/AllTransactions.tsx`, `src/lib/allTransactions.ts` + test |
+| Migration | none |
+
+**User story:** As a user, I want to show only spending, only income, or only card payments and savings moves, so that I can check one kind at a time.
+
+**Behaviour:** one row of chips under the totals bar: "ทั้งหมด" · "รายจ่าย" · "รายรับ" · "ชำระบัตร / โอนเก็บ". One chip on at a time; default "ทั้งหมด". Selected chip: indigo fill, white text; others white with slate border. The filter uses the kind table of the shared rules.
+
+**Acceptance criteria:**
+- [ ] Given "รายจ่าย", then only รายจ่าย rows show; days without such rows are hidden; each day header shows only "จ่าย ฿X" for the shown rows.
+- [ ] Given "รายรับ", then only income rows show and day headers show "รับ ฿Y".
+- [ ] Given "ชำระบัตร / โอนเก็บ", then only card bill payments, savings deposits/withdrawals, wallet moves and loan payments show; day headers show no total.
+- [ ] The totals bar (รับ / จ่าย / count) does not change with the filter.
+- [ ] Given a filter with no rows in the month, then the empty state of JJ-79 shows.
+- [ ] Changing the month keeps the chosen filter. Leaving the page (back) and opening it again starts on "ทั้งหมด".
+- [ ] Screen reader: chips are `role="tablist"` with `role="tab"` and `aria-selected`; arrow keys move between chips; the list has `role="tabpanel"` labelled by the selected tab.
+- [ ] Tests for the filter function (each chip, empty result). `npm test`, lint, build pass. Add filter steps to the JJ-79 regression flow.
+
+**Out of scope:** more than one chip at a time, filter by category or card, remembering the filter between visits.
+
+---
+
+### JJ-81 · All-transactions page: tap a row to edit or delete, then come back (feature)
+
+| | |
+|---|---|
+| Status | **พร้อมทำ** · after JJ-79 is merged (can run with JJ-80, but both touch `AllTransactions.tsx`: one after the other) |
+| Phase / Priority | Phase 1 · medium |
+| Size | S |
+| Owner | `feature-dev` (sonnet) |
+| Branch | `feat/all-transactions-edit` |
+| Design | `N2` (rows), edit sheet = the existing tx sheet (`EditTx`) |
+| Depends on | JJ-79 |
+| Likely files | `src/features/monthly-summary/AllTransactions.tsx`; read only: `src/store/ui.ts` (`openSheet({ kind: 'tx', tx, date })`), `src/App.tsx` sheet host |
+| Migration | none |
+
+**User story:** As a user who finds a wrong row in the list, I want to tap it, fix or delete it, and land back on the list, so that I can clean up a month in one go.
+
+**Behaviour:** a row tap calls the same `openSheet({ kind: 'tx', tx: t, date: new Date(t.tx_date) })` that `DaySheet` uses. No new form. When the sheet closes (save, delete or cancel) the page is still open with the same month, filter and scroll position.
+
+**Acceptance criteria:**
+- [ ] Given a row, when tapped, then the existing edit sheet opens with that row's data (title, amount, category, wallet or card, date).
+- [ ] Given the user saves a new amount, then the row, its day total and the totals bar update at once, without reload, and the page keeps month, filter and scroll.
+- [ ] Given the user changes the date to another day of the month, then the row moves to that day group; to another month, it leaves this list (and the month count drops by 1).
+- [ ] Given the user deletes the row, then it disappears; an empty day group disappears; the last row of the month gives the empty state.
+- [ ] Given a failed save or delete (the store rolls back), then the list shows the old row again, like the calendar does.
+- [ ] Rows that other flows treat specially keep their current sheet behaviour (bill payments re-split by JJ-74/JJ-77 rules, transfers, loan payments): this ticket only opens the sheet, it does not change what save or delete does.
+- [ ] Row with a deleted card: the sheet opens as it does from the calendar (JJ-34 "(ลบแล้ว)" handling), no crash.
+- [ ] Focus returns to the tapped row (or the next row after delete) when the sheet closes.
+- [ ] Tests: component test that tap opens the sheet with the row, and that a store update re-renders totals. `npm test`, lint, build pass. Add an edit and a delete step to the regression flow.
+
+**Out of scope:** swipe to delete, multi-select delete, a new edit form, add button on this page.
+
+---
+
 ## บันทึกการเปลี่ยนแปลงจาก PO
 
 | วันที่ | เรื่อง | การเปลี่ยนแปลง |
@@ -1201,3 +1374,4 @@ Payday / "ก่อนเงินเดือนเข้า" (PO 23 Dec: users
 | 24 ธ.ค. 69 | JJ-73 | PO answered both questions: switching the default wallet does not move recurring items (the user moves them), so items always save their wallet and existing ones are backfilled; deleting a wallet that recurring items use shows a warning |
 | 24 ธ.ค. 69 | JJ-74, JJ-75, JJ-76 | Follow-up of the known limits of JJ-67 (PR #122), asked by the PO: other payments of a bill not re-split, a period counted twice after a statement import, two periods in one cycle after moving a "ผ่อนเดือนนี้แล้ว" payment. All three confirmed in code. JJ-76 waits for the PO; JJ-74 and JJ-75 have one side question each |
 | 24 ธ.ค. 69 | JJ-77 | PO decided JJ-74 covers editing only; deleting a bill payment is split into this ticket with the same re-split rule, undo and failed delete restore every row. JJ-74 side question closed |
+| 24 ธ.ค. 69 | JJ-78 to JJ-81 | New feature "รายการทั้งหมด" from design N1–N3: entry link, page, filter chips, edit from a row. PO answered: "จ่าย" equals the category pie total (rows only, not "ใช้ไป"); loan payments go under "ชำระบัตร / โอนเก็บ". No feature flag: JJ-78 ships in the same PR as JJ-79 |
