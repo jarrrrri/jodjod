@@ -76,8 +76,8 @@
 | JJ-53 | รอบบิลจริง 4/6: สรุปรายเดือน การ์ดสั้น 3 ช่อง + แถบแยกยอด + ปุ่มสรุปบัตรทุกใบ | เสร็จ (PR #105) ขึ้น prod แล้ว |
 | JJ-54 | รอบบิลจริง 5/6: หน้าใหม่ สรุปบัตรทุกใบ | เสร็จ (PR #106) ขึ้น prod แล้ว (deploy รอบแรกล้มจาก GitHub รันใหม่ผ่าน) |
 | JJ-55 | รอบบิลจริง 6/6: W1 ยอดเข้า/ออกเดือนนี้ใช้รายการชุดเดียวกับสรุปรายเดือน (เดฟ ไม่มีดีไซน์) | เสร็จ (PR #100) ขึ้น prod แล้ว · ไม่มีบั๊ก เพิ่ม test เทียบ W1 กับสรุปรายเดือน |
-| JJ-56 | รอบบิลจริง ต่อเนื่อง: แผนผ่อนที่จดหลังวันตัดรอบไม่ควรเพิ่มงวดในบิลที่ตัดแล้ว | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · หลัง JJ-50 · รอ PO ตอบคำถาม a · ขนาด S–M · `feature-dev` opus |
-| JJ-57 | รอบบิลจริง ต่อเนื่อง: นำเข้า Statement แล้วบิลยังขึ้น "~" (all-dup / วันที่ตัดรอบเลื่อน) | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · หลัง JJ-50, JJ-56 · มี migration · รอ PO ตอบคำถาม a, b · ขนาด M · `feature-dev` opus |
+| JJ-56 | รอบบิลจริง ต่อเนื่อง: แผนผ่อนที่จดหลังวันตัดรอบไม่ควรเพิ่มงวดในบิลที่ตัดแล้ว | **พร้อมทำ** · PO ตอบคำถามแล้ว (24 ธ.ค.) · ทำก่อน JJ-57 · ขนาด S–M · `feature-dev` opus |
+| JJ-57 | รอบบิลจริง ต่อเนื่อง: นำเข้า Statement แล้วบิลยังขึ้น "~" (all-dup / วันที่ตัดรอบเลื่อน) | **พร้อมทำ** · PO ตอบคำถามแล้ว (24 ธ.ค.) · หลัง JJ-56 merge · มี migration · ขนาด M · `feature-dev` opus |
 | JJ-58 | รอบบิลจริง ต่อเนื่อง (บั๊ก): `allocatePayment` แบ่งยอดตามเดือนปฏิทิน ไม่ใช่รอบบิล | เสร็จ (PR #107) ขึ้น prod แล้ว · PO ตัดสิน: จ่ายวันตัดรอบ = จ่ายบิลที่ออกวันนั้น · follow-up อยู่ใน JJ-65–JJ-69 |
 | JJ-59 | ลบ `limitUse`/`LimitUse` ที่ไม่ได้ใช้จาก `calculators.ts` | เสร็จ (PR #113) ขึ้น prod แล้ว |
 | JJ-60 | e2e specs + page objects: CD-7..16, MS-1..8, AS-1..10 + แก้คำใน CL-2/3/5–8 | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · หลัง JJ-51–54 · ขนาด M–L · `tester` |
@@ -722,7 +722,7 @@ Expected:
 
 | | |
 |---|---|
-| Status | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · after JJ-50 · question a waiting on PO |
+| Status | **พร้อมทำ** · PO answered a, b on 24 Dec |
 | Phase / Priority | Phase 1 · medium (wrong money on the bill, but only for plans typed after the cut) |
 | Size | S–M |
 | Owner | `feature-dev` **model opus** (money) then `tester` |
@@ -742,9 +742,9 @@ Expected:
 - Hand-typed plan with `paid_months > 0` is an existing plan typed in later (the user says "I already paid 3 of 12"), so it was billed on the latest statement too. See question a.
 - Apply the same rule everywhere `billedInstallmentsAt` is used (`cycleView.billedInstallments`, `breakdown.installments`, `monthSpendSplit.installments`). Check that `freeLimit` still counts the plan once in `instRemain`.
 
-**Questions to answer first (PO):**
-a. Hand-typed plan with `paid_months > 0`, created after the statement date: count it on the current bill? **Recommend: yes** (it is an existing plan, the bank did bill it). Hand-typed with `paid_months = 0` and created after the statement date: **no**, it starts on the next bill.
-b. Plan with `paid_months = 0` that the user back-dates (start date in the past, if the form has one): treat by `created_at` only (recommend, keep simple). The form has no start date today, check before building.
+**PO answers (24 Dec): both as recommended.**
+a. Hand-typed plan with `paid_months > 0`, created after the statement date: count it on the current bill? **PO: yes** (it is an existing plan, the bank did bill it). Hand-typed with `paid_months = 0` and created after the statement date: **PO: no**, it starts on the next bill.
+b. Plan with `paid_months = 0` that the user back-dates (start date in the past, if the form has one): treat by `created_at` only (**PO: yes**, keep simple). The form has no start date today, check before building.
 
 **Acceptance criteria:**
 - [ ] Given today 20 Dec, statement day 3, card with a ฿10,000 bill and a new ฿1,000/month plan added 15 Dec with `paid_months` 0 (and `statement_ref` empty), when I open the card, then the bill is still ฿10,000, `billedInstallments` excludes the plan, and on 4 Jan (after the 3 Jan cut) it is included.
@@ -769,7 +769,7 @@ b. Plan with `paid_months = 0` that the user back-dates (start date in the past,
 
 | | |
 |---|---|
-| Status | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · after JJ-50 · question a waiting on PO |
+| Status | **พร้อมทำ** · PO answered a, b on 24 Dec · after JJ-56 merged |
 | Phase / Priority | Phase 1 · medium |
 | Size | M |
 | Owner | `feature-dev` **model opus** (statement import + migration) then `tester` |
@@ -792,9 +792,9 @@ b. Plan with `paid_months = 0` that the user back-dates (start date in the past,
 - Importing an older file after a newer one must not overwrite the card columns with the older date (keep the later date).
 - Trap: a date within ±3 days of two cuts can't happen (cycles are about 30 days), but check short months (statement day 31 in Feb).
 
-**Questions to answer first (PO):**
-a. If the printed date differs from `statement_day` by more than 3 days, should the app offer to change `statement_day`? **Recommend: show a hint only** ("วันตัดรอบในใบแจ้งยอดคือ … ต่างจากที่ตั้งไว้ …", no button, no auto-change), because changing it moves every bill and `isUnbilled`. Copy needs PO approval; without an answer, ship without the hint.
-b. Is ±3 days the right tolerance? (Recommend yes: weekends and holidays.)
+**PO answers (24 Dec): both as recommended, hint included.**
+a. If the printed date differs from `statement_day` by more than 3 days: **PO: show the hint, no button, no auto-change** (changing `statement_day` moves every bill and `isUnbilled`). Copy (PO approved, on the import result for that card): "วันตัดรอบในใบแจ้งยอดคือวันที่ {printedDay} ต่างจากที่ตั้งไว้ในบัตร (วันที่ {statement_day})". Add an acceptance test for it and a flow in `docs/REGRESSION.md`.
+b. Is ±3 days the right tolerance? **PO: yes, ±3 days** (weekends and holidays).
 
 **Acceptance criteria:**
 - [ ] Given every line of the statement already exists in chat (all `dup`, zero rows saved) and I import it, then the latest bill shows "จาก Statement" with no `~`, and `importedAt` is the import time.
@@ -1375,3 +1375,4 @@ Design: canvas row "ฟีเจอร์ใหม่ · รายการท�
 | 24 ธ.ค. 69 | JJ-74, JJ-75, JJ-76 | Follow-up of the known limits of JJ-67 (PR #122), asked by the PO: other payments of a bill not re-split, a period counted twice after a statement import, two periods in one cycle after moving a "ผ่อนเดือนนี้แล้ว" payment. All three confirmed in code. JJ-76 waits for the PO; JJ-74 and JJ-75 have one side question each |
 | 24 ธ.ค. 69 | JJ-77 | PO decided JJ-74 covers editing only; deleting a bill payment is split into this ticket with the same re-split rule, undo and failed delete restore every row. JJ-74 side question closed |
 | 24 ธ.ค. 69 | JJ-78 to JJ-81 | New feature "รายการทั้งหมด" from design N1–N3: entry link, page, filter chips, edit from a row. PO answered: "จ่าย" equals the category pie total (rows only, not "ใช้ไป"); loan payments go under "ชำระบัตร / โอนเก็บ". No feature flag: JJ-78 ships in the same PR as JJ-79 |
+| 24 ธ.ค. 69 | JJ-56, JJ-57 | PO answered both tickets as recommended: JJ-56 counts a hand-typed plan with paid_months > 0 on the current bill, paid_months = 0 starts next bill, by created_at only. JJ-57 tolerance ±3 days, and beyond that show a hint (copy fixed in the ticket), no button. Both now ready; JJ-56 first |
