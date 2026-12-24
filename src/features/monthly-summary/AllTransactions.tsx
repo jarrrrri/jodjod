@@ -91,7 +91,7 @@ function Page({ onBack, filter, setFilter }: { onBack: () => void; filter: TxFil
             aria-controls="tx-panel"
             tabIndex={filter === f.id ? 0 : -1}
             onClick={() => setFilter(f.id)}
-            className={`min-h-9 shrink-0 rounded-full border px-3 text-[13px] font-semibold ${filter === f.id ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300 bg-white text-slate-700'}`}
+            className={`min-h-9 shrink-0 first:ml-auto last:mr-auto rounded-full border px-3 text-[13px] font-semibold ${filter === f.id ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300 bg-white text-slate-700'}`}
           >
             {f.label}
           </button>
