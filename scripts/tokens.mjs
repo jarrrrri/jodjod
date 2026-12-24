@@ -17,8 +17,14 @@ const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
 
 const root = dirname(execSync('git rev-parse --path-format=absolute --git-common-dir').toString().trim())
 const prefix = root.replace(/[/.]/g, '-')
-const projects = join(homedir(), '.claude', 'projects')
-const dirs = readdirSync(projects).filter((d) => d === prefix || d.startsWith(`${prefix}-`))
+// Live transcripts sit in ~/.claude/projects; auto-close moves finished sessions to
+// ~/.claude/session-archive, and forget-merge-desk moves old merge desks to merge-desk-old.
+const claude = join(homedir(), '.claude')
+const dirs = ['projects', 'session-archive'].flatMap((base) => {
+  const b = join(claude, base)
+  return existsSync(b) ? readdirSync(b).filter((d) => d === prefix || d.startsWith(`${prefix}-`)).map((name) => ({ name, path: join(b, name) })) : []
+})
+if (existsSync(join(claude, 'merge-desk-old'))) dirs.push({ name: prefix, path: join(claude, 'merge-desk-old') })
 
 function* jsonl(dir) {
   for (const name of readdirSync(dir)) {
@@ -37,16 +43,16 @@ const add = (key, u) => {
   groups.set(key, g)
 }
 
+const seen = new Set() // message ids, global: a transcript copied to two folders counts once
 for (const d of dirs) {
-  const where = d === prefix ? 'main checkout' : `worktree ${d.slice(prefix.length + 1).replace(/^-claude-worktrees-/, '')}`
-  for (const file of jsonl(join(projects, d))) {
+  const where = d.name === prefix ? 'main checkout' : `worktree ${d.name.slice(prefix.length + 1).replace(/^-claude-worktrees-/, '')}`
+  for (const file of jsonl(d.path)) {
     const isSub = file.includes('/subagents/')
     let agent = 'main session'
     if (isSub) {
       const meta = file.replace(/\.jsonl$/, '.meta.json')
       try { agent = `subagent ${JSON.parse(readFileSync(meta, 'utf8')).agentType ?? '?'}` } catch { agent = 'subagent ?' }
     }
-    const seen = new Set()
     let total = 0, turns = 0, maxCtx = 0, title = ''
     for (const line of readFileSync(file, 'utf8').split('\n')) {
       if (!line) continue
@@ -91,4 +97,4 @@ try {
 } catch {
   console.log('\nMerged PRs: gh not available')
 }
-if (!existsSync(projects)) console.log('No transcripts found')
+if (!dirs.length) console.log('No transcripts found')
