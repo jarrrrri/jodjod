@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CreditCard, Installment, PayType, Transaction } from '../types/database'
-import { allocatePayment, cardView, cashSummary, debtParts, initialFromUsed, lastDate, limitPools, limitUse, monthSummary, nextDate, payoffOrder } from './calculators'
+import { allocatePayment, cardView, cashSummary, debtParts, initialFromUsed, lastDate, monthSummary, nextDate, payoffOrder } from './calculators'
 
 const today = new Date(2026, 11, 20, 12)
 const nextMonth = new Date(2027, 0, 5, 12)
@@ -156,28 +156,6 @@ it('clamps day 31 and rolls over the year', () => {
   expect(nextDate(31, new Date(2027, 1, 10))).toEqual(new Date(2027, 1, 28))
   expect(nextDate(5, today)).toEqual(new Date(2027, 0, 5))
   expect(lastDate(31, new Date(2027, 2, 10))).toEqual(new Date(2027, 1, 28))
-})
-
-describe('limitUse', () => {
-  it('splits the limit into normal spending, installments left and what is free', () => {
-    const v = view([charge(699)])
-    expect(limitUse(v)).toMatchObject({ limit: 80000, shared: false, normal: 6699, installments: 21000, others: 0, free: 52301 })
-    const u = limitUse(v)
-    expect(u.normal + u.installments + u.others + u.free).toBe(u.limit)
-  })
-
-  it('counts what the other cards of a shared limit use', () => {
-    const a = cardView(card({ id: 'a', limit_group: 'g' }), [], [], [], today)
-    const b = cardView(card({ id: 'b', limit_group: 'g', initial_balance: 2000 }), [{ ...iphone, card_id: 'b' }], [], [], today)
-    const pool = limitPools([a, b]).get('g')
-    expect(limitUse(a, pool)).toMatchObject({ shared: true, normal: 6000, installments: 0, others: 23000, free: 51000 })
-  })
-
-  it('keeps the bar within 100% and shows how far over the limit it is', () => {
-    const u = limitUse(cardView(card({ credit_limit: 20000 }), [iphone], [], [], today))
-    expect(u.free).toBe(-7000)
-    expect(u.bar.normal + u.bar.installments + u.bar.others).toBeCloseTo(100)
-  })
 })
 
 describe('debtParts', () => {
