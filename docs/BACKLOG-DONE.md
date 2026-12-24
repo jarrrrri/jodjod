@@ -3090,3 +3090,94 @@ They disagree when a card has a credit on normal spending (`normalSigned < 0`, e
 **Out of scope for the whole Lab (noted):** the "สุขภาพการเงิน" tab (`G0`, screen `3`, JJ-06); exact interest in the plan; other debt orders inside the goal (e.g. highest interest first); more than one debt goal at once; push notifications.
 
 ---
+
+### JJ-90 · Payoff order list leaves out a card whose credit covers its installments (`ลำดับการปิดหนี้ที่แนะนำ`)
+
+| | |
+|---|---|
+| Status | Ready |
+| Phase / Priority | Debt follow-up of JJ-89 · Medium |
+| Size | S |
+| Owner | `bug-fixer` (opus: debt calculation) |
+| Branch | `fix/payoff-order-card-debt` |
+| Design | none (copy unchanged) |
+| Depends on | none (JJ-89, PR #170, is merged) |
+| Likely files | `src/lib/calculators.ts` (`payoffOrder`), `src/lib/payoffOrder.test.ts`, `src/features/cards-and-debt/CardsTab.tsx` (`PayoffPlan`, ~line 600) |
+
+**User story:** As a user with debt I want the "ลำดับการปิดหนี้ที่แนะนำ" list to include every card the debt total counts, so that the list, the count and the total agree.
+
+**Now:** JJ-89 made the debt total and the Goals count use `cardDebt(c) = round2(max(0, normalSigned) + instRemain)` (`src/lib/goals.ts`). `payoffOrder` (`src/lib/calculators.ts` ~line 405) still filters `c.owed > 0` and uses `balance: c.owed`, where `owed = max(0, normalSigned + instRemain)` (~line 212) nets credit against installments. A card with `normalSigned = -500`, `instRemain = 300` is in the total (300) but missing from the list (`owed` = 0). A card with `normalSigned = -100`, `instRemain = 300` is listed at 200 while the total counts 300.
+
+**Findings / suggested fix:**
+- `payoffOrder` must use the card's debt as the total does: include a card when `max(0, normalSigned) + instRemain > 0`, with `balance` = that value (same rule as `cardDebt`). Prefer one shared helper: move `cardDebt` to `src/lib/calculators.ts` (next to `debtParts`) and import it from `goals.ts`, so the rule lives once. `goals.ts` already imports from `calculators.ts`, so no cycle.
+- The `card` field kept on each `PayoffItem` stays as is. Check what `PayoffPlan` shows per row (balance, rate, name): it must show the new `balance`, not `card.owed`.
+- Sort (Avalanche: rate then bigger balance; Snowball: smaller balance) uses the new `balance`.
+- Do not change `CardView.owed` itself; other screens use it. Quick check only: `CardsTab.tsx` line 43 (`owed` sum for the net-worth line) still nets credit. If it disagrees with `debtParts`, list it under Questions to answer first for the PO instead of changing it here.
+- Old debt goals: a goal saved before JJ-89 lacks this card in `start_items`, so `debtGoalProgress` (`goals.ts` ~line 203) now shows it as added ("มีหนี้ก้อนใหม่") and adds its balance to the base. The % stays between 0 and 100 and the card really is debt, so no migration and no special case this round. The Goals page still shows the honest total.
+
+**Acceptance criteria:**
+- [ ] Card `normalSigned = -500`, `instRemain = 300`: `payoffOrder` returns it with `balance` 300 (both strategies).
+- [ ] Card `normalSigned = -100`, `instRemain = 300`: balance 300, not 200. Card `normalSigned = 1000`, `instRemain = 0`: balance 1000 (unchanged). Card `normalSigned = -500`, `instRemain = 0`: not listed.
+- [ ] Mixed set (cards as above plus a loan): `sum(payoffOrder(...).balance) === debtTotal(cards, loans)` and the list is empty iff `debtTotal === 0`; the list length equals `debtStartItems(...).length`.
+- [ ] Order: Snowball sorts by the new balance (e.g. the 300 card sorts before a 1000 card); Avalanche still sorts by rate first.
+- [ ] `cardDebt` exists once; `goals.ts` and `payoffOrder` both use it.
+- [ ] The debt tab `PayoffPlan` renders the card in the first case with "฿300" (component test). Existing `payoffOrder` and `goals` tests still pass.
+- [ ] `npm test`, `npm run lint` and `npm run build` pass. `docs/REGRESSION.md`: one line under the debt-tab flow if it lists the payoff list.
+
+**junior can do:** the test cases in the second to fourth items (fixed numbers above).
+
+**Out of scope (noted):** the card "owed" display on the cards list; changing saved goals' `start_items`; the net-worth line unless the PO asks.
+
+---
+
+**Out of scope for the whole Lab (noted):** the "สุขภาพการเงิน" tab (`G0`, screen `3`, JJ-06); exact interest in the plan; other debt orders inside the goal (e.g. highest interest first); more than one debt goal at once; push notifications.
+
+---
+
+### JJ-93 · Statement import: add several new cards at once (UOB statement with 2 unknown cards)
+
+| | |
+|---|---|
+| Status | Waiting on PO (2 questions below; defaults given) |
+| Phase / Priority | Statement import enhancement · Medium |
+| Size | M |
+| Owner | `feature-dev` (sonnet) |
+| Branch | `feat/statement-multi-new-cards` |
+| Design | None yet. Reuse `NewCardChoice` / `CardForm` look; PO approves the layout (see questions) |
+| Depends on | None |
+| Likely files | `src/features/statement-import/StatementPage.tsx`, `NewCardChoice.tsx`, `src/lib/statement/newCard.ts` (+ tests), `src/features/card/CardForm.tsx` (only if a batch mode is needed), `docs/REGRESSION.md` |
+
+**User story:** As a user importing a UOB statement that holds two cards I do not have in the app yet, I want to pick which of them to add and add them all in one action, so that I do not have to import the same file twice.
+
+**Now:** a statement can hold several cards (`Statement.cards[]`; only the UOB parser fills more than one, TTB, Krungsri and CardX return `cards: [card]`). `StatementPage.tsx` keeps the card choice per statement card (`cardIds[]`, `choices[]`) but the add-card path is one card at a time: `form` state is a single `{ index, thenSave }`, so one `CardForm` opens for the card on the shown tab (`NewCardChoice` `onAdd`). Worse, the bottom button "เพิ่มบัตรและบันทึก N รายการ" (`onAddCard(true)`) adds only the shown card, then `cardAdded` runs `save()` at once. The other new card still has `cardIds[i] === null`, so its rows and plans are skipped and the done step finishes the import. The user must add it on the other tab first, or import the file again (the second run has to untick the already-saved rows of card 1).
+
+**Findings / suggested fix:**
+- Generic, not UOB-only: work from `statement.cards` and `cardIds`, so any future multi-card bank gets it. Today only UOB reaches it. A one-card statement must look and work exactly as now.
+- Shown when 2 or more statement cards have no app card (`cardIds[i] === null` and choice `'new'`): a "บัตรใหม่ที่พบ" list, one row per such card (name, `•••• last4`, balance), each with a checkbox, all ticked by default. One bottom button adds the ticked cards and saves.
+- Order trap: `cardDraftFrom(statement, i, matched)` offers `shareWith` (UOB cards share one limit, JJ-30 follow-up) from cards already matched. Create the ticked cards one after another, and pass the id of the card just created into `matched` for the next draft, so the second card gets `shareWith` = the first. Do not create them in parallel.
+- Each draft is read from the statement as today (`cardDraftFrom`). User edits: either one `CardForm` per ticked card in sequence (with "การ์ดที่ 1 จาก 2" style progress), or a combined sheet with the facts only (`facts` in `NewCardChoice`: bank, limit, statement day, due day) and no edit. Dev picks the smaller change after the PO answers Q1.
+- After the cards are added (`nextAdded` collects every id), `cardIds` for those indexes are set, then `rows` and `plans` are rebuilt with `chooseCards` / `planRows`, as `cardAdded` does for one card. New cards have no installments, so every plan row is new. `save()` then follows the "thenSave" path once for all of them, not once per card.
+- A card the user unticks keeps its choice (`'new'` or `'existing'` pick) and is skipped by `save()` like today's unmatched card (`snap.cardIds[r.card]` is null, rows not saved). The done step should still show how many cards were added (`added`).
+- Mix: if statement card 1 matches an app card and card 2 is new, the list shows only card 2 and nothing else changes. If both are new and the user picks "บันทึกลงบัตรที่มีอยู่" for one of them, that one is not in the new-card list.
+- Failure: if adding card 2 fails (offline, `CardForm` back/cancel), card 1 stays added (already in the store and in `added`), nothing is saved yet, the user stays on the review screen with card 2 still new. No half import.
+- Normals: `save()` already sets the balance per card from the statement for `snap.added` cards (`normalFromStatement`), so each new card gets its own `balance` (`sc.totalBalance`) with no double count. Check with a 2-card sample.
+
+**Acceptance criteria:**
+- [ ] UOB-style statement with 2 cards, none in the app: the review screen lists both as new cards, both ticked; one tap adds both and saves; the done step shows both card names under "added", and each card has its own rows and installments (no row on the wrong card).
+- [ ] Unticking one card adds and saves only the other; the unticked card's rows are not saved and it can still be added later (import again, or its tab).
+- [ ] 1 matched + 1 new card: only the new one is offered; the matched card's rows save as before.
+- [ ] The second card created gets `shareWith` = the first (shared limit), and not the other way round; the limit is not counted twice in totals.
+- [ ] Cancelling the form of card 2 keeps card 1 added, saves nothing else, and leaves the review screen usable.
+- [ ] A statement with 1 card (any bank), or with 2 new cards where the user picks "บันทึกลงบัตรที่มีอยู่", behaves as today (existing tests still pass).
+- [ ] Unit tests: `cardDraftFrom` for card index 1 with card 0 just created gives `shareWith`; selection logic (ticked/unticked/mixed) as a pure function; component test for the list (all ticked by default).
+- [ ] `docs/REGRESSION.md`: add a flow to the statement-import part: fake 2-card UOB statement, no cards in the app -> both added in one action; and the 1 matched + 1 new case. (Spec stays optional; if skipped `ba` opens a follow-up.)
+
+**junior can do:** the unit tests in the seventh item, once the selection function exists.
+
+**Questions to answer first (PO, UI text in Thai):**
+1. Do you want to edit each card's name/limit/days before adding (one form per card in turn), or add both straight from what the statement says (no edit, change later on the card page)? Default if no answer: no edit, as the statement values are already shown in "อ่านจาก Statement".
+2. Heading and button copy. Proposed: heading "พบบัตรใหม่ 2 ใบ", checkbox rows with the card name and `•••• 1234`, button "เพิ่ม 2 บัตรและบันทึก {N} รายการ". OK?
+
+**Out of scope (noted):** parsing more banks with several cards; merging a new card into an existing one; editing the shared limit across cards; the single-card flow (`NewCardChoice` as now).
+
+---
