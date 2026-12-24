@@ -304,7 +304,7 @@ Use a fake statement, never a real one. Needs migration 0013. Unit tests: `src/l
 
 ### money inputs (JJ-46, no spec yet)
 
-Every amount field uses `MoneyField` / `MoneyInput` (`src/components/ui/MoneyField.tsx`): card limit and used amount, installment per period, PaySheet "ระบุเอง", transaction amount, loan balance and monthly payment, recurring amount, wallet in / out / transfer (with the quick amount buttons), wallet balance, savings / portfolio value, deposit / withdraw. Not money, unchanged: interest rates, last 4 digits, days, installment counts, months per cycle, statement-import `RowEditor` (follow-up). Run MI-1 to MI-4 on any one of them, MI-5 to MI-10 on the screen named.
+Every amount field uses `MoneyField` / `MoneyInput` (`src/components/ui/MoneyField.tsx`): card limit and used amount, installment per period, PaySheet "ระบุเอง", transaction amount, loan balance and monthly payment, recurring amount, wallet in / out / transfer (with the quick amount buttons), wallet balance, savings / portfolio value, deposit / withdraw, statement-import `RowEditor`. Not money, unchanged: interest rates, last 4 digits, days, installment counts, months per cycle. Run MI-1 to MI-4 on any one of them, MI-5 to MI-12 on the screen named.
 
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
@@ -318,6 +318,7 @@ Every amount field uses `MoneyField` / `MoneyInput` (`src/components/ui/MoneyFie
 | MI-8 | Wallet "เงินเข้า", tap a quick amount button | Field shows it formatted (e.g. `5,000.00`) | |
 | MI-9 | PaySheet "ระบุเอง" at 375px width, type `9999999.99` | `9,999,999.99` fits the box, not cut off | |
 | MI-10 | Type `1500` in a transaction amount and press Enter while the field still has focus | Saved ฿1,500, same as after leaving the field | |
+| MI-12 | Statement import: edit a row, look at the amount, save without changes; edit it again, type `12345`, leave the field, save | Prefill has commas and 2 decimals, amount unchanged after saving; shows `12,345` while typing, `12,345.00` after leaving; row saved as ฿12,345 | |
 
 ### recurring items · wallet (JJ-72, JJ-73, no spec yet)
 

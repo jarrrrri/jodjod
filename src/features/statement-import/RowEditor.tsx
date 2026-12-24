@@ -1,6 +1,7 @@
 import { Trash2, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Chip, ErrorNote, Field, moneyOnly } from '../../components/ui/controls'
+import { Chip, ErrorNote, Field } from '../../components/ui/controls'
+import { MoneyField } from '../../components/ui/MoneyField'
 import { categoryStyle, customRef, type CategoryRef } from '../../lib/categories'
 import { toNumber } from '../../lib/format'
 import { FLAG_LABEL, type ImportRow } from '../../lib/statement/match'
@@ -52,7 +53,7 @@ export function RowEditor({ row, statement, onClose, onSave, onRemove }: { row: 
         </div>
         <Field label="ชื่อรายการ" value={title} onValue={setTitle} />
         <div className="grid grid-cols-2 gap-3">
-          <Field label="ยอดเงิน (บาท)" inputMode="decimal" value={amount} onValue={(v) => setAmount(moneyOnly(v))} />
+          <MoneyField label="ยอดเงิน (บาท)" value={amount} onValue={setAmount} />
           <Field label="วันที่" type="date" value={date} max={statement?.statementDate} onValue={setDate} />
         </div>
         <div className="flex flex-col gap-2">
