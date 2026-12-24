@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ctxDecision, ctxFromTranscript, isWrapUp, promptDecision, readDecision } from './ctx-guard-lib.mjs'
+import { ctxDecision, ctxFromTranscript, isWrapUp, promptDecision, readDecision, splitTop } from './ctx-guard-lib.mjs'
 
 const turn = (n) => JSON.stringify({ type: 'assistant', message: { usage: { input_tokens: 10, cache_read_input_tokens: n - 10, cache_creation_input_tokens: 0 } } })
 
@@ -20,6 +20,10 @@ describe('isWrapUp', () => {
     'npm test 2>&1 | tail -30',
     'npm run lint 2>&1 | tail -30; npm run build 2>&1 | tail -30',
     'tail -20 .claude/team-board.md',
+    "git commit -m \"$(cat <<'EOF'\nfix a; b | c\n\nCo-Authored-By: x\nEOF\n)\"",
+    "gh pr create --title \"JJ-1\" --body \"$(cat <<'EOF'\n## Why\nEOF\n)\"",
+    'git commit -m "fix a; b" && git push',
+    "git commit -m 'a | b && c'",
     'cat >> "$BOARD" <<\'EOF\'\n## 2026-12-24 · x\nStatus: done\nsed -n 1,900p src/App.tsx\nEOF\ngit status',
   ])('allows %s', (cmd) => expect(isWrapUp(cmd)).toBe(true))
   it.each([
@@ -27,8 +31,19 @@ describe('isWrapUp', () => {
     'git status; cat src/App.tsx',
     'python3 -I - <<E',
     'npm ci',
+    'git status; echo "$(cat src/App.tsx)" ; npm ci',
     "python3 -I - <<'E'\nprint(1)\nE",
   ])('refuses %s', (cmd) => expect(isWrapUp(cmd)).toBe(false))
+})
+
+describe('splitTop', () => {
+  it('splits only at top level', () => {
+    expect(splitTop('a; b && c || d')).toEqual(['a', 'b', 'c', 'd'])
+    expect(splitTop('echo "x; y" && echo \'p && q\'')).toEqual(['echo "x; y"', "echo 'p && q'"])
+    expect(splitTop('x "$(a; b)" ; y')).toEqual(['x "$(a; b)"', 'y'])
+    expect(splitTop('a | b', true)).toEqual(['a', 'b'])
+    expect(splitTop('a | b')).toEqual(['a | b'])
+  })
 })
 
 describe('ctxDecision', () => {

@@ -33,14 +33,42 @@ export function stripHeredocs(command) {
   return out.join('\n')
 }
 
+/**
+ * Split a shell command at top-level separators (newline ; && || and, with pipes, |),
+ * never inside quotes or $( ... ). Heredoc bodies are dropped first.
+ */
+export function splitTop(command, pipes = false) {
+  const src = stripHeredocs(command)
+  const out = []
+  let cur = ''
+  let quote = null
+  let depth = 0
+  const push = () => { if (cur.trim()) out.push(cur.trim()); cur = '' }
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i]
+    const two = src.slice(i, i + 2)
+    if (quote === "'") { if (c === "'") quote = null; cur += c; continue }
+    if (c === '\\') { cur += two; i++; continue }
+    if (two === '$(') { depth++; cur += two; i++; continue }
+    if (quote === '"') { if (c === '"' && depth === 0) quote = null; else if (c === ')' && depth > 0) depth--; cur += c; continue }
+    if (c === "'" || c === '"') { quote = c; cur += c; continue }
+    if (depth > 0) { if (c === ')') depth--; cur += c; continue }
+    if (two === '&&' || two === '||') { push(); i++; continue }
+    if (c === '\n' || c === ';' || (pipes && c === '|')) { push(); continue }
+    cur += c
+  }
+  push()
+  return out
+}
+
 function segments(command) {
-  return stripHeredocs(command).split(/\n|;|&&|\|\|/).map((s) => s.trim()).filter(Boolean)
+  return splitTop(command)
 }
 
 /** True if a Bash command only wraps up: git, gh, board appends, test/lint/build. */
 export function isWrapUp(command) {
   return segments(command).every((seg) => {
-    for (const part of seg.split('|').map((p) => p.trim()).filter(Boolean)) {
+    for (const part of splitTop(seg, true)) {
       if (/^cat\s+>>\s*"?\$\{?B(OARD)?\}?"?/.test(part)) continue
       if (/team-board\.md/.test(part) && /^(cat\s+>>|tail|grep|sed -n)/.test(part)) continue
       if (!WRAP_UP.test(part)) return false
