@@ -1345,11 +1345,11 @@ The user wrote "ตรงที่วงสีแดงไว้มันไม�
 
 **User story:** As a user I want the top of "รายการทั้งหมด" to look like the design, so that the summary reads at a glance.
 
-**Now:** In `AllTransactions.tsx` (`AllTransactions`, about lines 66-100) the page is slate gray. The title row sits on gray. The summary is a separate `rounded-[14px] border border-slate-200 bg-white` pill with one inline row "รับ ฿0 · จ่าย ฿14,780.39 · 6 รายการ" (`text-[13px] font-bold`). The chips sit on gray. The design has none of this.
+**Now:** In `AllTransactions.tsx` (`AllTransactions`, about lines 66-100) the page is slate gray. The title row sits on gray. The summary is a separate `rounded-[14px] border border-slate-200 bg-white` pill with one inline row "รับ ฿0 · จ่าย ฿1,250.00 · 6 รายการ" (`text-[13px] font-bold`). The chips sit on gray. The design has none of this.
 
 **Design (PO screenshot):**
 - Title row, summary and chips together form one full-width white band (`bg-white`) with a thin bottom border (`border-b border-slate-200`). No card or pill around the summary. Below the band, the list area stays gray.
-- Summary is 3 equal columns. Each has a small gray label on top (`รับ` / `จ่าย` / `ทั้งหมด`) and a larger bold value below: `รับ` green (`฿0`), `จ่าย` rose (`฿12,929`), `ทั้งหมด` dark text (`65 รายการ`). Amounts use the existing `baht()`.
+- Summary is 3 equal columns. Each has a small gray label on top (`รับ` / `จ่าย` / `ทั้งหมด`) and a larger bold value below: `รับ` green (`฿0`), `จ่าย` rose (`฿1,250`), `ทั้งหมด` dark text (`6 รายการ`). Amounts use the existing `baht()`.
 - Chips sit inside the white band under the summary (keep JJ-96 centering).
 
 **Findings / suggested fix:**
@@ -1370,7 +1370,7 @@ The user wrote "ตรงที่วงสีแดงไว้มันไม�
 **Also in the same design screenshot (not done in this ticket unless trivial; BA suggests a follow-up ticket JJ-99 after PO confirms):**
 - Each day group is a white rounded card with a border on the gray background (now: full-width white rows, `sticky top-0 bg-slate-100` day header, lines 112-129).
 - Day header text sits on gray; the day total "จ่าย ฿X" is lighter.
-- Expense amounts show a minus sign ("−฿1,290"). Now `kindSign` in `src/lib/allTransactions.ts` returns '' for expenses (`+` income and withdraw, `−` deposit). Changing it affects the row `aria-label` and tests; PO to confirm.
+- Expense amounts show a minus sign ("−฿120"). Now `kindSign` in `src/lib/allTransactions.ts` returns '' for expenses (`+` income and withdraw, `−` deposit). Changing it affects the row `aria-label` and tests; PO to confirm.
 
 **Out of scope (noted):** day-card layout, day header style and the minus sign (see above); chip centering (JJ-96); new e2e spec.
 
