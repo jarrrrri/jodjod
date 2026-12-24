@@ -6,7 +6,7 @@ export function GoalRing({ percent, label, tone = 'indigo' }: { percent: number;
   return (
     <div role="img" aria-label={`${label} ${p}%`} className="relative grid size-[132px] shrink-0 place-items-center">
       <svg viewBox="0 0 120 120" className="absolute inset-0 size-full -rotate-90" aria-hidden="true">
-        <circle cx="60" cy="60" r={r} fill="none" strokeWidth="12" className="stroke-slate-100" />
+        <circle cx="60" cy="60" r={r} fill="none" strokeWidth="12" className="stroke-indigo-300" />
         <circle
           cx="60"
           cy="60"
