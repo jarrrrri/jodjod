@@ -80,6 +80,45 @@ export class Wallets {
     await expect(form).toBeHidden()
   }
 
+  // Default wallet (JJ-39) -------------------------------------------------
+
+  private primaryBox = () => this.form().getByRole('checkbox', { name: /ตั้งเป็นบัญชีหลัก/ })
+
+  /** In the edit form of `name`: tick "ตั้งเป็นบัญชีหลัก" and save. */
+  async makePrimary(name: string) {
+    await this.page.getByRole('button', { name: `แก้ไขบัญชี ${name}` }).click()
+    await this.primaryBox().check()
+    await this.form().getByRole('button', { name: 'บันทึกการแก้ไข' }).click()
+    await expect(this.form()).toBeHidden()
+  }
+
+  /** Opens the edit form of the wallet and checks the checkbox is ticked, disabled and has the hint; then closes the form. */
+  async expectPrimaryLocked(name: string) {
+    await this.page.getByRole('button', { name: `แก้ไขบัญชี ${name}` }).click()
+    await expect(this.primaryBox()).toBeChecked()
+    await expect(this.primaryBox()).toBeDisabled()
+    await expect(this.form().getByText(/เป็นบัญชีหลักอยู่/)).toBeVisible()
+    await this.page.keyboard.press('Escape')
+    await expect(this.form()).toBeHidden()
+  }
+
+  /** Add form with the primary box ticked. */
+  async addAsPrimary(name: string) {
+    await this.page.getByRole('button', { name: 'เพิ่มบัญชีธนาคาร / วอลเล็ต / เงินสด' }).click()
+    const form = this.form()
+    await form.getByLabel('ชื่อกระเป๋า').fill(name)
+    await this.primaryBox().check()
+    await form.getByRole('button', { name: 'เพิ่มกระเป๋า' }).click()
+    await expect(form).toBeHidden()
+  }
+
+  /** Only `name` carries the "บัญชีหลัก" badge in the list, and it is the first row. */
+  async expectPrimary(name: string) {
+    await expect(this.page.locator('button[aria-expanded]').first()).toContainText(name)
+    await expect(this.page.locator('button[aria-expanded]').filter({ has: this.page.getByText('บัญชีหลัก', { exact: true }) })).toHaveCount(1)
+    await expect(this.row(name).getByText('บัญชีหลัก', { exact: true })).toBeVisible()
+  }
+
   async expectDetailTitle(name: string) {
     await expect(this.page.getByRole('heading', { level: 1, name })).toBeVisible()
   }

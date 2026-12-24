@@ -62,22 +62,22 @@ Locators: `getByRole` / `getByText` with the Thai UI text first. Add `data-testi
 |---|---|---|
 | chat-logger | e2e/specs/chat-logger.spec.ts | covered (R1, R2) |
 | accounts | e2e/specs/accounts.spec.ts | covered (R3, investment side) |
-| ai | e2e/specs/ai.spec.ts | not covered yet |
+| ai | e2e/specs/ai.spec.ts | partly (R11: privacy page; consent + mocked ai-parse fixme, demo mode hides it) |
 | auth | e2e/specs/auth.spec.ts | covered (R5) |
-| cards-and-debt | e2e/specs/cards-and-debt.spec.ts | not covered yet |
+| cards-and-debt | e2e/specs/cards-and-debt.spec.ts | covered (R6: CD-31 to CD-33; CD-1 to CD-30 still no spec) |
 | categories | e2e/specs/categories.spec.ts | covered (R4) |
-| loans | e2e/specs/loans.spec.ts | not covered yet |
-| monthly-summary | e2e/specs/monthly-summary.spec.ts | not covered yet |
-| qr-slip-scanner | e2e/specs/qr-slip-scanner.spec.ts | not covered yet |
-| statement-import | e2e/specs/statement-import.spec.ts | not covered yet |
-| subscriptions | e2e/specs/subscriptions.spec.ts | not covered yet |
+| loans | e2e/specs/loans.spec.ts | covered (R7) |
+| monthly-summary | e2e/specs/monthly-summary.spec.ts | covered (R12: MS-1) |
+| qr-slip-scanner | e2e/specs/qr-slip-scanner.spec.ts | fixme (R10: OCR needs a CDN download) |
+| statement-import | e2e/specs/statement-import.spec.ts | covered (R9: fake CardX PDF) |
+| subscriptions | e2e/specs/subscriptions.spec.ts | covered (R8) |
 | wallets | e2e/specs/wallets.spec.ts | covered (R3) |
 
 `financial-health` is a README only and is not covered.
 
 ## Flows
 
-Ticket flow ids (JJ-45a): R1 app opens, tabs render, no console errors = CL-1. R2 chat logger = CL-2 ... CL-8. R3 wallets + accounts = WA-*, AC-*. R4 categories = CA-*. R5 auth = AU-*. R6-R12 are JJ-45b.
+Ticket flow ids (JJ-45a): R1 app opens, tabs render, no console errors = CL-1. R2 chat logger = CL-2 ... CL-8. R3 wallets + accounts = WA-*, AC-*. R4 categories = CA-*. R5 auth = AU-*. R6 cards = CD-31 to CD-33. R7 loans = LN-*. R8 subscriptions = SU-*. R9 statement import = SI-*. R10 slip = SL-*. R11 AI = AI-*. R12 monthly summary = MS-*.
 
 ### chat-logger (R1, R2)
 
@@ -133,7 +133,7 @@ Tab "บัญชีของฉัน" > "ลงทุน". Wallet transfers ar
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
 | AC-1 | Add a portfolio "พอร์ตทดสอบ" with ฿10,000 | Row shows ฿10,000 | smoke |
-| AC-2 | Open a portfolio, set the value to ฿12,500 | Row shows ฿12,500 | |
+| AC-2 | Open a portfolio, set the value to ฿12,500 | Row shows ฿12,500. **fixme:** the new value is appended to the old one (฿1,000,012,500), reported to ba | fixme |
 | AC-3 | Main ฿5,000, portfolio ฿10,000. "ซื้อเพิ่ม" ฿2,000 | Portfolio ฿12,000; chat balance of main ฿3,000 | smoke |
 
 ### categories (R4)
@@ -431,6 +431,56 @@ Fake data: as DG-5 (goal set 24 Dec 2569, 6 months, start ฿100,000 over a card
 | GP-10 | Card ฿30,000 paid ฿10,000 but ฿8,000 new spending on it | One grey line "มียอดรูดใหม่ ฿8,000 ตั้งแต่เริ่มเป้า" | |
 | GP-11 | GP-7 (reached, no savings goal) | "ตั้งเป้าเก็บเงินต่อ" shows under "เสร็จ"; tap: S2 "ตั้งเป้าเก็บเงิน" opens with an empty name; back: reached screen intact, goal still active; start a goal: back on the reached screen, savings card shows, the button is gone, "เสร็จ" still works. Hidden when a savings goal exists or the goal is not reached. No spec yet | |
 
+### cards-and-debt · R6 (JJ-45b)
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| CD-31 | บัญชีของฉัน > บัตร & สินเชื่อ > "เพิ่มบัตร & สินเชื่อ" > บัตรเครดิต. Pick KBank, name, last four, limit ฿30,000, balance 0, statement day 25, due day 10, "บันทึกบัตร" | "บัตรเครดิต 1 ใบ"; limit line "วงเงิน ฿30,000 · วงเงินว่าง ฿30,000" | smoke |
+| CD-32 | Card with ฿6,000 owing (limit ฿50,000), main wallet ฿20,000. "ชำระบิล" > "ยืนยันชำระ ฿6,000" | Bill "จ่ายครบแล้ว"; free limit goes from ฿44,000 to ฿50,000 | smoke |
+| CD-33 | Two cards in one limit group (limit ฿80,000, owing ฿10,000 and ฿2,000). Select each in the carousel (JJ-36) | Both show "วงเงินร่วม ฿80,000 · วงเงินว่าง ฿68,000" | |
+
+### loans · R7 (JJ-45b)
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| LN-1 | บัตร & สินเชื่อ > สินเชื่อ tab > add a loan (name, ฿24,000, ฿2,000/month, day 5). Then open เป้าหมาย | Loan row with ฿24,000; "ลำดับการปิดหนี้ที่แนะนำ" lists it as 1 | smoke |
+| LN-2 | One card (฿3,000, 16%/year) and one loan (฿20,000, 5%). Open เป้าหมาย | Payoff order: 1 the card, 2 the loan (highest interest first) | |
+
+### subscriptions · R8 (JJ-45b)
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| SU-1 | บัญชีของฉัน > "รายการประจำ" > "เพิ่ม" > name, ฿199, day 20, "เพิ่มรายการประจำ" | Item listed with ฿199 | smoke |
+| SU-2 | Automatic item ฿199 on day 5, today 15 Dec, not yet billed. Open สรุปรายเดือน, then the chat | Summary "ใช้ไป" ฿199 (it was recorded on load); chat balance of the main wallet ฿1,000 → ฿801 | |
+
+### statement-import · R9 (JJ-45b)
+
+The PDF is built by `e2e/fixtures/pdf.ts` from made-up lines (`e2e/fixtures/cardxStatement.ts`, CardX layout, card ending 1111, closing 23 Nov, rows add up to ฿9,000), never a real file. The locked version uses the fake password in that fixture.
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| SI-1 | Card "CardX •••• 1111" (statement day 23, due 13). Chat "+" > "นำเข้า Statement บัตรเครดิต", pick the fake PDF, "เริ่มอ่าน Statement" | Review shows the card, "พบบัตรในแอป", "พร้อมบันทึก 3" (the ฿4,000 payment is not ticked); "บันทึก 3 รายการ" > "บันทึกแล้ว 3 รายการ"; "ดูในสรุปรายเดือน" opens the summary tab | smoke |
+| SI-2 | Same, locked PDF; type the fake password in "รหัสเปิดไฟล์ PDF" before reading | Same review as SI-1 | |
+
+### qr-slip-scanner · R10 (JJ-45b, fixme)
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| SL-1 | Chat "+" > "สลิปจากธนาคาร", pick a fake slip image | Result sheet shows the amount; saves as an expense. **Not automated:** `readSlip` loads tesseract.js worker and language data from a CDN, which the route guard blocks. Needs a ticket (serve them from localhost or add a stub seam) | fixme |
+
+### ai · R11 (JJ-45b)
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| AI-1 | Avatar > "นโยบายความเป็นส่วนตัว" | Privacy page opens with its sections incl. "การใช้ AI (เฉพาะเมื่อคุณยินยอม)" | smoke |
+| AI-2 | First time signed in: consent sheet; accept, type an entry (mocked `ai-parse` reply fills the draft); decline keeps manual entry | **Not automated:** demo mode never asks for consent (`!isDemo` in App.tsx, ChatTab, Account). Needs a ticket for a test-only way in | fixme |
+
+### monthly-summary · R12 (JJ-45b)
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| MS-1 | Income ฿30,000, expense ฿40 (อาหาร), automatic ฿199 item on day 5, card owing ฿3,000. Open สรุปรายเดือน | "เงินเข้า" ฿30,000; "ใช้ไป" ฿239; "บิลที่ยังต้องจ่าย ฿3,000"; the อาหาร row ฿40 | smoke |
+
 ### Other features
 
-Not covered yet (JJ-45b: R6-R12). Add a section here (table: Id, Steps, Expected, Tags) when the spec is written.
+Everything in R1 to R12 has a section above. Add a section here (table: Id, Steps, Expected, Tags) when the spec is written.

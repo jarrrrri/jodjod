@@ -19,6 +19,9 @@ export class Nav {
   async toAccounts() {
     await this.select('บัญชีของฉัน')
   }
+  async toGoals() {
+    await this.select('เป้าหมาย')
+  }
 
   private async select(label: string) {
     await this.tab(label).click()
