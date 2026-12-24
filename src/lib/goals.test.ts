@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Account, Goal, Transaction } from '../types/database'
+import { cardDebt } from './calculators'
 import {
-  cardDebt,
   debtOptions,
   debtPaymentsByMonth,
   debtProgress,

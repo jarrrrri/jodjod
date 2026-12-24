@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CreditCard } from '../types/database'
 import { cardView, payoffOrder } from './calculators'
+import { debtStartItems, debtTotal } from './goals'
 import type { LoanView } from './loans'
 
 const today = new Date(2026, 11, 20, 12)
@@ -54,5 +55,46 @@ describe('payoffOrder', () => {
       ['l', 'loan', 2, 9000],
       ['norate', 'loan', 0, 1000],
     ])
+  })
+
+  // JJ-90: a card counts as the debt total counts it (`cardDebt`), credit not netted against installments.
+  describe('card balance follows cardDebt', () => {
+    const mixed = (id: string, rate: number, normalSigned: number, instRemain: number) => ({
+      ...card(id, rate, 0), normalSigned, instRemain, owed: Math.max(0, normalSigned + instRemain),
+    })
+    const balances = (cards: ReturnType<typeof mixed>[], s: 'AVALANCHE' | 'SNOWBALL') => payoffOrder(cards, [], s).map((d) => [d.id, d.balance])
+
+    it('credit bigger than installments left: listed at the installments', () => {
+      const c = mixed('k', 20, -500, 300)
+      expect(balances([c], 'AVALANCHE')).toEqual([['k', 300]])
+      expect(balances([c], 'SNOWBALL')).toEqual([['k', 300]])
+    })
+
+    it('partial credit, plain spending, credit alone', () => {
+      expect(balances([mixed('k', 20, -100, 300)], 'AVALANCHE')).toEqual([['k', 300]])
+      expect(balances([mixed('k', 20, 1000, 0)], 'AVALANCHE')).toEqual([['k', 1000]])
+      expect(balances([mixed('k', 20, -500, 0)], 'AVALANCHE')).toEqual([])
+      expect(balances([mixed('k', 20, -500, 0)], 'SNOWBALL')).toEqual([])
+    })
+
+    it('over a mix of cards and a loan the list adds up to debtTotal and matches debtStartItems', () => {
+      const cards = [mixed('a', 20, -500, 300), mixed('b', 18, -100, 300), mixed('c', 16, 1000, 0), mixed('d', 25, -500, 0)]
+      const loans = [loan('l', 5, 4000)]
+      for (const s of ['AVALANCHE', 'SNOWBALL'] as const) {
+        const order = payoffOrder(cards, loans, s)
+        expect(order.reduce((n, d) => n + d.balance, 0)).toBe(debtTotal(cards, loans))
+        expect(order).toHaveLength(debtStartItems(cards, loans).length)
+      }
+      expect(debtTotal(cards, loans)).toBe(5600)
+      const none = [mixed('d', 25, -500, 0)]
+      expect(debtTotal(none, [])).toBe(0)
+      expect(payoffOrder(none, [], 'AVALANCHE')).toEqual([])
+    })
+
+    it('Snowball sorts by the new balance; Avalanche by rate first', () => {
+      const cards = [mixed('big', 10, 1000, 0), mixed('k', 20, -500, 300), mixed('mid', 30, 400, 0)]
+      expect(payoffOrder(cards, [], 'SNOWBALL').map((d) => d.id)).toEqual(['k', 'mid', 'big'])
+      expect(payoffOrder(cards, [], 'AVALANCHE').map((d) => d.id)).toEqual(['mid', 'k', 'big'])
+    })
   })
 })
