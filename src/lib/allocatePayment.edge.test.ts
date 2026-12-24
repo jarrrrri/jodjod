@@ -67,13 +67,67 @@ describe('overpaying', () => {
     expect(p).toEqual({ pay_type: 'custom', installment_amount: 0, installments: [] })
   })
 
-  // Pre-existing (not from JJ-58): a credit that covers the whole bill means no payment is made, so the
-  // period is never ticked and the credit never shrinks. The app then never bills the card again.
-  it.fails('BUG: a credit covering the next bills is used up by their periods, then the card is billed again', () => {
+  // JJ-66: a credit that covers whole bills pays their periods (no payment is made for them), so the
+  // credit shrinks and the card is billed again once it is used up.
+  it('a credit covering the next bills is used up by their periods, then the card is billed again', () => {
     const C = card({ initial_balance: 6000 })
     const rows = [pay(C, [plan()], [], 20000, 'custom', day(28))] // credit 10,500 after the 9,500 bill
     // Jan bill: period 3,500 → credit 7,000. Feb → 3,500. Mar → 0. Apr bill: 3,500 to pay.
     expect(cycle(C, [plan()], rows, day(26, 3, 2027)).bill).toBe(3500)
+  })
+
+  it('JJ-66 repro month by month: bills 0 while the credit lasts, each period ticked once, then due', () => {
+    const C = card({ initial_balance: 6000 })
+    const rows = [pay(C, [plan()], [], 20000, 'custom', day(28))]
+    const at = (m: number) => cycle(C, [plan()], rows, day(26, m, 2027))
+    expect(at(0)).toMatchObject({ bill: 0, due: 0, overpaid: 7000 })
+    expect(at(1)).toMatchObject({ bill: 0, due: 0, overpaid: 3500 })
+    expect(at(2)).toMatchObject({ bill: 0, due: 0, overpaid: 0 })
+    expect(at(3)).toMatchObject({ bill: 3500, due: 3500, billedInstallments: 3500, state: 'unpaid' })
+    expect(progress(C, [plan()], rows, day(26, 3, 2027))).toEqual({ i1: 8 })
+    // Paying the April bill ticks April's period only.
+    rows.push(pay(C, [plan()], rows, 3500, 'full', day(27, 3, 2027)))
+    expect(parts(rows)).toEqual([3500, 3500])
+    expect(at(3)).toMatchObject({ due: 0, state: 'paid' })
+    expect(progress(C, [plan()], rows, day(27, 3, 2027))).toEqual({ i1: 9 })
+  })
+
+  it('JJ-66: a credit smaller than the period lowers the bill; paying the rest ticks the period once', () => {
+    const C = card({ initial_balance: 6000 })
+    const rows = [pay(C, [plan()], [], 11500, 'custom', day(28))] // credit 2,000
+    const jan = cycle(C, [plan()], rows, day(26, 0, 2027))
+    expect(jan).toMatchObject({ bill: 1500, due: 1500 })
+    expect(progress(C, [plan()], rows, day(26, 0, 2027))).toEqual({ i1: 5 })
+    rows.push(pay(C, [plan()], rows, 1500, 'full', day(27, 0, 2027)))
+    expect(parts(rows)).toEqual([3500, 3500])
+    expect(cycle(C, [plan()], rows, day(27, 0, 2027))).toMatchObject({ due: 0, state: 'paid' })
+    expect(cycle(C, [plan()], rows, day(26, 1, 2027))).toMatchObject({ bill: 3500 })
+    expect(progress(C, [plan()], rows, day(26, 1, 2027))).toEqual({ i1: 6 })
+  })
+
+  it('JJ-66: new spending eats the credit first; the period is paid only while the credit covers it', () => {
+    const C = card({ initial_balance: 6000 })
+    const rows = [pay(C, [plan()], [], 20000, 'custom', day(28)), charge(9000, day(5, 0, 2027))] // credit 10,500 - 9,000
+    expect(cycle(C, [plan()], rows, day(26, 0, 2027))).toMatchObject({ bill: 2000, due: 2000 })
+    expect(progress(C, [plan()], rows, day(26, 0, 2027))).toEqual({ i1: 5 })
+  })
+
+  it('JJ-66: a credit-paid bill paid again by hand ticks nothing more; the payment is a credit', () => {
+    const C = card({ initial_balance: 6000 })
+    const rows = [pay(C, [plan()], [], 20000, 'custom', day(28))]
+    rows.push(pay(C, [plan()], rows, 3500, 'custom', day(27, 0, 2027)))
+    expect(parts(rows)).toEqual([3500, 0])
+    expect(progress(C, [plan()], rows, day(27, 0, 2027))).toEqual({ i1: 6 })
+    expect(cycle(C, [plan()], rows, day(27, 0, 2027))).toMatchObject({ due: 0, overpaid: 10500 })
+  })
+
+  it('JJ-66: the credit stops at the last period of the plan', () => {
+    const C = card({ initial_balance: 6000 })
+    const p = plan({ paid_months: 8 }) // 2 left: Dec (paid by the payment) and Jan (by the credit)
+    const rows = [pay(C, [p], [], 30000, 'custom', day(28))]
+    expect(progress(C, [p], rows, day(26, 3, 2027))).toEqual({ i1: 10 })
+    expect(cycle(C, [p], rows, day(26, 3, 2027))).toMatchObject({ bill: 0, billedInstallments: 0 })
+    expect(cardView(C, [p], [], rows, day(26, 3, 2027)).normalSigned).toBe(-17000)
   })
 })
 
