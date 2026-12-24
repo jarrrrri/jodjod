@@ -116,6 +116,7 @@
 | JJ-93 | นำเข้า Statement: เลือกเพิ่มบัตรใหม่ได้หลายใบในครั้งเดียว (UOB เจอ 2 ใบ) | เสร็จ (PR #178) ขึ้น prod แล้ว |
 | JJ-94 | ทรัพย์สินสุทธิในหน้าบัญชีของฉันนับหนี้บัตรไม่เหมือนยอดหนี้รวม (หักเครดิตกับผ่อน) | พร้อมทำ · ขนาด S · `bug-fixer` opus (เรื่องเงิน) |
 | JJ-95 | เพิ่ม unit test ตรงให้ `newCardSpending` (ตอนนี้ทดสอบทางอ้อมอย่างเดียว) | พร้อมทำ · ขนาด S · test only · `junior-dev` ได้ |
+| JJ-96 | หน้ารายการทั้งหมด: จัดชิปกรองให้อยู่กลาง | พร้อมทำ · ขนาด S · worker หรือ main session |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -1252,6 +1253,37 @@ Examples (fake numbers):
 
 **Out of scope (noted):** changing `newCardSpending` behaviour; component tests.
 
+### JJ-96 · Center the filter chips on the "รายการทั้งหมด" page
+
+| | |
+|---|---|
+| Status | Ready |
+| Phase / Priority | UI polish (follow-up of JJ-80, PR #148) · Low |
+| Size | S |
+| Owner | dispatch worker or main session |
+| Branch | `fix/alltx-chips-center` |
+| Design | N2 / N3 (canvas, not in the repo) |
+| Depends on | none |
+| Likely files | `src/features/monthly-summary/AllTransactions.tsx`, `docs/REGRESSION.md` (AT-16) |
+
+**User story:** As a user I want the filter chips centered so that the top of "รายการทั้งหมด" looks balanced.
+
+**Now:** In `AllTransactions.tsx` (`AllTransactions`), the `role="tablist"` row is `mx-4 mb-2 flex shrink-0 gap-2 overflow-x-auto` with no centering, so the 4 chips (ทั้งหมด, รายจ่าย, รายรับ, ชำระบัตร / โอนเก็บ) pack left. On the user's iPhone screenshot (about 393px wide, estimated) the space left of the first chip is ~16px and right of the last chip ~36px.
+
+The user wrote "ตรงที่วงสีแดงไว้มันไม่อยู่กลางอะ" with the chip row circled, and confirmed that this means horizontal (left-right) centering.
+
+**Findings / suggested fix:**
+- Plain `justify-center` with `overflow-x-auto` is a trap: when the chips are wider than the row, the left side is clipped and cannot be scrolled to. Use safe centering, for example auto margins on the first and last chip (`first:ml-auto last:mr-auto`), a `w-max mx-auto` inner wrapper, or `justify-content: safe center` (older iOS Safari ignores `safe` and stays left aligned). Dev's choice.
+
+**Acceptance criteria:**
+- [ ] At 375, 393 and 430px wide, where all chips fit, the space left of the first chip equals the space right of the last chip (within 1px).
+- [ ] At 320px, or with large text, when the chips do not fit: the row still scrolls sideways, the first chip is fully visible at the start position, and the last chip can be scrolled fully into view.
+- [ ] No change to filtering, selected chip style, arrow / Home / End keys, `tablist` / `tab` / `aria-selected` / `aria-controls`, chip labels or chip height.
+- [ ] `docs/REGRESSION.md` AT-16 says the chip row is centered.
+- [ ] `npm test`, `npm run lint` and `npm run build` pass.
+
+**Out of scope (noted):** vertical spacing above and below the chip row (user confirmed the issue is left-right only); changing chip size, text or colors; the header, month picker and summary card; other chip rows in the app; a new e2e spec.
+
 ## บันทึกการเปลี่ยนแปลงจาก PO
 
 | วันที่ | เรื่อง | การเปลี่ยนแปลง |
@@ -1332,3 +1364,4 @@ Examples (fake numbers):
 | 24 ธ.ค. 69 | JJ-93 | PO request: a UOB statement with 2 unknown cards lets the user add only one; wants to tick and add both at once. Root cause: single `form` state in `StatementPage` and "เพิ่มบัตรและบันทึก" saves right after the shown card is added, skipping the other. Ticket written with 2 questions (edit per card or not, copy). |
 | 24 ธ.ค. 69 | JJ-94 | PO confirmed: net worth on บัญชีของฉัน must count card debt like the debt total (`cardDebt`). BA ticket: line 44 of `CardsTab.tsx` still sums netted `c.owed`, so ฿500 credit + ฿300 installments counts ฿0 there and ฿300 in the total. |
 | 24 ธ.ค. 69 | JJ-95 | BA ticket (test only): add direct unit tests for `newCardSpending` in `src/lib/goals.test.ts` (normal, overpaid credit, before start, card added later, loans). No PO decision needed. |
+| 24 ธ.ค. 69 | JJ-96 | User report: the filter chips on "รายการทั้งหมด" are not centered. Cause: the `tablist` row has no centering (follow-up of JJ-80). User confirmed it means horizontal (left-right); vertical spacing is out of scope. |
