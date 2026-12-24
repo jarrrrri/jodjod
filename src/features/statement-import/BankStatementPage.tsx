@@ -55,8 +55,11 @@ export function BankStatementPage({ walletId: from }: { walletId?: string }) {
   const wallet = findWallet(accounts, walletId) ?? null
   const shown: Step = wallet ? step : 'account'
 
+  /** Rows belong to the wallet they were made for, so another wallet always goes through `check` again. */
   function pickAccount(id: string) {
     setWalletId(id)
+    setStep('account')
+    setEditing(null)
     setAskAccount(false)
   }
 
@@ -186,7 +189,7 @@ export function BankStatementPage({ walletId: from }: { walletId?: string }) {
           error={error}
         />
       )}
-      {edited && wallet && (
+      {shown === 'review' && edited && wallet && (
         <BankRowEditor
           row={edited}
           wallets={activeWallets(accounts).filter((w) => w.id !== wallet.id)}

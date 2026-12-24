@@ -38,7 +38,9 @@ export function BankRowEditor({ row, wallets, cards, onClose, onSave }: Props) {
   function save(e: FormEvent) {
     e.preventDefault()
     if (problem) return setTried(true)
-    onSave({ ...row, title: title.trim(), category, toWalletId: as === 'xfer' ? walletId : null, cardId: as === 'card' ? cardId : null, on: true })
+    // Answered: no longer "may be a transfer / a card's bill". A possible duplicate stays one.
+    const flag = row.flag === 'dup' ? row.flag : undefined
+    onSave({ ...row, flag, flagRef: flag && row.flagRef, title: title.trim(), category, toWalletId: as === 'xfer' ? walletId : null, cardId: as === 'card' ? cardId : null, on: true })
   }
 
   return (
