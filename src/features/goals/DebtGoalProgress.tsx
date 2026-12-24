@@ -16,10 +16,12 @@ interface Props {
   spent: number
   /** "แก้เป้า" and "ตั้งเดือนเป้าใหม่": G2 in edit mode. */
   onEdit: () => void
+  /** Reached state only: "ตั้งเป้าเก็บเงินต่อ" opens the savings setup. Omit to hide the button. */
+  onSaveNext?: () => void
 }
 
 /** G3: the ring, this month against the plan, milestones. The payoff list is `DebtGoalOrder`. */
-export function DebtGoalProgress({ goal, progress: p, spent, onEdit }: Props) {
+export function DebtGoalProgress({ goal, progress: p, spent, onEdit, onSaveNext }: Props) {
   const reached = p.state === 'reached'
   const onPlan = p.gap <= 0
   const bar = p.needThisMonth > 0 ? Math.min(100, (p.paidThisMonth / p.needThisMonth) * 100) : 100
@@ -55,6 +57,11 @@ export function DebtGoalProgress({ goal, progress: p, spent, onEdit }: Props) {
             <button onClick={() => void completeGoal(goal.id)} className="mt-1 flex h-11 w-full items-center justify-center rounded-xl bg-indigo-600 text-sm font-semibold text-white">
               เสร็จ
             </button>
+            {onSaveNext && (
+              <button onClick={onSaveNext} className="flex h-11 w-full items-center justify-center rounded-xl border border-indigo-200 bg-white text-sm font-semibold text-indigo-700">
+                ตั้งเป้าเก็บเงินต่อ
+              </button>
+            )}
           </div>
         ) : (
           <>

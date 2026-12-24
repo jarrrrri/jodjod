@@ -421,6 +421,7 @@ Fake data: as DG-5 (goal set 24 Dec 2569, 6 months, start ฿100,000 over a card
 | GP-8 | Set the device date to Jun 2570 (after the target), debt left | Amber "เลยเดือนเป้ามาแล้ว · ยังเหลือ ฿X"; "ต้องจ่ายเดือนละ" = X; "ตั้งเดือนเป้าใหม่" opens G2 with "หนี้ที่เหลือตอนนี้ ฿X" and 6 months picked | |
 | GP-9 | GP-1, "เลิกเป้านี้" › "เลิกเป้า" | Goal status `ended`; G1 "ตั้งเป้าปลดหนี้" and the Avalanche/Snowball plan are back | |
 | GP-10 | Card ฿30,000 paid ฿10,000 but ฿8,000 new spending on it | One grey line "มียอดรูดใหม่ ฿8,000 ตั้งแต่เริ่มเป้า" | |
+| GP-11 | GP-7 (reached, no savings goal) | "ตั้งเป้าเก็บเงินต่อ" shows under "เสร็จ"; tap: S2 "ตั้งเป้าเก็บเงิน" opens with an empty name; back: reached screen intact, goal still active; start a goal: back on the reached screen, savings card shows, the button is gone, "เสร็จ" still works. Hidden when a savings goal exists or the goal is not reached. No spec yet | |
 
 ### Other features
 
