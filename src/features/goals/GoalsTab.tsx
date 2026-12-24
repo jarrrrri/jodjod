@@ -7,6 +7,9 @@ import { AccountButton } from '../auth/Account'
 import { DebtSummary, PayoffPlan } from '../cards-and-debt/CardsTab'
 import { DebtGoalSetup } from './DebtGoalSetup'
 import { DebtGoalStart } from './DebtGoalStart'
+import { SaveGoalProgress } from './SaveGoalProgress'
+import { SaveGoalSetup, type SaveSetupMode } from './SaveGoalSetup'
+import { SaveGoalLink, SaveGoalStart } from './SaveGoalStart'
 
 /** JJ-06 turns this on: the switch shows and "สุขภาพการเงิน" (G0) becomes a tab. */
 export const SHOW_HEALTH_TAB = false
@@ -48,7 +51,10 @@ export function GoalsTab() {
   )
 }
 
-/** "หนี้ & แผน": G1 (or the goal line until G3 ships), then the debt summary and payoff order. */
+/**
+ * "หนี้ & แผน": G1 (or the goal line until G3 ships), then the savings goal (S3, or the way into S2),
+ * then the debt summary and payoff order. No debt and no debt goal: only the savings part (S1 or S3).
+ */
 function DebtPlan() {
   const cards = useCardViews()
   const loans = useLoanViews()
@@ -56,6 +62,8 @@ function DebtPlan() {
   const transactions = useData((s) => s.transactions)
   const today = useUi((s) => s.today)
   const [setting, setSetting] = useState(false)
+  const [saveSetup, setSaveSetup] = useState<{ mode: SaveSetupMode; name?: string } | null>(null)
+  const saveGoal = activeGoal(goals, 'save')
   const goal = activeGoal(goals, 'debt')
   const total = debtTotal(cards, loans)
   const items = debtStartItems(cards, loans)
@@ -64,14 +72,20 @@ function DebtPlan() {
     const { average3 } = debtPaymentsByMonth(transactions, today)
     return <DebtGoalSetup total={total} items={items} average3={average3} today={today} goal={goal} onClose={() => setSetting(false)} />
   }
-  if (!goal && total <= 0) {
-    // S1 replaces this with JJ-86.
-    return <p className="mx-4 mt-3 rounded-[20px] border border-slate-200 bg-white p-5 text-center text-[13px] text-muted">ไม่มีหนี้คงค้าง</p>
+  // Edit and "เลือกกระเป๋าใหม่" need the goal; it may have ended meanwhile.
+  if (saveSetup && (saveSetup.mode === 'new' || saveGoal)) {
+    return <SaveGoalSetup mode={saveSetup.mode} name={saveSetup.name} today={today} goal={saveGoal} onClose={() => setSaveSetup(null)} />
   }
+  const startSave = (name = '') => setSaveSetup({ mode: 'new', name })
+  const save = saveGoal && (
+    <SaveGoalProgress goal={saveGoal} onEdit={() => setSaveSetup({ mode: 'edit' })} onRebind={() => setSaveSetup({ mode: 'wallet' })} onNew={() => startSave()} />
+  )
+  if (!goal && total <= 0) return save || <SaveGoalStart onPick={startSave} />
   const due = round2(cards.reduce((n, c) => n + c.remaining, 0) + loans.reduce((n, l) => n + l.due, 0))
   return (
     <>
       <DebtGoalStart total={total} itemCount={items.length} goal={goal} onSet={() => setSetting(true)} />
+      {save || <SaveGoalLink onClick={() => startSave()} />}
       <DebtSummary cards={cards} loans={loans} due={due} />
       {/* G3's snowball list replaces this while a goal is active (JJ-85). */}
       <PayoffPlan cards={cards} loans={loans} />

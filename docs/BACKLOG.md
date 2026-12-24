@@ -109,6 +109,10 @@
 | JJ-86 | Lab เป้าหมาย: เป้าเก็บเงิน S1–S3 | **รอ PO สั่งเริ่ม** · ขนาด M–L · หลัง JJ-84 |
 | JJ-87 | Lab เป้าหมาย: การ์ดฉลองในแชท G4 | **รอ PO สั่งเริ่ม** · enhance ลำดับหลังสุด · หลัง JJ-85 |
 | JJ-88 | เป้าเก็บเงิน: ไม่ขึ้น "ช้ากว่าแผน" ในวันแรก | เสร็จ (PR #165) ขึ้น prod แล้ว |
+| JJ-89 | เป้าหมาย G1: "หนี้ 0 ก้อน" ทั้งที่ยอดรวม > 0 (นับก้อนกับยอดรวมใช้กฎต่างกัน) | เสร็จ (PR #170) ขึ้น prod แล้ว |
+| JJ-90 | รายการ "ลำดับการปิดหนี้ที่แนะนำ" ตกการ์ดที่เครดิตมากกว่าผ่อนคงเหลือ (ไม่ตรงกับยอดรวม) | พร้อมทำ · ขนาด S · `bug-fixer` opus |
+| JJ-91 | เมนูล่าง: เรียงใหม่ แชท > สรุป > บัญชี > เป้าหมาย | เสร็จ (PR #174) ขึ้น prod แล้ว |
+| JJ-92 | เป้าปลดหนี้ G3 ถึงเป้าแล้ว: ปุ่ม "ตั้งเป้าเก็บเงินต่อ" ไปหน้าตั้งเป้าเก็บเงิน S2 | พร้อมทำ · ขนาด S · `feature-dev` sonnet · รอ #171, #175 merge (#175 merge แล้ว เหลือ #171) |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -1132,43 +1136,6 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 
 ---
 
-### JJ-89 · Goals G1 headline can read "หนี้ 0 ก้อน · รวม ฿X" (count and total disagree)
-
-| | |
-|---|---|
-| Status | Ready |
-| Phase / Priority | Lab goals follow-up · Medium |
-| Size | S |
-| Owner | `bug-fixer` (opus: debt calculation) |
-| Branch | `fix/goals-debt-count` |
-| Design | none (copy unchanged) |
-| Depends on | none (JJ-83 PR #161 and JJ-84 PR #167 are both merged) |
-| Likely files | `src/lib/goals.ts`, `src/lib/goals.test.ts`, `src/features/goals/GoalsTab.test.tsx` |
-
-**User story:** As a user with debt I want the "หนี้ N ก้อน · รวม ฿X" headline to count the same debts it adds up, so that the number of items never reads 0 beside a real total.
-
-**Now:** `DebtGoalStart` (`src/features/goals/DebtGoalStart.tsx`) prints `itemCount` = `debtStartItems(...).length` and `total` = `debtTotal(...)` = `debtParts(...).total` (`GoalsTab.tsx`). The two use different rules:
-- Total (`debtParts`, `src/lib/calculators.ts`): per card `max(0, normalSigned) + instRemain`, plus loan balances. A card's credit and its installments are NOT netted.
-- Item (`debtStartItems`, `src/lib/goals.ts`): a card counts only if `c.owed > 0`, where `owed = max(0, normalSigned + instRemain)` (`calculators.ts` ~line 212). Credit and installments ARE netted.
-
-They disagree when a card has a credit on normal spending (`normalSigned < 0`, e.g. overpaid) and installments left, and the credit is at least the installments. Example: `normalSigned = -500`, `instRemain = 300` gives a total contribution of 300 but `owed = 0`, so no item. If it is the only debt: "หนี้ 0 ก้อน · รวม ฿300". The reverse (item without total) cannot happen. Side effect: `start_items` of a saved debt goal also omits that card, so its sum is below `total`.
-
-**Findings / suggested fix:** The debt tab shows the total, so the total is the truth and items follow it. A debt item is a card whose contribution `max(0, normalSigned) + instRemain` is above 0, and its item balance is that contribution (not `owed`). Loans stay `balance > 0`. Then `sum(items.balance) === debtTotal` always, and `itemCount === 0` only when total is 0. Change it in one place (`debtStartItems`, or a small helper next to `debtTotal`) so G1, G2 and the saved `start_items` share it. Leave `payoffOrder` (`calculators.ts` ~line 407, also `owed > 0`) alone unless the same case breaks the debt tab list; if so, note it in the PR instead of widening this fix. `GoalCard` may need `normalSigned` and `instRemain` (it already picks both).
-
-**Acceptance criteria:**
-- [ ] Card `normalSigned = -500`, `instRemain = 300`, nothing else: `debtStartItems` returns 1 card item with balance 300, `itemCount` 1, total 300; G1 reads "หนี้ 1 ก้อน · รวม ฿300".
-- [ ] Card `normalSigned = 1000`, `instRemain = 0`: item balance 1000 (unchanged). Card `normalSigned = -500`, `instRemain = 0`: no item, contributes 0.
-- [ ] Card `normalSigned = -300`, `instRemain = 300`: contribution 300, one item (`owed` would be 0).
-- [ ] Check in `goals.test.ts` over a mix of cards and loans: `sum(items.balance) === debtTotal` and `items.length === 0` iff `debtTotal === 0`.
-- [ ] A debt goal saved in this case stores that card in `start_items`; progress stays between 0% and 100%.
-- [ ] `GoalsTab.test.tsx`: the first case renders the right count in G1. `npm test`, `npm run lint` and `npm run build` pass.
-
-**junior can do:** the test cases in the last three items (fixed numbers above).
-
-**Out of scope (noted):** the debt tab's `payoffOrder` and the card "owed" display; how card credit is shown.
-
----
-
 ### JJ-90 · Payoff order list leaves out a card whose credit covers its installments (`ลำดับการปิดหนี้ที่แนะนำ`)
 
 | | |
@@ -1209,6 +1176,45 @@ They disagree when a card has a credit on normal spending (`normalSigned < 0`, e
 ---
 
 **Out of scope for the whole Lab (noted):** the "สุขภาพการเงิน" tab (`G0`, screen `3`, JJ-06); exact interest in the plan; other debt orders inside the goal (e.g. highest interest first); more than one debt goal at once; push notifications.
+
+---
+
+### JJ-92 · "ตั้งเป้าเก็บเงินต่อ" on the debt-goal reached screen (`G3` → `S2`)
+
+| | |
+|---|---|
+| Status | Ready, starts after PR #171 (JJ-85) is merged (PR #175, JJ-86, is merged) |
+| Phase / Priority | Lab "เป้าหมาย" follow-up · Low |
+| Size | S |
+| Owner | `feature-dev` (sonnet) |
+| Branch | `feat/debt-goal-save-next` |
+| Design | none new: reuses S2 (`DebtGoal.dc.html`); only the button is new |
+| Depends on | #171 (JJ-85) and #175 (JJ-86) merged |
+| Likely files | `src/features/goals/DebtGoalProgress.tsx`, `src/features/goals/GoalsTab.tsx`, `src/features/goals/GoalsTab.test.tsx`, `docs/REGRESSION.md` |
+
+**User story:** As someone who just cleared my debts, I want a button on the celebration screen that takes me straight to setting a savings goal, so that the momentum turns into saving.
+
+**Now:** PO approved on 24 Dec. When a debt goal reaches 100%, `DebtGoalProgress` (reached state, `p.state === 'reached'`) shows "ปลดหนี้หมดแล้ว!" and only "เสร็จ" (`completeGoal`). The savings setup S2 (`SaveGoalSetup`, mode `'new'`) is opened from `DebtPlan` in `GoalsTab.tsx` through `saveSetup` state and `startSave(name?)`; the debt goal screen has no way in, so the user must press "เสร็จ" first and then find "ตั้งเป้าเก็บเงิน" / the S1 chips.
+
+**Findings / suggested fix:**
+- `saveSetup` state lives in `DebtPlan`, so pass a new optional prop `onSaveNext?: () => void` to `DebtGoalProgress` and call `startSave()` from `GoalsTab` (no name, same as the link row). Do not duplicate state in the child.
+- Show the button only in the reached state, below "เสร็จ" as a secondary (outlined) button, 44 px tall, label exactly "ตั้งเป้าเก็บเงินต่อ". "เสร็จ" stays the primary action and behaves as today.
+- Only when there is no active savings goal (`activeGoal(goals, 'save')` is empty). If one exists, hide the button: one savings goal at a time, and its card (S3) already shows under the debt goal.
+- Opening S2 does not complete the debt goal. Back (the "‹" in S2, `onClose`) returns to the reached screen with both buttons. After "เริ่มเป้าเก็บเงิน" S2 closes the same way: the reached screen is still there with "เสร็จ", the new savings card shows, and the new button is gone (rule above). The user presses "เสร็จ" when ready.
+- Edge: `SaveGoalSetup` needs no debt data, so nothing else changes. Debt can come back before "เสร็จ" (`p.state` leaves `reached`): the button disappears with the reached block, no special handling.
+
+**Acceptance criteria:**
+- [ ] Reached debt goal with no active savings goal: "ตั้งเป้าเก็บเงินต่อ" shows under "เสร็จ"; tapping opens S2 "ตั้งเป้าเก็บเงิน" in `new` mode, name empty.
+- [ ] The button is absent in every non-reached state (on track, behind, overdue) and when an active savings goal exists.
+- [ ] Back from S2 returns to the reached screen; the debt goal is still active (`status` unchanged) and "เสร็จ" works as before.
+- [ ] Saving the savings goal from S2 creates it (as in JJ-86), returns to the reached screen, the savings card shows and the button is gone; the debt goal is still active until "เสร็จ".
+- [ ] "เสร็จ" is unchanged; after it, the savings card or S1 shows as in JJ-86.
+- [ ] Tests in `GoalsTab.test.tsx`: shown only when reached and no savings goal; tap opens S2; back returns; hidden when a savings goal exists. `npm test`, `npm run lint` and `npm run build` pass.
+- [ ] `docs/REGRESSION.md`: under the debt-goal flows (reached) add one flow: reach 100%, tap "ตั้งเป้าเก็บเงินต่อ", S2 opens; back, the reached screen is intact; start a goal, the button is gone and "เสร็จ" still works. Note "no spec yet" like its neighbours.
+
+**junior can do:** the test cases in the sixth item (fixed setups above).
+
+**Out of scope (noted):** pre-filling the S2 name or amount from the cleared debt (e.g. the former monthly payment); auto-completing the debt goal on the tap; the same button on the chat celebration card (JJ-87).
 
 ---
 
@@ -1284,8 +1290,7 @@ They disagree when a card has a credit on normal spending (`normalSigned < 0`, e
 | 24 ธ.ค. 69 | JJ-82 | PO decided deleting a card or account becomes a soft delete: transactions stay linked and show "(ลบแล้ว)", the confirm states the count of linked rows. Installments and subscriptions of the card are still deleted. Deleting linked rows, undo, system message and an all-transactions filter are deferred |
 | 24 ธ.ค. 69 | JJ-83 to JJ-87 | Lab feature "เป้าหมาย" from design G1–G4, S1–S3 (`DebtGoal.dc.html`): data, menu + G1/G2, G3, savings S1–S3, chat card G4 (enhance, last). All "รอ PO สั่งเริ่ม". BA decision: "หนี้ & แผน" tab leaves บัญชีของฉัน and moves to Goals, with a link row left behind. G0 and the health tab stay parked (JJ-06) |
 | 24 ธ.ค. 69 | JJ-88 | PO decided (JJ-83 review) a savings goal must not show "behind" on its first day. Root cause: `saveProgress` counts the start month as a month already elapsed, so `expectedByNow` includes a full `monthly_amount` on day one. Fix: the start month expects nothing, behind can first show in the next month. Size S, ready. Question: grace for late starters, and whether the debt goal needs a neutral start month too |
-| JJ-89 | เป้าหมาย G1: "หนี้ 0 ก้อน" ทั้งที่ยอดรวม > 0 (นับก้อนกับยอดรวมใช้กฎต่างกัน) | พร้อมทำ · ขนาด S · `bug-fixer` opus |
-| JJ-90 | รายการ "ลำดับการปิดหนี้ที่แนะนำ" ตกการ์ดที่เครดิตมากกว่าผ่อนคงเหลือ (ไม่ตรงกับยอดรวม) | พร้อมทำ · ขนาด S · `bug-fixer` opus |
 | 24 ธ.ค. 69 | JJ-88 | PO answered: grace is one full month counted from the start day (not the calendar month); the first "behind" can show on the same day next month, month-end starts clamp to the last day. Debt goal needs no change (day-one wording intended). Questions removed, ticket rewritten |
 | 24 ธ.ค. 69 | JJ-89 | BA ticket from the JJ-84 worker report: G1 shows "หนี้ 0 ก้อน · รวม ฿X" when a card has credit on normal spending that is at least its installments left. Root cause: `debtParts` does not net credit against installments, `debtStartItems` does (`owed`). Fix: items follow the total |
 | 24 ธ.ค. 69 | JJ-90 | BA ticket from the JJ-89 worker: `payoffOrder` still nets credit against installments (`owed`), so a card with `normalSigned -500`, `instRemain 300` is in the debt total but not in "ลำดับการปิดหนี้ที่แนะนำ". Fix: share `cardDebt`; the list, count and total agree. Goals saved before JJ-89 show the card as "มีหนี้ก้อนใหม่": no special handling. |
+| 24 ธ.ค. 69 | JJ-91, JJ-92 | JJ-91 (bottom nav order chat > summary > accounts > goals) shipped in PR #174. PO approved JJ-92: on the JJ-85 reached screen a button "ตั้งเป้าเก็บเงินต่อ" opens S2. BA decisions: hidden when a savings goal already exists; does not complete the debt goal; no pre-filled values |

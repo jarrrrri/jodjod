@@ -42,8 +42,8 @@ export type Sheet =
   /** `kind` is the list it was opened from, for a new account. */
   | { kind: 'accountForm'; id?: string; type?: 'save' | 'invest' }
   | { kind: 'transfer'; accountId: string; direction: 'deposit' | 'withdraw' }
-  /** Money into the wallet, out of it, or moved to another wallet. `amount` is filled in at first. */
-  | { kind: 'walletFlow'; walletId: string; mode: 'in' | 'out' | 'xfer'; amount?: number }
+  /** Money into the wallet, out of it, or moved to another wallet. `amount` and the destination `toId` are filled in at first. */
+  | { kind: 'walletFlow'; walletId: string; mode: 'in' | 'out' | 'xfer'; amount?: number; toId?: string }
   | { kind: 'walletDelete'; walletId: string }
   /** A new wallet, or the one with `id`. */
   /** `onAdded`: opened from the bank statement import (JJ-44); gets the id of the new wallet once it is saved. */

@@ -355,16 +355,36 @@ Fake data: today 24 Dec 2569; card owing ฿30,000; personal loan with ฿70,000
 
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
-| DG-1 | Open the app | Bottom bar has 4 items: แชทจดบันทึก, สรุปรายเดือน, เป้าหมาย, บัญชีของฉัน; each about 44 px or more tall; active item indigo | smoke |
+| DG-1 | Open the app | Bottom bar has 4 items: แชทจดบันทึก, สรุปรายเดือน, บัญชีของฉัน, เป้าหมาย (JJ-91); each about 44 px or more tall; active item indigo | smoke |
 | DG-2 | Tap เป้าหมาย | Title "เป้าหมาย"; no "สุขภาพการเงิน" and no switch; card "หนี้ 2 ก้อน · รวม ฿100,000", button "ตั้งเป้าปลดหนี้"; below it "หนี้คงเหลือทั้งหมด" ฿100,000 (same total), then "ลำดับการปิดหนี้ที่แนะนำ" with its Avalanche/Snowball toggle | smoke |
 | DG-3 | DG-2, tap "ตั้งเป้าปลดหนี้" | "อยากปลดหนี้ให้หมดภายในเมื่อไร?"; "ตามที่จ่ายอยู่ตอนนี้" greyed with "ยังไม่มีข้อมูลการจ่าย 3 เดือนล่าสุด"; 6 / 9 / 18 months show "หมด พ.ค. 70 / ส.ค. 70 / พ.ค. 71" and "ต้องจ่ายเดือนละ ฿16,667 / ฿11,112 / ฿5,556"; no "ที่จ่ายอยู่" comparison; note "… ยังไม่รวมดอกเบี้ยที่จะเกิด …" | |
 | DG-4 | DG-3, tap "กลับ" | Back on DG-2, nothing saved | |
 | DG-5 | DG-3, pick "ภายใน 6 เดือน", tap "เริ่มเป้าปลดหนี้" | Back on the page: "ตั้งเป้าไว้ · ปลดหมดภายใน พ.ค. 70" and "แก้เป้า"; no "ตั้งเป้าปลดหนี้"; one active debt goal in `goals` (target_month 2027-05-01, start_amount 100000, 2 start_items); still after reload | |
 | DG-6 | DG-5, "แก้เป้า", pick 18 months, save | "ภายใน 6 เดือน" was pre-selected; after save the line reads "พ.ค. 71"; `start_date`, `start_amount`, `start_items` unchanged | |
 | DG-7 | Total ฿90,000, loan payments ฿10,000 in each of Sep, Oct, Nov. Open G2 | "ตามที่จ่ายอยู่ตอนนี้": 9 เดือน, ฿10,000, "เท่าที่จ่ายอยู่"; 6 months ฿15,000 "มากกว่าที่จ่ายอยู่ ฿5,000"; 18 months ฿5,000 "น้อยกว่าที่จ่ายอยู่ ฿5,000" | |
-| DG-8 | No card or loan debt, no goal. Open เป้าหมาย | "ไม่มีหนี้คงค้าง"; no "ตั้งเป้าปลดหนี้" | |
+| DG-8 | No card or loan debt, no goal. Open เป้าหมาย | No "ตั้งเป้าปลดหนี้"; the savings start (S1, JJ-86) shows instead: see SG-1 | |
 | DG-9 | Offline, DG-3 confirm | Toast "บันทึกไม่สำเร็จ…"; stays on the choice screen; no goal | |
 | DG-10 | (JJ-89) No loan; the card has a credit of ฿500 on normal spending and one installment plan with ฿300 left. Open เป้าหมาย, then set a 6-month goal | Card reads "หนี้ 1 ก้อน · รวม ฿300" (never "0 ก้อน" beside a total above 0); "หนี้คงเหลือทั้งหมด" ฿300; the saved goal has 1 start_item (the card, balance 300) and 0% paid | |
+
+### เป้าเก็บเงิน (JJ-86, no spec yet)
+
+Fake data: today 24 Dec 2569; no card or loan debt; default wallet "บัญชีหลัก" ฿50,000; savings wallet "ออมทั่วไป" ฿12,000.
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| SG-1 | Open เป้าหมาย | Praise line "ไม่มีหนี้คงค้างแล้ว เยี่ยมมาก!"; chips เที่ยว, เงินสำรองฉุกเฉิน, ของชิ้นใหญ่, ตั้งเอง; button "ตั้งเป้าเก็บเงิน" | smoke |
+| SG-2 | SG-1, tap "เที่ยว" | S2: ชื่อเป้า "เที่ยว"; month "พฤศจิกายน 2570 · 12 เดือน" picked (first choice มกราคม 2570); wallet "สร้างกระเป๋าเงินเก็บใหม่ชื่อ “เที่ยว”" picked, "ออมทั่วไป ฿12,000" also listed; start disabled until an amount | |
+| SG-3 | SG-2, amount 60000 | "ต้องเก็บเดือนละ ฿5,000"; pick "ออมทั่วไป": ฿4,000; amount 12000 with "ออมทั่วไป": "กระเป๋านี้มียอดถึงเป้าแล้ว" and start disabled | |
+| SG-4 | SG-2, amount 60000, new wallet, "เริ่มเป้าเก็บเงิน" | S3 "เที่ยว": เก็บได้ 0%, เก็บได้แล้ว ฿0, ต้องเก็บเดือนละ ฿5,000, ถึงเป้าภายใน พฤศจิกายน 2570, "ตามแผนแล้ว"; บัญชีของฉัน › เงินเก็บ has a new wallet "เที่ยว" ฿0; still after reload | smoke |
+| SG-5 | SG-4, "โอนเข้าเป้านี้" | Transfer sheet in "โอน" mode from "บัญชีหลัก" with "เที่ยว" already picked as the destination; both can be changed. After a ฿15,000 transfer: ring "เก็บได้ 25%", "เก็บได้แล้ว ฿15,000" = the wallet row in บัญชีของฉัน; 25% "ผ่านแล้ว", 50% "ใกล้แล้ว" | smoke |
+| SG-6 | SG-5, from wallet "เที่ยว" transfer ฿5,000 out | ฿10,000, 16%; 25% back to "ใกล้แล้ว"; no red, no blaming words (amber "ยังขาดอีก…" only once a month has passed) | |
+| SG-7 | SG-5, "แก้เป้า", change name and month, save | No wallet field; the card shows the new name and month; `start_amount` and `start_date` unchanged | |
+| SG-8 | SG-5, บัญชีของฉัน › "เที่ยว" › ลบ | Delete sheet shows "กระเป๋านี้ผูกกับเป้า “เที่ยว” อยู่" (warning, delete still allowed). Delete, open เป้าหมาย | "กระเป๋าของเป้านี้ถูกลบแล้ว" with "เลือกกระเป๋าใหม่" and "เลิกเป้านี้" | smoke |
+| SG-9 | SG-8, "เลือกกระเป๋าใหม่", pick "ออมทั่วไป", save | Only the wallet field shown; S3 back on "ออมทั่วไป" with its balance; goal `start_amount` = that balance, `start_date` today | |
+| SG-10 | Goal wallet balance ≥ target | "ถึงเป้าแล้ว!", 100%, "ตั้งเป้าใหม่" and "เสร็จ"; "เสร็จ" saves status `done` and S1 shows; the money stays in the wallet | |
+| SG-11 | Target month in the past, not reached | Amber "เลยเดือนเป้ามาแล้ว · ยังขาด ฿X" with "ตั้งเดือนใหม่" (→ S2 edit) | |
+| SG-12 | Card owing ฿30,000, no savings goal. Open เป้าหมาย | Under the debt goal card "หรือตั้งเป้าเก็บเงินควบคู่ไปด้วย" → S2; after starting, the debt card and the savings card both show | |
+| SG-13 | Offline after the wallet was added (new wallet, goal save fails) | Toast "สร้างกระเป๋าแล้ว แต่ตั้งเป้าไม่สำเร็จ ลองกดอีกครั้ง"; the wallet stays and is now picked; no goal; tapping again adds no second wallet | |
 
 ### Other features
 
