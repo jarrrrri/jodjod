@@ -83,6 +83,8 @@ interface UiState {
   /** A button on the toast, e.g. "ยกเลิก" to undo what it reports. */
   toastAction: ToastAction | null
   today: Date
+  /** Months before the current one that the summary tab shows; shared with the all-transactions page (JJ-79). */
+  summaryBack: number
   /** 0–100 while a slip is being read. */
   slipProgress: number | null
   /** Email of an account just deleted, while the page that says so shows. */
@@ -101,6 +103,7 @@ export const useUi = create<UiState>(() => ({
   toast: null,
   toastAction: null,
   today: new Date(),
+  summaryBack: 0,
   slipProgress: null,
   deletedEmail: null,
 }))

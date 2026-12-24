@@ -188,7 +188,7 @@ JJ-51 flows use the JJ-50 worked example (fake data): today 20 Dec 2569; card A 
 | CD-21 | CD-20 before the date edit: edit the amount to ฿3,000, then back to ฿9,500 (JJ-67) | ฿3,000: plan 4/10, period unticked. ฿9,500: plan 5/10, "จ่ายครบแล้ว" | |
 | CD-22 | Statement day 3, plan ฿3,500 x 10 (1/10). Pay ฿1,000 dated 10 Nov. Import the 3 Dec statement that prints the plan's period 3/10 (plan shows 2/10). Edit the 10 Nov payment to ฿5,000; then move a 4 Dec ฿1,000 payment to 10 Nov at ฿5,000 (JJ-75) | Plan stays 2/10 after both edits. Editing a payment dated 3 Dec or later to ฿5,000 does tick: 3/10 | |
 | CD-23 | CD-22 after the import: log a slip of ฿2,000 dated 20 Nov (JJ-75) | Plan stays 2/10; the slip pays normal spending | |
-| CD-24 | Statement day 3, typed ฿6,000, plan ฿3,500 x 10 (0/10), today 12 Dec. Pay ฿2,000 dated 4 Dec, then ฿2,000 dated 5 Dec (plan 1/10, ticked). Edit the 4 Dec payment to ฿500; reload (JJ-74) | Plan 0/10, "ผ่อนเดือนนี้แล้ว" offered again, still after reload. Moving the 4 Dec payment to 10 Nov instead also gives 0/10. With two ฿3,500 payments (4 and 5 Dec), moving the 4 Dec one to 10 Nov gives 2/10 (one tick per bill). Offline while editing: toast "บันทึกไม่สำเร็จ…", both payments as before. Deleting a payment does not re-split the others yet (pending PO, follow-up) | |
+| CD-24 | Statement day 3, typed ฿6,000, plan ฿3,500 x 10 (0/10), today 12 Dec. Pay ฿2,000 dated 4 Dec, then ฿2,000 dated 5 Dec (plan 1/10, ticked). Edit the 4 Dec payment to ฿500; reload (JJ-74) | Plan 0/10, "ผ่อนเดือนนี้แล้ว" offered again, still after reload. Moving the 4 Dec payment to 10 Nov instead also gives 0/10. With two ฿3,500 payments (4 and 5 Dec), moving the 4 Dec one to 10 Nov gives 2/10 (one tick per bill). Offline while editing: toast "บันทึกไม่สำเร็จ…", both payments as before. Delete the 4 Dec payment instead (JJ-77): period unticks, plan 0/10, "ผ่อนเดือนนี้แล้ว" offered, still after reload. Offline while deleting: toast, both payments back, 1/10 | |
 
 ### monthly-summary (JJ-53, no spec yet)
 
@@ -221,6 +221,23 @@ Seed: the JJ-50 worked example moved to the e2e clock (cards A statement 3 / due
 | AS-8 | Summary, pick a past month, open the page | (ค), (ง) and "ยังไม่ตัดรอบบิล" hidden; (จ) shows that month's spending | |
 | AS-9 | Tap back on the page | Back on the monthly summary at the same month as before | |
 | AS-10 | Card with charges this month, delete the card, open the page | (จ) shows one "บัตรที่ลบแล้ว" row with those charges before "รวมทุกใบ" (no statement/due/bill lines); "รวมทุกใบ" still = รูดบัตร + งวดผ่อน + ยังไม่ตัดรอบบิล of (ข) | |
+
+### monthly-summary · รายการทั้งหมด (JJ-78, JJ-79, no spec yet)
+
+Seed: rows on 3 days of the current month (income, cash expense, card expense with card name, card bill payment, loan payment, deposit to savings, withdraw, wallet move), one older month with a row, one empty month. Open from the summary: "รายการทั้งหมด" next to "ใช้จ่ายรายวัน". Unit tests: `src/lib/allTransactions.test.ts`.
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| AT-1 | Summary on month X > "รายการทั้งหมด" | Page "รายการทั้งหมด"; dropdown shows X; only rows of X | |
+| AT-2 | Read the totals bar | "รับ" = เงินเข้า of the summary (no "รอเข้า"); "จ่าย" = pie total; count = every row of the month; bill payments, savings, wallet moves and loan payments not in "จ่าย" | |
+| AT-3 | Rows on 3 days | Days newest first, rows inside a day newest time first; header "อาทิตย์ที่ 20 ธ.ค." with " · วันนี้" on today only; right side "จ่าย ฿X · รับ ฿Y", a 0 part left out; header stays at the top while scrolling | |
+| AT-4 | Read each row | Title wraps; badge; "HH:MM · เข้าบัญชี" / card name / "โอน/เงินสด"; income +green, deposit −, withdraw +, others plain; " · บันทึกอัตโนมัติ" / " · แก้ไขแล้ว" where set | |
+| AT-5 | Pick another month on the page, tap back | Summary shows that month | |
+| AT-6 | Pick an empty month | Totals ฿0 · ฿0 · 0 รายการ; "ยังไม่มีรายการในเดือนนี้" and "ลองเลือกเดือนอื่น หรือพิมพ์จดในแชท" | |
+| AT-7 | Row with a future date | Listed in the top day | |
+| AT-8 | Delete a card used by a row | Row shows the stored card name, or "บัตร" when empty | |
+| AT-9 | Seed 1,000 rows in a month, open the page, scroll to the end | Opens without a freeze (first ~100 rows, more days load on scroll); totals use every row | |
+| AT-10 | Tap a row | The edit sheet of that row opens | |
 
 ### bank-statement-import (JJ-43, JJ-44, no spec yet)
 
