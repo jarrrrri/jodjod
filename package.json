@@ -10,6 +10,7 @@
     "test": "vitest run",
     "preview": "vite preview",
     "junior": "node scripts/junior.mjs",
+    "tokens": "node scripts/tokens.mjs",
     "e2e": "playwright test",
     "e2e:coverage": "node e2e/coverage.mjs",
     "e2e:record": "node e2e/record-run.mjs"

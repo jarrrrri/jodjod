@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { Chip, ErrorNote, Field, FormButtons, moneyOnly, Segmented } from '../../components/ui/controls'
+import { Chip, ErrorNote, Field, FormButtons, Segmented } from '../../components/ui/controls'
+import { MoneyField } from '../../components/ui/MoneyField'
 import { Sheet } from '../../components/ui/Sheet'
 import { ACCOUNT_TYPES, accountBalance, accountStyle } from '../../lib/accounts'
 import { toNumber } from '../../lib/format'
@@ -81,7 +82,7 @@ export function AccountForm({ id, type }: { id?: string; type?: Account['kind'] 
           onValue={setInstitution}
         />
         <div className="flex flex-col gap-1.5">
-          <Field label={invest ? 'มูลค่าพอร์ต (บาท)' : 'ยอดเงินตอนนี้ (บาท)'} inputMode="decimal" placeholder="0" value={valueText} onValue={(v) => setValue(moneyOnly(v))} />
+          <MoneyField label={invest ? 'มูลค่าพอร์ต (บาท)' : 'ยอดเงินตอนนี้ (บาท)'} placeholder="0" value={valueText} onValue={setValue} />
           <span className="text-xs leading-relaxed text-muted">
             {invest ? 'ใส่เงินต้นหรือมูลค่าล่าสุดก็ได้ แอปไม่บวกกำไรให้ อยากอัปเดตเมื่อไหร่ก็แก้ตรงนี้' : 'ยอดเริ่มต้นของบัญชีนี้ จากนั้นกด “ฝาก / ถอน” เพื่อบันทึกเพิ่ม'}
           </span>

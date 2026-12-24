@@ -67,7 +67,7 @@
 | JJ-43 | นำเข้า Statement บัญชีธนาคาร 2/3: จับคู่กระเป๋า เช็กซ้ำ บันทึก + migration `0013` | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ทำหลัง JJ-38 (JJ-42 เสร็จแล้ว) · PO ตอบข้อ e แล้ว (ยอดไม่ตรง = ห้ามบันทึก) · ขนาด L · `feature-dev` opus |
 | JJ-44 | นำเข้า Statement บัญชีธนาคาร 3/3: หน้าจอจากแชท (B1–B4) และหน้ากระเป๋า (B5) | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ทำหลัง JJ-43, JJ-39, JJ-37 · ขนาด L · `feature-dev` sonnet · PO ตอบ a–d แล้ว (ตามที่แนะนำ) · ดีไซน์ B1–B5 |
 | JJ-45 | Regression e2e (Playwright) ทั้งแอป + /regression · แยก 45a (เครื่องมือ, skill, กฎ, R1–R5) และ 45b (R6–R12) | 45a เสร็จ (PR #78) ขึ้น prod แล้ว · 45b (R6–R12 + WA-8–WA-10 ของ JJ-39) พร้อมทำ · **รอ PO สั่งเริ่ม** · `tester` sonnet · รันเฉพาะเมื่อผู้ใช้พิมพ์ `/regression` · ฟีเจอร์ใหม่ทุกตัวต้องเพิ่มโฟลว์ใน `docs/REGRESSION.md` |
-| JJ-46 | ช่องกรอกจำนวนเงินทุกช่อง: ใส่ `,` ระหว่างพิมพ์ และเติม `.00` เมื่อออกจากช่อง | เปิดไว้ ยังไม่ต้องทำ · รอ PO สั่งเริ่ม · enhancement · ขนาด M · `feature-dev` opus |
+| JJ-46 | ช่องกรอกจำนวนเงินทุกช่อง: ใส่ `,` ระหว่างพิมพ์ และเติม `.00` เมื่อออกจากช่อง | **เสร็จบางส่วน** (PR #116) ขึ้น prod แล้ว · เหลือช่องใน `RowEditor` (นำเข้า Statement), ทดสอบบน iPhone จริง และ e2e |
 | JJ-48 | JJ-47 reviewer follow-ups: toast ลบหลังเปลี่ยนผู้ใช้, P0002 บนบัญชีหลัก, test sweep ไม่เริ่มจากบัญชีที่แสดงในแชท | **เปิดไว้ ยังไม่ต้องทำ · รอ PO สั่งเริ่ม** · priority ต่ำ · ขนาด S · `bug-fixer` opus (แตะ `data.ts`) |
 | JJ-49 | ประวัติการชำระบัตรในรายละเอียดบัตร: แสดง 2 รายการล่าสุด ที่เหลือซ่อน (enhancement) | เสร็จ (PR #88) ขึ้น prod แล้ว · regression CD-1–CD-4 ยังไม่มี e2e spec · ยังไม่ได้ดูในเบราว์เซอร์เทียบ E1/E2 |
 | JJ-50 | รอบบิลจริง 1/6: logic บิลล่าสุด / ยอดรูดรอบนี้ / เหลือใช้ได้ | เสร็จ (PR #97) ขึ้น prod แล้ว · logic อย่างเดียว ยังไม่มีหน้าจอ (JJ-51–55) · follow-up JJ-56, JJ-57 |
@@ -79,17 +79,24 @@
 | JJ-56 | รอบบิลจริง ต่อเนื่อง: แผนผ่อนที่จดหลังวันตัดรอบไม่ควรเพิ่มงวดในบิลที่ตัดแล้ว | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · หลัง JJ-50 · รอ PO ตอบคำถาม a · ขนาด S–M · `feature-dev` opus |
 | JJ-57 | รอบบิลจริง ต่อเนื่อง: นำเข้า Statement แล้วบิลยังขึ้น "~" (all-dup / วันที่ตัดรอบเลื่อน) | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · หลัง JJ-50, JJ-56 · มี migration · รอ PO ตอบคำถาม a, b · ขนาด M · `feature-dev` opus |
 | JJ-58 | รอบบิลจริง ต่อเนื่อง (บั๊ก): `allocatePayment` แบ่งยอดตามเดือนปฏิทิน ไม่ใช่รอบบิล | เสร็จ (PR #107) ขึ้น prod แล้ว · PO ตัดสิน: จ่ายวันตัดรอบ = จ่ายบิลที่ออกวันนั้น · follow-up อยู่ใน JJ-65–JJ-69 |
-| JJ-59 | ลบ `limitUse`/`LimitUse` ที่ไม่ได้ใช้จาก `calculators.ts` | **เขียนเตรียมไว้ ยังไม่ทำ** · ขนาด S · main session opus |
+| JJ-59 | ลบ `limitUse`/`LimitUse` ที่ไม่ได้ใช้จาก `calculators.ts` | เสร็จ (PR #113) ขึ้น prod แล้ว |
 | JJ-60 | e2e specs + page objects: CD-7..16, MS-1..8, AS-1..10 + แก้คำใน CL-2/3/5–8 | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · หลัง JJ-51–54 · ขนาด M–L · `tester` |
 | JJ-61 | ยอดรวมวงกลมหมวดหมู่ไม่เท่า "ใช้ไป" เมื่อมีผ่อนบัตร | **รอ PO** · PO บอกไว้ก่อน · ขนาด S · ความสำคัญต่ำ |
 | JJ-62 | หนี้ & แผน และรายการสินเชื่อยังใช้ "คงเหลือ" และยอดตามเดือนปฏิทิน | **รอ PO/ดีไซน์ (R14)** · ขนาด M |
 | JJ-63 | จ่ายยอดรูดล่วงหน้าจากแท็บบัตรไม่ได้แล้ว | **รอ PO ตอบคำถาม** · ขนาด S–M |
 | JJ-64 | กันเหตุจ่ายสินเชื่อด้วยบัตรถูกนับซ้ำในสรุปรายเดือน | **เขียนเตรียมไว้** · ทำเมื่อเส้นทางนี้เปิด · ขนาด S · ความสำคัญต่ำ |
-| JJ-65 | บั๊ก: `cycleView` ปิดแผนผ่อน A แล้วติ๊กงวดของแผน B ด้วย | **เขียนเตรียมไว้ ยังไม่ทำ** · หลัง JJ-58 merge · ขนาด M · `bug-fixer` opus |
+| JJ-65 | บั๊ก: `cycleView` ปิดแผนผ่อน A แล้วติ๊กงวดของแผน B ด้วย | เสร็จ (PR #114) ขึ้น prod แล้ว |
 | JJ-66 | บั๊ก: เครดิตจ่ายเกินที่ครอบคลุมทั้งบิลไม่ถูกใช้หมดในงวดถัดไป | **เขียนเตรียมไว้ ยังไม่ทำ** · หลัง JJ-58 merge · อาจเปลี่ยนโมเดลข้อมูล · ขนาด M–L · `bug-fixer` opus |
-| JJ-67 | บั๊ก: `editPayment` แก้วันที่/ยอดจ่ายบิลแล้วไม่จัดงวดผ่อนใหม่ | **เขียนเตรียมไว้ ยังไม่ทำ** · หลัง JJ-58 merge · ขนาด M · `bug-fixer` opus |
-| JJ-68 | เทสต์ `WalletSwitchQueue.test.ts` timeout เป็นบางครั้งตอนรันทั้งชุด | **เขียนเตรียมไว้ ยังไม่ทำ** · ขนาด S · `tester` |
+| JJ-67 | บั๊ก: `editPayment` แก้วันที่/ยอดจ่ายบิลแล้วไม่จัดงวดผ่อนใหม่ | เสร็จ (PR #122) ขึ้น prod แล้ว |
+| JJ-68 | เทสต์ `WalletSwitchQueue.test.ts` timeout เป็นบางครั้งตอนรันทั้งชุด | เสร็จ (PR #115) ขึ้น prod แล้ว |
 | JJ-69 | ภาพประกอบหน้าล็อกอินยังมีชิปสีกุหลาบ "บิลครบในอีก 3 วัน" | **รอ PO** · ความสำคัญต่ำ · ขนาด S |
+| JJ-70 | แก้ไขรายการ: เปลี่ยนวันที่ได้ | เสร็จ (PR #118) ขึ้น prod แล้ว |
+| JJ-71 | บั๊ก: กล่องประวัติชำระบิลในรายละเอียดบัตรสีเขียวอ่อนหายไป กลายเป็นเทา | เสร็จ (PR #119) ขึ้น prod แล้ว |
+| JJ-72 | บั๊ก: รายการประจำยังขึ้น "โอน/เงินสด" แทนชื่อบัญชีหลัก | **พร้อมทำ** · หลัง PR #116 merge · ขนาด S · ไม่มี migration |
+| JJ-73 | รายการประจำ: เลือกกระเป๋าได้ ทั้งรายจ่ายและรายรับ | **พร้อมทำ** · หลัง JJ-72 merge · ขนาด M · `feature-dev` opus · มี migration (น่าจะ `0014`) |
+| JJ-74 | บั๊ก: แก้ยอด/วันที่จ่ายบิลหนึ่งรายการ แล้วรายการจ่ายอื่นของบิลเดียวกันไม่จัดงวดใหม่ | **พร้อมทำ** · หลัง JJ-75 · ขนาด M · `bug-fixer` opus · มีคำถามเสริม 1 ข้อรอ PO (ตอนลบ) |
+| JJ-75 | บั๊ก: แก้รายการจ่ายเก่าหลังนำเข้า Statement แล้วนับงวดผ่อนซ้ำ | **พร้อมทำ** · หลัง PR #113 merge · ทำก่อน JJ-74 · ขนาด S · `bug-fixer` opus · มีคำถามเสริม 1 ข้อรอ PO (สลิปย้อนหลัง) |
+| JJ-76 | บั๊ก: ย้ายรายการ "ผ่อนเดือนนี้แล้ว" ไปรอบที่ติ๊กแล้ว ได้สองงวดในรอบเดียว | **รอ PO** · ความสำคัญต่ำ · ขนาด S |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -918,25 +925,6 @@ b. Is ±3 days the right tolerance? (Recommend yes: weekends and holidays.)
 
 **Out of scope (noted):** auto-changing `statement_day` · reading the statement date as the cycle boundary for `isUnbilled` · re-checking old imports to backfill the columns · any change to how rows are matched or saved.
 
-### JJ-59 · Remove unused `limitUse` / `LimitUse` from `calculators.ts`
-
-| | |
-|---|---|
-| Status | **เขียนเตรียมไว้ ยังไม่ทำ** |
-| Phase / Priority | Phase 1 · low |
-| Size | S |
-| Owner | main session, **model opus** (touches `calculators.ts`) |
-| Branch | `fix/remove-limit-use` |
-| Design | none |
-| Depends on | JJ-51 (merged) |
-| Likely files | `src/lib/calculators.ts`, tests that import them |
-
-**Now:** after JJ-51 only tests use `limitUse` / `LimitUse`; no screen does.
-
-**Acceptance criteria:**
-- [ ] `limitUse` and `LimitUse` removed; their tests removed or moved to the function that replaced them (JJ-50 limit breakdown), without losing coverage.
-- [ ] `grep -rn limitUse src` is empty. `npm test`, lint, build pass.
-
 ### JJ-60 · e2e specs and page objects for the billing-cycle flows
 
 | | |
@@ -1045,36 +1033,6 @@ b. Is ±3 days the right tolerance? (Recommend yes: weekends and holidays.)
 - [ ] `monthSpendSplit` excludes `isLoanPayment` rows from the card parts (billed, installments, unbilled) as it does from cash/transfer.
 - [ ] A test with a loan payment row paid by card: ใช้ไป excludes it, box 3 includes it once.
 
-### JJ-65 · `cycleView` installment close puts the whole close amount against all billed periods across plans (bug, follow-up of JJ-58)
-
-| | |
-|---|---|
-| Status | **เขียนเตรียมไว้ ยังไม่ทำ** · after JJ-58 (#107) merged |
-| Phase / Priority | Phase 1 · high (money) |
-| Size | M |
-| Owner | `bug-fixer` **model opus** then `tester` |
-| Branch | `fix/installment-close-per-plan` |
-| Design | none |
-| Depends on | JJ-58 merged (same files) |
-| Likely files | `src/lib/billingCycle.ts` (`cycleView`), `src/lib/allocatePayment.edge.test.ts`, `src/lib/billingCycle.test.ts` |
-| Migration | none |
-
-**User story:** As a user with two installment plans on one card I want closing plan A to affect only plan A, so that plan B's period is still due.
-
-**Now:** `cycleView` applies an `installment_close` payment amount against all billed periods across plans.
-
-**Repro (fake numbers):** card with plan A (remaining 21,000, billed period 3,500) and plan B (฿1,000 per month, billed period 1,000). Close plan A with 21,000. Expected: B's ฿1,000 period still due, B ticked only when paid. Actual: B's period is also counted paid (`due` 0 instead of 1,000) and B is never ticked.
-
-**Findings / suggested fix:** an `installment_close` payment carries a plan id in its metadata; allocate it to that plan's periods only, then allocate the normal bill payments over the remaining periods. An `it.fails` test already exists on `fix/allocate-payment-cycle` in `src/lib/allocatePayment.edge.test.ts`.
-
-**Acceptance criteria:**
-- [ ] Repro above: after closing A, `due` includes B's 1,000 and B's period is not paid.
-- [ ] Paying B's 1,000 afterwards gives `due` 0 and ticks B once.
-- [ ] The `it.fails` test flips to a normal `it` and passes. Existing tests stay green, none edited to fit.
-- [ ] `npm test`, lint, build pass.
-
-**Out of scope (noted):** JJ-66 (credit carry-over), JJ-67 (editPayment).
-
 ### JJ-66 · Credit that covers whole bills is never used up by later periods (bug, follow-up of JJ-58)
 
 | | |
@@ -1103,52 +1061,6 @@ b. Is ±3 days the right tolerance? (Recommend yes: weekends and holidays.)
 - [ ] The `it.fails` test flips to a normal `it`. Existing tests stay green.
 - [ ] `npm test`, lint, build pass.
 
-### JJ-67 · `editPayment` doesn't re-allocate installment periods when a bill payment changes (bug, follow-up of JJ-58)
-
-| | |
-|---|---|
-| Status | **เขียนเตรียมไว้ ยังไม่ทำ** · after JJ-58 (#107) merged |
-| Phase / Priority | Phase 1 · medium (matters more now that ticks follow the cycle) |
-| Size | M |
-| Owner | `bug-fixer` **model opus** then `tester` |
-| Branch | `fix/edit-payment-realloc` |
-| Design | none |
-| Depends on | JJ-58 merged |
-| Likely files | `src/store/data.ts` (`editPayment`), `src/lib/calculators.ts` (`allocatePayment`), tests |
-| Migration | none |
-
-**User story:** As a user who fixes the date or amount of a card bill payment I want the installment ticks to follow, so that the bill and the progress stay right.
-
-**Now:** `editPayment` changes the date or amount of a bill payment but does not re-run the installment allocation. A payment moved to another cycle keeps its tick.
-
-**Repro (fake numbers):** card bill 9,500 incl. a 3,500 period, paid in full on 5 Jan (period ticked). Edit the payment to 28 Dec (before the statement day). Expected: the 5 Jan bill is unpaid again and the tick is removed (or re-placed on the bill that payment now pays). Actual: tick stays.
-
-**Acceptance criteria:**
-- [ ] Moving a bill payment to another cycle moves or removes its installment tick.
-- [ ] Lowering the amount so the period is no longer covered removes the tick; raising it covers the period and ticks it once.
-- [ ] A payment dated on the statement day follows the JJ-58 rule.
-- [ ] Tests for the three cases above. `npm test`, lint, build pass.
-
-### JJ-68 · Flaky `WalletSwitchQueue.test.ts` times out under full-suite load (tester)
-
-| | |
-|---|---|
-| Status | **เขียนเตรียมไว้ ยังไม่ทำ** |
-| Phase / Priority | low |
-| Size | S |
-| Owner | `tester` |
-| Branch | `test/wallet-switch-queue-timeout` |
-| Design | none |
-| Depends on | none |
-| Likely files | `src/features/wallets/WalletSwitchQueue.test.ts` |
-| Migration | none |
-
-**Now:** the test takes about 5.7 s in a full `npm test` run against the 5 s limit and fails by timeout. Alone it passes.
-
-**Acceptance criteria:**
-- [ ] Find the slow part (heavy setup, real timers, many renders) and fix it; if it can't be cheaper, raise the timeout for that test only, with a comment why.
-- [ ] 3 consecutive full `npm test` runs pass. No global timeout change.
-
 ### JJ-69 · Login-screen illustration still has a rose "บิลครบในอีก 3 วัน" chip (PO question, low)
 
 | | |
@@ -1170,6 +1082,258 @@ a. Restyle the chip to a neutral colour (same text), change the text, or keep it
 
 **Acceptance criteria (after answer):**
 - [ ] The chip follows the PO answer; no rose/red left on the screen. `npm test`, lint, build pass.
+
+### JJ-72 · Recurring items still say "โอน/เงินสด" instead of the default wallet (bug)
+
+| | |
+|---|---|
+| Status | **พร้อมทำ** · after PR #116 (JJ-46) is merged |
+| Phase / Priority | Phase 1 · normal |
+| Size | S |
+| Owner | `bug-fixer` or main session, then `tester` |
+| Branch | `fix/recurring-default-wallet` |
+| Design | none; same chip look as "จ่ายจาก" in `PayFromChips.tsx` |
+| Depends on | PR #116 (also edits `SubscriptionForm.tsx`) |
+| Likely files | `src/features/subscriptions/SubscriptionForm.tsx`, `SubscriptionsPage.tsx`, new tests, `docs/REGRESSION.md` |
+| Migration | none |
+
+**User story:** As a user with wallets I want a recurring item that is not on a card to show my default wallet, so that I know which money it comes out of.
+
+**Now:** in "แก้ไขรายการประจำ" the first "จ่ายด้วย" chip is a fixed green "โอน/เงินสด", and the list badge says the same. Chat and card bill payments already name the wallet.
+
+**Root cause:** the recurring screens were not updated when wallets came in. The text is hard-coded and `Subscription` has no wallet field. Balances are right: `dueCharges` saves the row with no `account_id`, which `walletOf` / `walletEffect` count as the default wallet's. This is a display bug only.
+
+**Acceptance criteria:**
+- [ ] Form, money out: the non-card chip shows the default wallet's name and colour. It is selected for a new item opened without a card and for a saved item with no `card_id`.
+- [ ] Form hints name the wallet too: the line under the chips and the "บันทึกอัตโนมัติ" text (now "หักจากเงินสดคงเหลือ").
+- [ ] Form, money in: "บันทึกเป็นรายรับเข้าบัญชี/เงินสด" names the default wallet.
+- [ ] List: the badge of a non-card item (out and in) and the "รอบยาวที่จะตัดเร็ว ๆ นี้" line name the default wallet.
+- [ ] After the default wallet is switched or renamed, all of these follow the new one, for old items too. (True until JJ-73 stores a wallet per item; from then on a switch does not move items.)
+- [ ] No wallet loaded: falls back to today's text. A long wallet name truncates and does not overflow at 375px.
+- [ ] Items on a card look and save as before. Saved data does not change (`card_id` null, no `account_id`), and no balance moves.
+- [ ] Unit tests for the above, flow added to `docs/REGRESSION.md`. `npm test`, lint, build pass.
+
+**Out of scope:** choosing another wallet per recurring item (JJ-73, done after this ticket). The same fixed text in `InstallmentSheets.tsx` and `DaySheet.tsx`.
+
+**PO question, answered 24 Dec 2026:** a recurring item can use a wallet other than the default, for money out and money in. See JJ-73. This ticket stays display only.
+
+### JJ-73 · Choose which wallet a recurring item uses, money out and money in (feature)
+
+| | |
+|---|---|
+| Status | **พร้อมทำ** · after JJ-72 is merged |
+| Phase / Priority | Phase 1 · normal |
+| Size | M |
+| Owner | `feature-dev` (opus: migration + money), then `tester`, `reviewer` |
+| Branch | `feat/recurring-wallet` |
+| Design | none; same chips and labels as "จ่ายด้วย" / "เข้ากระเป๋า" in `TransactionForm.tsx` |
+| Depends on | JJ-72 (same two screens), which waits for PR #116. JJ-43 (`feat/bank-statement-import-data`) also edits `src/types/database.ts`, `src/store/data.ts` and `docs/REGRESSION.md`: don't work on both at once |
+| Likely files | new migration, `src/types/database.ts`, `src/services/subscriptionService.ts`, `src/lib/subscriptions.ts` (+test), `src/store/data.ts`, `src/store/ui.ts`, `src/lib/db.ts`, `SubscriptionForm.tsx`, `SubscriptionsPage.tsx`, `ChatTab.tsx` (`SuggestRecurring`), `e2e/support/seed.ts`, `src/features/wallets/WalletDelete*`, `docs/REGRESSION.md` |
+| Migration | yes, probably `0014` (main is at 0012, JJ-43 holds 0013). Recheck when starting, local branches too: the JJ-43 branch is not on origin |
+
+**User story:** As a user with several wallets I want to pick the wallet of each recurring item, so that YouTube comes out of my e-Wallet and my salary goes into my bank account without fixing the row every month.
+
+**Decided by PO (24 Dec 2026):** the user can choose the wallet, for recurring expenses and for recurring income. Switching the default wallet does not move recurring items; the user moves them by hand. Deleting a wallet that recurring items use warns that they will move.
+
+**Now:** `Subscription` has `card_id` but no wallet. `dueCharges` (`src/lib/subscriptions.ts`) creates the row without `account_id`, so every non-card item counts as the default wallet's (`walletOf` / `walletEffect`). The only way out is to edit each recorded row by hand.
+
+**Rules**
+
+1. **Schema.** `subscriptions.account_id uuid`, nullable, same name as on `transactions`. `null` on a non-card item = the default wallet at the time of recording; only a fallback (saved by an old app version, or no wallet loaded).
+   - Backfill in the same migration: every non-card item (`card_id is null`, both kinds) with no `account_id` gets the user's current default wallet, so existing items also stay put after a switch. Running it again changes nothing already set.
+   - FK as in 0007: `(account_id, user_id)` → `accounts (id, user_id)` `on delete set null (account_id)`, plus an index on `account_id`.
+   - Check `subscriptions_card_or_wallet`: `card_id is null or account_id is null`. It allows a wallet for both kinds; `subscriptions_income_no_card` (0006) stays.
+   - No new table: the RLS policy "own subscriptions" and the `user_id` cascade from 0001 already cover the column. `begin/commit`, `if not exists`, `drop constraint if exists` before each add.
+2. **Migration not applied yet.** Merging deploys at once, so apply it before `/merge`; say so in the PR. As a safety net, read with `account_id ?? null` in `listSubscriptions`, leave `account_id` out of an insert when null and out of an update when unchanged. Then the list loads and card items still save; adding an item on a wallet fails with the normal "บันทึกไม่สำเร็จ" toast and rollback.
+3. **One resolver.** Add a pure helper in `src/lib/subscriptions.ts`, e.g. `subscriptionWallet(sub, accounts)`: `findWallet(accounts, sub.account_id)`, else the default wallet. The form, list, "รอบยาว" box and JJ-72's texts all use it.
+4. **Recording.** `dueCharges` takes `accounts` and always writes the `account_id` key: the chosen wallet's id if it is in use, else `null`; `null` for card items. Same for `EXPENSE` and `INCOME`. `billSubscriptions` passes `accounts`.
+5. **Choices.** Use `walletChoices` (`src/features/chat-logger/payMethod.ts`: every wallet in use, spending first, then savings) for both kinds, **not** `payWallets`. `payWallets` hides wallets with `show_in_chat` off, which savings wallets are by default, so a salary into savings could not be picked. That switch is only about the chat's "จ่ายจาก" row, and `TransactionForm` already ignores it for both kinds.
+   - Money out: "จ่ายด้วย" = wallets, then cards; exactly one is active. Picking a card clears the wallet and the reverse.
+   - Money in: chips labelled "เข้ากระเป๋า" (existing wording in `TransactionForm`), wallets only.
+   - Switching รายจ่าย / รายรับ keeps the picked wallet; coming from a card, income starts on the default wallet.
+6. **Saving the wallet.** A non-card item always saves the id of the wallet shown as picked, the default wallet included. `null` is saved only when no wallet is loaded.
+7. **Default wallet switched (PO).** Recurring items stay on the wallet they have; the user moves them in the form. The saved id and the backfill do this, so `pinDefaultRows`, `set_default_wallet` and the switch queue in `store/data.ts` need no change.
+8. **Chosen wallet deleted** (soft delete, no undo). The next charge and all screens use the default wallet. Never record into a deleted wallet: `walletsTotal` leaves it out, so the money would vanish from "เหลือใช้ได้". The resolver handles this, so `archive_wallet` needs no change. The form opens on the default wallet, without a "(ลบแล้ว)" chip (it is about future charges), and saving stores that wallet's id. Until the user saves it, such an item uses whichever wallet is the default.
+9. **Chosen wallet hidden from chat.** No effect: still listed, still used.
+10. **Not enough money.** Record anyway and let the balance go below zero, as the default wallet does today. The real charge has happened; skipping it would lose it, as `billed_through` moves on. No `checkSpend` block.
+11. **Warning when deleting a wallet (PO).** If active non-card items (out or in) resolve to the wallet being deleted, the confirm sheet adds a line with the count and the wallet they go to: "รายการประจำ {n} รายการที่ใช้กระเป๋านี้จะเปลี่ยนไปใช้ {กระเป๋า}" (BA draft, PO may adjust). {กระเป๋า} is the default wallet, or `nextDefaultWallet` when the default itself is deleted. No line when n is 0 or when it is the last wallet (which cannot be deleted).
+12. **Editing the wallet** changes charges not recorded yet, including missed dates recorded on the next open. Rows already recorded stay; the user can change them one by one in "แก้ไขรายการ".
+
+**Where the choice must be followed (read in code)**
+
+| Place | Change |
+|---|---|
+| `SubscriptionForm.tsx` | picker for both kinds; the hint under the chips, the "บันทึกอัตโนมัติ" text and JJ-72's income line name the picked wallet |
+| `SubscriptionsPage.tsx` list badge and "รอบยาว" box | resolver instead of the default wallet: name and colour, "จะตัดจาก …" / "จะเข้า …" |
+| `SuggestRecurring` in `ChatTab.tsx` + `SubscriptionDraft` in `store/ui.ts` | add `walletId` to the draft from the chat row's `account_id`, for out and in. A chat row with no `account_id` starts on the default wallet |
+| Delete-wallet confirm sheet (`src/features/wallets/WalletDelete*`) | the line in rule 11 |
+| `src/lib/db.ts` (demo) | `remove('accounts')` must null `subscriptions.account_id`, like the FK. Demo needs nothing else |
+| `e2e/support/seed.ts` | new field in `subscription()` |
+| Duplicate check in `dueCharges` | **keep ignoring the wallet**: a charge typed by hand from another wallet is still the same charge. `chargeId` stays the same |
+| `leftToSpend`, `recurringUnpaid`, `incomeToCome` | none: they work on the total of all wallets |
+| Wallet balance, detail, month flow, chat bubble "จ่ายจาก / เข้า {wallet}" | none: they read the row's `account_id` |
+| Card statement matching (`src/lib/statement/match.ts`), `CardsTab.tsx` | none: card items only |
+| Bank statement matching (JJ-43 branch) | none: it compares rows per wallet with `walletEffect`, so it gets more accurate |
+
+**Acceptance criteria:**
+- [ ] Migration follows rule 1 and is safe to run twice. A row with both a card and a wallet is refused; a wallet on `kind = 'in'` is accepted; another user's wallet is refused.
+- [ ] Expense: with main wallet ฿1,000 and e-Wallet ฿500, a ฿179 item on the e-Wallet recorded on its day leaves e-Wallet ฿321 and main ฿1,000. The row is an `EXPENSE` with the e-Wallet's `account_id`.
+- [ ] Income: a ฿30,000 salary into a savings wallet that is hidden from chat can be picked under "เข้ากระเป๋า", and on its day is recorded as `INCOME` with that wallet's `account_id`. Main does not change.
+- [ ] The form reopens on the saved wallet. Switching between wallet and card, or out and in, never saves both a card and a wallet.
+- [ ] List badge (out and in) and "รอบยาว" line show the chosen wallet's name and colour; long names truncate at 375px.
+- [ ] After the default wallet is switched, no recurring item moves: existing (backfilled) items, items saved on the old default and items on another wallet all keep their wallet in the list, the form and the next charge.
+- [ ] The migration gives existing non-card items the current default wallet of their own user, leaves card items alone, and moves no balance.
+- [ ] Deleting a wallet used by 2 recurring items shows the line in rule 11 with "2" and the right target wallet, also when deleting the default wallet. No line when none use it. Paused items and card items are not counted.
+- [ ] Chosen wallet deleted: list, form and the next charge use the default wallet. Rows recorded before keep the deleted wallet.
+- [ ] Wallet with too little money: the charge is still recorded and the balance goes negative.
+- [ ] Changing the wallet leaves recorded rows as they are and applies to the next charge. An item already typed by hand this month, from any wallet, is not recorded twice.
+- [ ] "ตั้งเป็นรายการประจำ" from a chat message starts on that message's wallet, for out and in.
+- [ ] "เหลือใช้ได้" is the same whichever wallet is chosen.
+- [ ] Without the new column, the list loads, and items on a card can still be added and edited.
+- [ ] Unit tests: resolver and `dueCharges` (chosen / null / deleted wallet, out and in, card item, typed by hand from another wallet, catch-up of two months), form save rules (rules 5, 6, 8), list badge, delete warning (rule 11), service payload (rule 2), demo delete. `npm test`, lint, build pass.
+- [ ] `docs/REGRESSION.md`: flows for an expense on an e-Wallet, income into a hidden savings wallet, deleting the chosen wallet (with the warning), switching the default (items stay). E2e spec optional; if skipped, `ba` opens a follow-up.
+
+**junior can do:** the `dueCharges` / resolver tests in `src/lib/subscriptions.test.ts`.
+
+**Out of scope (noted):** moving past rows to the new wallet · a low-balance warning before a recurring charge · the wallet name in the "บันทึก … แล้ว" toast · `dueCharges` skipping the second of two items with the same name in one month (happens today; may show up more once the same service is on two wallets).
+
+**PO questions:** none open. Both were answered on 24 Dec 2026 (rules 7 and 11).
+
+### JJ-74 · Editing one bill payment leaves the bill's other payments split as before (bug, follow-up of JJ-67)
+
+| | |
+|---|---|
+| Status | **พร้อมทำ** · after JJ-75 · one side question for the PO (delete), does not block |
+| Phase / Priority | Phase 1 · medium (totals right, installment progress wrong) |
+| Size | M |
+| Owner | `bug-fixer` **model opus** (money) then `tester` |
+| Branch | `fix/realloc-sibling-payments` |
+| Design | none |
+| Depends on | **JJ-75** (same function, and re-splitting more rows without its guard spreads that bug). Don't run with JJ-66 or JJ-76 |
+| Likely files | `src/lib/calculators.ts` (`reallocatePayment`), `src/store/data.ts` (`editPayment`), `src/lib/reallocatePayment.test.ts`, `src/store/data.editPayment.test.ts` |
+| Migration | none |
+
+**User story:** As a user who fixes one of several payments of a card bill, I want the installment ticks to match what I really paid, so that "งวดนี้จ่ายแล้ว" and the plan's progress are right.
+
+**Now:** `reallocatePayment` returns a new split for the edited row only, and `editPayment` writes that row only. The other payments of the same bill keep the split made while the old value existed.
+
+**Repro (fake numbers):** statement day 3, today 12 Dec, normal spending 6,000, plan 3,500 x 10 (bill 9,500). Pay 2,000 on 4 Dec, then 2,000 on 5 Dec: the second one ticks the period (2,000 + 2,000 >= 3,500).
+
+| Edit | Expected | Actual |
+|---|---|---|
+| Lower the 4 Dec payment to 500 | not ticked, plan 0/10, "ผ่อนเดือนนี้แล้ว" offered | ticked, 1/10 (the 5 Dec row still holds it) |
+| Move the 4 Dec payment to 10 Nov | 5 Dec alone (2,000) ticks nothing | ticked, 1/10 |
+| Two payments of 3,500 (4 and 5 Dec), move the 4 Dec one to 10 Nov | each bill has one tick, 2/10 | 1/10, Dec not ticked although the 5 Dec row covers it |
+
+**Confirmed** on `main` (496718e) by running `reallocatePayment`, `allocatePayment`, `cardView` and `cycleView` on the rows above (not through the store or a browser). Total owed and the bill's `due` come out the same as entering the payments fresh; the tick and the paid count do not. `deleteTransaction` has the same symptom: delete the 4 Dec row and the 5 Dec row still ticks.
+
+**Findings / suggested fix:**
+- Re-split every payment of the bill the edited row **left** and the bill it **joined**, oldest bill first, within a bill by `tx_date` then `created_at`, each seeing only the rows before it plus the rows that keep their split.
+- Rows that keep their split (same list as today): `installment`, `installment_close`, statement-imported. Their periods count as already ticked.
+- Keep per row: the plans-added-later filter (`created_at`), the deleted-plan share, the JJ-75 guard, `pay_type` and title.
+- Trap: several rows are now written by one edit. A failed save must leave screen and database consistent (no half re-split). `txEdits` / `splitUnsaved` in `editPayment` only looks after the edited row.
+- Trap: the existing test "lowering one of two payments leaves the other plan ticked by the other payment" must still pass.
+
+**Acceptance criteria:**
+- [ ] The three rows of the table give the expected result.
+- [ ] After any amount or day edit, the ticks of both affected bills equal those of the same payments entered one by one in date order (no rows that keep their split in between).
+- [ ] No plan gets two ticks in one bill from re-split rows.
+- [ ] `installment`, `installment_close` and statement rows are not rewritten. A title or wallet edit rewrites no other row.
+- [ ] A failed save rolls back every row changed by the edit.
+- [ ] Tests for all the above, also a move across the statement day itself (JJ-58 rule). `npm test`, lint, build pass.
+- [ ] `docs/REGRESSION.md`: add a flow with two payments, lower the first. E2e spec optional; if skipped, `ba` opens a follow-up.
+
+**PO question:** should deleting a payment also re-split the others? **Recommend: yes**, same rule, include it here (same code, same symptom). If yes, add: deleting the 4 Dec row in the repro unticks the period, and undo / failed delete restores all rows.
+
+**Out of scope (noted):** re-splitting bills other than the two affected (credit carried to later bills is JJ-66) · repairing rows already stored.
+
+---
+
+### JJ-75 · Editing an old payment after a statement import counts a period twice (bug, follow-up of JJ-67)
+
+| | |
+|---|---|
+| Status | **พร้อมทำ** · do first of JJ-74–76 · one side question for the PO (slips), does not block |
+| Phase / Priority | Phase 1 · medium-high (plan progress and total owed become wrong) |
+| Size | S |
+| Owner | `bug-fixer` **model opus** (money) then `tester` |
+| Branch | `fix/realloc-after-statement` |
+| Design | none |
+| Depends on | #113 (JJ-59) merged, same file. Don't run with JJ-66 |
+| Likely files | `src/lib/calculators.ts` (`reallocatePayment`), `src/lib/reallocatePayment.test.ts` |
+| Migration | none expected |
+
+**User story:** As a user who imported a statement and then corrects an older payment, I want the installment progress to stay as the bank printed it.
+
+**Now:** a statement import moves the plan's `paid_months` so that periods billed before the statement count as paid (`matchFor` in `src/lib/statement/installments.ts`). `reallocatePayment` doesn't know this: a payment dated before that statement can gain a tick **on top of** `paid_months`, or lose one the import had counted on.
+
+**Repro (fake numbers):** statement day 3, today 12 Dec, plan 3,500 x 10 with `paid_months` 1. Payment 1,000 on 10 Nov (ticks nothing). Import the 3 Dec statement printing period 3/10: the plan shows 2/10. Edit the 10 Nov payment to 5,000.
+- Expected: still 2/10.
+- Actual: 3/10, although period 3 (on the 3 Dec bill) is unpaid.
+
+Same cause: (a) move a 4 Dec payment of 1,000 to 10 Nov and raise it to 5,000: 2/10 becomes 3/10; (b) a 10 Nov payment of 9,500 that had ticked, lowered to 1,000 after the import: 2/10 becomes 1/10.
+
+**Confirmed** on `main` (496718e) with `matchFor` + `reallocatePayment` + `cardView` (repro, (a) and (b)). Not tried: the full `importStatement` flow, a real file, a browser. A payment dated **on or after** the statement date is re-split correctly, don't change that.
+
+**Findings / suggested fix:**
+- "Reconciled" plan: it has `statement_ref`, and the card has an imported row (`metadata.statement.period`, `YYYY-MM-DD`). Let S = the card's latest such `period`.
+- For a reconciled plan: a payment whose new day is before S gets no new tick; if its old day was before S too, it keeps the entry it had. A payment moved from on/after S to before S drops its tick. New day on or after S: as today.
+- Money not used by a tick pays normal spending, as usual.
+- Plans without `statement_ref` behave as today. Plans created by the import are already excluded by `created_at`.
+- Known gap, accept and note in the PR: an import that saves plan changes but no rows leaves no `period` to read. Storing it needs a migration; stop and write it here if that turns out to be common.
+
+**Acceptance criteria:**
+- [ ] Repro and (a), (b): the plan stays 2/10.
+- [ ] Payment dated on S or later: ticks follow the amount as in JJ-67.
+- [ ] A plan without `statement_ref`, or a card with no imported row: unchanged behaviour. Existing tests stay green.
+- [ ] Two imports: the latest `period` counts.
+- [ ] Tests for all the above, including a payment on day S. `npm test`, lint, build pass.
+- [ ] `docs/REGRESSION.md`: add the repro as a step or flow. E2e spec optional; if skipped, `ba` opens a follow-up.
+
+**PO question:** a slip **dated before** an imported statement and logged after the import does the same (`payBillFromSlip` calls `allocatePayment`; checked: 2/10 becomes 3/10). It is not an edit, so not in the JJ-67 limits. Fix it here? **Recommend: yes**, same guard (adds `src/store/data.ts`); then add: that slip leaves the plan at 2/10.
+
+**Out of scope (noted):** repairing plans already double counted (user can edit the paid count in the plan form) · JJ-56 (hand-added plan on an already cut bill, different cause).
+
+---
+
+### JJ-76 · Moving a "ผ่อนเดือนนี้แล้ว" payment into an already ticked cycle gives the plan two periods there (bug, follow-up of JJ-67)
+
+| | |
+|---|---|
+| Status | **รอ PO** (behaviour and copy) |
+| Phase / Priority | Phase 1 · low (no figure changes today, the two ticks are only in the wrong cycle) |
+| Size | S |
+| Owner | `bug-fixer` **model opus** (money) then `tester` |
+| Branch | `fix/move-installment-payment` |
+| Design | none |
+| Depends on | #116 merged (`TransactionForm.tsx`); after JJ-74 (both change `editPayment`) |
+| Likely files | `src/lib/calculators.ts`, `src/features/chat-logger/TransactionForm.tsx`, `src/store/data.ts`, tests |
+| Migration | none |
+
+**User story:** As a user who corrects the date of an installment payment, I don't want one bill to end up with the same plan paid twice.
+
+**Now:** `reallocatePayment` returns null for `installment` rows (they keep their tick whatever the date), and nothing checks the cycle the row moves into. `payInstallmentMonth` refuses a second tick in a cycle, editing does not.
+
+**Repro (fake numbers):** statement day 3, plan 3,500 x 10. "ผ่อนเดือนนี้แล้ว" on 10 Nov and on 5 Dec (2/10). Edit the 10 Nov one to 11 Dec.
+- Actual: saved. Both rows are in the Dec cycle, Nov has none, plan still 2/10, bill and `due` unchanged.
+- Same when the Dec tick came from a full bill payment instead.
+
+**Confirmed** on `main` (496718e) with both variants. **Not found:** any total, bill or `due` that becomes wrong from this alone. Not checked in a browser.
+
+**Questions to answer first (PO):**
+a. What happens on save? **Recommend: refuse the date** and show an inline error in "แก้ไขรายการ" (BA draft: "รอบนี้จ่ายงวดผ่อนนี้แล้ว เลือกวันอื่น"). Alternatives: allow as now and close this ticket; or ask to delete the duplicate row.
+
+**Acceptance criteria (if a = refuse):**
+- [ ] The repro cannot be saved: the error shows, the row and the plan stay as they were. Both variants.
+- [ ] A move within the same cycle, or into a cycle with no tick for that plan, saves as today.
+- [ ] Amount, title and wallet edits of a row already sharing a cycle still save.
+- [ ] A move across the statement day itself follows JJ-58.
+- [ ] Tests for the above. `npm test`, lint, build pass.
+- [ ] `docs/REGRESSION.md` flow updated. E2e spec optional; if skipped, `ba` opens a follow-up.
+
+**Out of scope (noted):** "ปิดยอดผ่อน" rows (they cover every period left) · two ticks that already exist.
+
+---
 
 ### Not in this round (whole revise)
 
@@ -1237,3 +1401,9 @@ Payday / "ก่อนเงินเดือนเข้า" (PO 23 Dec: users
 | 23 ธ.ค. 69 | JJ-51–JJ-53, JJ-58–JJ-64 | PO decisions: JJ-53 short card drops คงเหลือสุทธิ / เฉลี่ยใช้ต่อวัน / จำนวนรายการ; rule 8 clarified ("ยังไม่ตัดรอบบิล" in the summary = this calendar month only, a card's 🛒 = whole cycle, so they can differ); JJ-52 keeps a small "คงเหลือใน {wallet}" on the right of the chat header and removes the old red 7-day bell; JJ-51 shows "ครบกำหนด {d mon}" when the nearest due date has passed; pie total mismatch left for now (JJ-61). Opened follow-ups from tester/reviewer findings: JJ-58 (allocatePayment bug, in progress), JJ-59, JJ-60, JJ-61, JJ-62, JJ-63 (PO question), JJ-64. Note added to JJ-43 about JJ-55 |
 | 23 ธ.ค. 69 | JJ-58, JJ-50, JJ-65–JJ-69 | PO decision: a payment dated ON a card's statement day pays the bill issued that day (the one `cycleView` shows), not the previous one; paying the shown due clears it and ticks the installment period once; statement import follows the same cutoff and does not subtract a same-day payment the statement already prints. JJ-50 rule text updated (in BACKLOG-DONE). JJ-58 is in PR #107 (reviewer ready) and its scope grew (cycleView, import cutoffs, installment screens, payBillFromSlip). Opened follow-ups: JJ-65 (installment close hits all plans), JJ-66 (overpay credit not carried), JJ-67 (editPayment doesn't re-allocate), JJ-68 (flaky WalletSwitchQueue test), JJ-69 (rose chip on login illustration, PO question). JJ-56 gets a note to flip its `it.fails` |
 | 23 ธ.ค. 69 | JJ-43, JJ-44 | Design check of W13 (main session): "เทียบยอด" box is a warning only (green match / amber gap, saving allowed, disabled only with no ticked row) and a "บันทึกไว้แล้ว N รายการ" group exists. PO confirmed two separate checks: `balanceChecks` false (file read wrong) blocks saving with an error state (not in design, reuse card import errors for it, wrong password and unknown file), the W13 gap is warning only. JJ-43 finding 10/question e reworded, JJ-44 design row, review point 6 and AC updated, "design not verified" note narrowed |
+| 24 ธ.ค. 69 | JJ-70 | PO asked to change the date in "แก้ไขรายการ", urgent. Card bill payments are left out until JJ-67 |
+| 24 ธ.ค. 69 | JJ-71 | PO reported from a phone screenshot that the light green of the card payment history box is gone. Confirmed as a JJ-51 regression, bug ticket opened, fix started on `fix/payment-history-green` |
+| 24 ธ.ค. 69 | JJ-72 | PO reported from phone screenshots that recurring items are still tagged "โอน/เงินสด"; they should at least default to the main wallet. Confirmed as display only, balances already use the default wallet. Bug ticket opened |
+| 24 ธ.ค. 69 | JJ-73, JJ-72 | PO decided that the user can choose the wallet of a recurring item, for recurring expenses and also for recurring income. Opened JJ-73 (size M, migration), after JJ-72, which stays display only and has its PO question answered |
+| 24 ธ.ค. 69 | JJ-73 | PO answered both questions: switching the default wallet does not move recurring items (the user moves them), so items always save their wallet and existing ones are backfilled; deleting a wallet that recurring items use shows a warning |
+| 24 ธ.ค. 69 | JJ-74, JJ-75, JJ-76 | Follow-up of the known limits of JJ-67 (PR #122), asked by the PO: other payments of a bill not re-split, a period counted twice after a statement import, two periods in one cycle after moving a "ผ่อนเดือนนี้แล้ว" payment. All three confirmed in code. JJ-76 waits for the PO; JJ-74 and JJ-75 have one side question each |

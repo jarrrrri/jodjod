@@ -125,6 +125,12 @@ describe('states', () => {
     expect(bill).toContain('ต้องจ่ายรอบนี้~฿6,000')
   })
 
+  it('JJ-71: payment history sits in a light green box, rows stacked full width', () => {
+    const html = show('A', { transactions: [...example, pay('A', 4000, at(11, 20))] })
+    const box = html.match(/<div class="([^"]*)"><button aria-label="แก้ไขหรือยกเลิก/)?.[1].split(' ') ?? []
+    expect(box).toEqual(expect.arrayContaining(['flex', 'flex-col', 'bg-emerald-50/70', 'border-emerald-100', 'text-emerald-800']))
+  })
+
   it('overdue: grey "ครบกำหนดไปแล้ว N วัน", nothing red', () => {
     const html = show('A', { today: new Date(2026, 11, 26, 12) })
     const bill = html.match(/<section aria-label="บิลล่าสุด".*?<\/section>/)?.[0] ?? ''

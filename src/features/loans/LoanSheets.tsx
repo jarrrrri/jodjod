@@ -1,6 +1,7 @@
 import { ChevronRight, CreditCard, Landmark } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { digitsOnly, ErrorNote, Field, FormButtons, moneyOnly } from '../../components/ui/controls'
+import { MoneyField } from '../../components/ui/MoneyField'
 import { Sheet } from '../../components/ui/Sheet'
 import { LOAN_TYPES } from '../../lib/loans'
 import { monthShort, toNumber } from '../../lib/format'
@@ -124,8 +125,8 @@ export function LoanForm({ id }: { id?: string }) {
         <div className="grid grid-cols-2 gap-3">
           <Field label="ชื่อเรียก" maxLength={30} placeholder={ph.name} value={f.name} onValue={(name) => set({ name })} />
           <Field label="ผู้ให้กู้ (ไม่บังคับ)" maxLength={30} placeholder={ph.lender} value={f.lender} onValue={(lender) => set({ lender })} />
-          <Field label={f.type === 'car' ? 'ยอดคงเหลือ (บาท)' : 'เงินต้นคงเหลือ (บาท)'} inputMode="decimal" placeholder="0" value={f.balance} onValue={(v) => set({ balance: moneyOnly(v) })} />
-          <Field label="ค่างวด / เดือน" inputMode="decimal" placeholder="0" value={f.monthly} onValue={(v) => set({ monthly: moneyOnly(v) })} />
+          <MoneyField label={f.type === 'car' ? 'ยอดคงเหลือ (บาท)' : 'เงินต้นคงเหลือ (บาท)'} placeholder="0" value={f.balance} onValue={(balance) => set({ balance })} />
+          <MoneyField label="ค่างวด / เดือน" placeholder="0" value={f.monthly} onValue={(monthly) => set({ monthly })} />
           <Field label="ตัดงวดทุกวันที่" inputMode="numeric" placeholder="1–31" value={f.day} onValue={(v) => set({ day: digitsOnly(v, 2) })} />
           <Field label="ดอกเบี้ย %/ปี (ถ้ารู้)" inputMode="decimal" placeholder={ph.rate} value={f.rate} onValue={(v) => set({ rate: moneyOnly(v).replace(/,/g, '').slice(0, 5) })} />
           <Field label="จำนวนงวดทั้งหมด" inputMode="numeric" placeholder={ph.total} value={f.total} onValue={(v) => set({ total: digitsOnly(v, 3) })} />

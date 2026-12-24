@@ -101,6 +101,9 @@ All flows start from a seeded store; main wallet "บัญชีหลัก" u
 | CL-14 | Bill unpaid, today 4 days after the due date, then after the next statement date | Row "บิล … (ครบไปเมื่อ 17 ธ.ค.) จ่ายแล้วหรือยัง?" in grey, no red; after the next statement date the row is gone (amount carried into the new bill) | |
 | CL-15 | Two cards due within 3 days | Row shows the nearest due date first; after paying it, the other one shows | |
 | CL-16 | Pay the whole bill in PaySheet (cards tab), back to chat | No row; payment bubble shows the green "จ่ายครบแล้ว" line | |
+| CL-17 | Seed "ส้มตำ" ฿55 today 12:30. Tap it, set วันที่ to yesterday, save (JJ-70) | Toast "ย้ายไปวันที่ {d mon yy} แล้ว"; monthly summary shows it on yesterday at 12:30, not today; wallet balance unchanged | |
+| CL-18 | Open an expense, clear วันที่, save (JJ-70) | Form stays open with "กรุณากรอกชื่อรายการ จำนวนเงิน และวันที่" | |
+| CL-19 | Open a wallet transfer, a loan payment and a card bill payment (JJ-70) | All three have วันที่ (bill payment since JJ-67) | |
 
 R2 asks "undo works". The app has no user-facing undo button, so R2 is covered by delete (CL-6) and the direction switch (CL-7). `src/store/data.undo.test.ts` covers the internal rollback of a failed save, which cannot be reached from the UI in demo mode.
 
@@ -180,6 +183,9 @@ JJ-51 flows use the JJ-50 worked example (fake data): today 20 Dec 2569; card A 
 | CD-16 | No card bills due and no loans | Top box "ไม่มีบิลที่ยังต้องจ่าย"; delete the card shown in detail: back to the first card, totals drop | |
 | CD-17 | Card statement day 25, due day 10, typed balance ฿6,000, plan ฿3,500/month (4/10 paid). Today 28 Dec: "ชำระบิล" ฿4,000. On 5 Jan: "ตามยอด" (JJ-58) | 5 Jan PaySheet "ตามยอด" shows ฿5,500; after paying: "จ่ายครบแล้ว ฿9,500", plan 5/10 (not 6/10); plan sheet "งวดนี้จ่ายแล้ว", no "ผ่อนเดือนนี้แล้ว" button | |
 | CD-18 | Statement day 5, plan ฿1,000/month, the 5 Nov bill paid on 20 Nov. On 5 Dec (statement day) pay the shown ฿1,000 (JJ-58) | Bill "จ่ายครบแล้ว" that day; plan +1 period; on 5 Jan the bill shows ฿1,000 again (not 0) | |
+| CD-19 | Card with plan A (฿3,500/month, remaining ฿21,000) and plan B (฿1,000/month), both billed this cycle. Close plan A early (JJ-65), then pay the shown amount | After closing A the bill still shows ฿1,000 due (B's period); after paying it: "จ่ายครบแล้ว", B +1 period (once), A closed | |
+| CD-20 | Statement day 5, typed ฿6,000, plan ฿3,500/month (4/10). On 5 Jan pay "ตามยอด" ฿9,500. Then edit that payment's วันที่ to 28 Dec (JJ-67) | Toast "ย้ายไปวันที่ 28 ธ.ค. …"; the 5 Jan bill is no longer paid in full; the plan has one period ticked, on the December bill | |
+| CD-21 | CD-20 before the date edit: edit the amount to ฿3,000, then back to ฿9,500 (JJ-67) | ฿3,000: plan 4/10, period unticked. ฿9,500: plan 5/10, "จ่ายครบแล้ว" | |
 
 ### monthly-summary (JJ-53, no spec yet)
 
@@ -229,6 +235,23 @@ The data layer has no screen yet: it is covered by unit tests (`src/lib/bankStat
 | BS-8 | Wallet with no bank saved, import; then import another account's file into it | First import remembers bank + last 4; the second does not overwrite them | |
 | BS-9 | File whose running balance does not add up (`balanceChecks` false) | Nothing saved, an error is shown | |
 | BS-10 | Saving fails (offline) | No rows and no bank/last-4 change stay in the wallet, error toast | |
+
+### money inputs (JJ-46, no spec yet)
+
+Every amount field uses `MoneyField` / `MoneyInput` (`src/components/ui/MoneyField.tsx`): card limit and used amount, installment per period, PaySheet "ระบุเอง", transaction amount, loan balance and monthly payment, recurring amount, wallet in / out / transfer (with the quick amount buttons), wallet balance, savings / portfolio value, deposit / withdraw. Not money, unchanged: interest rates, last 4 digits, days, installment counts, months per cycle, statement-import `RowEditor` (follow-up). Run MI-1 to MI-4 on any one of them, MI-5 to MI-10 on the screen named.
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| MI-1 | Type `2`, `2`, `0`, `0`, then hide the keyboard / tap elsewhere | Field shows `2` → `22` → `220` → `2,200` while typing (keyboard stays open), then `2,200.00` | smoke |
+| MI-2 | Type `1000.`, then `5`, then leave; type `1234567`; delete the last digit of `2,200` | `1,000.` (dot stays) → `1,000.5` → `1,000.50`; `1,234,567`; `220` | |
+| MI-3 | Type a second `.` or a third decimal; paste `฿1,234.50`; leave an empty field | The key is ignored; paste gives `1,234.50`; empty stays empty with the placeholder, never `0.00` | |
+| MI-4 | In `12,345` put the caret after the comma and press Backspace; type a digit in the middle | The `2` goes (`1,345`), caret stays after the `1`; a digit typed in the middle keeps the caret right after it | |
+| MI-5 | Edit a card with limit ฿100,000; tap the limit, leave it, save without changes | Opens as `100,000.00`; on tap `100,000`; saved limit unchanged | |
+| MI-6 | Edit a wallet, tap the balance and leave it without typing, save | No balance adjustment is written; balance unchanged | smoke |
+| MI-7 | Edit a wallet below zero (−฿1,500); type a minus in an edit balance | Opens as `-1,500.00`; minus kept; typing `-1500` shows `-1,500` and saves −1,500 | |
+| MI-8 | Wallet "เงินเข้า", tap a quick amount button | Field shows it formatted (e.g. `5,000.00`) | |
+| MI-9 | PaySheet "ระบุเอง" at 375px width, type `9999999.99` | `9,999,999.99` fits the box, not cut off | |
+| MI-10 | Type `1500` in a transaction amount and press Enter while the field still has focus | Saved ฿1,500, same as after leaving the field | |
 
 ### Other features
 
