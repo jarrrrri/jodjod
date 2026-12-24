@@ -9,7 +9,8 @@ import { cycleLabel, monthlyCost, nextBilling, perCycle } from '../../lib/subscr
 import { baht, dayMonth, monthShort, shortDate } from '../../lib/format'
 import { accountBalance } from '../../lib/accounts'
 import { loanStyle, type LoanView } from '../../lib/loans'
-import { walletsTotal } from '../../lib/wallets'
+import { linkedCount, linkedLine } from '../../lib/deletedLabel'
+import { isArchived, walletsTotal } from '../../lib/wallets'
 import { changeStrategy, deleteCard, deleteTransaction, payLoan, useCardViews, useCycleViews, useData, useLoanViews } from '../../store/data'
 import { openSheet, useUi, type AccountTab, type DebtTab, type Sheet } from '../../store/ui'
 import { AccountList } from '../accounts/AccountList'
@@ -39,7 +40,7 @@ export function CardsTab() {
   const show = useUi((s) => s.accountTab)
   const accounts = useData((s) => s.accounts)
   const transactions = useData((s) => s.transactions)
-  const invested = round2(accounts.filter((a) => a.kind === 'invest').reduce((n, a) => n + accountBalance(a, transactions), 0))
+  const invested = round2(accounts.filter((a) => a.kind === 'invest' && !isArchived(a)).reduce((n, a) => n + accountBalance(a, transactions), 0))
   const owed = round2(total(cards, (c) => c.owed) + loans.reduce((n, l) => n + l.balance, 0))
   const net = round2(walletsTotal(accounts, transactions) + invested - owed)
   const tab = ACCOUNT_TABS.find((t) => t.id === show) ?? ACCOUNT_TABS[0]
@@ -312,7 +313,14 @@ function CardDetail({ card, cycle, cycles, pool }: { card: CardView; cycle: Cycl
             openSheet({
               kind: 'confirm',
               title: `ลบบัตร ${card.card_name}?`,
-              body: 'รายการผ่อนและรายจ่ายประจำของบัตรนี้จะถูกลบด้วย ส่วนรายการที่เคยบันทึกไว้ยังอยู่ในประวัติ',
+              // JJ-82: the count line only when rows stay linked; the card's debt leaves the totals with it.
+              body: [
+                linkedLine(linkedCount(useData.getState().transactions, 'card', card.id), 'card'),
+                'รายการผ่อนและรายจ่ายประจำของบัตรนี้จะถูกลบด้วย ส่วนรายการที่เคยบันทึกไว้ยังอยู่ในประวัติ',
+                'ยอดค้างของบัตรนี้จะไม่นับในหนี้บัตรอีก',
+              ]
+                .filter(Boolean)
+                .join(' '),
               yes: 'ลบเลย',
               onYes: () => void deleteCard(card.id),
             })

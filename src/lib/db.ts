@@ -24,6 +24,8 @@ export interface Rpc {
   set_default_wallet: { args: { p_wallet: string }; returns: null }
   /** Hides the wallet, moving the default first if it is the default. Returns the new default wallet, or null. */
   archive_wallet: { args: { p_wallet: string; p_archived_at?: string }; returns: string | null }
+  /** JJ-82 (0014): hides the card and deletes its installments and subscriptions, all or nothing. */
+  delete_card: { args: { p_card: string; p_deleted_at?: string }; returns: null }
 }
 
 const PAGE = 1000 // Supabase returns at most this many rows per request.
@@ -198,7 +200,17 @@ const demoDb: Db = {
   },
   async rpc(fn, args) {
     if (fn === 'set_default_wallet') {
-      demoTransaction((s) => demoSetDefault(s, args.p_wallet))
+      demoTransaction((s) => demoSetDefault(s, (args as Rpc['set_default_wallet']['args']).p_wallet))
+      return null as never
+    }
+    if (fn === 'delete_card') {
+      const { p_card, p_deleted_at } = args as Rpc['delete_card']['args']
+      demoTransaction((s) => {
+        if (!s.credit_cards.some((c) => c.id === p_card && !c.deleted_at)) throw Object.assign(new Error('ไม่พบบัตรนี้'), { code: 'P0002' })
+        s.installments = s.installments.filter((r) => r.card_id !== p_card)
+        s.subscriptions = s.subscriptions.filter((r) => r.card_id !== p_card)
+        s.credit_cards = s.credit_cards.map((c) => (c.id === p_card ? { ...c, deleted_at: p_deleted_at ?? new Date().toISOString() } : c))
+      })
       return null as never
     }
     const { p_wallet, p_archived_at } = args as Rpc['archive_wallet']['args']

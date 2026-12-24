@@ -14,7 +14,7 @@ import type { ParsedItem } from '../lib/multiParser'
 import { dueCharges, editedBilling, incomeToCome, startBilling } from '../lib/subscriptions'
 import { ACCOUNT_TYPES, baseFor, transferTitle } from '../lib/accounts'
 import type { CategoryRef } from '../lib/categories'
-import { findWallet, isLastWallet, isWallet, nextDefaultWallet, pinDefaultRows, WALLET_DEFAULTS, walletGroups, walletTransferTitle } from '../lib/wallets'
+import { findWallet, isArchived, isLastWallet, isWallet, nextDefaultWallet, pinDefaultRows, WALLET_DEFAULTS, walletGroups, walletTransferTitle } from '../lib/wallets'
 import { loanBaseFor, loanPaymentTitle, loanView, type LoanView } from '../lib/loans'
 import * as accountService from '../services/accountService'
 import type { AuthUser } from '../services/authService'
@@ -56,7 +56,10 @@ interface Data {
   accounts: Account[]
   loans: Loan[]
   categories: CustomCategory[]
+  /** Cards in use. Every picker, list and total reads these. */
   cards: CreditCard[]
+  /** JJ-82: cards the user deleted, kept only to name their transactions; see `cardLabel`. */
+  deletedCards: CreditCard[]
   installments: Installment[]
   subscriptions: Subscription[]
   transactions: Transaction[]
@@ -67,7 +70,7 @@ interface DataState extends Data {
   status: 'idle' | 'loading' | 'ready' | 'error'
 }
 
-const EMPTY: Data = { accounts: [], loans: [], categories: [], cards: [], installments: [], subscriptions: [], transactions: [], profile: null }
+const EMPTY: Data = { accounts: [], loans: [], categories: [], cards: [], deletedCards: [], installments: [], subscriptions: [], transactions: [], profile: null }
 
 export const useData = create<DataState>(() => ({ ...EMPTY, user: null, status: 'idle' }))
 
@@ -82,7 +85,9 @@ async function fetchAll(user: AuthUser): Promise<Data> {
     subscriptionService.listSubscriptions(),
     transactionService.listTransactions(),
   ])
-  return { profile, accounts, loans, categories, cards, installments, subscriptions, transactions }
+  // JJ-82: deleted cards are split off here, once, so nothing else has to skip them.
+  const deletedCards = cards.filter((c) => c.deleted_at != null)
+  return { profile, accounts, loans, categories, cards: cards.filter((c) => c.deleted_at == null), deletedCards, installments, subscriptions, transactions }
 }
 
 /** Loads everything for an account, or clears it all on logout. */
@@ -728,22 +733,23 @@ export function deleteCard(id: string) {
   if (!card) return Promise.resolve(false)
   const installments = before.installments.filter((i) => i.card_id === id)
   const subscriptions = before.subscriptions.filter((s) => s.card_id === id)
-  const txIds = new Set(before.transactions.filter((t) => t.card_id === id).map((t) => t.id))
+  const deleted_at = new Date().toISOString()
   useUi.setState((s) => ({ cardId: null, payWith: s.payWith === id ? null : s.payWith }))
+  // JJ-82: the card is hidden, not removed, so its transactions keep card_id and are left alone.
   return commit(
     (d) => ({
       cards: without(d.cards, id),
+      deletedCards: [...without(d.deletedCards, id), { ...card, deleted_at }],
       installments: d.installments.filter((i) => i.card_id !== id),
       subscriptions: d.subscriptions.filter((s) => s.card_id !== id),
-      transactions: d.transactions.map((t) => (t.card_id === id ? { ...t, card_id: null } : t)),
     }),
     (d) => ({
-      cards: cardService.sortCards([...d.cards, card]),
+      cards: cardService.sortCards([...without(d.cards, id), card]),
+      deletedCards: without(d.deletedCards, id),
       installments: [...d.installments, ...installments],
       subscriptions: [...d.subscriptions, ...subscriptions],
-      transactions: d.transactions.map((t) => (txIds.has(t.id) ? { ...t, card_id: id } : t)),
     }),
-    () => cardService.deleteCard(id),
+    () => cardService.deleteCard(id, deleted_at),
   )
 }
 
@@ -938,33 +944,22 @@ export function updateAccount(id: string, input: AccountChange) {
 }
 
 /**
- * Its rows stay in the history and in the cash left, without the account. The default wallet stays.
- * For investments. Not for wallets: their rows would become the default wallet's; see `archiveWallet`.
+ * JJ-82: hides the account (`archived_at`, as wallets do); its rows keep `account_id` / `to_account_id`,
+ * so the history still names it and the cash left is unchanged. The default wallet stays.
+ * For investments. Not for wallets: their default may have to move; see `archiveWallet`.
  */
 export function deleteAccount(id: string) {
-  const { accounts, transactions } = useData.getState()
-  const before = find(accounts, id)
-  if (!before) return Promise.resolve(false)
+  const before = find(useData.getState().accounts, id)
+  if (!before || isArchived(before)) return Promise.resolve(false)
   if (before.is_default) {
     showToast('ลบบัญชีหลักไม่ได้')
     return Promise.resolve(false)
   }
-  const fromIds = new Set(transactions.filter((t) => t.account_id === id).map((t) => t.id))
-  const toIds = new Set(transactions.filter((t) => t.to_account_id === id).map((t) => t.id))
-  const unlink = (t: Transaction): Transaction => ({
-    ...t,
-    ...(fromIds.has(t.id) && { account_id: null }),
-    ...(toIds.has(t.id) && { to_account_id: null }),
-  })
-  const relink = (t: Transaction): Transaction => ({
-    ...t,
-    ...(fromIds.has(t.id) && { account_id: id }),
-    ...(toIds.has(t.id) && { to_account_id: id }),
-  })
+  const archived_at = new Date().toISOString()
   return commit(
-    (d) => ({ accounts: without(d.accounts, id), transactions: d.transactions.map(unlink) }),
-    (d) => ({ accounts: [...d.accounts, before], transactions: d.transactions.map(relink) }),
-    () => accountService.deleteAccount(id),
+    (d) => ({ accounts: patched(d.accounts, id, { archived_at }) }),
+    (d) => ({ accounts: patched(d.accounts, id, { archived_at: before.archived_at ?? null }) }),
+    () => accountService.deleteAccount(id, archived_at),
   )
 }
 

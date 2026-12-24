@@ -5,6 +5,7 @@ import { MoneyField } from '../../components/ui/MoneyField'
 import { CardSwatch, Sheet } from '../../components/ui/Sheet'
 import { categoryStyle, customRef, type CategoryRef } from '../../lib/categories'
 import { atDayTime, baht, dateInput, longDate, shortDate, timeOf, toNumber } from '../../lib/format'
+import { accountLabel, cardLabel, deletedCardName, GONE_NAME } from '../../lib/deletedLabel'
 import { walletColor, walletLabel, walletOf } from '../../lib/wallets'
 import { addTransaction, deleteTransaction, editPayment, editTransaction, payBillFromSlip, useCardViews, useData } from '../../store/data'
 import { closeSheet, openSheet, showToast } from '../../store/ui'
@@ -30,6 +31,7 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
   const loan = useData((s) => (tx?.metadata.loan_id ? (s.loans.find((l) => l.id === tx.metadata.loan_id) ?? null) : undefined))
   const isLoan = loan !== undefined
   const accounts = useData((s) => s.accounts)
+  const deletedCards = useData((s) => s.deletedCards)
   const account = accounts.find((a) => a.id === tx?.account_id)
   // A move between wallets leaves `account_id`; deposits and withdrawals name only the one account.
   const move =
@@ -172,7 +174,7 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
           <>
             <PayFromChips accounts={accounts} walletId={payFrom} onPick={(id) => setMethod(pickWallet(id))} savedId={tx.account_id} />
             <p className="rounded-xl bg-indigo-50 px-3 py-2.5 text-[13px] leading-relaxed text-indigo-800">
-              ชำระบัตร {tx.card_name_snapshot} แก้ยอด วันที่ หรือกระเป๋าที่จ่ายแล้ว ยอดค้างของบัตร งวดผ่อน และยอดในกระเป๋าจะคำนวณใหม่ให้
+              ชำระบัตร {cardLabel(tx, cards, deletedCards)} แก้ยอด วันที่ หรือกระเป๋าที่จ่ายแล้ว ยอดค้างของบัตร งวดผ่อน และยอดในกระเป๋าจะคำนวณใหม่ให้
             </p>
           </>
         ) : isLoan ? (
@@ -185,7 +187,7 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
           </p>
         ) : isTransfer ? (
           <p className="rounded-xl bg-teal-50 px-3 py-2.5 text-[13px] leading-relaxed text-teal-800">
-            {tx.metadata.transfer === 'withdraw' ? 'ถอนจาก' : 'ฝากเข้า'} {account?.name ?? 'บัญชีที่ลบแล้ว'} · ไม่นับเป็นรายจ่าย/รายรับ แก้ยอดแล้วยอดในบัญชีและเงินสดคงเหลือจะคำนวณใหม่ให้
+            {tx.metadata.transfer === 'withdraw' ? 'ถอนจาก' : 'ฝากเข้า'} {accountLabel(account)} · ไม่นับเป็นรายจ่าย/รายรับ แก้ยอดแล้วยอดในบัญชีและเงินสดคงเหลือจะคำนวณใหม่ให้
           </p>
         ) : (
           <>
@@ -252,9 +254,17 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
                       <CardSwatch color={c.card_color} /> <span className="min-w-0 truncate">{c.card_name}</span>
                     </Chip>
                   ))}
-                {!income && deletedCard && (
-                  <Chip active={method.cardId === undefined} onClick={() => setMethod(pickCard(undefined))}>
-                    <CardSwatch color="#94A3B8" /> <span className="min-w-0 truncate">{tx.card_name_snapshot}</span> <span className="shrink-0">(ลบแล้ว)</span>
+                {/* JJ-82: the deleted card shows only as the current value; once switched away it is not offered again. */}
+                {!income && deletedCard && method.cardId === undefined && (
+                  <Chip active onClick={() => setMethod(pickCard(undefined))}>
+                    <CardSwatch color="#94A3B8" />{' '}
+                    {deletedCardName(tx, deletedCards) ? (
+                      <>
+                        <span className="min-w-0 truncate">{deletedCardName(tx, deletedCards)}</span> <span className="shrink-0">(ลบแล้ว)</span>
+                      </>
+                    ) : (
+                      <span className="min-w-0 truncate">{GONE_NAME.card}</span>
+                    )}
                   </Chip>
                 )}
               </div>

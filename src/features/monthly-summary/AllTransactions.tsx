@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CategoryBadge } from '../../components/ui/CategoryBadge'
+import { cardLabel } from '../../lib/deletedLabel'
 import { allTransactions, dayTitle, dayTotalsText, daysForLimit, howPaid, kindSign, kindWord, neighborId, TX_FILTERS, txKind, type TxFilter } from '../../lib/allTransactions'
 import { categoryStyle } from '../../lib/categories'
 import { baht, monthYear, timeOf } from '../../lib/format'
@@ -135,7 +136,10 @@ function Page({ onBack, filter, setFilter }: { onBack: () => void; filter: TxFil
 function Row({ t, custom, onOpen }: { t: Transaction; custom: ReturnType<typeof useData.getState>['categories']; onOpen: () => void }) {
   const kind = txKind(t)
   const sign = kindSign(kind)
-  const how = howPaid(t)
+  const cards = useData((s) => s.cards)
+  const deletedCards = useData((s) => s.deletedCards)
+  // JJ-82: a deleted card reads "<name> (ลบแล้ว)".
+  const how = howPaid(t, t.payment_method === 'CREDIT_CARD' ? cardLabel(t, cards, deletedCards) : undefined)
   const time = timeOf(new Date(t.tx_date))
   const label = categoryStyle(t, custom).label
   return (

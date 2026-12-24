@@ -1,5 +1,6 @@
 import type { Account, Transaction, WalletKind } from '../types/database'
 import { isSameMonth, round2 } from './calculators'
+import { GONE_NAME, goneLabel } from './deletedLabel'
 import { baht } from './format'
 
 type Wallet = Pick<Account, 'id' | 'kind' | 'is_default'>
@@ -217,7 +218,7 @@ export function checkSpend(wallet: Pick<Account, 'id' | 'kind' | 'is_default' | 
 export const walletTransferTitle = (from: Pick<Account, 'name'>, to: Pick<Account, 'name'>) => `โอนจาก ${from.name} ไป ${to.name}`
 
 /** How a wallet is named on the rows of the history: "(ลบแล้ว)" after the name of a deleted one. */
-export const walletLabel = (w: Pick<Account, 'name' | 'archived_at'> | undefined) => (!w ? 'กระเป๋าที่ลบแล้ว' : isArchived(w) ? `${w.name} (ลบแล้ว)` : w.name)
+export const walletLabel = (w: Pick<Account, 'name' | 'archived_at'> | undefined) => (!w ? GONE_NAME.wallet : isArchived(w) ? goneLabel(w.name, 'wallet') : w.name)
 
 /** The wallet a recurring item without a card is counted in: the default one. Undefined while no wallet is loaded. */
 export const defaultWallet = (accounts: Account[]) => activeWallets(accounts).find((a) => a.is_default)

@@ -7,6 +7,7 @@ import type { CycleView } from '../../lib/billingCycle'
 import { round2, type CardView } from '../../lib/calculators'
 import { baht, dateInput, shortDate, signed, timeOf } from '../../lib/format'
 import { importedWalletId } from '../../lib/bankStatement/review'
+import { cardLabel } from '../../lib/deletedLabel'
 import { isArchived, walletBalance, walletColor, walletLabel } from '../../lib/wallets'
 import { keywordsAreSure, mayHaveAmount, parseMessage, type ParsedItem } from '../../lib/multiParser'
 import { aiConsent } from '../../lib/consent'
@@ -211,10 +212,11 @@ function ImportGroup({ group, cards }: { group: Group; cards: CardView[] }) {
   const source = items[0].metadata.statement
   const period = source?.period ?? source?.until
   const accounts = useData((s) => s.accounts)
+  const deletedCards = useData((s) => s.deletedCards)
   // JJ-44: a bank statement's rows all belong to one wallet.
   const walletId = importedWalletId(items[0])
   const into = items.filter((t) => t.type === 'INCOME')
-  const names = walletId ? [walletLabel(accounts.find((a) => a.id === walletId))] : [...new Set(items.map((t) => cards.find((c) => c.id === t.card_id)?.card_name ?? t.card_name_snapshot ?? 'บัตรที่ลบแล้ว'))]
+  const names = walletId ? [walletLabel(accounts.find((a) => a.id === walletId))] : [...new Set(items.map((t) => cardLabel(t, cards, deletedCards)))]
   const spent = round2(items.filter((t) => t.type === 'EXPENSE').reduce((n, t) => n + t.amount, 0))
   const list = [...items].sort((a, b) => a.tx_date.localeCompare(b.tx_date))
   const shown = all ? list : list.slice(0, IMPORT_SHOWN)
@@ -275,6 +277,7 @@ function PlainGroup({ group, cards, cycles, isLast, balances }: GroupProps) {
   const edited = items.some((t) => t.is_edited)
   const recurring = items.some((t) => t.metadata.subscription_id)
   const cardOf = (t: Transaction) => cards.find((c) => c.id === t.card_id)
+  const deletedCards = useData((s) => s.deletedCards)
   const payCard = payment && cardOf(payment)
   // The latest bill paid off in full (JJ-52), by the chat row or PaySheet alike.
   const paidInFull = payment && paidInFullLine(payment, cycles, transactions)
@@ -362,7 +365,7 @@ function PlainGroup({ group, cards, cycles, isLast, balances }: GroupProps) {
                   t.payment_method === 'CREDIT_CARD' ? (
                     <span key={t.id} className="flex items-center gap-1.5 rounded-full bg-indigo-50 py-1 pr-2.5 pl-1.5 text-xs font-semibold text-indigo-700">
                       <CardSwatch color={cardOf(t)?.card_color ?? '#94A3B8'} className="h-3 w-[18px] rounded-[3px]" />
-                      {cardOf(t)?.card_name ?? `${t.card_name_snapshot} (ลบแล้ว)`}
+                      {cardLabel(t, cards, deletedCards)}
                     </span>
                   ) : (
                     // The wallet line below names where the money went.

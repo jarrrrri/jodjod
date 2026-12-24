@@ -75,7 +75,8 @@ beforeEach(() => {
   )
   vi.mocked(transactionService.deleteTransaction).mockReset().mockImplementation((id) => queue(() => void (db = db.filter((r) => r.id !== id))))
   vi.mocked(cardService.deleteCard).mockReset().mockImplementation((id) =>
-    queue(() => void (db = db.map((r) => (r.card_id === id ? { ...r, card_id: null } : r)))),
+    // JJ-82: a soft delete leaves the rows linked to the card.
+    queue(() => void id),
   )
 })
 
@@ -409,19 +410,19 @@ describe('deleting while edits wait', () => {
     [true, false, true],
   ].filter(([, deleted, last]) => deleted || !last))('a card deleted between two edits: %s, delete %s, %s', cardBetween)
 
-  // Known, also on main: a lost delete puts the card back on a row that a later edit moved to cash.
-  it.fails.each([
+  // Was a known bug while a delete cleared card_id (JJ-82 soft delete leaves rows alone, so it is gone).
+  it.each([
     [true, false, true],
     [false, false, true],
   ])('a lost card delete leaves a row moved to cash off the card: %s, delete %s, %s', cardBetween)
 
-  // The first edit must not hand its card to the third one, over the deletion in between.
-  it('does not put a deleted card back when both edits around the deletion are lost', async () => {
+  // JJ-82: the row keeps its (now deleted) card through lost edits around the deletion.
+  it('keeps the row on its deleted card when both edits around the deletion are lost', async () => {
     start([onCard()])
     void form({ amount: 400 }, true)('t')
     void deleteCard('c1')
     void form({ title: 'ข้าวกล่อง' }, true)('t')
     for (const o of [false, true, false]) await answer(o)
-    expect(rows()[0].card_id).toBeNull()
+    expect(rows()[0].card_id).toBe('c1')
   })
 })

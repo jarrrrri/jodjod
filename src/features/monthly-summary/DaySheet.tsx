@@ -1,6 +1,7 @@
 import { ChevronRight, Plus } from 'lucide-react'
 import { CategoryBadge } from '../../components/ui/CategoryBadge'
 import { Sheet } from '../../components/ui/Sheet'
+import { cardLabel } from '../../lib/deletedLabel'
 import { monthSummary } from '../../lib/calculators'
 import { baht, longDate, timeOf } from '../../lib/format'
 import { useData } from '../../store/data'
@@ -9,10 +10,12 @@ import type { Transaction } from '../../types/database'
 
 export function DaySheet({ date }: { date: Date }) {
   const transactions = useData((s) => s.transactions)
+  const cards = useData((s) => s.cards)
+  const deletedCards = useData((s) => s.deletedCards)
   const today = useUi((s) => s.today)
   const day = monthSummary(transactions, date.getFullYear(), date.getMonth(), today).days[date.getDate() - 1]
   const method = (t: Transaction) =>
-    t.type === 'INCOME' ? 'เข้าบัญชี' : t.type === 'TRANSFER' ? 'ไม่นับเป็นรายจ่าย/รายรับ' : t.payment_method === 'CREDIT_CARD' ? t.card_name_snapshot : 'โอน/เงินสด'
+    t.type === 'INCOME' ? 'เข้าบัญชี' : t.type === 'TRANSFER' ? 'ไม่นับเป็นรายจ่าย/รายรับ' : t.payment_method === 'CREDIT_CARD' ? cardLabel(t, cards, deletedCards) : 'โอน/เงินสด'
   // Money back from savings reads as money in, money put away as money out. A move between wallets is neither.
   const sign = (t: Transaction) =>
     t.type === 'INCOME' || (t.type === 'TRANSFER' && t.metadata.transfer === 'withdraw') ? '+' : t.type === 'TRANSFER' && t.metadata.transfer !== 'wallet' ? '−' : ''
