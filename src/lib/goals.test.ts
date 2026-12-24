@@ -577,7 +577,8 @@ describe('newCardSpending', () => {
   })
 
   it('never counts loan payments or interest', () => {
-    const txs = [loanPay('l', 3000, AFTER)]
+    // A card-bill payment carrying the loan's id would count if the kind check were dropped.
+    const txs = [loanPay('l', 3000, AFTER), cardPay('l', 3000, AFTER)]
     expect(spending([], [loan('l', 40000)], [], [loan('l', 39000)], txs)).toBe(0)
   })
 })
