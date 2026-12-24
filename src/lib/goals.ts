@@ -5,7 +5,7 @@
  * the current month is month 1; monthly amounts round up to whole baht.
  */
 import type { Account, Goal, GoalStartItem, Transaction } from '../types/database'
-import { debtParts, round2, type CardView } from './calculators'
+import { cardDebt, debtParts, round2, type CardView } from './calculators'
 import { dateInput } from './format'
 import { isLoanPayment, type LoanView } from './loans'
 import { activeWallets, isArchived, isWallet, walletBalance, walletGroups } from './wallets'
@@ -64,9 +64,6 @@ const floorPercent = (part: number, whole: number) => (whole <= 0 ? 100 : Math.m
 /** "หนี้ทั้งหมด": the same number the debt tab shows. */
 export const debtTotal = (cards: Pick<CardView, 'normalSigned' | 'instRemain'>[], loans: Pick<LoanView, 'balance'>[]) =>
   debtParts(cards, loans.map((l) => l.balance)).total
-
-/** A card's part of `debtTotal`: credit on normal spending is not netted against installments left (JJ-89). */
-export const cardDebt = (c: Pick<CardView, 'normalSigned' | 'instRemain'>) => round2(Math.max(0, c.normalSigned) + c.instRemain)
 
 export const isDebtPayment = (t: Pick<Transaction, 'type' | 'metadata'>) => t.type === 'CARD_BILL_PAYMENT' || isLoanPayment(t)
 
