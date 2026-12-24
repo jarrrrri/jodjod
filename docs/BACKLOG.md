@@ -115,6 +115,7 @@
 | JJ-92 | เป้าปลดหนี้ G3 ถึงเป้าแล้ว: ปุ่ม "ตั้งเป้าเก็บเงินต่อ" ไปหน้าตั้งเป้าเก็บเงิน S2 | พร้อมทำ · ขนาด S · `feature-dev` sonnet · รอ #171, #175 merge (#175 merge แล้ว เหลือ #171) |
 | JJ-93 | นำเข้า Statement: เลือกเพิ่มบัตรใหม่ได้หลายใบในครั้งเดียว (UOB เจอ 2 ใบ) | เสร็จ (PR #178) ขึ้น prod แล้ว |
 | JJ-94 | ทรัพย์สินสุทธิในหน้าบัญชีของฉันนับหนี้บัตรไม่เหมือนยอดหนี้รวม (หักเครดิตกับผ่อน) | พร้อมทำ · ขนาด S · `bug-fixer` opus (เรื่องเงิน) |
+| JJ-95 | เพิ่ม unit test ตรงให้ `newCardSpending` (ตอนนี้ทดสอบทางอ้อมอย่างเดียว) | พร้อมทำ · ขนาด S · test only · `junior-dev` ได้ |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -1220,6 +1221,37 @@ Examples (fake numbers):
 
 ---
 
+### JJ-95 · Direct unit tests for `newCardSpending`
+
+| | |
+|---|---|
+| Status | Ready |
+| Phase / Priority | Test coverage (follow-up of JJ-85) · Low |
+| Size | S |
+| Owner | `feature-dev` or main session (tests only) |
+| Branch | `test/newcardspending` |
+| Design | none |
+| Depends on | none (JJ-85 / PR #171 is merged) |
+| Likely files | `src/lib/goals.test.ts` only |
+
+**User story:** As a dev I want `newCardSpending` covered by direct unit tests so that a change to the "มียอดรูดใหม่" money number fails a small test, not only the component test.
+
+**Now:** `newCardSpending(goal, items, transactions)` in `src/lib/goals.ts` (~line 251) feeds the G3 line "มียอดรูดใหม่". It is only exercised through `src/features/goals/DebtGoalProgress.test.tsx` (one loan case, line ~172). Rules in code: only items with `kind === 'card'` and `startBalance != null`; per card, payments (`CARD_BILL_PAYMENT`, `card_id` = item id, `tx_date >= start_date`) minus `startBalance - balance`, floored at 0; sum rounded with `round2`.
+
+**Findings / suggested fix:** Add a `describe('newCardSpending')` in `src/lib/goals.test.ts` using the existing helpers (`card`, `loan`, `goal`, `cardPay`, `loanPay`, `at`) and `debtProgress(...).items` to build the items. Fake numbers only.
+
+**Acceptance criteria:**
+- [ ] Normal case: start 30,000, paid 10,000, new spend 8,000 (balance now 28,000) returns 8,000.
+- [ ] Overpaid into credit: start 10,000, paid 12,000, balance -2,000 returns 0 (not negative).
+- [ ] A payment dated before `start_date` is ignored.
+- [ ] A card added after the goal start (`startBalance` null) is skipped.
+- [ ] Loan payments and loan interest are never counted (loan item with a payment returns 0).
+- [ ] No code changes outside `src/lib/goals.test.ts`; `npm test` and `npm run lint` pass.
+
+**junior can do:** the whole test block (pure-function tests, one file) per `docs/JUNIOR.md`.
+
+**Out of scope (noted):** changing `newCardSpending` behaviour; component tests.
+
 ## บันทึกการเปลี่ยนแปลงจาก PO
 
 | วันที่ | เรื่อง | การเปลี่ยนแปลง |
@@ -1299,3 +1331,4 @@ Examples (fake numbers):
 
 | 24 ธ.ค. 69 | JJ-93 | PO request: a UOB statement with 2 unknown cards lets the user add only one; wants to tick and add both at once. Root cause: single `form` state in `StatementPage` and "เพิ่มบัตรและบันทึก" saves right after the shown card is added, skipping the other. Ticket written with 2 questions (edit per card or not, copy). |
 | 24 ธ.ค. 69 | JJ-94 | PO confirmed: net worth on บัญชีของฉัน must count card debt like the debt total (`cardDebt`). BA ticket: line 44 of `CardsTab.tsx` still sums netted `c.owed`, so ฿500 credit + ฿300 installments counts ฿0 there and ฿300 in the total. |
+| 24 ธ.ค. 69 | JJ-95 | BA ticket (test only): add direct unit tests for `newCardSpending` in `src/lib/goals.test.ts` (normal, overpaid credit, before start, card added later, loans). No PO decision needed. |
