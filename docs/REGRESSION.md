@@ -62,7 +62,7 @@ Locators: `getByRole` / `getByText` with the Thai UI text first. Add `data-testi
 |---|---|---|
 | chat-logger | e2e/specs/chat-logger.spec.ts | covered (R1, R2) |
 | accounts | e2e/specs/accounts.spec.ts | covered (R3, investment side) |
-| ai | e2e/specs/ai.spec.ts | partly (R11: privacy page; consent + mocked ai-parse fixme, demo mode hides it) |
+| ai | e2e/specs/ai.spec.ts | yes (R11: privacy page, consent + mocked ai-parse; AI UI only with the e2e flag) |
 | auth | e2e/specs/auth.spec.ts | covered (R5) |
 | cards-and-debt | e2e/specs/cards-and-debt.spec.ts | covered (R6: CD-31 to CD-33; CD-1 to CD-30 still no spec) |
 | categories | e2e/specs/categories.spec.ts | covered (R4) |
@@ -475,7 +475,8 @@ The PDF is built by `e2e/fixtures/pdf.ts` from made-up lines (`e2e/fixtures/card
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
 | AI-1 | Avatar > "นโยบายความเป็นส่วนตัว" | Privacy page opens with its sections incl. "การใช้ AI (เฉพาะเมื่อคุณยินยอม)" | smoke |
-| AI-2 | First time signed in: consent sheet; accept, type an entry (mocked `ai-parse` reply fills the draft); decline keeps manual entry | **Not automated:** demo mode never asks for consent (`!isDemo` in App.tsx, ChatTab, Account). Needs a ticket for a test-only way in | fixme |
+| AI-2 | First open with AI on (e2e build flag `VITE_E2E_AI` + `localStorage e2e:ai`, `aiAvailable` in src/lib/aiAvailable.ts): consent sheet; tick 18+, accept; type "ข้าวสี่สิบ" (mocked `ai-parse`) | Entry "ข้าว" ฿40 logged from the stubbed reply; one request `{text}` sent | @ai |
+| AI-3 | Same start; "ไม่ยอมรับ · ใช้โหมดพิมพ์อย่างเดียว"; type "ข้าว 40" | "โหมดพิมพ์" banner; entry logged manually; no `ai-parse` call | @ai |
 
 ### monthly-summary · R12 (JJ-45b)
 

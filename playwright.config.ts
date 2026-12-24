@@ -28,6 +28,6 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
     // Empty keys force demo mode (isDemo in src/lib/supabase.ts) even when a dev has a real .env.
-    env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' },
+    env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '', VITE_E2E_AI: '1' },
   },
 })
