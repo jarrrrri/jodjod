@@ -92,6 +92,12 @@ describe('keeps the split', () => {
     expect(as({ payment, statement: { fp: 'f', line: '0:1', at: '', period: '2027-01-05' } })).toBeNull()
   })
 
+  it('but not of a bill paid in a bank statement, which is split again like a slip (JJ-43)', () => {
+    const t = pay([plan()], [], 9500, jan(5))
+    const bank = { ...t, metadata: { ...t.metadata, statement: { fp: 'f', line: '0:1', at: '', until: '2027-01-05' } } }
+    expect(reallocatePayment(bank, 100, day(28), C, [plan()], [bank])).not.toBeNull()
+  })
+
   it('of a deleted plan while the money covers it, so normal debt does not move', () => {
     const t = pay([plan()], [], 9500, jan(5))
     expect(reallocatePayment(t, 9000, jan(5), C, [], [t])).toEqual({ pay_type: 'full', installment_amount: 3500, installments: [{ id: 'i1', periods: 1 }] })
@@ -230,6 +236,14 @@ describe('the other payments of the bill', () => {
       const after = editAll(rows, rows[0], 500, day(4))
       expect(ticks(after)).toEqual([[], []])
       expect(plan0(after)).toMatchObject({ paid: 0, paidThisCycle: false })
+    })
+
+    it('the 5 Dec one is split again when it came from a bank statement, not from a card statement', () => {
+      const rows = two(2000, 2000)
+      const as = (statement: NonNullable<Transaction['metadata']['statement']>) =>
+        ticks(editAll([rows[0], { ...rows[1], metadata: { ...rows[1].metadata, statement } }], rows[0], 500, day(4)))
+      expect(as({ fp: 'f', line: '0:1', at: '', until: '2026-12-05' })).toEqual([[], []])
+      expect(as({ fp: 'f', line: '0:1', at: '', period: '2026-12-03' })).toEqual([[], ['i1']])
     })
 
     it('moving the 4 Dec payment to 10 Nov leaves 2,000 on 5 Dec, which ticks nothing', () => {
