@@ -52,7 +52,8 @@ Each open session holds memory and shows up in every `ListAgents` call. Run this
 2. From the candidates, also keep any session whose work isn't finished: latest board entry for its branch is "started", "handoff" or "blocked", its PR is open and not yet ready, or it is waiting on a user answer. Every other candidate is closed.
 3. Put the list under "Waiting on you" as one question: "Close these N sessions?" with pid · name per line, plus kept sessions with a one-line reason. Desktop sessions: tell the user to close them in the app.
 4. Only after the user says yes: `node scripts/close-idle-sessions.mjs --kill <pid> <pid> …`. It re-checks each pid and skips any that became busy. Report what was closed.
-Closing loses nothing: files stay on disk and the transcript can be resumed. In VS Code the closed tab stays open but stops; the user can close it.
+Closing loses nothing: files stay on disk and the transcript can be resumed.
+Auto-close: if the launchd job is installed (`launchctl list | grep jodjai.auto-close`; install with `sh scripts/install-auto-close.sh`), it runs `--auto` every 10 minutes and closes, without asking, sessions idle >= 30 min with a clean tree, HEAD in origin/main (or worktree gone), no running Bash job and a branch board status not started/handoff/blocked. It writes an `auto-close` board entry. Then skip steps 3–4 and only report what it closed (`tail ~/.claude/auto-close.log`). In VS Code the closed tab stays open but stops; the user can close it.
 
 Report format (in the user's language, short, in this order, skip empty sections)
 
