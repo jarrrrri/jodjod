@@ -360,3 +360,66 @@ describe('monthSpendSplit', () => {
     }
   })
 })
+
+describe('plans added after the statement date (JJ-56)', () => {
+  // Card: ฿10,000 typed bill on the 3 Dec statement; a ฿1,000/month plan added later.
+  const C = card({ initial_balance: 10000 })
+  const fresh = (over: Partial<Installment> = {}) =>
+    plan({ id: 'n', monthly_amount: 1000, total_amount: 10000, total_months: 10, paid_months: 0, created_at: at(11, 15), ...over })
+  const JAN4 = new Date(2027, 0, 4, 12)
+
+  it('a new hand-typed plan is not on the bill already cut, and is on the next one', () => {
+    const v = cycle(C, [], TODAY, [fresh()])
+    expect(v).toMatchObject({ bill: 10000, billedInstallments: 0, due: 10000 })
+    expect(v.breakdown.installments).toBe(0)
+    expect(cycle(C, [], JAN4, [fresh()]).billedInstallments).toBe(1000)
+  })
+
+  it('one fixture: due, stillToPay, leftToSpend, monthSpendSplit and freeLimit agree', () => {
+    const vs = [cycle(C, [], TODAY, [fresh()])]
+    expect(stillToPay(vs, []).cards.total).toBe(10000)
+    expect(leftToSpend([], [], vs, [], [], TODAY)).toMatchObject({ cards: 10000, value: -10000 })
+    expect(monthSpendSplit([], vs, 2026, 11, TODAY).installments).toBe(0)
+    // The plan holds its whole remaining amount once, whichever bill it starts on.
+    expect(freeLimit(limitPools(vs.map((v) => v.card)).get('c')!, vs).free).toBe(80000 - 10000 - 10000)
+    const jan = [cycle(C, [], JAN4, [fresh()])]
+    expect(monthSpendSplit([], jan, 2027, 0, JAN4).installments).toBe(1000)
+  })
+
+  it.each([
+    ['the day before the statement', at(11, 2), 1000],
+    ['the statement day itself', at(11, 3), 1000],
+    ['the statement day, late evening', new Date(2026, 11, 3, 23, 59).toISOString(), 1000],
+    ['the day after the statement', at(11, 4), 0],
+  ])('created %s', (_label, created_at, billed) => {
+    expect(cycle(C, [], TODAY, [fresh({ created_at })]).billedInstallments).toBe(billed)
+  })
+
+  it('a plan from a statement import counts on that statement, though added after it', () => {
+    expect(cycle(C, [], TODAY, [fresh({ statement_ref: 'fake-ref' })]).billedInstallments).toBe(1000)
+  })
+
+  it('a hand-typed plan with periods already paid counts (PO answer a)', () => {
+    expect(cycle(C, [], TODAY, [fresh({ paid_months: 3 })])).toMatchObject({ billedInstallments: 1000, bill: 11000 })
+  })
+
+  it('old rows without created_at count', () => {
+    expect(cycle(C, [], TODAY, [fresh({ created_at: '' })]).billedInstallments).toBe(1000)
+  })
+
+  it('a plan whose last period is billed still counts; a finished plan does not', () => {
+    expect(cycle(C, [], TODAY, [fresh({ paid_months: 9, created_at: at(10, 1) })]).billedInstallments).toBe(1000)
+    expect(cycle(C, [], TODAY, [fresh({ paid_months: 10, created_at: at(10, 1) })]).billedInstallments).toBe(0)
+  })
+
+  it('statement day not reached yet this month: a plan added this month counts from the next cut', () => {
+    const late = card({ initial_balance: 10000, statement_day: 25 })
+    const p = fresh({ created_at: at(11, 10) })
+    expect(cycle(late, [], TODAY, [p]).billedInstallments).toBe(0)
+    expect(cycle(late, [], new Date(2026, 11, 26, 12), [p]).billedInstallments).toBe(1000)
+  })
+
+  it('a card with no bill yet: nothing added', () => {
+    expect(cycle(card({}), [], TODAY, [fresh()])).toMatchObject({ bill: 0, billedInstallments: 0, due: 0 })
+  })
+})

@@ -1,5 +1,5 @@
 import type { Account, CreditCard, Subscription, Transaction } from '../types/database'
-import { dayInMonth, daysUntil, installmentPart, isSameMonth, lastDate, nextDate, round2, type CardView, type LimitPool } from './calculators'
+import { dayInMonth, daysUntil, installmentPart, isSameMonth, lastDate, nextDate, onBillAt, round2, type CardView, type LimitPool } from './calculators'
 import { dateInput } from './format'
 import { isLoanPayment, type LoanView } from './loans'
 import { isBillingMonth, isHandled, monthIndex } from './subscriptions'
@@ -110,7 +110,8 @@ export interface CycleView {
 }
 
 /**
- * Installment periods billed on the statement of `date`: one for every plan still open then. A
+ * Installment periods billed on the statement of `date`: one for every plan on that bill
+ * (`onBillAt`: added by then, from a statement, or with periods already paid) still open then. A
  * payment on the statement day pays that bill (JJ-58), so it does not count here.
  */
 export function billedInstallmentsAt(card: CardView, transactions: Transaction[], date: Date) {
@@ -125,7 +126,7 @@ const periodsPaid = (payments: Transaction[], id: string) =>
 function billedPlansAt(card: CardView, transactions: Transaction[], date: Date) {
   const own = transactions.filter((t) => t.card_id === card.id && t.type === 'CARD_BILL_PAYMENT' && txDay(t) < date)
   return card.installments.filter(
-    (inst) => Math.min(inst.total_months, inst.paid_months + periodsPaid(own, inst.id)) < inst.total_months,
+    (inst) => onBillAt(inst, date) && Math.min(inst.total_months, inst.paid_months + periodsPaid(own, inst.id)) < inst.total_months,
   )
 }
 
