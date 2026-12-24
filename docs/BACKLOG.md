@@ -1410,7 +1410,7 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 
 | | |
 |---|---|
-| Status | Ready (PO decided 24 Dec 2026; one small default below, PO may change it) |
+| Status | Ready (PO decided 24 Dec 2026, questions answered) |
 | Phase / Priority | Lab · P1 (fix before JJ-86 builds the savings screens on `state`) |
 | Size | S |
 | Owner | `bug-fixer` (main session may do it, 2 files) |
@@ -1424,30 +1424,30 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 **Now:** `saveProgress` (`src/lib/goals.ts`, lines ~236-239) computes `elapsed = monthsBetween(goal.start_date, today)`. `monthsBetween` counts both months and returns at least 1, so on the start day `elapsed = 1`. Then `expectedByNow = min(target, start_amount + monthly_amount * 1)`, so the goal already "expects" a full month of saving on day one. With nothing saved, `saved = start_amount`, `gap = monthly_amount > 0` and `state = 'behind'`. The same happens for the whole start month. The JJ-83 spec says "months elapsed including this month", which is what causes it. The existing test "on track when saved meets the plan" (`saveProgress(s, wallet(8334), [], DEC24)`) hides it by already holding a month of savings.
 
 **Findings / suggested fix:**
-- Rule: a deposit is due only after a month has finished. The start month expects nothing; each later month adds one `monthly_amount`.
-- `expectedByNow = min(target, round2(start_amount + monthly_amount * (elapsed - 1)))`, with `elapsed` as now (so start month: `expectedByNow = start_amount`, `gap = 0` unless the wallet fell below its start balance).
-- Withdrawing below `start_amount` in the start month still gives `gap > 0` and `behind`. That is true (saved less than at the start); keep it.
-- `needMonthly`, `percent` and `savedThisMonth` stay as they are (they already do not depend on `elapsed`).
-- Example (fake): target 60000, `monthly_amount` 5000, `start_amount` 0, start 24 Dec 2026, target month Nov 2027. Day one, saved 0: `expectedByNow` 0, `gap` 0, `onTrack`. 1 Jan 2027 with 0 saved: expected 5000, `gap` 5000, `behind`. 1 Jan 2027 with 5000 saved: `onTrack`.
-- Check the other tests in `goals.test.ts` that assert `expectedByNow` / `gap` / `behind` (around lines 380-395); their numbers shift by one month, update them.
+- PO rule: a goal gets one full month of grace counted from the start DAY (not the start calendar month). A goal started on the 24th cannot be "behind" until the same day next month.
+- Deposit marks: the k-th mark is the start day plus k months, with the day clamped to the last day of that month (start 31 Jan: marks are 28 Feb (29 in a leap year), 31 Mar, 30 Apr, ...). Always compute from `start_date`, never chain from the previous mark.
+- `dueMonths` = how many marks `k >= 1` have `mark <= today` (the mark day itself counts). Add a small pure helper next to `monthsBetween` in `src/lib/goals.ts`, e.g. `monthsPassed(start, today)`, using `parseDay` and the clamp rule.
+- `expectedByNow = min(target, round2(start_amount + monthly_amount * dueMonths))`. Before the first mark `expectedByNow = start_amount`, so `gap = 0` unless the wallet fell below its start balance.
+- Withdrawing below `start_amount` before the first mark still gives `gap > 0` and `behind`. That is true; keep it.
+- `needMonthly`, `percent`, `savedThisMonth` stay as they are (they do not use the old `elapsed`).
+- Example (fake): target 60000, `monthly_amount` 5000, `start_amount` 0, start 24 Dec 2026, target month Nov 2027. 24 Dec, saved 0: `expectedByNow` 0, `onTrack`. 23 Jan 2027, saved 0: still `onTrack`. 24 Jan 2027, saved 0: expected 5000, `gap` 5000, `behind`; saved 5000: `onTrack`.
+- Existing tests that assert `expectedByNow` / `gap` / `behind` in `goals.test.ts` (around lines 380-395) shift by the new rule; update them.
+- PO: debt goal day-one wording is intended; `debtProgress` is not changed.
 
 **Acceptance criteria:**
-- [ ] Start day, nothing deposited, `start_amount` = wallet balance: `state` is `onTrack`, `gap` 0, `expectedByNow` = `start_amount`.
-- [ ] Same for the last day of the start month (e.g. start 3 Dec, today 31 Dec).
-- [ ] First day of the next month with nothing deposited: `behind`, `gap` = `monthly_amount`; with `monthly_amount` deposited: `onTrack`.
-- [ ] A start with `start_amount` > 0 (wallet already holds money) is `onTrack` on day one, and `expectedByNow` is `start_amount`.
-- [ ] Withdrawal below `start_amount` in the start month: `behind` with `gap` = the shortfall.
-- [ ] `expectedByNow` is still capped at the target; `reached` and `overdue` and `walletGone` behave as before.
-- [ ] Tests added/updated in `src/lib/goals.test.ts` for each case above; `npm test` and `npm run lint` pass.
-- [ ] JJ-86 text mentioning "months elapsed including this month" is not edited here; JJ-86 dev reads this ticket (BA will align the wording when JJ-86 starts).
+- [ ] Start day, nothing deposited, `start_amount` = wallet balance: `state` `onTrack`, `gap` 0, `expectedByNow` = `start_amount`.
+- [ ] Day before the 1-month mark (start 24 Dec, today 23 Jan), nothing deposited: `onTrack`.
+- [ ] Exactly the 1-month mark (24 Jan): nothing deposited gives `behind` with `gap` = `monthly_amount`; `monthly_amount` deposited gives `onTrack`.
+- [ ] Month-end start: start 31 Jan 2027: 27 Feb is `onTrack`, 28 Feb (clamped mark) is `behind` with nothing deposited; 31 Mar is the 2-month mark. Same check for a leap year (29 Feb).
+- [ ] A start with `start_amount` > 0 is `onTrack` on day one and `expectedByNow` = `start_amount`.
+- [ ] Withdrawal below `start_amount` before the first mark: `behind`, `gap` = the shortfall.
+- [ ] `expectedByNow` is still capped at the target; `reached`, `overdue`, `walletGone` behave as before; `debtProgress` unchanged.
+- [ ] Tests for each case above in `src/lib/goals.test.ts` (including the helper); `npm test` and `npm run lint` pass.
+- [ ] JJ-86 text "months elapsed including this month" is not edited here; the JJ-86 dev reads this ticket (BA aligns the wording when JJ-86 starts).
 
 **junior can do:** the test cases in the last-but-one item (pure function, fake data), per `docs/JUNIOR.md`.
 
-**Questions for the PO (not blocking, default applies):**
-- a. Default above: the user is first "behind" on the 1st of the month after the start month, even if they started on the 24th. If you want a grace period for late starters (e.g. first deposit expected only after a full month from the start day), say so.
-- b. The debt goal has the same feeling: `debtProgress` sets `gap = needThisMonth - thisMonth`, so on day one with no payment yet it is `behind` ("ยังขาดอีก ฿X เดือนนี้"). This is the intended "this month still needs ฿X" copy, not an error, so it is not changed here. Should the debt goal also show a neutral state in its start month? If yes, BA opens a separate ticket.
-
-**Out of scope (noted):** debt goal states; any copy change; UI (JJ-86).
+**Out of scope (noted):** debt goal states (PO: day-one wording intended); any copy change; UI (JJ-86).
 
 ---
 
@@ -1527,3 +1527,4 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 | 24 ธ.ค. 69 | JJ-82 | PO decided deleting a card or account becomes a soft delete: transactions stay linked and show "(ลบแล้ว)", the confirm states the count of linked rows. Installments and subscriptions of the card are still deleted. Deleting linked rows, undo, system message and an all-transactions filter are deferred |
 | 24 ธ.ค. 69 | JJ-83 to JJ-87 | Lab feature "เป้าหมาย" from design G1–G4, S1–S3 (`DebtGoal.dc.html`): data, menu + G1/G2, G3, savings S1–S3, chat card G4 (enhance, last). All "รอ PO สั่งเริ่ม". BA decision: "หนี้ & แผน" tab leaves บัญชีของฉัน and moves to Goals, with a link row left behind. G0 and the health tab stay parked (JJ-06) |
 | 24 ธ.ค. 69 | JJ-88 | PO decided (JJ-83 review) a savings goal must not show "behind" on its first day. Root cause: `saveProgress` counts the start month as a month already elapsed, so `expectedByNow` includes a full `monthly_amount` on day one. Fix: the start month expects nothing, behind can first show in the next month. Size S, ready. Question: grace for late starters, and whether the debt goal needs a neutral start month too |
+| 24 ธ.ค. 69 | JJ-88 | PO answered: grace is one full month counted from the start day (not the calendar month); the first "behind" can show on the same day next month, month-end starts clamp to the last day. Debt goal needs no change (day-one wording intended). Questions removed, ticket rewritten |
