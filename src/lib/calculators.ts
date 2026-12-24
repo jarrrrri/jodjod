@@ -304,6 +304,14 @@ export function reallocateAfterDelete(t: Transaction, card: CreditCard, installm
   return resplitBills([billOf(card, t)], card, installments, transactions.filter((r) => r.id !== t.id))
 }
 
+/** JJ-100: like `reallocateAfterDelete`, for several rows of `card` deleted together. */
+export function reallocateAfterDeletes(gone: Transaction[], card: CreditCard, installments: Installment[], transactions: Transaction[]) {
+  const paid = gone.filter((t) => t.type === 'CARD_BILL_PAYMENT' && t.card_id === card.id)
+  if (!paid.length) return new Map<string, PaymentDetails>()
+  const ids = new Set(gone.map((t) => t.id))
+  return resplitBills(paid.map((t) => billOf(card, t)), card, installments, transactions.filter((r) => !ids.has(r.id)))
+}
+
 /** A payment on the statement day pays the bill issued that day (JJ-58), as in `cardView`. */
 const billOf = (card: CreditCard, r: Transaction) => lastDate(card.statement_day, new Date(r.tx_date)).getTime()
 

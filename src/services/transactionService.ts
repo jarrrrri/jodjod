@@ -8,3 +8,5 @@ export const addTransactions = (items: NewTransaction[]) => db.insert('transacti
 export const addSubscriptionCharges = (items: NewTransaction[]) => db.insertMissing('transactions', items)
 export const updateTransaction = (id: string, patch: Partial<Transaction>) => db.update('transactions', id, patch)
 export const deleteTransaction = (id: string) => db.remove('transactions', id)
+/** JJ-100: all of them or none. */
+export const deleteTransactions = (ids: string[]) => db.removeTransactions(ids)
