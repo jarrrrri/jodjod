@@ -121,6 +121,7 @@
 | JJ-98 | หน้ารายการทั้งหมด: ส่วนหัวเป็นแถบพื้นขาวเดียว สรุป 3 คอลัมน์ ตามดีไซน์ | เสร็จ (PR #194) |
 | JJ-99 | หน้ารายการทั้งหมด: กลุ่มวันเป็นการ์ดขาวมุมมน + เครื่องหมาย − หน้ารายจ่าย | พร้อมทำ (หลัง JJ-98) · ขนาด S · `bug-fixer` |
 | JJ-100 | หน้ารายการที่ผูกกับบัตร: เลือกหลายรายการแล้วลบทีเดียว | รอ JJ-97 |
+| JJ-101 | จัดลำดับบัญชีในหน้า "บัญชีของฉัน" (ปุ่ม "จัดลำดับ" + sheet ลากเรียง) | พร้อมทำ · ขนาด M · `feature-dev` · มีคำถาม PO 1 ข้อ (ไม่บล็อก) |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -424,6 +425,59 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 - [ ] Unit tests for selection and batch delete with rollback; `docs/REGRESSION.md` updated; `npm test`, `npm run lint`, `npm run build` pass.
 
 **Out of scope:** multi-select in "รายการทั้งหมด" or other lists; undo after delete.
+
+---
+
+### JJ-101 · Reorder wallets on "บัญชีของฉัน" ("จัดลำดับ")
+
+| | |
+|---|---|
+| Status | Ready, with one open question for PO (does not block the build) |
+| Phase / Priority | Enhance (PO request, 24 Dec) |
+| Size | M |
+| Owner | `feature-dev` |
+| Branch | `feat/wallet-sort` |
+| Depends on | none |
+| Design | W15 list + button https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-WalletSort · W16 sheet https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-WalletSortSheet · W17 dragging https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-WalletSortDrag |
+| Likely files | `src/features/wallets/WalletList.tsx`, new `src/features/wallets/WalletSortSheet.tsx`, `src/features/cards-and-debt/SortSheet.tsx` (only if the drag list is extracted), `src/store/data.ts`, `src/store/ui.ts` + `src/App.tsx` (sheet kind), `src/lib/wallets.ts`, `docs/REGRESSION.md` |
+
+**User story:** As a user with several wallets I want to choose which wallet comes first, so that the ones I use most are on top of my account list, the chat "จ่ายจาก" chips and the pickers.
+
+**Now:** `walletGroups` (`src/lib/wallets.ts` ~177-186) sorts by `is_default` then `sort_order`, and `payWallets` uses it, so every list already follows `sort_order`. But `accounts.sort_order` (migration 0007) is only set on create (`endOfGroup`, `src/store/data.ts` ~930-1042). Nothing lets the user change it. Cards already have this: `reorderCards` (`data.ts` ~736-747), `SortSheet.tsx`, the "จัดลำดับ" pill in `CardsTab.tsx:172`.
+
+**Design / behaviour:**
+- `WalletList.tsx` (~line 48-50): the group header "กระเป๋าใช้จ่าย" gets a pill button "จัดลำดับ" (`ArrowDownUp` icon, 40px tall) on the right, same look as `CardsTab.tsx:172`. Only on the spending header (one button; the sheet covers both groups). Hidden when there is only 1 wallet in total (assumption, PO can override). Tap opens the sheet like `openSheet({ kind: 'sortCards' })`, with a new kind (e.g. `sortWallets`).
+- Sheet "จัดลำดับบัญชี", subtitle "ใช้ลำดับนี้ทั้งหน้าบัญชีของฉัน ปุ่ม “จ่ายจาก” ในแชท และหน้าเลือกบัญชี". Same pattern as `SortSheet.tsx`: presets row "เรียงอัตโนมัติ", then "หรือจัดเอง: แตะค้างที่ ☰ แล้วลากขึ้นลง", pointer drag, keyboard arrows, numbered 56px rows, saves on every change.
+- Presets (one-shot reorder, like cards, not a standing mode): "ยอดเงินมากก่อน" (balance desc), "ใช้บ่อยก่อน" (transaction count desc), "ชื่อ ก–ฮ / A–Z" (`localeCompare(…, 'th')`). Ties keep the current order. Applied inside each group.
+- Rows are grouped under "กระเป๋าใช้จ่าย" and "เงินเก็บ"; a row can only move inside its own group. Row: number, wallet icon swatch, name (+ "บัญชีหลัก" badge), sub-line "<type label> · ฿balance", ☰ handle.
+- The main wallet (`is_default`) stays locked first in its group (lock icon, no handle), keeping the JJ-39 rule in `walletGroups`. Info line: "บัญชีหลักอยู่บนสุดเสมอ อยากให้บัญชีอื่นขึ้นก่อน ให้ตั้งบัญชีนั้นเป็นบัญชีหลักในหน้าแก้ไขบัญชี".
+- Bottom button "เสร็จ" closes the sheet. Toast "บันทึกลำดับบัญชีแล้ว" is optional.
+
+**Findings / suggested fix:**
+- No migration: `accounts.sort_order` exists. Add `reorderWallets(ids: string[])` in `src/store/data.ts`, modelled on `reorderCards`: write `sort_order = index + 1` only for rows that changed (`accountService.updateAccount`), optimistic with rollback via `commit`, `refresh()` when the save fails partway.
+- Order is global across both groups: number the ids of spending then savings in one pass, or keep per-group numbering; either works because `walletGroups` filters by kind after sorting. The locked main wallet is not in `ids` (or is passed first); its `sort_order` must not change, so `nextDefaultWallet` (uses `sort_order` after dropping the old default) keeps working.
+- Archived wallets are not listed and keep their `sort_order`.
+- Make sure `walletGroups`/`payWallets` callers (`WalletList`, `PayFromChips`, `payFrom.ts`, `payMethod.ts`, `WalletFlowSheet`, `SaveGoalSetup`, `goals.ts`) need no change; check by test, not by edit.
+- Transaction count for "ใช้บ่อยก่อน": count transactions whose wallet is that account (check whether transfers count; pick one rule and state it in the test).
+- Trade-off for the dev: extract the drag list from `SortSheet.tsx` into a shared component (less duplication, but touches the card sheet and needs its tests kept green) or copy it into `WalletSortSheet.tsx` (faster, two copies to maintain). Preferred: extract; if the card sheet's tests become hard to keep, copy and note it in the PR.
+
+**Acceptance criteria:**
+- [ ] "จัดลำดับ" shows on the spending group header on "บัญชีของฉัน", opens the sheet, and is hidden with fewer than 2 wallets.
+- [ ] Dragging a row (pointer) or using the arrow keys changes the order and saves on every change; reload keeps it.
+- [ ] A row cannot leave its group; the main wallet is first in its group, locked, with no handle and no way to move another row above it.
+- [ ] Each preset reorders as specified within each group, ties keep the current order, the main wallet stays first.
+- [ ] The new order shows in the wallet list, the chat "จ่ายจาก" chips and the account pickers.
+- [ ] If saving fails, the list rolls back and an error shows; no half-saved order is left.
+- [ ] `nextDefaultWallet` still picks the right wallet after a reorder, and `wallets.test.ts` still passes.
+- [ ] Unit tests: `reorderWallets` (changed rows only, rollback on failure, main wallet and archived wallets untouched), each preset comparator, `walletGroups` order after a reorder.
+- [ ] `docs/REGRESSION.md` gets the flow in the dev PR; `npm test`, `npm run lint`, `npm run build` pass.
+
+**junior can do:** the preset comparators and their tests (pure functions, last acceptance item).
+
+**Questions for PO (does not block):**
+1. Should the main wallet really stay pinned first? Current assumption: yes (JJ-39). If not, the lock goes away and `walletGroups` must stop forcing `is_default` first, which changes JJ-39.
+
+**Out of scope (noted):** investments (`AccountList.tsx` already sorts by `sort_order`); a standing auto-sort mode; reordering archived wallets; moving a wallet between groups.
 
 ---
 
@@ -1310,3 +1364,4 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 | 24 ธ.ค. 69 | JJ-98 | PO report: the summary header of "รายการทั้งหมด" does not match the design (white band). Cause: title row, summary pill and chips sit on the gray page background (JJ-79 built a separate pill). Ticket: one white band, 3-column summary. Day cards and minus sign listed as possible follow-up |
 | 24 ธ.ค. 69 | JJ-99 | PO confirmed both design items: day groups as white rounded bordered cards on gray, and "−" on expense amounts. Split from JJ-98. `kindSign` is only used by the all-transactions list, so it changes there (expense only; loan, bill payment and wallet stay unsigned) |
 | 24 ธ.ค. 69 | JJ-97, JJ-100 | PO design D1–D3 done. JJ-97 ready. Multi-select delete in the list was added by PO on purpose: split into JJ-100 so JJ-97 stays M. PO: list includes income rows (same rule as `linkedCount`). Delegated: debt line hidden at 0. |
+| 24 ธ.ค. 69 | JJ-101 | PO asked to choose which wallet comes first on "บัญชีของฉัน". Design W15–W17 done. `sort_order` already exists and every list follows it, so no migration: needs a sheet and `reorderWallets`. Assumption: the main wallet stays pinned first (JJ-39), question left for PO. Button hidden with 1 wallet. |
