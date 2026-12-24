@@ -87,7 +87,7 @@ function DebtPlan() {
     const progress = debtProgress(goal, cards, loans, transactions, today)
     return (
       <>
-        <DebtGoalProgress goal={goal} progress={progress} spent={newCardSpending(goal, progress.items, transactions)} onEdit={() => setSetting(true)} />
+        <DebtGoalProgress goal={goal} progress={progress} spent={newCardSpending(goal, progress.items, transactions)} onEdit={() => setSetting(true)} onSaveNext={saveGoal ? undefined : () => startSave()} />
         {save || <SaveGoalLink onClick={() => startSave()} />}
         <DebtSummary cards={cards} loans={loans} due={due} />
         <DebtGoalOrder goal={goal} progress={progress} loans={loans} />

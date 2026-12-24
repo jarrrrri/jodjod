@@ -22,7 +22,7 @@ const { newDebtGoal, targetMonthFor } = await import('../../lib/goals')
 
 // Made-up card and loan.
 const card = { id: 'c1', user_id: 'u', bank_name: 'ธนาคารตัวอย่าง', card_name: 'บัตรทดลอง', last_four_digits: null, card_color: '#4f46e5', credit_limit: 50000, initial_balance: 30000, interest_rate: 16, statement_day: 5, due_day: 25, is_pinned: false, sort_order: 0, limit_group: null, created_at: '' }
-const loan = { id: 'l1', user_id: 'u', type: 'personal', name: 'สินเชื่อทดลอง', lender: null, base_balance: 70000, monthly_amount: 1000, due_day: 25, interest_rate: null, total_months: null, paid_months: 0, sort_order: 0, created_at: '' }
+const loan = { id: 'l1', user_id: 'u', type: 'personal' as const, name: 'สินเชื่อทดลอง', lender: null, base_balance: 70000, monthly_amount: 1000, due_day: 25, interest_rate: null, total_months: null, paid_months: 0, sort_order: 0, created_at: '' }
 const today = new Date(2026, 11, 24, 12)
 
 const goal = (over: Partial<Goal> = {}): Goal => ({
@@ -106,6 +106,16 @@ describe('GoalsTab', () => {
     expect(html).toContain('ไม่มีหนี้คงค้าง')
     expect(html).not.toContain('ตั้งเป้าปลดหนี้')
     expect(html).not.toContain('NaN')
+  })
+
+  it('JJ-92: "ตั้งเป้าเก็บเงินต่อ" shows only when reached and there is no savings goal', () => {
+    useData.setState({ cards: [], loans: [], goals: [goal()] })
+    expect(render()).toContain('>ตั้งเป้าเก็บเงินต่อ<')
+    const save = goal({ id: 'g2', kind: 'save', target_amount: 50000,start_amount: 0 })
+    useData.setState({ goals: [goal(), save] })
+    expect(render()).not.toContain('ตั้งเป้าเก็บเงินต่อ')
+    useData.setState({ cards: [card], loans: [loan], goals: [goal()] })
+    expect(render()).not.toContain('ตั้งเป้าเก็บเงินต่อ')
   })
 
   it('JJ-86: links to the savings goal under the debt goal', () => {
