@@ -8,7 +8,7 @@ Goal: about 40% fewer tokens per merged PR than the baseline below. The rules li
 npm run tokens -- --since 2026-12-21 --until 2026-12-24 --top 10
 ```
 
-The script reads the Claude Code transcripts for this repo (main checkout, worktrees, subagents) under `~/.claude/projects` and counts input + output + cache write + cache read per API message. It prints totals by kind and model, the largest sessions, and **tokens per merged PR**, the number to compare. Totals alone fall when less work gets done.
+The script reads the Claude Code transcripts for this repo (main checkout, worktrees, subagents) under `~/.claude/projects`, plus finished sessions that auto-close moved to `~/.claude/session-archive` and old merge desks in `~/.claude/merge-desk-old`, and counts input + output + cache write + cache read per API message. It prints totals by kind and model, the largest sessions, and **tokens per merged PR**, the number to compare. Totals alone fall when less work gets done.
 
 Baseline, 2026-12-21 to 2026-12-24: 565M tokens.
 - main sessions 71%, average context 128k–181k per turn
