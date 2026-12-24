@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 // Keeps .claude/team-board.md small: moves old entries to .claude/board-archive/<YYYY-MM-DD>.md.
-// Kept: entries from the last 24 hours (--hours), and every entry of a branch still in play
+// Kept: entries from the last 12 hours (--hours), and every entry of a branch still in play
 // (open PR or existing worktree), so merge desk and auto-close still see reviewer verdicts
 // and latest statuses. Runs from close-idle-sessions.mjs --auto (launchd, every 10 min).
-//   node scripts/board-rotate.mjs [--hours 24] [--dry]
+//   node scripts/board-rotate.mjs [--hours 12] [--dry]
 // Aborts without changes if gh fails or the board changes while it works.
 import { appendFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { join, resolve } from 'node:path'
 
 const args = process.argv.slice(2)
-const hours = Number(args[args.indexOf('--hours') + 1]) || 24
+const hours = Number(args[args.indexOf('--hours') + 1]) || 12
 const dry = args.includes('--dry')
 
 const sh = (cmd, a) => execFileSync(cmd, a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()

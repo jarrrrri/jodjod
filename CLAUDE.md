@@ -45,7 +45,7 @@ How
 - Never edit or delete other people's entries.
 - Keep it short, no real statement or slip data.
 - Time from `date '+%Y-%m-%d %H:%M'`.
-- Entries older than 24 hours, except branches with an open PR or worktree, move to `.claude/board-archive/<date>.md` every 10 minutes (`scripts/board-rotate.mjs`, run by the auto-close job). `grep` there for history.
+- Entries older than 12 hours, except branches with an open PR or worktree, move to `.claude/board-archive/<date>.md` every 10 minutes (`scripts/board-rotate.mjs`, run by the auto-close job). `grep` there for history.
 
 Format
 ```
