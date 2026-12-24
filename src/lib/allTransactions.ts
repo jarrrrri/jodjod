@@ -107,3 +107,11 @@ export function daysForLimit(days: DayGroup[], limit: number) {
   while (n < days.length && count < limit) count += days[n++].rows.length
   return n
 }
+
+/** The row to focus when `id` is gone (deleted or moved away): the next row in list order, else the previous one. */
+export function neighborId(days: DayGroup[], id: string): string | null {
+  const ids = days.flatMap((g) => g.rows.map((r) => r.id))
+  const i = ids.indexOf(id)
+  if (i < 0) return null
+  return ids[i + 1] ?? ids[i - 1] ?? null
+}
