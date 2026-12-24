@@ -100,8 +100,8 @@ function Toast() {
 const TABS: { id: Tab; label: string; icon: typeof Wallet }[] = [
   { id: 'chat', label: 'แชทจดบันทึก', icon: MessageSquare },
   { id: 'summary', label: 'สรุปรายเดือน', icon: CalendarDays },
-  { id: 'goals', label: 'เป้าหมาย', icon: Target },
   { id: 'cards', label: 'บัญชีของฉัน', icon: Wallet },
+  { id: 'goals', label: 'เป้าหมาย', icon: Target },
 ]
 
 function Main({ user }: { user: AuthUser }) {
