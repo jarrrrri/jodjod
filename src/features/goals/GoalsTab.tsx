@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { round2 } from '../../lib/calculators'
-import { debtPaymentsByMonth, debtProgress, debtStartItems, debtTotal } from '../../lib/goals'
+import { debtPaymentsByMonth, debtProgress, debtStartItems, debtTotal, newCardSpending } from '../../lib/goals'
 import { activeGoal, useCardViews, useData, useLoanViews } from '../../store/data'
 import { useUi, type GoalsTab as GoalsTabId } from '../../store/ui'
 import { AccountButton } from '../auth/Account'
@@ -74,7 +74,7 @@ function DebtPlan() {
     const progress = debtProgress(goal, cards, loans, transactions, today)
     return (
       <>
-        <DebtGoalProgress goal={goal} progress={progress} onEdit={() => setSetting(true)} />
+        <DebtGoalProgress goal={goal} progress={progress} spent={newCardSpending(goal, progress.items, transactions)} onEdit={() => setSetting(true)} />
         <DebtSummary cards={cards} loans={loans} due={due} />
         <DebtGoalOrder goal={goal} progress={progress} loans={loans} />
       </>

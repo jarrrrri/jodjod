@@ -5,21 +5,22 @@ import { loanLabel, type LoanView } from '../../lib/loans'
 import { completeGoal, endGoal } from '../../store/data'
 import { openSheet } from '../../store/ui'
 import type { Goal } from '../../types/database'
-import { newSpending, type DebtProgress } from './debtGoalCopy'
+import type { DebtProgress } from './debtGoalCopy'
 import { GoalRing } from './GoalRing'
 import { Milestones } from './Milestones'
 
 interface Props {
   goal: Goal
   progress: DebtProgress
+  /** New card spending since the start (`newCardSpending`); 0 hides the line. */
+  spent: number
   /** "แก้เป้า" and "ตั้งเดือนเป้าใหม่": G2 in edit mode. */
   onEdit: () => void
 }
 
 /** G3: the ring, this month against the plan, milestones. The payoff list is `DebtGoalOrder`. */
-export function DebtGoalProgress({ goal, progress: p, onEdit }: Props) {
+export function DebtGoalProgress({ goal, progress: p, spent, onEdit }: Props) {
   const reached = p.state === 'reached'
-  const spent = newSpending(p)
   const onPlan = p.gap <= 0
   const bar = p.needThisMonth > 0 ? Math.min(100, (p.paidThisMonth / p.needThisMonth) * 100) : 100
 

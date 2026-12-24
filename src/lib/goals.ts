@@ -244,6 +244,23 @@ export function debtProgress(goal: Goal, cards: GoalCard[], loans: GoalLoan[], t
   }
 }
 
+/**
+ * New card spending since the start (G3 "มียอดรูดใหม่"): per start card, what was paid to it beyond how
+ * much its balance went down. Loans are left out: their interest share does not lower the balance.
+ */
+export function newCardSpending(goal: Pick<Goal, 'start_date'>, items: DebtGoalItem[], transactions: GoalTx[]) {
+  const start = parseDay(goal.start_date)
+  let spent = 0
+  for (const item of items) {
+    if (item.kind !== 'card' || item.startBalance == null) continue
+    const paid = transactions
+      .filter((t) => t.type === 'CARD_BILL_PAYMENT' && t.card_id === item.id && new Date(t.tx_date) >= start)
+      .reduce((n, t) => n + t.amount, 0)
+    spent += Math.max(0, paid - (item.startBalance - item.balance))
+  }
+  return round2(spent)
+}
+
 // Savings --------------------------------------------------------------------
 
 type GoalWallet = Pick<Account, 'id' | 'kind' | 'base_amount' | 'is_default' | 'archived_at'>

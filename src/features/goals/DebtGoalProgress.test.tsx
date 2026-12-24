@@ -6,9 +6,9 @@ import type { Goal, Transaction } from '../../types/database'
 vi.mock('../../lib/supabase', () => ({ supabase: null, isDemo: true }))
 vi.stubGlobal('window', globalThis)
 
-const { debtProgress } = await import('../../lib/goals')
+const { debtProgress, newCardSpending } = await import('../../lib/goals')
 const { DebtGoalOrder, DebtGoalProgress } = await import('./DebtGoalProgress')
-const { BLAME_WORDS, newSpending } = await import('./debtGoalCopy')
+const { BLAME_WORDS } = await import('./debtGoalCopy')
 type GoalCard = import('../../lib/goals').GoalCard
 type GoalLoan = import('../../lib/goals').GoalLoan
 
@@ -38,7 +38,7 @@ const page = (g: Goal, cards: GoalCard[], loans: GoalLoan[], txs: ReturnType<typ
   const progress = debtProgress(g, cards, loans, txs, today)
   const html = renderToStaticMarkup(
     <>
-      <DebtGoalProgress goal={g} progress={progress} onEdit={() => {}} />
+      <DebtGoalProgress goal={g} progress={progress} spent={newCardSpending(g, progress.items, txs)} onEdit={() => {}} />
       <DebtGoalOrder goal={g} progress={progress} loans={loanRows} />
     </>,
   )
@@ -158,10 +158,18 @@ describe('G3 DebtGoalProgress', () => {
 
   it('new card spending since the start shows one neutral line', () => {
     // Paid 10,000 on card a but it still owes 8,000 of its start 10,000: 8,000 new spending.
-    const p = debtProgress(goal(), [card('a', 8000), card('b', 20000), card('c', 30000)], [loan('l', 40000)], [pay('a', 10000)], DEC24)
-    expect(newSpending(p)).toBe(8000)
-    const html = renderToStaticMarkup(<DebtGoalProgress goal={goal()} progress={p} onEdit={() => {}} />)
+    const { html } = page(goal(), [card('a', 8000), card('b', 20000), card('c', 30000)], [loan('l', 40000)], [pay('a', 10000)])
     expect(html).toContain('มียอดรูดใหม่ ฿8,000 ตั้งแต่เริ่มเป้า')
     expect(page(goal(), [card('a', 0), card('b', 20000), card('c', 30000)], [loan('l', 40000)], [pay('a', 10000)]).html).not.toContain('มียอดรูดใหม่')
+  })
+
+  it('loan interest is not new card spending', () => {
+    // A 5,000 loan payment lowers the balance by 3,541.67 only (interest 1,458.33).
+    const loanPay = { tx_date: at(2026, 12, 10), type: 'EXPENSE', amount: 5000, card_id: null, metadata: { loan_id: 'l' } } as unknown as ReturnType<typeof pay>
+    const g = goal({ start_amount: 40000, start_items: [{ kind: 'loan', id: 'l', balance: 40000 }] })
+    const { progress, html } = page(g, [], [loan('l', 36458.33)], [loanPay])
+    expect(progress.paidSince).toBe(5000)
+    expect(newCardSpending(g, progress.items, [loanPay])).toBe(0)
+    expect(html).not.toContain('มียอดรูดใหม่')
   })
 })
