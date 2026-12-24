@@ -1,7 +1,7 @@
 // JJ-79. Fake data only.
 import { describe, expect, it } from 'vitest'
 import type { Transaction } from '../types/database'
-import { allTransactions, dayTitle, dayTotalsText, daysForLimit, groupByDay, howPaid, kindSign, kindWord, txKind, type TxKind } from './allTransactions'
+import { allTransactions, dayTitle, dayTotalsText, daysForLimit, filterRows, groupByDay, howPaid, kindSign, kindWord, txKind, type TxKind } from './allTransactions'
 import { monthSummary } from './calculators'
 
 const TODAY = new Date(2026, 11, 20, 12)
@@ -96,5 +96,38 @@ describe('month totals', () => {
   })
   it('empty month', () => {
     expect(allTransactions(rows, 2026, 8, TODAY)).toMatchObject({ income: 0, expense: 0, count: 0, days: [] })
+  })
+})
+
+describe('filter chips (JJ-80)', () => {
+  const rows = [
+    tx({ amount: 120 }),
+    tx({ type: 'INCOME', amount: 5000, tx_date: at(19) }),
+    tx({ type: 'CARD_BILL_PAYMENT', amount: 700 }),
+    tx({ amount: 6200, metadata: { loan_id: 'l' } }),
+    tx({ type: 'TRANSFER', amount: 1000, metadata: { transfer: 'deposit' } }),
+    tx({ type: 'TRANSFER', amount: 50, metadata: { transfer: 'withdraw' } }),
+    tx({ type: 'TRANSFER', amount: 400, metadata: { transfer: 'wallet' } }),
+  ]
+  const kinds = (f: Parameters<typeof filterRows>[1]) => filterRows(rows, f).map(txKind)
+  it('all keeps every row', () => expect(filterRows(rows, 'all')).toHaveLength(7))
+  it('expense / income', () => {
+    expect(kinds('expense')).toEqual(['expense'])
+    expect(kinds('income')).toEqual(['income'])
+  })
+  it('other = bill payment, loan, savings, wallet', () => {
+    expect(kinds('other')).toEqual(['billPayment', 'loan', 'deposit', 'withdraw', 'wallet'])
+  })
+  it('days without matching rows are hidden; totals unchanged', () => {
+    const r = allTransactions(rows, 2026, 11, TODAY, 'expense')
+    expect(r.days).toHaveLength(1)
+    expect(dayTotalsText(r.days[0], fmt)).toBe('จ่าย ฿120')
+    expect(r.count).toBe(7)
+    expect(r.income).toBe(5000)
+    expect(allTransactions(rows, 2026, 11, TODAY, 'income').days.map((d) => dayTotalsText(d, fmt))).toEqual(['รับ ฿5000'])
+    expect(allTransactions(rows, 2026, 11, TODAY, 'other').days.map((d) => dayTotalsText(d, fmt))).toEqual([''])
+  })
+  it('empty result', () => {
+    expect(allTransactions([tx({})], 2026, 11, TODAY, 'income').days).toEqual([])
   })
 })

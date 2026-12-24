@@ -70,10 +70,30 @@ export function groupByDay(rows: Transaction[]): DayGroup[] {
   return [...groups.values()].sort((a, b) => b.date.getTime() - a.date.getTime())
 }
 
-export function allTransactions(transactions: Transaction[], year: number, month: number, today: Date) {
+/** Filter chips of the page (JJ-80): one at a time. */
+export type TxFilter = 'all' | 'expense' | 'income' | 'other'
+
+export const TX_FILTERS: { id: TxFilter; label: string }[] = [
+  { id: 'all', label: 'ทั้งหมด' },
+  { id: 'expense', label: 'รายจ่าย' },
+  { id: 'income', label: 'รายรับ' },
+  { id: 'other', label: 'ชำระบัตร / โอนเก็บ' },
+]
+
+/** 'other' = everything that is neither income nor expense (bill payments, savings, wallet moves, loan payments). */
+export function filterRows(rows: Transaction[], f: TxFilter) {
+  if (f === 'all') return rows
+  return rows.filter((t) => {
+    const k = txKind(t)
+    return f === 'other' ? k !== 'income' && k !== 'expense' : k === f
+  })
+}
+
+export function allTransactions(transactions: Transaction[], year: number, month: number, today: Date, filter: TxFilter = 'all') {
   const rows = monthRows(transactions, year, month)
   const s = monthSummary(transactions, year, month, today)
-  return { rows, days: groupByDay(rows), income: s.income, expense: s.expense, count: rows.length }
+  // Totals and count always cover the whole month; only the listed days follow the filter.
+  return { rows, days: groupByDay(filterRows(rows, filter)), income: s.income, expense: s.expense, count: rows.length }
 }
 
 /** Day header's right side: "จ่าย ฿X · รับ ฿Y"; a part that is 0 is left out. */

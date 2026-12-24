@@ -238,6 +238,13 @@ Seed: rows on 3 days of the current month (income, cash expense, card expense wi
 | AT-8 | Delete a card used by a row | Row shows the stored card name, or "บัตร" when empty | |
 | AT-9 | Seed 1,000 rows in a month, open the page, scroll to the end | Opens without a freeze (first ~100 rows, more days load on scroll); totals use every row | |
 | AT-10 | Tap a row | The edit sheet of that row opens | |
+| AT-11 | Page opens | Chips "ทั้งหมด" (indigo, selected) · "รายจ่าย" · "รายรับ" · "ชำระบัตร / โอนเก็บ" under the totals bar; tablist/tab/`aria-selected`; list is a tabpanel labelled by the selected chip | |
+| AT-12 | Tap "รายจ่าย" | Only expense rows; days without them hidden; day headers show only "จ่าย ฿X"; totals bar unchanged | |
+| AT-13 | Tap "รายรับ" | Only income rows; headers "รับ ฿Y" | |
+| AT-14 | Tap "ชำระบัตร / โอนเก็บ" | Only bill payments, savings deposit/withdraw, wallet moves, loan payments; headers show no total | |
+| AT-15 | Filter with no rows in the month | Empty state "ยังไม่มีรายการในเดือนนี้" | |
+| AT-16 | Pick "รายจ่าย", change month; then back and reopen the page | Filter stays on month change; reopened page starts on "ทั้งหมด" | |
+| AT-17 | Focus a chip, press ←/→ (Home/End) | Selection and focus move between chips (wraps) | |
 
 ### bank-statement-import (JJ-43, JJ-44, no spec yet)
 
