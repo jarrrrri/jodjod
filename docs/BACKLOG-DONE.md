@@ -2558,3 +2558,69 @@ Same cause: (a) move a 4 Dec payment of 1,000 to 10 Nov and raise it to 5,000: 2
 **Out of scope:** search box, filter by category or card, custom date range, export, multi-select delete, other changes to the summary.
 
 ---
+
+### JJ-80 · All-transactions page: filter chips (feature)
+
+| | |
+|---|---|
+| Status | **พร้อมทำ** · after JJ-79 is merged |
+| Phase / Priority | Phase 1 · medium |
+| Size | S |
+| Owner | `feature-dev` (sonnet) |
+| Branch | `feat/all-transactions-filter` |
+| Design | `N3` (filter "รายจ่าย"), chips also in `N2` |
+| Depends on | JJ-79 |
+| Likely files | `src/features/monthly-summary/AllTransactions.tsx`, `src/lib/allTransactions.ts` + test |
+| Migration | none |
+
+**User story:** As a user, I want to show only spending, only income, or only card payments and savings moves, so that I can check one kind at a time.
+
+**Behaviour:** one row of chips under the totals bar: "ทั้งหมด" · "รายจ่าย" · "รายรับ" · "ชำระบัตร / โอนเก็บ". One chip on at a time; default "ทั้งหมด". Selected chip: indigo fill, white text; others white with slate border. The filter uses the kind table of the shared rules.
+
+**Acceptance criteria:**
+- [ ] Given "รายจ่าย", then only รายจ่าย rows show; days without such rows are hidden; each day header shows only "จ่าย ฿X" for the shown rows.
+- [ ] Given "รายรับ", then only income rows show and day headers show "รับ ฿Y".
+- [ ] Given "ชำระบัตร / โอนเก็บ", then only card bill payments, savings deposits/withdrawals, wallet moves and loan payments show; day headers show no total.
+- [ ] The totals bar (รับ / จ่าย / count) does not change with the filter.
+- [ ] Given a filter with no rows in the month, then the empty state of JJ-79 shows.
+- [ ] Changing the month keeps the chosen filter. Leaving the page (back) and opening it again starts on "ทั้งหมด".
+- [ ] Screen reader: chips are `role="tablist"` with `role="tab"` and `aria-selected`; arrow keys move between chips; the list has `role="tabpanel"` labelled by the selected tab.
+- [ ] Tests for the filter function (each chip, empty result). `npm test`, lint, build pass. Add filter steps to the JJ-79 regression flow.
+
+**Out of scope:** more than one chip at a time, filter by category or card, remembering the filter between visits.
+
+---
+
+### JJ-81 · All-transactions page: tap a row to edit or delete, then come back (feature)
+
+| | |
+|---|---|
+| Status | **พร้อมทำ** · after JJ-79 is merged (can run with JJ-80, but both touch `AllTransactions.tsx`: one after the other) |
+| Phase / Priority | Phase 1 · medium |
+| Size | S |
+| Owner | `feature-dev` (sonnet) |
+| Branch | `feat/all-transactions-edit` |
+| Design | `N2` (rows), edit sheet = the existing tx sheet (`EditTx`) |
+| Depends on | JJ-79 |
+| Likely files | `src/features/monthly-summary/AllTransactions.tsx`; read only: `src/store/ui.ts` (`openSheet({ kind: 'tx', tx, date })`), `src/App.tsx` sheet host |
+| Migration | none |
+
+**User story:** As a user who finds a wrong row in the list, I want to tap it, fix or delete it, and land back on the list, so that I can clean up a month in one go.
+
+**Behaviour:** a row tap calls the same `openSheet({ kind: 'tx', tx: t, date: new Date(t.tx_date) })` that `DaySheet` uses. No new form. When the sheet closes (save, delete or cancel) the page is still open with the same month, filter and scroll position.
+
+**Acceptance criteria:**
+- [ ] Given a row, when tapped, then the existing edit sheet opens with that row's data (title, amount, category, wallet or card, date).
+- [ ] Given the user saves a new amount, then the row, its day total and the totals bar update at once, without reload, and the page keeps month, filter and scroll.
+- [ ] Given the user changes the date to another day of the month, then the row moves to that day group; to another month, it leaves this list (and the month count drops by 1).
+- [ ] Given the user deletes the row, then it disappears; an empty day group disappears; the last row of the month gives the empty state.
+- [ ] Given a failed save or delete (the store rolls back), then the list shows the old row again, like the calendar does.
+- [ ] Rows that other flows treat specially keep their current sheet behaviour (bill payments re-split by JJ-74/JJ-77 rules, transfers, loan payments): this ticket only opens the sheet, it does not change what save or delete does.
+- [ ] Row with a deleted card: the sheet opens as it does from the calendar (JJ-34 "(ลบแล้ว)" handling), no crash.
+- [ ] Focus returns to the tapped row (or the next row after delete) when the sheet closes.
+- [ ] Tests: component test that tap opens the sheet with the row, and that a store update re-renders totals. `npm test`, lint, build pass. Add an edit and a delete step to the regression flow.
+
+**Out of scope:** swipe to delete, multi-select delete, a new edit form, add button on this page.
+
+---
+
