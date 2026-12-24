@@ -109,9 +109,9 @@
 | JJ-86 | Lab เป้าหมาย: เป้าเก็บเงิน S1–S3 | **รอ PO สั่งเริ่ม** · ขนาด M–L · หลัง JJ-84 |
 | JJ-87 | Lab เป้าหมาย: การ์ดฉลองในแชท G4 | **รอ PO สั่งเริ่ม** · enhance ลำดับหลังสุด · หลัง JJ-85 |
 | JJ-88 | เป้าเก็บเงิน: ไม่ขึ้น "ช้ากว่าแผน" ในวันแรก | เสร็จ (PR #165) ขึ้น prod แล้ว |
-| JJ-90 | e2e: ให้ SL-1 (อ่านสลิป OCR) รันได้ โดยเสิร์ฟข้อมูล tesseract ในเครื่อง | พร้อมทำ · ขนาด M · `feature-dev` (รอ PR #208) |
-| JJ-91 | e2e: เปิด AI ใน demo mode เฉพาะตอนเทส เพื่อให้ AI-2 รันได้ | พร้อมทำ · ขนาด S · `feature-dev` (รอ PR #208) |
-| JJ-92 | แก้มูลค่าพอร์ตลงทุนแล้วค่าใหม่ต่อท้ายค่าเก่า (AC-2) | พร้อมทำ · ขนาด S · `bug-fixer` opus (ต้องทำซ้ำให้เห็นก่อน) |
+| JJ-104 | e2e: ให้ SL-1 (อ่านสลิป OCR) รันได้ โดยเสิร์ฟข้อมูล tesseract ในเครื่อง | พร้อมทำ · ขนาด M · `feature-dev` (รอ PR #208) |
+| JJ-105 | e2e: เปิด AI ใน demo mode เฉพาะตอนเทส เพื่อให้ AI-2 รันได้ | พร้อมทำ · ขนาด S · `feature-dev` (รอ PR #208) |
+| JJ-106 | แก้มูลค่าพอร์ตลงทุนแล้วค่าใหม่ต่อท้ายค่าเก่า (AC-2) | พร้อมทำ · ขนาด S · `bug-fixer` opus (ต้องทำซ้ำให้เห็นก่อน) |
 | JJ-89 | เป้าหมาย G1: "หนี้ 0 ก้อน" ทั้งที่ยอดรวม > 0 (นับก้อนกับยอดรวมใช้กฎต่างกัน) | เสร็จ (PR #170) ขึ้น prod แล้ว |
 | JJ-90 | รายการ "ลำดับการปิดหนี้ที่แนะนำ" ตกการ์ดที่เครดิตมากกว่าผ่อนคงเหลือ (ไม่ตรงกับยอดรวม) | เสร็จ (PR #177) ขึ้น prod แล้ว |
 | JJ-91 | เมนูล่าง: เรียงใหม่ แชท > สรุป > บัญชี > เป้าหมาย | เสร็จ (PR #174) ขึ้น prod แล้ว |
@@ -1166,7 +1166,7 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 
 ## E2E follow-ups from JJ-45b (PR #208, three `test.fixme`)
 
-### JJ-90 · e2e: serve tesseract data locally so SL-1 (slip OCR) can run
+### JJ-104 · e2e: serve tesseract data locally so SL-1 (slip OCR) can run
 
 | | |
 |---|---|
@@ -1198,7 +1198,7 @@ The slip image is a generated fake (canvas text with a made-up amount, no real s
 
 ---
 
-### JJ-91 · e2e: test-only way to enable AI in demo mode so AI-2 can run
+### JJ-105 · e2e: test-only way to enable AI in demo mode so AI-2 can run
 
 | | |
 |---|---|
@@ -1227,7 +1227,7 @@ The slip image is a generated fake (canvas text with a made-up amount, no real s
 
 ---
 
-### JJ-92 · Editing an investment portfolio value appends to the old value (AC-2)
+### JJ-106 · Editing an investment portfolio value appends to the old value (AC-2)
 
 | | |
 |---|---|
@@ -1344,4 +1344,4 @@ The slip image is a generated fake (canvas text with a made-up amount, no real s
 | 24 ธ.ค. 69 | JJ-101 | PO asked to choose which wallet comes first on "บัญชีของฉัน". Design W15–W17 done. `sort_order` already exists and every list follows it, so no migration: needs a sheet and `reorderWallets`. PO approved: the main wallet stays pinned first (JJ-39); button hidden with 1 wallet. |
 | 24 ธ.ค. 69 | JJ-102 | PO asked for a later, non-urgent design task: audit every canvas frame against prod and sort into Live / Deprecated / Outdated / Proposed, deprecated ones moved to a separate area, not deleted. Design-only, no code. |
 | 24 ธ.ค. 69 | JJ-103 | PO: batch delete of linked rows (JJ-100) may hit URL length at several hundred rows; fails safely. Parked as a later enhance (RPC with id array), not urgent. |
-| 24 ธ.ค. 69 | JJ-90, JJ-91, JJ-92 | BA tickets from the JJ-45b worker (PR #208), one per `test.fixme`: SL-1 needs tesseract data served locally, AI-2 needs a test-only AI flag in demo mode, AC-2 portfolio value edit appends to the old value (money input, reproduce first). All Ready |
+| 24 ธ.ค. 69 | JJ-104, JJ-105, JJ-106 | BA tickets from the JJ-45b worker (PR #208), one per `test.fixme`: SL-1 needs tesseract data served locally, AI-2 needs a test-only AI flag in demo mode, AC-2 portfolio value edit appends to the old value (money input, reproduce first). All Ready |
