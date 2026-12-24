@@ -302,6 +302,25 @@ describe('deleteWallet', () => {
     expect(get('b')).toMatchObject({ name: 'ใบบี', archived_at: expect.any(String) })
   })
 
+  it('JJ-48: the user changes while it saves: no toast, the new user\'s chat and picked wallet untouched', async () => {
+    let answer!: (v: null) => void
+    vi.mocked(accountService.archiveWallet).mockReturnValueOnce(new Promise((ok) => (answer = ok)))
+    const done = deleteWallet('b')
+    set(useData, { user: { id: 'v' } as never, accounts: [wallet({ id: 'v1', user_id: 'v', is_default: true })], transactions: [] })
+    useUi.setState({ chatWalletId: 'b' })
+    savePickedWallet('b')
+    answer(null)
+    expect(await done).toBe(true)
+    expect(useUi.getState().toast).toBeNull()
+    expect([useUi.getState().chatWalletId, loadPickedWallet()]).toEqual(['b', 'b'])
+  })
+
+  it('JJ-48: the user stays: the toast names the new default as before', async () => {
+    vi.mocked(accountService.archiveWallet).mockResolvedValueOnce('b')
+    expect(await deleteWallet('main')).toBe(true)
+    expect(useUi.getState().toast).toBe('ลบ “บัญชีหลัก” แล้ว · “ใบบี” เป็นบัญชีหลักแทน')
+  })
+
   it('refuses an investment and one that is gone', async () => {
     set(useData, { accounts: [main, b, wallet({ id: 'fund', kind: 'invest', type: 'หุ้น' })] })
     for (const id of ['fund', 'gone']) {

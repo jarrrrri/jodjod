@@ -42,6 +42,10 @@ const WALLETS = [
   wallet({ id: 's', kind: 'save', type: 'ออมทรัพย์', name: 'เก็บ', sort_order: 0, base_amount: 2000 }),
   wallet({ id: 'fund', kind: 'invest', type: 'หุ้น', name: 'พอร์ต', sort_order: 5 }),
 ]
+// JJ-48: the same, with b (the next default) and c already shown in the chat before anything happens.
+const SHOWN = WALLETS.map((w) => (w.id === 'b' || w.id === 'c' ? { ...w, show_in_chat: true } : w))
+/** The wallets each run starts with: WALLETS, or SHOWN for the sweeps run again with shown non-defaults. */
+let start = WALLETS
 const tx = (over: Partial<Transaction>): Transaction => ({
   id: 't', user_id: 'u', tx_date: '2026-12-20T10:00:00', type: 'EXPENSE', category: 'อาหาร', category_id: null, item_title: 'ข้าว', amount: 300,
   payment_method: 'CASH_TRANSFER', card_id: null, card_name_snapshot: null, account_id: null, to_account_id: null, is_edited: false,
@@ -204,9 +208,12 @@ function random(seed: number) {
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   memory.clear()
-  server = { accounts: clone(WALLETS), transactions: clone(ROWS) }
+  start = WALLETS
+  server = { accounts: clone(start), transactions: clone(ROWS) }
   outcomes = []
   checks = []
+  vi.mocked(accountService.listAccounts).mockReset().mockImplementation(async () => clone(server.accounts))
+  vi.mocked(transactionService.listTransactions).mockReset().mockImplementation(async () => clone(server.transactions))
   vi.mocked(accountService.setDefaultWallet).mockReset().mockImplementation(async (id: string) => {
     gate()
     serverSetDefault(id)
@@ -219,7 +226,7 @@ beforeEach(() => {
     gate()
     server.transactions.push(...items.map((i) => ({ ...clone(i), user_id: 'u', created_at: '' }) as Transaction))
   })
-  useData.setState({ accounts: clone(WALLETS), transactions: clone(ROWS), cards: [], categories: [], user: { id: 'u' } as never, status: 'ready' })
+  useData.setState({ accounts: clone(start), transactions: clone(ROWS), cards: [], categories: [], user: { id: 'u' } as never, status: 'ready' })
   useUi.setState({ chatWalletId: null, sheets: [], toast: null })
 })
 
@@ -242,7 +249,13 @@ describe('JJ-47 queued switches and deletes against the server model', () => {
 
   // Heavy (1,728 runs of the real store), so it gets its own timeout: the default 5 s is too tight when the whole suite runs in parallel (JJ-68).
   // show = true also checks show_in_chat against the server and that the default is always shown.
-  it('every ordering of 3 queued operations, every save outcome: one default, balances kept, show_in_chat and the store end as the server', { timeout: 60_000 }, async () => {
+  // JJ-48: run once as before, and once with b and c already shown, so a shown non-default that
+  // becomes the default (or is deleted) and is put back by a failed save is covered too.
+  it.each([
+    ['only the default shown', WALLETS],
+    ['b and c shown too', SHOWN],
+  ])('every ordering of 3 queued operations, every save outcome (%s): one default, balances kept, show_in_chat and the store end as the server', { timeout: 60_000 }, async (_, wallets) => {
+    start = wallets
     let runs = 0
     for (const x of three) for (const y of three) for (const z of three) {
       for (const saves of bits(3)) {
@@ -254,7 +267,11 @@ describe('JJ-47 queued switches and deletes against the server model', () => {
     expect(runs).toBe(6 ** 3 * 8)
   })
 
-  it('400 random sequences of 4 operations, rows added between them, some saves answered before the next', { timeout: 60_000 }, async () => {
+  it.each([
+    ['only the default shown', WALLETS],
+    ['b and c shown too', SHOWN],
+  ])('400 random sequences of 4 operations (%s), rows added between them, some saves answered before the next', { timeout: 60_000 }, async (_, wallets) => {
+    start = wallets
     const pick = random(47)
     const kinds: Op[] = [...three, { kind: 'switch', id: 's' }, { kind: 'delete', id: 's' }, { kind: 'add' }, { kind: 'gap' }]
     for (let r = 0; r < 400; r++) {
@@ -308,7 +325,11 @@ describe('JJ-47 bugs: show_in_chat after a replay', () => {
     matchesServer('c b d b', true)
   })
 
-  it('400 random sequences of 4 operations: show_in_chat as the server has it, the default always shown', { timeout: 60_000 }, async () => {
+  it.each([
+    ['only the default shown', WALLETS],
+    ['b and c shown too', SHOWN],
+  ])('400 random sequences of 4 operations (%s): show_in_chat as the server has it, the default always shown', { timeout: 60_000 }, async (_, wallets) => {
+    start = wallets
     const pick = random(4747)
     const kinds: Op[] = [...three, { kind: 'switch', id: 's' }, { kind: 'delete', id: 's' }, { kind: 'add' }, { kind: 'gap' }]
     for (let r = 0; r < 400; r++) {
@@ -392,13 +413,61 @@ describe('JJ-47 deletes go through archive_wallet only', () => {
   })
 })
 
+describe('JJ-48 a delete answered P0002: the wallet was deleted on another device already', () => {
+  /** archive_wallet as the service returns it for P0002: null, no error. */
+  const gone = () => vi.mocked(accountService.archiveWallet).mockImplementationOnce(async () => {
+    gate()
+    return null
+  })
+
+  it('the default: the store takes the server default (c, not the guessed b), its pins and balances, without a reload', async () => {
+    // Another device deleted main (the server pinned the rows to main and made b the default), then made c the default.
+    serverArchive('main', '2026-12-24T09:00:00Z')
+    serverSetDefault('c')
+    gone()
+    useUi.setState({ chatWalletId: 'c' })
+    expect(await archiveWallet('main')).toBe(true)
+    expect(useUi.getState().toast).toBeNull()
+    oneDefault(client().accounts, 'after P0002')
+    expect(get('c').is_default).toBe(true)
+    expect(get('main').archived_at).toBeTruthy()
+    matchesServer('xmain P0002', true)
+    expect(row('rice').account_id).toBe('main')
+    for (const id of ['b', 'c', 's']) expect(balance(id)).toBe(initial[id])
+    // The chat shows the default as null: c picked is forgotten once it turns out to be the default.
+    expect(useUi.getState().chatWalletId).toBeNull()
+  })
+
+  it('the default, with a switch queued after it: the switch runs on the server state', async () => {
+    serverArchive('main', '2026-12-24T09:00:00Z')
+    serverSetDefault('c')
+    gone()
+    expect(await Promise.all([archiveWallet('main'), setDefaultWallet('s')])).toEqual([true, true])
+    await whenSaved()
+    oneDefault(client().accounts, 'after P0002 and >s')
+    expect(get('s').is_default).toBe(true)
+    matchesServer('xmain P0002 >s', true)
+  })
+
+  it('a non-default wallet: gone, as before; nothing loaded, no toast', async () => {
+    serverArchive('c', '2026-12-24T09:00:00Z')
+    gone()
+    expect(await archiveWallet('c')).toBe(true)
+    expect(get('c').archived_at).toBeTruthy()
+    expect(get('main').is_default).toBe(true)
+    expect(useUi.getState().toast).toBeNull()
+    expect(accountService.listAccounts).not.toHaveBeenCalled()
+    balancesKept('xc P0002')
+  })
+})
+
 /** beforeEach again, between runs inside one test. */
 async function reset() {
   await whenSaved()
   memory.clear()
-  server = { accounts: clone(WALLETS), transactions: clone(ROWS) }
+  server = { accounts: clone(start), transactions: clone(ROWS) }
   outcomes = []
   checks = []
-  useData.setState({ accounts: clone(WALLETS), transactions: clone(ROWS), user: { id: 'u' } as never })
+  useData.setState({ accounts: clone(start), transactions: clone(ROWS), user: { id: 'u' } as never })
   useUi.setState({ chatWalletId: null, sheets: [], toast: null })
 }

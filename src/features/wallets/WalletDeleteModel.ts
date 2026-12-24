@@ -20,8 +20,12 @@ export async function deleteWallet(id: string) {
   closeWalletDetail()
   // Shown at once; the popstate that follows agrees.
   useUi.setState({ sheets: [], walletDetailId: null })
+  const userId = useData.getState().user?.id
   const saved = await archiveWallet(id)
   if (!saved) return false
+  // Signed out meanwhile (JJ-48): the next user must not see the old user's wallet named, and the
+  // chat and picked wallet are theirs now.
+  if (useData.getState().user?.id !== userId) return true
   // While it was being saved the chat already used the default wallet; see `chatWallet`.
   if (useUi.getState().chatWalletId === id) useUi.setState({ chatWalletId: null })
   if (loadPickedWallet() === id) savePickedWallet(null)
