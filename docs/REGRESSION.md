@@ -107,6 +107,26 @@ All flows start from a seeded store; main wallet "บัญชีหลัก" u
 
 R2 asks "undo works". The app has no user-facing undo button, so R2 is covered by delete (CL-6) and the direction switch (CL-7). `src/store/data.undo.test.ts` covers the internal rollback of a failed save, which cannot be reached from the UI in demo mode.
 
+### chat-logger · ลบข้อความ (JJ-05, no spec yet)
+
+A message = one chat group (rows sharing a message_id). Deleting it deletes all its rows in one save. Unit tests: `src/features/chat-logger/messageSelect.test.ts`, `MessageRow.test.tsx`.
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| CM-1 | Main ฿1,000. Send "ข้าว 40, กาแฟ 65". Drag the message right ~60px and let go | Message stays moved 72px; outlined red trash button "ลบข้อความนี้" on its left. Drag <40px and let go: it closes. It never moves past 96px | smoke |
+| CM-2 | CD-1 open, tap "ลบข้อความนี้", then "ยกเลิก"; again, then "ลบเลย" | Confirm "ลบ 1 ข้อความ?" says 2 รายการ and that summaries, card, wallet and loan balances are recalculated, cannot be undone. Cancel keeps it; "ลบเลย": message gone, toast "ลบ 1 ข้อความแล้ว", header back to ฿1,000 | smoke |
+| CM-3 | Two messages: swipe one open, then swipe the other; then tap the open one | Only one open at a time; tapping the open one closes it and does not open the edit sheet. Scrolling the feed up/down over messages still scrolls | |
+| CM-4 | Right after a swipe or a long press, lift the finger on an item | Edit sheet does not open. A normal tap on an item (nothing open, not selecting) still opens it | |
+| CM-5 | Long press a message ~0.5s without moving | Select mode, that message checked; header "ยกเลิก · เลือกแล้ว 1 ข้อความ · ลบ"; composer hidden. Moving the finger during the press cancels it | smoke |
+| CM-6 | Tap "เลือก" beside "แชทจดบันทึก" (also by keyboard: Tab + Enter) | Select mode with none checked: "แตะข้อความที่จะลบ", "ลบ" disabled. Tapping anywhere on a message toggles its round check (indigo when on); its −จ่าย/+รับ and item buttons do nothing; no swipe | smoke |
+| CM-7 | Select 3 messages, "ลบ", "ยกเลิก"; then "ลบ", "ลบเลย" | Cancel keeps the 3 selected. Confirm: "ลบ 3 ข้อความ?", all gone in one save, toast, select mode ends | |
+| CM-8 | Delete a loan payment message | Loan back to unpaid this month, principal left recalculated, wallet back | |
+| CM-9 | Delete a card bill payment message (bill part-paid by another payment too) | Bill due again by that amount, other payments re-split (JJ-77), wallet back; bill ask row may return | |
+| CM-10 | Delete a wallet-to-wallet transfer, a recurring item row and a statement import card | Both wallets back; recurring item itself stays (only this month's row goes); every row of the import goes | |
+| CM-11 | Type "สวัสดี" (no amount), delete it by swipe | Gone from the chat, nothing saved; confirm says it only leaves the chat | |
+| CM-12 | While "AI กำลังแยกรายการ…" shows, enter select mode | Waiting bubble and bill ask row have no check and cannot be swiped | |
+| CM-13 | Go offline (or make the save fail), delete 2 messages | Messages come back, toast "บันทึกไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่", still in select mode with both checked | |
+
 ### wallets (R3)
 
 Tab "บัญชีของฉัน" > "กระเป๋าเงิน". Rows WA-8 to WA-10 cover the default wallet (JJ-39); the others do not assert how it behaves, and the last-wallet flow seeds a single wallet so it holds either way.
