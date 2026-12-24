@@ -71,6 +71,8 @@ export function MessageRow({ message, dropLocal, children }: { message: Message;
   function up() {
     const s = g.current
     stopTimer()
+    // The click that follows a long press or swipe belongs to it, however long the press was held.
+    if (s.kind === 'press') s.swallowUntil = Date.now() + SWALLOW_MS
     if (s.kind === 'swipe') {
       s.swallowUntil = Date.now() + SWALLOW_MS
       if (restOffset(s.offset)) setOpen(id)
@@ -103,7 +105,7 @@ export function MessageRow({ message, dropLocal, children }: { message: Message;
       onPointerCancel={up}
       onClickCapture={click}
       onContextMenu={(e) => selecting || g.current.kind === 'press' || g.current.timer !== undefined ? e.preventDefault() : undefined}
-      className={`relative flex items-start gap-2 overflow-x-clip [touch-action:pan-y] [-webkit-touch-callout:none] ${selecting ? 'cursor-pointer select-none' : ''}`}
+      className={`relative flex items-start gap-2 overflow-x-clip [touch-action:pan-y] select-none [-webkit-touch-callout:none] ${selecting ? 'cursor-pointer' : ''}`}
     >
       {selecting && (
         <button
