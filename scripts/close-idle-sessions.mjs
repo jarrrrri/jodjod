@@ -12,7 +12,7 @@
 // this repo, sessions idle less than --min-idle minutes, "Merge desk*" sessions,
 // Claude Desktop sessions (listed so the user closes them in the app).
 // Closing loses nothing: files stay on disk and the transcript can be resumed.
-import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -33,6 +33,14 @@ const common = sh('git', ['rev-parse', '--path-format=absolute', '--git-common-d
 const repo = common ? resolve(common, '..') : process.cwd()
 const boardPath = join(repo, '.claude', 'team-board.md')
 if (auto) sh('git', ['fetch', '-q', 'origin', 'main'], repo)
+// Archive old team-board entries (scripts/board-rotate.mjs, origin/main version like this script).
+if (auto && !args.includes('--dry')) {
+  const f = join(process.env.TMPDIR || '/tmp', 'board-rotate.mjs')
+  try {
+    writeFileSync(f, execFileSync('git', ['show', 'origin/main:scripts/board-rotate.mjs'], { cwd: repo }))
+    console.log(sh('node', [f], repo))
+  } catch {}
+}
 
 // A running Bash tool call (foreground or background) is a direct child shell
 // sourcing a Claude shell snapshot. Closing the session would kill that job.

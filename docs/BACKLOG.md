@@ -105,7 +105,7 @@
 | JJ-82 | ลบบัตร/บัญชีแล้วรายการยังผูกอยู่ (soft delete) แสดงชื่อ "(ลบแล้ว)" | เสร็จ (PR #156) ขึ้น prod แล้ว |
 | JJ-83 | Lab เป้าหมาย: ตาราง goals + สูตรคำนวณ (ไม่มี UI) | เสร็จ (PR #161) ขึ้น prod แล้ว |
 | JJ-84 | Lab เป้าหมาย: เมนูล่าง "เป้าหมาย" ย้ายหนี้ & แผน + G1, G2 | เสร็จ (PR #167) ขึ้น prod แล้ว |
-| JJ-85 | Lab เป้าหมาย: เป้าปลดหนี้ระหว่างทาง G3 | **รอ PO สั่งเริ่ม** · ขนาด M · หลัง JJ-84 |
+| JJ-85 | Lab เป้าหมาย: เป้าปลดหนี้ระหว่างทาง G3 | เสร็จ (PR #171) ขึ้น prod แล้ว |
 | JJ-86 | Lab เป้าหมาย: เป้าเก็บเงิน S1–S3 | **รอ PO สั่งเริ่ม** · ขนาด M–L · หลัง JJ-84 |
 | JJ-87 | Lab เป้าหมาย: การ์ดฉลองในแชท G4 | **รอ PO สั่งเริ่ม** · enhance ลำดับหลังสุด · หลัง JJ-85 |
 | JJ-88 | เป้าเก็บเงิน: ไม่ขึ้น "ช้ากว่าแผน" ในวันแรก | เสร็จ (PR #165) ขึ้น prod แล้ว |
@@ -114,9 +114,9 @@
 | JJ-91 | เมนูล่าง: เรียงใหม่ แชท > สรุป > บัญชี > เป้าหมาย | เสร็จ (PR #174) ขึ้น prod แล้ว |
 | JJ-92 | เป้าปลดหนี้ G3 ถึงเป้าแล้ว: ปุ่ม "ตั้งเป้าเก็บเงินต่อ" ไปหน้าตั้งเป้าเก็บเงิน S2 | พร้อมทำ · ขนาด S · `feature-dev` sonnet · รอ #171, #175 merge (#175 merge แล้ว เหลือ #171) |
 | JJ-93 | นำเข้า Statement: เลือกเพิ่มบัตรใหม่ได้หลายใบในครั้งเดียว (UOB เจอ 2 ใบ) | เสร็จ (PR #178) ขึ้น prod แล้ว |
-| JJ-94 | ทรัพย์สินสุทธิในหน้าบัญชีของฉันนับหนี้บัตรไม่เหมือนยอดหนี้รวม (หักเครดิตกับผ่อน) | พร้อมทำ · ขนาด S · `bug-fixer` opus (เรื่องเงิน) |
+| JJ-94 | ทรัพย์สินสุทธิในหน้าบัญชีของฉันนับหนี้บัตรไม่เหมือนยอดหนี้รวม (หักเครดิตกับผ่อน) | เสร็จ (PR #183) ขึ้น prod แล้ว |
 | JJ-95 | เพิ่ม unit test ตรงให้ `newCardSpending` (ตอนนี้ทดสอบทางอ้อมอย่างเดียว) | พร้อมทำ · ขนาด S · test only · `junior-dev` ได้ |
-| JJ-96 | หน้ารายการทั้งหมด: จัดชิปกรองให้อยู่กลาง | พร้อมทำ · ขนาด S · worker หรือ main session |
+| JJ-96 | หน้ารายการทั้งหมด: จัดชิปกรองให้อยู่กลาง | เสร็จ (PR #185) ขึ้น prod แล้ว |
 | JJ-97 | ลบบัตร: pop-up แจ้งว่ารายการที่บันทึกไว้ไม่ถูกลบ มีปุ่ม "ดูรายการที่ผูกกับบัตรนี้" | บล็อก: รอดีไซน์จาก PO |
 | JJ-98 | หน้ารายการทั้งหมด: ส่วนหัวเป็นแถบพื้นขาวเดียว สรุป 3 คอลัมน์ ตามดีไซน์ | พร้อมทำ (หลัง #185) · ขนาด S · `bug-fixer` |
 
@@ -1037,60 +1037,6 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 - **Tone.** Behind plan = amber (`amber-*`) or neutral, on plan / passed = green (`emerald-*`). No red, no blaming words ("ไม่ถึง", "ล้มเหลว", "ต้องพยายามมากกว่านี้"). Behind copy states the gap only: "ยังขาดอีก ฿X เดือนนี้".
 - **Real data.** Tests and fixtures use made-up names and amounts only.
 
-### JJ-85 · Debt goal in progress (`G3`)
-
-| | |
-|---|---|
-| Status | **รอ PO สั่งเริ่ม** (Lab) |
-| Phase / Priority | Lab · medium |
-| Size | M |
-| Owner | `feature-dev` **opus** (`scripts/dispatch.sh JJ-85 feat/debt-goal-progress --model opus --review-model opus`) |
-| Branch | `feat/debt-goal-progress` |
-| Design | `G3` |
-| Depends on | JJ-84 merged |
-| Likely files | new `src/features/goals/DebtGoalProgress.tsx`, `GoalRing.tsx` (shared with JJ-86), `Milestones.tsx` (shared), `GoalsTab.tsx`; `src/lib/goals.ts` only for fixes |
-| Migration | none |
-
-**User story:** As a user with a debt goal, I want to see how far I am, whether this month is on track, and which debt to close next, so that I keep going.
-
-**Screen (data from `debtProgress`, JJ-83)**
-- Ring: `paidPercent` "ปลดแล้ว X%".
-- "จ่ายไปแล้ว ฿X" (`paidSince`) · "ปิดได้แล้ว X จาก Y ก้อน".
-- "ต้องจ่ายเดือนละ ฿X" (`needThisMonth`) with "ยังไม่รวมดอกเบี้ยที่จะเกิด" · target "ปลดหมดภายใน <เดือน>".
-- "เดือนนี้จ่ายแล้ว ฿X" with a bar to `needThisMonth`: on plan → green "ตามเป้าแล้ว"; behind → amber "ยังขาดอีก ฿X เดือนนี้". No red.
-- Milestones: ปลดหนี้ 10% / 25% / 50% / หมด, plus "ปิด <ชื่อ>" for each item; each "ผ่านแล้ว" (green ✓) or "ใกล้แล้ว" (the next one only); the rest plain.
-- "ลำดับการปิดหนี้ที่แนะนำ · ยอดน้อยก่อน": `items` (closed first with ✓, then open by balance ascending), each with name, kind (บัตร / สินเชื่อ…) and balance left.
-- "แก้เป้า" → `G2` in edit mode (JJ-84 §5). "เลิกเป้านี้" (small, in a menu or at the bottom) → confirm → `endGoal` → `G1`.
-- If `paidSince` and the ring differ because of new card spending, show one neutral line: "มียอดรูดใหม่ ฿X ตั้งแต่เริ่มเป้า" (X = max(0, paidSince − (base − current))).
-
-**States:** onTrack · behind · overdue · reached · item deleted · new item.
-
-**Edge cases**
-1. **New debt item after the goal is set** (new card or loan with debt, or an old card at 0 at start that gets spending): added to `items` and to `base`, `itemCount` +1; the ring may go down. Show once: "มีหนี้ก้อนใหม่เข้ามาในเป้า" (neutral). Monthly recomputes from the new total.
-2. **Card or loan in the goal is deleted** (JJ-82 soft delete / loan delete): leaves `items` and the count, its start balance leaves `base`, so the % does not jump. It is not "closed" and gets no celebration.
-3. **Debt reaches 0 before the target month:** `reached`: ring 100%, all milestones passed, celebration text from the artboard, button "ตั้งเป้าเก็บเงินต่อ" (→ `S2`, JJ-86) and "เสร็จ" (`completeGoal`). After `done` the page follows the no-debt rule (`S1`).
-4. **Target month passed, debt left:** `overdue`: amber "เลยเดือนเป้ามาแล้ว · ยังเหลือ ฿X" and button "ตั้งเดือนเป้าใหม่" (→ `G2` edit); `needThisMonth` = whole remaining debt (monthsLeft 1). No blaming copy.
-5. **Debt to no debt without a goal:** Goals shows `S1` at once (JJ-84 rule).
-6. **Payments in advance:** paid this month > need → green, no "extra" scolding or praise math; the next month's need goes down by itself.
-7. **Payment edited or deleted** (JJ-74/JJ-77): all numbers recompute from `transactions`; a milestone can go back to not passed. Nothing about passed milestones is stored.
-
-**Acceptance criteria**
-- [ ] Given start debt 100,000 with 4 items and today 75,000 left, then the ring shows 25%, milestones 10% and 25% passed, 50% "ใกล้แล้ว".
-- [ ] Given need this month 10,000 and 6,000 paid this month, then the bar is amber with "ยังขาดอีก ฿4,000 เดือนนี้"; after a 4,000 payment it is green "ตามเป้าแล้ว".
-- [ ] Given the page, then no element uses a red colour class or a blaming word (test checks the classes and the copy list).
-- [ ] Given a card paid to 0, then it moves to the top of the list with ✓, "ปิดได้แล้ว 1 จาก 4 ก้อน" and its milestone "ผ่านแล้ว".
-- [ ] Given open items of 5,000, 20,000 and 12,000, then the list order is 5,000, 12,000, 20,000.
-- [ ] Given a new loan of 30,000 added after the start, then items = 5, `base` grows by 30,000, the one-time line shows, the total still equals "หนี้คงเหลือทั้งหมด".
-- [ ] Given a card in the goal is deleted, then it leaves the list and count, the ring does not jump up, and there is no celebration.
-- [ ] Given all debt paid in month 3 of 6, then the reached state shows; "เสร็จ" saves status `done` and the page shows `S1`.
-- [ ] Given today is after the target month with debt left, then the overdue banner shows the remaining debt and "ตั้งเดือนเป้าใหม่" opens `G2` with the remaining debt.
-- [ ] Given "แก้เป้า" to 18 months, then the start date and start total stay, the target month and monthly change.
-- [ ] `docs/REGRESSION.md`: flow "เป้าปลดหนี้: ระหว่างทาง" (record a card payment, check "เดือนนี้จ่ายแล้ว", the bar, a milestone and the ✓).
-
-**Out of scope:** interest; avalanche or other orders in the goal; push reminders; chat card (JJ-87).
-
----
-
 ### JJ-86 · Savings goal (`S1`, `S2`, `S3`)
 
 | | |
@@ -1225,49 +1171,6 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 
 ---
 
-### JJ-94 · Net worth on the cards screen nets card credit against installments (`ทรัพย์สินสุทธิ`)
-
-| | |
-|---|---|
-| Status | Ready |
-| Phase / Priority | Debt consistency (follow-up of JJ-89, JJ-90) · Medium |
-| Size | S (money / calculation: use opus) |
-| Owner | `bug-fixer` (opus) |
-| Branch | `fix/networth-card-debt` |
-| Design | none: number only, no layout change |
-| Depends on | none (#177 / JJ-90, which put `cardDebt` in `calculators.ts`, is merged) |
-| Likely files | `src/features/cards-and-debt/CardsTab.tsx`, a CardsTab or `calculators` test, `docs/REGRESSION.md` |
-
-**User story:** As a user I want "ทรัพย์สินสุทธิ" on บัญชีของฉัน to count card debt the same way as the debt total, so that two screens never show different debt for the same card.
-
-**Now:** `CardsTab.tsx` line 44: `owed = total(cards, (c) => c.owed) + loans...`, and `net = wallets + invested - owed`. `c.owed` nets card credit against installments left. After JJ-89 and JJ-90 the debt total, goal items and payoff list all use `cardDebt(c)` = `max(0, normalSigned) + instRemain` (`calculators.ts` line ~436). So a card with ฿500 credit on normal spending and ฿300 installments left counts ฿300 in the debt total but ฿0 in net worth.
-
-**Findings / suggested fix:** PO confirmed: count it the same way as the debt total. Replace `c.owed` with `cardDebt(c)` on line 44; loans unchanged. Credit is not netted against installments and does not reduce net worth debt below the installments.
-
-Examples (fake numbers):
-
-| `normalSigned` | `instRemain` | card debt in net worth |
-|---|---|---|
-| 500 (owes) | 0 | ฿500 (unchanged) |
-| -500 (credit) | 300 | ฿300 (was ฿0) |
-| -100 (credit) | 300 | ฿300 (was ฿200) |
-| -500 (credit) | 0 | ฿0 (unchanged) |
-
-**Acceptance criteria:**
-- [ ] Net worth debt sums `cardDebt(c)` per card plus loan balances; no use of `c.owed` there.
-- [ ] Card with ฿500 credit and ฿300 installments left: counts ฿300 debt in net worth.
-- [ ] Card with ฿100 credit and ฿300 installments left: counts ฿300.
-- [ ] Card with no credit (owes ฿500, no installments) or credit and no installments: results unchanged (฿500 and ฿0).
-- [ ] Net worth debt equals the debt total in the "หนี้ทั้งหมด" row (CD-29) for the same data.
-- [ ] Tests (CardsTab render test, or `calculators` if the sum is extracted) cover the four rows above, with the exact "ทรัพย์สินสุทธิ" text.
-- [ ] `docs/REGRESSION.md`: add row CD-30 next to CD-29 (card with credit and installments: net worth debt = debt total); update any existing row that asserts net worth with netted credit.
-
-**junior can do:** the test cases in the sixth item (fixed table above, no forbidden files).
-
-**Out of scope (noted):** `c.owed` stays for per-card displays that deliberately net (card detail); other screens.
-
----
-
 ### JJ-95 · Direct unit tests for `newCardSpending`
 
 | | |
@@ -1298,37 +1201,6 @@ Examples (fake numbers):
 **junior can do:** the whole test block (pure-function tests, one file) per `docs/JUNIOR.md`.
 
 **Out of scope (noted):** changing `newCardSpending` behaviour; component tests.
-
-### JJ-96 · Center the filter chips on the "รายการทั้งหมด" page
-
-| | |
-|---|---|
-| Status | Ready |
-| Phase / Priority | UI polish (follow-up of JJ-80, PR #148) · Low |
-| Size | S |
-| Owner | dispatch worker or main session |
-| Branch | `fix/alltx-chips-center` |
-| Design | N2 / N3 (canvas, not in the repo) |
-| Depends on | none |
-| Likely files | `src/features/monthly-summary/AllTransactions.tsx`, `docs/REGRESSION.md` (AT-16) |
-
-**User story:** As a user I want the filter chips centered so that the top of "รายการทั้งหมด" looks balanced.
-
-**Now:** In `AllTransactions.tsx` (`AllTransactions`), the `role="tablist"` row is `mx-4 mb-2 flex shrink-0 gap-2 overflow-x-auto` with no centering, so the 4 chips (ทั้งหมด, รายจ่าย, รายรับ, ชำระบัตร / โอนเก็บ) pack left. On the user's iPhone screenshot (about 393px wide, estimated) the space left of the first chip is ~16px and right of the last chip ~36px.
-
-The user wrote "ตรงที่วงสีแดงไว้มันไม่อยู่กลางอะ" with the chip row circled, and confirmed that this means horizontal (left-right) centering.
-
-**Findings / suggested fix:**
-- Plain `justify-center` with `overflow-x-auto` is a trap: when the chips are wider than the row, the left side is clipped and cannot be scrolled to. Use safe centering, for example auto margins on the first and last chip (`first:ml-auto last:mr-auto`), a `w-max mx-auto` inner wrapper, or `justify-content: safe center` (older iOS Safari ignores `safe` and stays left aligned). Dev's choice.
-
-**Acceptance criteria:**
-- [ ] At 375, 393 and 430px wide, where all chips fit, the space left of the first chip equals the space right of the last chip (within 1px).
-- [ ] At 320px, or with large text, when the chips do not fit: the row still scrolls sideways, the first chip is fully visible at the start position, and the last chip can be scrolled fully into view.
-- [ ] No change to filtering, selected chip style, arrow / Home / End keys, `tablist` / `tab` / `aria-selected` / `aria-controls`, chip labels or chip height.
-- [ ] `docs/REGRESSION.md` AT-16 says the chip row is centered.
-- [ ] `npm test`, `npm run lint` and `npm run build` pass.
-
-**Out of scope (noted):** vertical spacing above and below the chip row (user confirmed the issue is left-right only); changing chip size, text or colors; the header, month picker and summary card; other chip rows in the app; a new e2e spec.
 
 ### JJ-98 · "รายการทั้งหมด" top area: one white band with a 3-column summary (match design)
 
