@@ -94,6 +94,9 @@
 | JJ-71 | บั๊ก: กล่องประวัติชำระบิลในรายละเอียดบัตรสีเขียวอ่อนหายไป กลายเป็นเทา | เสร็จ (PR #119) ขึ้น prod แล้ว |
 | JJ-72 | บั๊ก: รายการประจำยังขึ้น "โอน/เงินสด" แทนชื่อบัญชีหลัก | **พร้อมทำ** · หลัง PR #116 merge · ขนาด S · ไม่มี migration |
 | JJ-73 | รายการประจำ: เลือกกระเป๋าได้ ทั้งรายจ่ายและรายรับ | **พร้อมทำ** · หลัง JJ-72 merge · ขนาด M · `feature-dev` opus · มี migration (น่าจะ `0014`) |
+| JJ-74 | บั๊ก: แก้ยอด/วันที่จ่ายบิลหนึ่งรายการ แล้วรายการจ่ายอื่นของบิลเดียวกันไม่จัดงวดใหม่ | **พร้อมทำ** · หลัง JJ-75 · ขนาด M · `bug-fixer` opus · มีคำถามเสริม 1 ข้อรอ PO (ตอนลบ) |
+| JJ-75 | บั๊ก: แก้รายการจ่ายเก่าหลังนำเข้า Statement แล้วนับงวดผ่อนซ้ำ | **พร้อมทำ** · หลัง PR #113 merge · ทำก่อน JJ-74 · ขนาด S · `bug-fixer` opus · มีคำถามเสริม 1 ข้อรอ PO (สลิปย้อนหลัง) |
+| JJ-76 | บั๊ก: ย้ายรายการ "ผ่อนเดือนนี้แล้ว" ไปรอบที่ติ๊กแล้ว ได้สองงวดในรอบเดียว | **รอ PO** · ความสำคัญต่ำ · ขนาด S |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -1215,6 +1218,142 @@ a. Restyle the chip to a neutral colour (same text), change the text, or keep it
 
 **PO questions:** none open. Both were answered on 24 Dec 2026 (rules 7 and 11).
 
+### JJ-74 · Editing one bill payment leaves the bill's other payments split as before (bug, follow-up of JJ-67)
+
+| | |
+|---|---|
+| Status | **พร้อมทำ** · after JJ-75 · one side question for the PO (delete), does not block |
+| Phase / Priority | Phase 1 · medium (totals right, installment progress wrong) |
+| Size | M |
+| Owner | `bug-fixer` **model opus** (money) then `tester` |
+| Branch | `fix/realloc-sibling-payments` |
+| Design | none |
+| Depends on | **JJ-75** (same function, and re-splitting more rows without its guard spreads that bug). Don't run with JJ-66 or JJ-76 |
+| Likely files | `src/lib/calculators.ts` (`reallocatePayment`), `src/store/data.ts` (`editPayment`), `src/lib/reallocatePayment.test.ts`, `src/store/data.editPayment.test.ts` |
+| Migration | none |
+
+**User story:** As a user who fixes one of several payments of a card bill, I want the installment ticks to match what I really paid, so that "งวดนี้จ่ายแล้ว" and the plan's progress are right.
+
+**Now:** `reallocatePayment` returns a new split for the edited row only, and `editPayment` writes that row only. The other payments of the same bill keep the split made while the old value existed.
+
+**Repro (fake numbers):** statement day 3, today 12 Dec, normal spending 6,000, plan 3,500 x 10 (bill 9,500). Pay 2,000 on 4 Dec, then 2,000 on 5 Dec: the second one ticks the period (2,000 + 2,000 >= 3,500).
+
+| Edit | Expected | Actual |
+|---|---|---|
+| Lower the 4 Dec payment to 500 | not ticked, plan 0/10, "ผ่อนเดือนนี้แล้ว" offered | ticked, 1/10 (the 5 Dec row still holds it) |
+| Move the 4 Dec payment to 10 Nov | 5 Dec alone (2,000) ticks nothing | ticked, 1/10 |
+| Two payments of 3,500 (4 and 5 Dec), move the 4 Dec one to 10 Nov | each bill has one tick, 2/10 | 1/10, Dec not ticked although the 5 Dec row covers it |
+
+**Confirmed** on `main` (496718e) by running `reallocatePayment`, `allocatePayment`, `cardView` and `cycleView` on the rows above (not through the store or a browser). Total owed and the bill's `due` come out the same as entering the payments fresh; the tick and the paid count do not. `deleteTransaction` has the same symptom: delete the 4 Dec row and the 5 Dec row still ticks.
+
+**Findings / suggested fix:**
+- Re-split every payment of the bill the edited row **left** and the bill it **joined**, oldest bill first, within a bill by `tx_date` then `created_at`, each seeing only the rows before it plus the rows that keep their split.
+- Rows that keep their split (same list as today): `installment`, `installment_close`, statement-imported. Their periods count as already ticked.
+- Keep per row: the plans-added-later filter (`created_at`), the deleted-plan share, the JJ-75 guard, `pay_type` and title.
+- Trap: several rows are now written by one edit. A failed save must leave screen and database consistent (no half re-split). `txEdits` / `splitUnsaved` in `editPayment` only looks after the edited row.
+- Trap: the existing test "lowering one of two payments leaves the other plan ticked by the other payment" must still pass.
+
+**Acceptance criteria:**
+- [ ] The three rows of the table give the expected result.
+- [ ] After any amount or day edit, the ticks of both affected bills equal those of the same payments entered one by one in date order (no rows that keep their split in between).
+- [ ] No plan gets two ticks in one bill from re-split rows.
+- [ ] `installment`, `installment_close` and statement rows are not rewritten. A title or wallet edit rewrites no other row.
+- [ ] A failed save rolls back every row changed by the edit.
+- [ ] Tests for all the above, also a move across the statement day itself (JJ-58 rule). `npm test`, lint, build pass.
+- [ ] `docs/REGRESSION.md`: add a flow with two payments, lower the first. E2e spec optional; if skipped, `ba` opens a follow-up.
+
+**PO question:** should deleting a payment also re-split the others? **Recommend: yes**, same rule, include it here (same code, same symptom). If yes, add: deleting the 4 Dec row in the repro unticks the period, and undo / failed delete restores all rows.
+
+**Out of scope (noted):** re-splitting bills other than the two affected (credit carried to later bills is JJ-66) · repairing rows already stored.
+
+---
+
+### JJ-75 · Editing an old payment after a statement import counts a period twice (bug, follow-up of JJ-67)
+
+| | |
+|---|---|
+| Status | **พร้อมทำ** · do first of JJ-74–76 · one side question for the PO (slips), does not block |
+| Phase / Priority | Phase 1 · medium-high (plan progress and total owed become wrong) |
+| Size | S |
+| Owner | `bug-fixer` **model opus** (money) then `tester` |
+| Branch | `fix/realloc-after-statement` |
+| Design | none |
+| Depends on | #113 (JJ-59) merged, same file. Don't run with JJ-66 |
+| Likely files | `src/lib/calculators.ts` (`reallocatePayment`), `src/lib/reallocatePayment.test.ts` |
+| Migration | none expected |
+
+**User story:** As a user who imported a statement and then corrects an older payment, I want the installment progress to stay as the bank printed it.
+
+**Now:** a statement import moves the plan's `paid_months` so that periods billed before the statement count as paid (`matchFor` in `src/lib/statement/installments.ts`). `reallocatePayment` doesn't know this: a payment dated before that statement can gain a tick **on top of** `paid_months`, or lose one the import had counted on.
+
+**Repro (fake numbers):** statement day 3, today 12 Dec, plan 3,500 x 10 with `paid_months` 1. Payment 1,000 on 10 Nov (ticks nothing). Import the 3 Dec statement printing period 3/10: the plan shows 2/10. Edit the 10 Nov payment to 5,000.
+- Expected: still 2/10.
+- Actual: 3/10, although period 3 (on the 3 Dec bill) is unpaid.
+
+Same cause: (a) move a 4 Dec payment of 1,000 to 10 Nov and raise it to 5,000: 2/10 becomes 3/10; (b) a 10 Nov payment of 9,500 that had ticked, lowered to 1,000 after the import: 2/10 becomes 1/10.
+
+**Confirmed** on `main` (496718e) with `matchFor` + `reallocatePayment` + `cardView` (repro, (a) and (b)). Not tried: the full `importStatement` flow, a real file, a browser. A payment dated **on or after** the statement date is re-split correctly, don't change that.
+
+**Findings / suggested fix:**
+- "Reconciled" plan: it has `statement_ref`, and the card has an imported row (`metadata.statement.period`, `YYYY-MM-DD`). Let S = the card's latest such `period`.
+- For a reconciled plan: a payment whose new day is before S gets no new tick; if its old day was before S too, it keeps the entry it had. A payment moved from on/after S to before S drops its tick. New day on or after S: as today.
+- Money not used by a tick pays normal spending, as usual.
+- Plans without `statement_ref` behave as today. Plans created by the import are already excluded by `created_at`.
+- Known gap, accept and note in the PR: an import that saves plan changes but no rows leaves no `period` to read. Storing it needs a migration; stop and write it here if that turns out to be common.
+
+**Acceptance criteria:**
+- [ ] Repro and (a), (b): the plan stays 2/10.
+- [ ] Payment dated on S or later: ticks follow the amount as in JJ-67.
+- [ ] A plan without `statement_ref`, or a card with no imported row: unchanged behaviour. Existing tests stay green.
+- [ ] Two imports: the latest `period` counts.
+- [ ] Tests for all the above, including a payment on day S. `npm test`, lint, build pass.
+- [ ] `docs/REGRESSION.md`: add the repro as a step or flow. E2e spec optional; if skipped, `ba` opens a follow-up.
+
+**PO question:** a slip **dated before** an imported statement and logged after the import does the same (`payBillFromSlip` calls `allocatePayment`; checked: 2/10 becomes 3/10). It is not an edit, so not in the JJ-67 limits. Fix it here? **Recommend: yes**, same guard (adds `src/store/data.ts`); then add: that slip leaves the plan at 2/10.
+
+**Out of scope (noted):** repairing plans already double counted (user can edit the paid count in the plan form) · JJ-56 (hand-added plan on an already cut bill, different cause).
+
+---
+
+### JJ-76 · Moving a "ผ่อนเดือนนี้แล้ว" payment into an already ticked cycle gives the plan two periods there (bug, follow-up of JJ-67)
+
+| | |
+|---|---|
+| Status | **รอ PO** (behaviour and copy) |
+| Phase / Priority | Phase 1 · low (no figure changes today, the two ticks are only in the wrong cycle) |
+| Size | S |
+| Owner | `bug-fixer` **model opus** (money) then `tester` |
+| Branch | `fix/move-installment-payment` |
+| Design | none |
+| Depends on | #116 merged (`TransactionForm.tsx`); after JJ-74 (both change `editPayment`) |
+| Likely files | `src/lib/calculators.ts`, `src/features/chat-logger/TransactionForm.tsx`, `src/store/data.ts`, tests |
+| Migration | none |
+
+**User story:** As a user who corrects the date of an installment payment, I don't want one bill to end up with the same plan paid twice.
+
+**Now:** `reallocatePayment` returns null for `installment` rows (they keep their tick whatever the date), and nothing checks the cycle the row moves into. `payInstallmentMonth` refuses a second tick in a cycle, editing does not.
+
+**Repro (fake numbers):** statement day 3, plan 3,500 x 10. "ผ่อนเดือนนี้แล้ว" on 10 Nov and on 5 Dec (2/10). Edit the 10 Nov one to 11 Dec.
+- Actual: saved. Both rows are in the Dec cycle, Nov has none, plan still 2/10, bill and `due` unchanged.
+- Same when the Dec tick came from a full bill payment instead.
+
+**Confirmed** on `main` (496718e) with both variants. **Not found:** any total, bill or `due` that becomes wrong from this alone. Not checked in a browser.
+
+**Questions to answer first (PO):**
+a. What happens on save? **Recommend: refuse the date** and show an inline error in "แก้ไขรายการ" (BA draft: "รอบนี้จ่ายงวดผ่อนนี้แล้ว เลือกวันอื่น"). Alternatives: allow as now and close this ticket; or ask to delete the duplicate row.
+
+**Acceptance criteria (if a = refuse):**
+- [ ] The repro cannot be saved: the error shows, the row and the plan stay as they were. Both variants.
+- [ ] A move within the same cycle, or into a cycle with no tick for that plan, saves as today.
+- [ ] Amount, title and wallet edits of a row already sharing a cycle still save.
+- [ ] A move across the statement day itself follows JJ-58.
+- [ ] Tests for the above. `npm test`, lint, build pass.
+- [ ] `docs/REGRESSION.md` flow updated. E2e spec optional; if skipped, `ba` opens a follow-up.
+
+**Out of scope (noted):** "ปิดยอดผ่อน" rows (they cover every period left) · two ticks that already exist.
+
+---
+
 ### Not in this round (whole revise)
 
 Payday / "ก่อนเงินเดือนเข้า" (PO 23 Dec: users may have no regular income) · red overdue alarms · late fees · exact interest calculation · new card form R16 (keep 2b) · new pay sheet R10 (keep 5e) · changes to wallets, investments or how chat records rows · "หนี้ & แผน" R14 and card sort by "หนี้ทั้งหมด" R17 (a later ticket when the PO asks) · R11 "จ่ายเร็ว ๆ นี้" (replaced by the R0 box in JJ-51).
@@ -1286,3 +1425,4 @@ Payday / "ก่อนเงินเดือนเข้า" (PO 23 Dec: users
 | 24 ธ.ค. 69 | JJ-72 | PO reported from phone screenshots that recurring items are still tagged "โอน/เงินสด"; they should at least default to the main wallet. Confirmed as display only, balances already use the default wallet. Bug ticket opened |
 | 24 ธ.ค. 69 | JJ-73, JJ-72 | PO decided that the user can choose the wallet of a recurring item, for recurring expenses and also for recurring income. Opened JJ-73 (size M, migration), after JJ-72, which stays display only and has its PO question answered |
 | 24 ธ.ค. 69 | JJ-73 | PO answered both questions: switching the default wallet does not move recurring items (the user moves them), so items always save their wallet and existing ones are backfilled; deleting a wallet that recurring items use shows a warning |
+| 24 ธ.ค. 69 | JJ-74, JJ-75, JJ-76 | Follow-up of the known limits of JJ-67 (PR #122), asked by the PO: other payments of a bill not re-split, a period counted twice after a statement import, two periods in one cycle after moving a "ผ่อนเดือนนี้แล้ว" payment. All three confirmed in code. JJ-76 waits for the PO; JJ-74 and JJ-75 have one side question each |

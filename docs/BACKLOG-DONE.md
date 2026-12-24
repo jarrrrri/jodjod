@@ -2146,7 +2146,7 @@ const openId = picked === undefined ? (groups[0]?.wallets[0]?.id ?? null) : pick
 
 | | |
 |---|---|
-| Status | Done (PR #122), in prod. Known limits are listed in the PR; follow-up ticket not opened yet |
+| Status | Done (PR #122), in prod. Known limits are listed in the PR; follow-up: JJ-74, JJ-75, JJ-76 |
 | Phase / Priority | Phase 1 · medium (matters more now that ticks follow the cycle) |
 | Size | M |
 | Owner | `bug-fixer` **model opus** then `tester` |
