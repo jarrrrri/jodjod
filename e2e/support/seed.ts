@@ -155,6 +155,7 @@ function store(tables: Partial<SeedStore> = {}): SeedStore {
   return {
     profiles: [],
     loans: [],
+    goals: [],
     categories: [],
     credit_cards: [],
     installments: [],

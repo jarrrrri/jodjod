@@ -1,11 +1,11 @@
-import type { Account, TableName, Tables } from '../types/database'
+import type { Account, Goal, TableName, Tables } from '../types/database'
 import { dateInput } from './format'
 import { supabase } from './supabase'
 import { activeWallets, isArchived, isWallet, nextDefaultWallet, pinDefaultRows } from './wallets'
 
 type Row<T extends TableName> = Tables[T]
-/** `user_id` and `created_at` are filled in by the database. */
-type NewRow<T extends TableName> = Omit<Row<T>, 'user_id' | 'created_at'>
+/** `user_id`, `created_at` and (goals) `updated_at` are filled in by the database. */
+type NewRow<T extends TableName> = Omit<Row<T>, 'user_id' | 'created_at' | 'updated_at'>
 
 export interface Db {
   list<T extends TableName>(table: T): Promise<Row<T>[]>
@@ -73,7 +73,7 @@ export const clearDemo = () => localStorage.removeItem(DEMO_KEY)
 type Store = { [T in TableName]: Row<T>[] }
 
 function readDemo(): Store {
-  const empty: Store = { profiles: [], accounts: [], loans: [], categories: [], credit_cards: [], installments: [], subscriptions: [], transactions: [] }
+  const empty: Store = { profiles: [], accounts: [], loans: [], categories: [], credit_cards: [], installments: [], subscriptions: [], transactions: [], goals: [] }
   const store = { ...empty, ...(JSON.parse(localStorage.getItem(DEMO_KEY) ?? '{}') as Partial<Store>) }
   // Saved before billed_through existed: start with this month, like migration 0002.
   const now = new Date()
@@ -154,7 +154,13 @@ const demoDb: Db = {
   },
   async insert(table, rows) {
     const extra = { user_id: 'demo', created_at: new Date().toISOString() }
-    changeDemo((s) => s[table].push(...rows.map((r) => ({ ...r, ...extra }))))
+    // Like goals_one_active of 0016: one active goal per kind.
+    if (table === 'goals') {
+      const active = (rows as unknown as Goal[]).concat(readDemo().goals).filter((g) => g.status === 'active')
+      if (new Set(active.map((g) => g.kind)).size < active.length) throw Object.assign(new Error('มีเป้าแบบนี้อยู่แล้ว'), { code: '23505' })
+    }
+    const touched = table === 'goals' ? { updated_at: extra.created_at } : {}
+    changeDemo((s) => s[table].push(...rows.map((r) => ({ ...r, ...extra, ...touched }))))
   },
   async insertMissing(table, rows) {
     const known = new Set(readDemo()[table].map((r) => r.id))

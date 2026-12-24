@@ -433,7 +433,7 @@ export function limitPools(cards: CardView[]) {
 }
 
 /** What the user owes across cards and loans, split the way the debt tab shows it. */
-export function debtParts(cards: CardView[], loanBalances: number[]) {
+export function debtParts(cards: Pick<CardView, 'normalSigned' | 'instRemain'>[], loanBalances: number[]) {
   const normal = sumBy(cards, (c) => Math.max(0, c.normalSigned))
   const installments = sumBy(cards, (c) => c.instRemain)
   const loans = round2(loanBalances.reduce((n, b) => n + b, 0))

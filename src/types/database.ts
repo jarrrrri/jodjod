@@ -241,6 +241,44 @@ export interface Loan {
   created_at: string
 }
 
+export type GoalKind = 'debt' | 'save'
+/** `done`: reached; `ended`: the user stopped it. */
+export type GoalStatus = 'active' | 'done' | 'ended'
+
+/** A card or loan with debt when a debt goal was set, and what it owed then. */
+export interface GoalStartItem {
+  kind: 'card' | 'loan'
+  id: string
+  balance: number
+}
+
+/** JJ-83 (migration 0016): one active goal per user per kind; progress is worked out in `src/lib/goals.ts`. */
+export interface Goal {
+  id: string
+  user_id: string
+  kind: GoalKind
+  /** Savings only; debt: null. */
+  name: string | null
+  /** Savings: the amount wanted; debt: null (the target is no debt). */
+  target_amount: number | null
+  /** First day of the target month, `YYYY-MM-01`. */
+  target_month: string
+  /** Savings: the linked wallet; null once it is deleted, and for debt. */
+  account_id: string | null
+  /** `YYYY-MM-DD`. */
+  start_date: string
+  /** Debt: "หนี้ทั้งหมด" at start; savings: the wallet balance at start. */
+  start_amount: number
+  /** Debt only. */
+  start_items: GoalStartItem[]
+  /** Shown when the goal was set; kept for history, screens recompute it. */
+  monthly_amount: number
+  status: GoalStatus
+  completed_at: string | null
+  created_at: string
+  updated_at: string
+}
+
 export interface Tables {
   profiles: Profile
   loans: Loan
@@ -250,6 +288,7 @@ export interface Tables {
   installments: Installment
   subscriptions: Subscription
   transactions: Transaction
+  goals: Goal
 }
 export type TableName = keyof Tables
 
@@ -261,3 +300,4 @@ export type NewLoan = Omit<Loan, ServerSet>
 export type NewInstallment = Omit<Installment, ServerSet>
 export type NewSubscription = Omit<Subscription, ServerSet>
 export type NewTransaction = Omit<Transaction, ServerSet>
+export type NewGoal = Omit<Goal, ServerSet | 'updated_at'>

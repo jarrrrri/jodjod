@@ -324,6 +324,18 @@ Soft delete: a deleted card (`deleted_at`) or investment account (`archived_at`)
 | SD-7 | Savings account and an investment account, each with a deposit: delete each (savings from its details, investment from its form) | Confirm says "มี 1 รายการผูกกับบัญชีนี้ รายการจะยังอยู่"; account gone from the list and the invested total; deposit still in chat as "<name> (ลบแล้ว)"; cash left unchanged | |
 | SD-8 | Delete while offline | Toast, card with its installments and recurring items comes back; rows unchanged | |
 
+### เป้าหมาย data (JJ-83, no UI yet, no spec yet)
+
+Goal table, store actions and goal math only; the screens come with JJ-84 to JJ-86, which extend these rows. Until then the checks are on the database (Supabase SQL editor, two test users) and in the unit tests (`src/lib/goals.test.ts`, `src/store/data.goals.test.ts`).
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| GD-1 | Run `0016_goals.sql` twice | Both runs succeed; `goals` has RLS on and 4 policies (select, insert, update, delete) | |
+| GD-2 | As user A, select, insert or update a goal of user B, or insert a savings goal with B's wallet as `account_id` | No rows / refused | |
+| GD-3 | Insert a second `active` goal of the same kind for one user | Refused by `goals_one_active`; a `debt` and a `save` goal can both be active | |
+| GD-4 | Delete a test user | Their goals are gone | |
+| GD-5 | Log in after the deploy, before the migration ran | App loads as before (no goals table: no goals, no error) | |
+
 ### Other features
 
 Not covered yet (JJ-45b: R6-R12). Add a section here (table: Id, Steps, Expected, Tags) when the spec is written.
