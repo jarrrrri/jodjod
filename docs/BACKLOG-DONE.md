@@ -2672,3 +2672,56 @@ b. Plan with `paid_months = 0` that the user back-dates (start date in the past,
 
 ---
 
+
+### JJ-82 · Deleting a card or an account keeps its transactions linked (soft delete)
+
+| | |
+|---|---|
+| Status | **พร้อมทำ** |
+| Phase / Priority | Phase 1 · medium |
+| Size | S–M |
+| Owner | `feature-dev` (**opus**: `scripts/dispatch.sh JJ-82 feat/soft-delete-card-account --model opus --review-model opus`; touches money totals and a migration) |
+| Branch | `feat/soft-delete-card-account` |
+| Design | none new: reuse the "(ลบแล้ว)" marker already used in `TransactionForm.tsx` and `ChatTab.tsx` |
+| Depends on | none. Migration number: dev takes the next free one per CLAUDE.md (JJ-73 will probably take `0014`; run `git fetch` and check every open branch). Touches `src/store/data.ts` like other tickets, so no two sessions at once |
+| Likely files | new `supabase/migrations/00xx_soft_delete_cards_accounts.sql`, `src/types/database.ts`, `src/services/cardService.ts`, `src/services/accountService.ts`, `src/store/data.ts` (`deleteCard`, `deleteAccount`, selectors), `src/features/cards-and-debt/CardsTab.tsx`, `src/features/accounts/AccountForm.tsx`, `src/features/chat-logger/TransactionForm.tsx`, `ChatTab.tsx`, `src/features/monthly-summary/DaySheet.tsx`, `src/lib/wallets.ts` + tests |
+| Migration | yes (new column on `credit_cards` and `accounts`; maybe one RPC) |
+
+**User story:** As a user who deletes a card or a savings/investment account, I want my old transactions to still say which card or account they came from, so that my history stays readable.
+
+**Now:**
+- `transactions.card_id` is `on delete set null (card_id)` (`0001_init.sql:89`), `account_id` likewise (`0007_accounts.sql:43`), `to_account_id` likewise (`0009_wallets.sql:99`). Deleting a row clears the link; nobody can tell which card or account a row belonged to.
+- `deleteCard` (`src/store/data.ts:718`) hard-deletes via `cardService.deleteCard` and sets `card_id: null` on its transactions locally. `deleteAccount` (`data.ts:937`) does the same with `account_id` / `to_account_id`, for investments and savings only. Wallets are already soft-deleted by `accounts.archived_at` (JJ-38, `0010_archive_wallets.sql`, `archiveWallet`, `walletLabel` in `src/lib/wallets.ts:220`).
+- Partial patch today: `transactions.card_name_snapshot` keeps the card name, so `ChatTab.tsx:365`, `TransactionForm.tsx:257` and `DaySheet.tsx:15` can show "name (ลบแล้ว)" for card rows only. Accounts have no snapshot at all.
+- The two tables that cascade with a card (`0001_init.sql:53` `installments`, `:66` `subscriptions`, both `on delete cascade` on `(card_id, user_id)`) are deleted with the card, which the confirm text in `CardsTab.tsx:314` already says. Soft delete fires no cascade, so this must be explicit (below).
+
+**Findings / suggested fix:**
+1. **Schema.** `credit_cards.deleted_at timestamptz null`, and for accounts reuse the idea of `archived_at` (do not add a second column if `archived_at` can serve investments and savings too; dev decides, and states it in the PR). Null = in use. Existing RLS policies cover the columns; no new table. Soft-deleted rows stay owner-only (same `user_id` policy, nothing opens). `auth.users` cascade is untouched, so account deletion (`authService.deleteAccount`) still hard-deletes everything.
+2. **Delete = update, not delete.** `cardService.deleteCard` and `accountService.deleteAccount` set the timestamp. Transactions keep `card_id` / `account_id` / `to_account_id`. The FK `set null` stays in the schema but is no longer hit. Optimistic update and rollback in `data.ts` flip the timestamp, not the links.
+3. **`installments` and `subscriptions` of a deleted card: delete them for real** in the same action (what the user is told today). They are plans tied to a live card; a hidden subscription would keep creating charges (`src/lib/subscriptions.ts`) and a hidden installment would keep counting as debt. Paid periods already recorded stay as transactions. Do both in one call (RPC or one batch) so a half-delete cannot happen; the rollback restores all rows. If the dev prefers to keep them hidden instead, say so in the PR and make every consumer skip them.
+4. **Hidden from:** card picker in `TransactionForm`, pay-with chips, cards tab, card sort/pin lists, account lists and pickers, limit and `limit_group` totals, card-debt totals, statement import card choices, `cardOf` lookups used for live state. Do this in one place (selector or filter in the store load), not per screen: `useData.cards` and `accounts` hold live rows only; deleted ones go in a separate list (e.g. `deletedCards`, `deletedAccounts`) used only for names.
+5. **Still counted:** spending totals, category pie, calendar, all-transactions page, cash left. A transaction on a deleted card counts as before (card spending is not cash; unchanged). Deleted card's unpaid charges no longer appear in card debt or limit (the card is gone from the cards tab); this is the intended meaning of delete, mention it in the confirm text.
+6. **Name shown with marker** wherever the name of a card or account is shown for a transaction: chat feed, transaction form, day sheet, all-transactions rows. Look up the deleted row's name first, then `card_name_snapshot`, then fallback "บัตรที่ลบแล้ว" / "บัญชีที่ลบแล้ว". Format `<name> (ลบแล้ว)`, e.g. "บัตรทดสอบ ••1234 (ลบแล้ว)" if the live display adds the last four digits. One helper (like `walletLabel`) for card and account; do not copy the string.
+7. **Delete confirm** (cards: `CardsTab.tsx:314`; accounts: `AccountForm.tsx:51`): count linked transactions (`card_id`, or `account_id` / `to_account_id` for accounts) from `useData.transactions` and state it: "มี 12 รายการผูกกับบัตรนี้ รายการจะยังอยู่". With 0 linked: keep the existing wording without the count line. Keep the existing sentence about installments and recurring items for cards. Final Thai copy for the new count line is the example above; do not invent others. The count is the loaded rows, so if the store only loads a window of months, count from the service instead and say so in the PR.
+8. **Edit a transaction whose card or account is deleted.** The picker shows the deleted one as the current value, marked "(ลบแล้ว)" (the chip at `TransactionForm.tsx:254` and `goneWallet` chip near `:245` already do this: keep that behaviour but source it from the soft-deleted row). It is not offered for any other transaction (item 4). Saving without touching it keeps the link. Choosing another card or wallet moves the row off it and the deleted one does not come back in that picker.
+9. **Edge:** the default wallet still cannot be deleted. `is_default` accounts are unaffected (wallets keep `archive_wallet`).
+
+**Acceptance criteria:**
+- [ ] Migration adds the nullable column(s), is idempotent (`begin/commit`, `if not exists`), keeps RLS owner-only, adds no table; the PR states the number and that it was checked against all open branches.
+- [ ] Given the user deletes a card with N transactions, then the card row stays with `deleted_at` set, the N transactions keep `card_id`, and its installments and subscriptions are gone.
+- [ ] Given the same for an account (investment or savings), then the row stays with the timestamp set and rows keep `account_id` / `to_account_id`.
+- [ ] Given a deleted card or account, then it is missing from the cards tab, all pickers and chips, account lists, card debt, limit and limit-group totals; a deleted card's `payWith` choice resets.
+- [ ] Given transactions on a deleted card, then spending totals, category pie, calendar and all-transactions numbers are the same as before the delete.
+- [ ] Given a transaction on a deleted card or account, then its name shows as `<name> (ลบแล้ว)` in the chat feed, the transaction form, the day sheet and the all-transactions rows; never a blank or "null".
+- [ ] Given the delete confirm for an item with 12 linked transactions, then it says "มี 12 รายการผูกกับบัตรนี้ รายการจะยังอยู่" (accounts: "บัญชีนี้"); with 0, no count line.
+- [ ] Given editing such a transaction, then the deleted card/account shows as selected and marked; given editing any other transaction, it is not listed; given the user switches away, it cannot be switched back.
+- [ ] Given a failed delete (network), then the store rolls back: card and its installments and subscriptions return, the transactions are unchanged.
+- [ ] Given the user deletes the whole account (`DeleteAccount`), then every row including soft-deleted cards and accounts is gone (cascade); a test or a note in the PR confirms the foreign keys still cascade from `auth.users`.
+- [ ] Tests: store test for `deleteCard` and `deleteAccount` (links kept, hidden from lists, totals unchanged, rollback); label helper test for all fallbacks; component test for the confirm count and the marked picker value. Update `DeleteLastCard.test.tsx` and `CardsTabCycle.edge.test.tsx` where they assume `card_id` becomes null. `npm test`, lint, build pass.
+- [ ] `docs/REGRESSION.md`: add a flow "ลบบัตร/บัญชีแล้วรายการยังอยู่": record 2 expenses on a card, delete the card (confirm shows "มี 2 รายการ…"), check the card is gone from the cards tab and the pay picker, check both expenses still in the chat feed with "(ลบแล้ว)", the month total unchanged, open one to edit and see the marked card; repeat for a savings account with a deposit.
+
+**junior can do:** the label helper tests and the fallback mapping test in the last-but-one item (pure function, longer than its instruction).
+
+**Out of scope (noted):** option to also delete the linked transactions; a system message in the chat feed about the deletion; undo or restore UI (the data stays, so restore can come later); a "deleted cards" filter on the all-transactions page (follow-up of JJ-78 to JJ-81, only if the PO asks); purging soft-deleted rows after some time.
+
+---
