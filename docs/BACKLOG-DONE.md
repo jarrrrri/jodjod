@@ -2329,3 +2329,53 @@ Same cause: (a) move a 4 Dec payment of 1,000 to 10 Nov and raise it to 5,000: 2
 - e. When `balanceChecks` is false (the parser read the file wrong: running balance chain broken or printed totals don't match), block saving entirely (recommended: keys and signs can't be trusted, so wrong rows or double saves) or only warn? This is about file integrity only, not the W13 "เทียบยอด" box (gap from the user's own ticking, warning only, see JJ-44). **Answer (PO, 23 Dec 2026): block saving.**
 
 ---
+
+### JJ-74 · Editing one bill payment leaves the bill's other payments split as before (bug, follow-up of JJ-67)
+
+| | |
+|---|---|
+| Status | **พร้อมทำ** · after JJ-75 · one side question for the PO (delete), does not block |
+| Phase / Priority | Phase 1 · medium (totals right, installment progress wrong) |
+| Size | M |
+| Owner | `bug-fixer` **model opus** (money) then `tester` |
+| Branch | `fix/realloc-sibling-payments` |
+| Design | none |
+| Depends on | **JJ-75** (same function, and re-splitting more rows without its guard spreads that bug). Don't run with JJ-66 or JJ-76 |
+| Likely files | `src/lib/calculators.ts` (`reallocatePayment`), `src/store/data.ts` (`editPayment`), `src/lib/reallocatePayment.test.ts`, `src/store/data.editPayment.test.ts` |
+| Migration | none |
+
+**User story:** As a user who fixes one of several payments of a card bill, I want the installment ticks to match what I really paid, so that "งวดนี้จ่ายแล้ว" and the plan's progress are right.
+
+**Now:** `reallocatePayment` returns a new split for the edited row only, and `editPayment` writes that row only. The other payments of the same bill keep the split made while the old value existed.
+
+**Repro (fake numbers):** statement day 3, today 12 Dec, normal spending 6,000, plan 3,500 x 10 (bill 9,500). Pay 2,000 on 4 Dec, then 2,000 on 5 Dec: the second one ticks the period (2,000 + 2,000 >= 3,500).
+
+| Edit | Expected | Actual |
+|---|---|---|
+| Lower the 4 Dec payment to 500 | not ticked, plan 0/10, "ผ่อนเดือนนี้แล้ว" offered | ticked, 1/10 (the 5 Dec row still holds it) |
+| Move the 4 Dec payment to 10 Nov | 5 Dec alone (2,000) ticks nothing | ticked, 1/10 |
+| Two payments of 3,500 (4 and 5 Dec), move the 4 Dec one to 10 Nov | each bill has one tick, 2/10 | 1/10, Dec not ticked although the 5 Dec row covers it |
+
+**Confirmed** on `main` (496718e) by running `reallocatePayment`, `allocatePayment`, `cardView` and `cycleView` on the rows above (not through the store or a browser). Total owed and the bill's `due` come out the same as entering the payments fresh; the tick and the paid count do not. `deleteTransaction` has the same symptom: delete the 4 Dec row and the 5 Dec row still ticks.
+
+**Findings / suggested fix:**
+- Re-split every payment of the bill the edited row **left** and the bill it **joined**, oldest bill first, within a bill by `tx_date` then `created_at`, each seeing only the rows before it plus the rows that keep their split.
+- Rows that keep their split (same list as today): `installment`, `installment_close`, statement-imported. Their periods count as already ticked.
+- Keep per row: the plans-added-later filter (`created_at`), the deleted-plan share, the JJ-75 guard, `pay_type` and title.
+- Trap: several rows are now written by one edit. A failed save must leave screen and database consistent (no half re-split). `txEdits` / `splitUnsaved` in `editPayment` only looks after the edited row.
+- Trap: the existing test "lowering one of two payments leaves the other plan ticked by the other payment" must still pass.
+
+**Acceptance criteria:**
+- [ ] The three rows of the table give the expected result.
+- [ ] After any amount or day edit, the ticks of both affected bills equal those of the same payments entered one by one in date order (no rows that keep their split in between).
+- [ ] No plan gets two ticks in one bill from re-split rows.
+- [ ] `installment`, `installment_close` and statement rows are not rewritten. A title or wallet edit rewrites no other row.
+- [ ] A failed save rolls back every row changed by the edit.
+- [ ] Tests for all the above, also a move across the statement day itself (JJ-58 rule). `npm test`, lint, build pass.
+- [ ] `docs/REGRESSION.md`: add a flow with two payments, lower the first. E2e spec optional; if skipped, `ba` opens a follow-up.
+
+**PO question:** should deleting a payment also re-split the others? **Recommend: yes**, same rule, include it here (same code, same symptom). If yes, add: deleting the 4 Dec row in the repro unticks the period, and undo / failed delete restores all rows.
+
+**Out of scope (noted):** re-splitting bills other than the two affected (credit carried to later bills is JJ-66) · repairing rows already stored.
+
+---
