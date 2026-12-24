@@ -9,7 +9,7 @@ import { addInstallment, closeInstallment, deleteInstallment, deleteTransaction,
 import { closeSheet, openSheet } from '../../store/ui'
 import type { InterestType, NewInstallment } from '../../types/database'
 import { FlatRate, ReducingRates, ScheduleTable } from './InstallmentInterest'
-import { INTEREST_TYPES, interestLabel, tierRate, tiersToSave, type TierDraft } from './installmentRates'
+import { INTEREST_TYPES, interestLabel, tierRate, tiersOk, tiersToSave, type TierDraft } from './installmentRates'
 
 const askDelete = (item: InstallmentView, closes: number) =>
   openSheet({
@@ -113,8 +113,8 @@ export function InstallmentSheet({ card, item }: { card: CardView; item: Install
 
 const initialTiers = (item?: InstallmentView): TierDraft[] =>
   item && interestTypeOf(item) === 'reducing' && item.interest_rates?.length
-    ? [...item.interest_rates].sort((a, b) => a.from - b.from).map((t, i) => ({ from: i === 0 ? 1 : t.from, rate: String(t.rate) }))
-    : [{ from: 1, rate: '' }]
+    ? [...item.interest_rates].sort((a, b) => a.from - b.from).map((t, i) => ({ from: String(i === 0 ? 1 : t.from), rate: String(t.rate) }))
+    : [{ from: '1', rate: '' }]
 
 export function InstallmentForm({ card, item }: { card: CardView; item?: InstallmentView }) {
   const [name, setName] = useState(item?.item_name ?? '')
@@ -134,20 +134,19 @@ export function InstallmentForm({ card, item }: { card: CardView; item?: Install
     if (next === type) return
     setTypeRaw(next)
     setFlatRate('')
-    setTiers([{ from: 1, rate: '' }])
+    setTiers([{ from: '1', rate: '' }])
   }
 
   const principal = toNumber(principalText)
   const paid = Number(paidText || 0)
   const months = Number(totalText)
   const periodsOk = months >= 1 && paid <= months
-  // Ranges past the last month are dropped when saving; each starts after the one before.
-  const usedTiers = tiers.filter((t, i) => i === 0 || (t.from <= months && t.from > tiers[i - 1].from))
-  const rates = type === 'flat' ? [tierRate(flatRate, 'flat')] : type === 'reducing' ? usedTiers.map((t) => tierRate(t.rate, 'reducing')) : []
-  const ratesOk = rates.every((r) => Number.isFinite(r) && r >= 0 && r <= 100)
+  const rates = type === 'flat' ? [tierRate(flatRate, 'flat')] : type === 'reducing' ? tiers.map((t) => tierRate(t.rate, 'reducing')) : []
+  // Each range must start after the one before and within the plan's months (JJ-01).
+  const ratesOk = rates.every((r) => Number.isFinite(r) && r >= 0 && r <= 100) && (type !== 'reducing' || tiersOk(tiers, months))
   const amountOk = type === 'manual' ? toNumber(monthly) > 0 : principal > 0
   const valid = name.trim() !== '' && amountOk && periodsOk && ratesOk
-  const interest_rates = type === 'flat' ? [{ from: 1, rate: rates[0] }] : type === 'reducing' ? tiersToSave(usedTiers) : null
+  const interest_rates = type === 'flat' ? [{ from: 1, rate: rates[0] }] : type === 'reducing' ? tiersToSave(tiers) : null
   const perPeriod = valid ? firstPayment(type, principal, months, interest_rates, toNumber(monthly)) : 0
   const plan: Omit<NewInstallment, 'id' | 'user_id'> | null = valid
     ? {
@@ -216,7 +215,7 @@ export function InstallmentForm({ card, item }: { card: CardView; item?: Install
             <Switch on={inBalance} label="รวมอยู่ในยอดที่ใช้ไปของบัตรแล้ว" onClick={() => setInBalance(!inBalance)} />
           </div>
         )}
-        {tried && !valid && <ErrorNote>กรุณากรอกชื่อรายการ {type === 'manual' ? 'ยอดต่องวด' : 'ยอดต้น'} และจำนวนงวด (งวดที่จ่ายแล้วต้องไม่เกินจำนวนงวดทั้งหมด อัตราดอกเบี้ย 0–100%)</ErrorNote>}
+        {tried && !valid && <ErrorNote>กรุณากรอกชื่อรายการ {type === 'manual' ? 'ยอดต่องวด' : 'ยอดต้น'} และจำนวนงวด (งวดที่จ่ายแล้วต้องไม่เกินจำนวนงวดทั้งหมด อัตราดอกเบี้ย 0–100% และแต่ละช่วงอัตราต้องเริ่มหลังช่วงก่อนหน้า ไม่เกินจำนวนงวด)</ErrorNote>}
         <FormButtons saveLabel={item ? 'บันทึกการแก้ไข' : 'เพิ่มรายการผ่อน'} onDelete={item && (() => askDelete(item, 2))} />
       </form>
     </Sheet>

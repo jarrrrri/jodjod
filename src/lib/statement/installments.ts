@@ -147,7 +147,9 @@ export function matchFor(plan: Plan, inst: InstallmentView | null, paidAfter: Re
 }
 
 /** Within 1 baht of the principal, or of principal + interest. */
-const sameAmount = (inst: InstallmentView, plan: Plan) => Math.abs(inst.monthly_amount - plan.principal) <= 1 || Math.abs(inst.monthly_amount - plan.monthly) <= 1
+// JJ-01: `due` is the period the plan is on now, which differs from `monthly_amount` on a reducing plan with rate ranges.
+const sameAmount = (inst: InstallmentView, plan: Plan) =>
+  [inst.monthly_amount, inst.due].some((m) => Math.abs(m - plan.principal) <= 1 || Math.abs(m - plan.monthly) <= 1)
 
 /**
  * Pairs each plan with the card's installments: first by `statement_ref`, then by an open

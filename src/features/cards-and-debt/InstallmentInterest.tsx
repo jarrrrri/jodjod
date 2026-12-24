@@ -2,7 +2,7 @@ import { Plus, X } from 'lucide-react'
 import { DEFAULT_RATE, installmentSchedule } from '../../lib/calculators'
 import { baht } from '../../lib/format'
 import type { Installment } from '../../types/database'
-import { rateOnly, type TierDraft } from './installmentRates'
+import { rateOnly, tierFrom, type TierDraft } from './installmentRates'
 
 /** Rate field for a flat plan (% per month). */
 export function FlatRate({ rate, onRate }: { rate: string; onRate: (rate: string) => void }) {
@@ -26,14 +26,15 @@ export function FlatRate({ rate, onRate }: { rate: string; onRate: (rate: string
 export function ReducingRates({ tiers, months, onTiers }: { tiers: TierDraft[]; months: number; onTiers: (tiers: TierDraft[]) => void }) {
   const last = Math.max(1, months)
   const set = (i: number, patch: Partial<TierDraft>) => onTiers(tiers.map((t, j) => (j === i ? { ...t, ...patch } : t)))
-  const canAdd = tiers[tiers.length - 1].from < last
+  const lastFrom = tierFrom(tiers[tiers.length - 1], tiers.length - 1)
+  const canAdd = lastFrom > 0 && lastFrom < last
   return (
     <div className="flex flex-col gap-2">
       <span className="text-[13px] font-semibold text-slate-700">อัตราดอกเบี้ย (% ต่อปี)</span>
       {tiers.map((t, i) => {
-        const to = (tiers[i + 1]?.from ?? last + 1) - 1
-        const min = i === 0 ? 1 : tiers[i - 1].from + 1
-        const max = (tiers[i + 1]?.from ?? last + 1) - 1
+        const from = tierFrom(t, i)
+        const next = i + 1 < tiers.length ? tierFrom(tiers[i + 1], i + 1) : last + 1
+        const to = next > from ? next - 1 : from
         return (
           <div key={i} className="flex items-center gap-2">
             <span className="flex shrink-0 items-center gap-1 text-sm text-slate-700">
@@ -45,11 +46,11 @@ export function ReducingRates({ tiers, months, onTiers }: { tiers: TierDraft[]; 
                   aria-label={`ช่วงที่ ${i + 1} เริ่มเดือนที่`}
                   inputMode="numeric"
                   value={t.from}
-                  onChange={(e) => set(i, { from: Math.min(max, Math.max(min, Number(e.target.value.replace(/\D/g, '').slice(0, 3)) || min)) })}
+                  onChange={(e) => set(i, { from: e.target.value.replace(/\D/g, '').slice(0, 3) })}
                   className="h-10 w-11 rounded-lg border border-slate-300 bg-white text-center text-base"
                 />
               )}
-              –<span className="w-7 text-center font-semibold">{Math.max(t.from, to)}</span>
+              –<span className="w-7 text-center font-semibold">{from ? to : '–'}</span>
             </span>
             <input
               aria-label={`อัตราช่วงที่ ${i + 1} (% ต่อปี)`}
@@ -74,7 +75,7 @@ export function ReducingRates({ tiers, months, onTiers }: { tiers: TierDraft[]; 
       {canAdd && (
         <button
           type="button"
-          onClick={() => onTiers([...tiers, { from: Math.min(last, tiers[tiers.length - 1].from + 3), rate: '' }])}
+          onClick={() => onTiers([...tiers, { from: String(Math.min(last, lastFrom + 3)), rate: '' }])}
           className="flex h-9 items-center gap-1 self-start rounded-lg px-1 text-[13px] font-semibold text-indigo-700"
         >
           <Plus size={15} /> เพิ่มช่วงอัตรา

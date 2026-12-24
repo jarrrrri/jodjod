@@ -8,9 +8,9 @@ export const INTEREST_TYPES: { id: InterestType; label: string }[] = [
   { id: 'manual', label: 'ระบุงวดเอง' },
 ]
 
-/** A rate range being typed: from period `from`; an empty `rate` means the default rate. */
+/** A rate range being typed: from period `from` (text while typing); an empty `rate` means the default rate. */
 export interface TierDraft {
-  from: number
+  from: string
   rate: string
 }
 
@@ -31,4 +31,11 @@ export function interestLabel(inst: Pick<Installment, 'interest_type' | 'interes
 }
 
 /** Drafts to stored tiers; empty rates become the default. */
-export const tiersToSave = (tiers: TierDraft[]): RateTier[] => tiers.map((t) => ({ from: t.from, rate: tierRate(t.rate, 'reducing') }))
+export const tiersToSave = (tiers: TierDraft[]): RateTier[] => tiers.map((t, i) => ({ from: tierFrom(t, i), rate: tierRate(t.rate, 'reducing') }))
+
+/** The month a range starts at; the first range always starts at month 1. 0 while empty. */
+export const tierFrom = (t: TierDraft, i: number) => (i === 0 ? 1 : Number(t.from) || 0)
+
+/** Each range after the first starts after the one before and within the plan's months. */
+export const tiersOk = (tiers: TierDraft[], months: number) =>
+  tiers.every((t, i) => i === 0 || (tierFrom(t, i) > tierFrom(tiers[i - 1], i - 1) && tierFrom(t, i) <= months))
