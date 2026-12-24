@@ -8,7 +8,7 @@ import { bahtExact, billAmount, billsToPay, dueCountdown, estimate, limitBar, ne
 import { cycleLabel, monthlyCost, nextBilling, perCycle } from '../../lib/subscriptions'
 import { baht, dayMonth, monthShort, shortDate } from '../../lib/format'
 import { accountBalance } from '../../lib/accounts'
-import { loanStyle, type LoanView } from '../../lib/loans'
+import { loanLabel, loanStyle, type LoanView } from '../../lib/loans'
 import { cardDeleteBody, linkedCount } from '../../lib/deletedLabel'
 import { isArchived, walletsTotal } from '../../lib/wallets'
 import { changeStrategy, deleteCard, deleteTransaction, payLoan, useCardViews, useCycleViews, useData, useLoanViews } from '../../store/data'
@@ -598,9 +598,6 @@ export function DebtSummary({ cards, loans, due }: { cards: CardView[]; loans: L
     </section>
   )
 }
-
-/** "สินเชื่อรถ", "สินเชื่อบ้าน"...; a personal loan is already "สินเชื่อส่วนบุคคล". */
-const loanLabel = (type: LoanView['type']) => (type === 'personal' ? loanStyle(type).label : `สินเชื่อ${loanStyle(type).short}`)
 
 /** Avalanche or snowball order; shown on the goals tab's "หนี้ & แผน" (JJ-84). */
 export function PayoffPlan({ cards, loans }: { cards: CardView[]; loans: LoanView[] }) {

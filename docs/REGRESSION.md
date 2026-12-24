@@ -374,8 +374,8 @@ Fake data: today 24 Dec 2569; card owing ฿30,000; personal loan with ฿70,000
 | DG-2 | Tap เป้าหมาย | Title "เป้าหมาย"; no "สุขภาพการเงิน" and no switch; card "หนี้ 2 ก้อน · รวม ฿100,000", button "ตั้งเป้าปลดหนี้"; below it "หนี้คงเหลือทั้งหมด" ฿100,000 (same total), then "ลำดับการปิดหนี้ที่แนะนำ" with its Avalanche/Snowball toggle | smoke |
 | DG-3 | DG-2, tap "ตั้งเป้าปลดหนี้" | "อยากปลดหนี้ให้หมดภายในเมื่อไร?"; "ตามที่จ่ายอยู่ตอนนี้" greyed with "ยังไม่มีข้อมูลการจ่าย 3 เดือนล่าสุด"; 6 / 9 / 18 months show "หมด พ.ค. 70 / ส.ค. 70 / พ.ค. 71" and "ต้องจ่ายเดือนละ ฿16,667 / ฿11,112 / ฿5,556"; no "ที่จ่ายอยู่" comparison; note "… ยังไม่รวมดอกเบี้ยที่จะเกิด …" | |
 | DG-4 | DG-3, tap "กลับ" | Back on DG-2, nothing saved | |
-| DG-5 | DG-3, pick "ภายใน 6 เดือน", tap "เริ่มเป้าปลดหนี้" | Back on the page: "ตั้งเป้าไว้ · ปลดหมดภายใน พ.ค. 70" and "แก้เป้า"; no "ตั้งเป้าปลดหนี้"; one active debt goal in `goals` (target_month 2027-05-01, start_amount 100000, 2 start_items); still after reload | |
-| DG-6 | DG-5, "แก้เป้า", pick 18 months, save | "ภายใน 6 เดือน" was pre-selected; after save the line reads "พ.ค. 71"; `start_date`, `start_amount`, `start_items` unchanged | |
+| DG-5 | DG-3, pick "ภายใน 6 เดือน", tap "เริ่มเป้าปลดหนี้" | Back on the page: G3 (see GP-1) with "เป้าปลดหนี้ · ปลดหมดภายใน พ.ค. 70" and "แก้เป้า"; no "ตั้งเป้าปลดหนี้"; one active debt goal in `goals` (target_month 2027-05-01, start_amount 100000, 2 start_items); still after reload | |
+| DG-6 | DG-5, "แก้เป้า", pick 18 months, save | "ภายใน 6 เดือน" was pre-selected; after save G3 reads "ปลดหมดภายใน พ.ค. 71" and a lower "ต้องจ่ายเดือนละ"; `start_date`, `start_amount`, `start_items` unchanged | |
 | DG-7 | Total ฿90,000, loan payments ฿10,000 in each of Sep, Oct, Nov. Open G2 | "ตามที่จ่ายอยู่ตอนนี้": 9 เดือน, ฿10,000, "เท่าที่จ่ายอยู่"; 6 months ฿15,000 "มากกว่าที่จ่ายอยู่ ฿5,000"; 18 months ฿5,000 "น้อยกว่าที่จ่ายอยู่ ฿5,000" | |
 | DG-8 | No card or loan debt, no goal. Open เป้าหมาย | No "ตั้งเป้าปลดหนี้"; the savings start (S1, JJ-86) shows instead: see SG-1 | |
 | DG-9 | Offline, DG-3 confirm | Toast "บันทึกไม่สำเร็จ…"; stays on the choice screen; no goal | |
@@ -401,6 +401,23 @@ Fake data: today 24 Dec 2569; no card or loan debt; default wallet "บัญช
 | SG-11 | Target month in the past, not reached | Amber "เลยเดือนเป้ามาแล้ว · ยังขาด ฿X" with "ตั้งเดือนใหม่" (→ S2 edit) | |
 | SG-12 | Card owing ฿30,000, no savings goal. Open เป้าหมาย | Under the debt goal card "หรือตั้งเป้าเก็บเงินควบคู่ไปด้วย" → S2; after starting, the debt card and the savings card both show | |
 | SG-13 | Offline after the wallet was added (new wallet, goal save fails) | Toast "สร้างกระเป๋าแล้ว แต่ตั้งเป้าไม่สำเร็จ ลองกดอีกครั้ง"; the wallet stays and is now picked; no goal; tapping again adds no second wallet | |
+
+### เป้าปลดหนี้: ระหว่างทาง (JJ-85, no spec yet)
+
+Fake data: as DG-5 (goal set 24 Dec 2569, 6 months, start ฿100,000 over a card ฿30,000 and a personal loan ฿70,000), no payments yet unless the row says so.
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| GP-1 | Open เป้าหมาย › "หนี้ & แผน" | Ring "ปลดแล้ว 0%"; "จ่ายไปแล้ว ฿0"; "ปิดได้แล้ว 0 จาก 2 ก้อน"; "ต้องจ่ายเดือนละ ฿16,667" with "ยังไม่รวมดอกเบี้ยที่จะเกิด"; "เดือนนี้จ่ายแล้ว ฿0", amber bar "ยังขาดอีก ฿16,667 เดือนนี้"; milestones ปลดหนี้ 10% (ใกล้แล้ว), 25%, 50%, หมด, ปิด <card>, ปิด <loan>; "หนี้คงเหลือทั้งหมด ฿100,000"; list "ลำดับการปิดหนี้ที่แนะนำ · ยอดน้อยก่อน": card ฿30,000 then loan ฿70,000; no Avalanche toggle; "เลิกเป้านี้" at the bottom; nothing red | smoke |
+| GP-2 | GP-1, in chat record a card payment ฿10,000 today, back to Goals | "เดือนนี้จ่ายแล้ว ฿10,000"; bar amber "ยังขาดอีก ฿6,667 เดือนนี้"; ring 10%; "ปลดหนี้ 10%" green ✓ "ผ่านแล้ว", "ปลดหนี้ 25%" "ใกล้แล้ว" | |
+| GP-3 | GP-2, record a card payment ฿20,000 | Card at the top of the list with ✓ "ปิดแล้ว"; "ปิดได้แล้ว 1 จาก 2 ก้อน"; "ปิด <card>" ผ่านแล้ว; ring 30%; bar green "ตามเป้าแล้ว" | |
+| GP-4 | GP-3, delete the ฿20,000 payment | Card back as open ฿20,000; "ปิด <card>" no longer passed; bar amber again; ring 10% | |
+| GP-5 | GP-1, add a new loan with ฿30,000 left | "มีหนี้ก้อนใหม่เข้ามาในเป้า" (grey); "จาก 3 ก้อน"; "หนี้คงเหลือทั้งหมด ฿130,000" | |
+| GP-6 | GP-1, delete the card | It leaves the list and milestones; "จาก 1 ก้อน"; ring stays 0%; no celebration | |
+| GP-7 | Pay the card and the loan off | Ring 100% green, every milestone ✓, "ปลดหนี้หมดแล้ว!", button "เสร็จ"; tap it: goal status `done`, page shows "ไม่มีหนี้คงค้าง" | |
+| GP-8 | Set the device date to Jun 2570 (after the target), debt left | Amber "เลยเดือนเป้ามาแล้ว · ยังเหลือ ฿X"; "ต้องจ่ายเดือนละ" = X; "ตั้งเดือนเป้าใหม่" opens G2 with "หนี้ที่เหลือตอนนี้ ฿X" and 6 months picked | |
+| GP-9 | GP-1, "เลิกเป้านี้" › "เลิกเป้า" | Goal status `ended`; G1 "ตั้งเป้าปลดหนี้" and the Avalanche/Snowball plan are back | |
+| GP-10 | Card ฿30,000 paid ฿10,000 but ฿8,000 new spending on it | One grey line "มียอดรูดใหม่ ฿8,000 ตั้งแต่เริ่มเป้า" | |
 
 ### Other features
 

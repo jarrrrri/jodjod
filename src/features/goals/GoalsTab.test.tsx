@@ -67,12 +67,37 @@ describe('GoalsTab', () => {
     expect(m?.[2]).not.toBe('0')
   })
 
-  it('with an active goal: the goal line and "แก้เป้า", no start button', () => {
-    useData.setState({ goals: [goal()] })
+  it('with an active goal: G3 replaces G1 and the avalanche plan; the total still matches "หนี้คงเหลือทั้งหมด"', () => {
+    const items = [{ kind: 'card' as const, id: 'c1', balance: 30000 }, { kind: 'loan' as const, id: 'l1', balance: 70000 }]
+    useData.setState({ goals: [goal({ start_items: items })] })
     const html = render()
-    expect(html).toContain('ตั้งเป้าไว้ · ปลดหมดภายใน พ.ค. 70')
+    expect(html).toContain('เป้าปลดหนี้ · ปลดหมดภายใน พ.ค. 70')
+    expect(html).toContain('aria-label="ปลดแล้ว 0%"')
+    expect(html).toContain('ปิดได้แล้ว <b class="font-bold text-slate-900">0</b> จาก 2 ก้อน')
+    expect(html).toContain('เหลืออีก <b class="font-bold text-slate-900">฿100,000</b>')
+    expect(html).toContain('หนี้คงเหลือทั้งหมด')
+    expect(html).toContain('ลำดับการปิดหนี้ที่แนะนำ · ยอดน้อยก่อน')
+    expect(html).not.toContain('Avalanche')
+    expect(html).not.toContain('มีหนี้ก้อนใหม่เข้ามาในเป้า')
     expect(html).toContain('แก้เป้า')
+    expect(html).toContain('เลิกเป้านี้')
     expect(html).not.toContain('ตั้งเป้าปลดหนี้')
+  })
+
+  it('a done goal without debt shows the no-debt page (S1)', () => {
+    useData.setState({ cards: [], loans: [], goals: [goal({ status: 'done' })] })
+    const html = render()
+    expect(html).toContain('ไม่มีหนี้คงค้าง')
+    expect(html).not.toContain('ปลดแล้ว')
+  })
+
+  it('all debt paid: the reached state with "เสร็จ"; once done the page is S1', () => {
+    useData.setState({ cards: [], loans: [], goals: [goal()] })
+    const html = render()
+    expect(html).toContain('ปลดหนี้หมดแล้ว!')
+    expect(html).toContain('>เสร็จ<')
+    useData.setState({ goals: [goal({ status: 'done' })] })
+    expect(render()).toContain('ไม่มีหนี้คงค้าง')
   })
 
   it('without debt: the no-debt line and no start button', () => {
@@ -146,6 +171,12 @@ describe('G2 DebtGoalSetup', () => {
   it('more than 10 years at the current pace: disabled with "มากกว่า 10 ปี"', () => {
     const html = setup(100, 90000)
     expect(option(html, 'ตามที่จ่ายอยู่ตอนนี้')).toContain('มากกว่า 10 ปี')
+  })
+
+  it('from "ตั้งเดือนเป้าใหม่" on an overdue goal: the remaining debt and the first choice picked', () => {
+    const html = renderToStaticMarkup(<DebtGoalSetup total={35000} items={[]} average3={null} today={today} goal={goal({ target_month: '2026-11-01' })} onClose={() => {}} />)
+    expect(html).toContain('หนี้ที่เหลือตอนนี้ ฿35,000')
+    expect(html).toMatch(/role="radio" aria-checked="true"[^>]*><span[^>]*><span[^>]*><span[^>]*>ภายใน 6 เดือน/)
   })
 
   it('from "แก้เป้า": the current choice is picked', () => {
