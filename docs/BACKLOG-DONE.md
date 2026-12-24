@@ -3049,3 +3049,44 @@ b. Is ±3 days the right tolerance? **PO: yes, ±3 days** (weekends and holidays
 **Out of scope (noted):** debt goal states (PO: day-one wording intended); any copy change; UI (JJ-86).
 
 ---
+
+### JJ-89 · Goals G1 headline can read "หนี้ 0 ก้อน · รวม ฿X" (count and total disagree)
+
+| | |
+|---|---|
+| Status | Ready |
+| Phase / Priority | Lab goals follow-up · Medium |
+| Size | S |
+| Owner | `bug-fixer` (opus: debt calculation) |
+| Branch | `fix/goals-debt-count` |
+| Design | none (copy unchanged) |
+| Depends on | none (JJ-83 PR #161 and JJ-84 PR #167 are both merged) |
+| Likely files | `src/lib/goals.ts`, `src/lib/goals.test.ts`, `src/features/goals/GoalsTab.test.tsx` |
+
+**User story:** As a user with debt I want the "หนี้ N ก้อน · รวม ฿X" headline to count the same debts it adds up, so that the number of items never reads 0 beside a real total.
+
+**Now:** `DebtGoalStart` (`src/features/goals/DebtGoalStart.tsx`) prints `itemCount` = `debtStartItems(...).length` and `total` = `debtTotal(...)` = `debtParts(...).total` (`GoalsTab.tsx`). The two use different rules:
+- Total (`debtParts`, `src/lib/calculators.ts`): per card `max(0, normalSigned) + instRemain`, plus loan balances. A card's credit and its installments are NOT netted.
+- Item (`debtStartItems`, `src/lib/goals.ts`): a card counts only if `c.owed > 0`, where `owed = max(0, normalSigned + instRemain)` (`calculators.ts` ~line 212). Credit and installments ARE netted.
+
+They disagree when a card has a credit on normal spending (`normalSigned < 0`, e.g. overpaid) and installments left, and the credit is at least the installments. Example: `normalSigned = -500`, `instRemain = 300` gives a total contribution of 300 but `owed = 0`, so no item. If it is the only debt: "หนี้ 0 ก้อน · รวม ฿300". The reverse (item without total) cannot happen. Side effect: `start_items` of a saved debt goal also omits that card, so its sum is below `total`.
+
+**Findings / suggested fix:** The debt tab shows the total, so the total is the truth and items follow it. A debt item is a card whose contribution `max(0, normalSigned) + instRemain` is above 0, and its item balance is that contribution (not `owed`). Loans stay `balance > 0`. Then `sum(items.balance) === debtTotal` always, and `itemCount === 0` only when total is 0. Change it in one place (`debtStartItems`, or a small helper next to `debtTotal`) so G1, G2 and the saved `start_items` share it. Leave `payoffOrder` (`calculators.ts` ~line 407, also `owed > 0`) alone unless the same case breaks the debt tab list; if so, note it in the PR instead of widening this fix. `GoalCard` may need `normalSigned` and `instRemain` (it already picks both).
+
+**Acceptance criteria:**
+- [ ] Card `normalSigned = -500`, `instRemain = 300`, nothing else: `debtStartItems` returns 1 card item with balance 300, `itemCount` 1, total 300; G1 reads "หนี้ 1 ก้อน · รวม ฿300".
+- [ ] Card `normalSigned = 1000`, `instRemain = 0`: item balance 1000 (unchanged). Card `normalSigned = -500`, `instRemain = 0`: no item, contributes 0.
+- [ ] Card `normalSigned = -300`, `instRemain = 300`: contribution 300, one item (`owed` would be 0).
+- [ ] Check in `goals.test.ts` over a mix of cards and loans: `sum(items.balance) === debtTotal` and `items.length === 0` iff `debtTotal === 0`.
+- [ ] A debt goal saved in this case stores that card in `start_items`; progress stays between 0% and 100%.
+- [ ] `GoalsTab.test.tsx`: the first case renders the right count in G1. `npm test`, `npm run lint` and `npm run build` pass.
+
+**junior can do:** the test cases in the last three items (fixed numbers above).
+
+**Out of scope (noted):** the debt tab's `payoffOrder` and the card "owed" display; how card credit is shown.
+
+---
+
+**Out of scope for the whole Lab (noted):** the "สุขภาพการเงิน" tab (`G0`, screen `3`, JJ-06); exact interest in the plan; other debt orders inside the goal (e.g. highest interest first); more than one debt goal at once; push notifications.
+
+---
