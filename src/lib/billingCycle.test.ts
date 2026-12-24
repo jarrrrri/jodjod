@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Account, CreditCard, Installment, Loan, PayType, Subscription, Transaction } from '../types/database'
-import { cycleView, freeLimit, leftToSpend, monthSpendSplit, stillToPay, type CycleView } from './billingCycle'
+import { cycleView, freeLimit, statementDayGap, leftToSpend, monthSpendSplit, stillToPay, type CycleView } from './billingCycle'
 import { cardView, limitPools, poolKey } from './calculators'
 import { loanView } from './loans'
 
@@ -196,6 +196,57 @@ describe('exact', () => {
   it('a statement imported for the latest statement date makes the bill exact, from the statement', () => {
     const v = cycle(E, [imported('2026-12-03'), charge('E', 50, at(11, 2))])
     expect(v).toMatchObject({ exact: true, exactSource: 'statement', importedAt: '2026-12-15T10:00:00.000Z', bill: 3284.56 })
+  })
+
+  // JJ-57: the card's own record of its last import. TODAY is 20 Dec, E cuts on day 3: latest 3 Dec.
+  const chat = [charge('E', 50, at(11, 2))]
+  const onCard = (date: string, over: Partial<CreditCard> = {}) =>
+    card({ id: 'E', initial_balance: 2000, last_statement_date: date, last_statement_imported_at: '2026-12-18T09:00:00.000Z', ...over })
+
+  it('every line already in chat (no imported row): the card record makes the bill exact', () => {
+    expect(cycle(onCard('2026-12-03'), chat)).toMatchObject({ exact: true, exactSource: 'statement', importedAt: '2026-12-18T09:00:00.000Z', bill: 2050 })
+  })
+
+  it.each(['2026-12-04', '2026-12-05', '2026-12-06', '2026-12-02', '2026-12-01', '2026-11-30'])('printed %s, within 3 days of the 3rd: exact', (date) => {
+    expect(cycle(onCard(date), chat)).toMatchObject({ exact: true, exactSource: 'statement' })
+  })
+
+  it.each(['2026-12-07', '2026-11-29'])('printed %s, 4 days off: not exact', (date) => {
+    expect(cycle(onCard(date), chat)).toMatchObject({ exact: false, exactSource: null, importedAt: null })
+  })
+
+  it('only the statement of the cycle before: not exact, or typed by the old rule', () => {
+    expect(cycle(onCard('2026-11-03'), chat)).toMatchObject({ exact: false, exactSource: null })
+    expect(cycle(onCard('2026-11-03'), [])).toMatchObject({ exact: true, exactSource: 'typed', importedAt: null })
+  })
+
+  it('statement day not reached this month: last month is the window, a file of this month before the day is not it', () => {
+    const late = (date: string) => onCard(date, { statement_day: 25 })
+    expect(cycle(late('2026-11-25'), [charge('E', 50, at(10, 10))])).toMatchObject({ exact: true, exactSource: 'statement' })
+    expect(cycle(late('2026-12-10'), [charge('E', 50, at(10, 10))])).toMatchObject({ exact: false, exactSource: null })
+  })
+
+  it('statement day 31 in February: the cut is the 28th, ±3 days around it', () => {
+    const feb = (date: string) => onCard(date, { statement_day: 31 })
+    const march = new Date(2027, 2, 10, 12)
+    const rows = [charge('E', 50, at(1, 10, 2027))]
+    expect(cycle(feb('2027-02-28'), rows, march)).toMatchObject({ exact: true, exactSource: 'statement' })
+    expect(cycle(feb('2027-03-03'), rows, march)).toMatchObject({ exact: true, exactSource: 'statement' })
+    expect(cycle(feb('2027-03-04'), rows, march)).toMatchObject({ exact: false })
+    expect(cycle(feb('2027-01-31'), rows, march)).toMatchObject({ exact: false })
+  })
+
+  it('no import on the card: the imported row still makes it exact, from the row', () => {
+    expect(cycle(onCard('2026-11-03'), [imported('2026-12-03'), ...chat])).toMatchObject({ exactSource: 'statement', importedAt: '2026-12-15T10:00:00.000Z' })
+  })
+
+  it('statementDayGap: days to the nearest statement day, for the import hint (more than 3 shows it)', () => {
+    expect(statementDayGap(3, '2027-01-05')).toBe(2)
+    expect(statementDayGap(3, '2027-01-02')).toBe(1)
+    expect(statementDayGap(3, '2027-01-07')).toBe(4)
+    expect(statementDayGap(28, '2027-01-02')).toBe(5)
+    expect(statementDayGap(31, '2027-02-28')).toBe(0)
+    expect(statementDayGap(10, '2026-12-25')).toBe(15)
   })
 
   it('chat rows in the billed cycle and no import: not exact', () => {
