@@ -177,6 +177,9 @@ const percentMilestones = (steps: number[], percent: number) =>
 
 const itemKey = (kind: string, id: string) => `${kind}:${id}`
 
+/** The % milestones of a debt goal, in order. */
+export const DEBT_PERCENT_STEPS = [10, 25, 50, 100]
+
 /** A debt goal's progress from the live cards, loans and transactions. */
 export function debtProgress(goal: Goal, cards: GoalCard[], loans: GoalLoan[], transactions: GoalTx[], today: Date) {
   const start = parseDay(goal.start_date)
@@ -234,7 +237,7 @@ export function debtProgress(goal: Goal, cards: GoalCard[], loans: GoalLoan[], t
   const gap = round2(Math.max(0, needThisMonth - thisMonth))
   const state: GoalState = reached ? 'reached' : pastTarget(goal, today) ? 'overdue' : gap > 0 ? 'behind' : 'onTrack'
   const milestones = markNear([
-    ...percentMilestones([10, 25, 50, 100], paidPercent),
+    ...percentMilestones(DEBT_PERCENT_STEPS, paidPercent),
     ...items.map((i): Milestone => ({ kind: 'item', id: i.id, name: i.name, passed: i.closed, near: false })),
   ])
 
@@ -254,6 +257,57 @@ export function debtProgress(goal: Goal, cards: GoalCard[], loans: GoalLoan[], t
     gap,
     state,
     milestones,
+  }
+}
+
+type ProgressLike = Pick<ReturnType<typeof debtProgress>, 'paidPercent' | 'items'>
+
+/** A milestone a change of the debt goal passed (JJ-87). */
+export type CrossedMilestone = { kind: 'percent'; percent: number } | { kind: 'item'; itemKind: 'card' | 'loan'; id: string; name: string }
+
+/**
+ * What a change passed: items open before and closed after, and the % steps passed. An item that left
+ * (deleted) or was already closed is no milestone; a % that went down passes nothing.
+ */
+export function milestonesCrossed(before: ProgressLike, after: ProgressLike): CrossedMilestone[] {
+  const wasOpen = new Set(before.items.filter((i) => !i.closed).map((i) => itemKey(i.kind, i.id)))
+  return [
+    ...after.items
+      .filter((i) => i.closed && wasOpen.has(itemKey(i.kind, i.id)))
+      .map((i): CrossedMilestone => ({ kind: 'item', itemKind: i.kind, id: i.id, name: i.name })),
+    ...DEBT_PERCENT_STEPS.filter((p) => before.paidPercent < p && after.paidPercent >= p).map((percent): CrossedMilestone => ({ kind: 'percent', percent })),
+  ]
+}
+
+/** One key per milestone of a goal, to remember it was celebrated. */
+export const milestoneKey = (m: CrossedMilestone) => (m.kind === 'percent' ? `p:${m.percent}` : itemKey(m.itemKind, m.id))
+
+/** What the chat card "เป้าปลดหนี้ · จุดหมายใหม่" shows (G4). */
+export interface GoalCelebration {
+  /** Names of the items this payment closed. */
+  closed: string[]
+  /** % steps passed, below 100. */
+  percents: number[]
+  closedCount: number
+  itemCount: number
+  paidPercent: number
+  /** The first open item in snowball order (smallest balance first); null when none is left. */
+  next: { name: string; balance: number } | null
+  /** 100%: the final copy, no "ก้อนต่อไป". */
+  done: boolean
+}
+
+export function goalCelebration(after: ProgressLike & Pick<ReturnType<typeof debtProgress>, 'closedCount' | 'itemCount'>, crossed: CrossedMilestone[]): GoalCelebration {
+  const done = after.paidPercent >= 100
+  const open = after.items.filter((i) => !i.closed).sort((a, b) => a.balance - b.balance)[0]
+  return {
+    closed: crossed.flatMap((m) => (m.kind === 'item' ? [m.name] : [])),
+    percents: crossed.flatMap((m) => (m.kind === 'percent' && m.percent < 100 ? [m.percent] : [])),
+    closedCount: after.closedCount,
+    itemCount: after.itemCount,
+    paidPercent: after.paidPercent,
+    next: done || !open ? null : { name: open.name, balance: open.balance },
+    done,
   }
 }
 
