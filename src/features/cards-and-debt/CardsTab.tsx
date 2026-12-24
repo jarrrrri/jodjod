@@ -458,7 +458,7 @@ function LatestBill({ card, cycle: v }: { card: CardView; cycle: CycleView }) {
       )}
 
       {card.payments.length > 0 && (
-        <div className="rounded-[14px] border border-slate-100 bg-slate-50 p-3 text-xs">
+        <div className="flex flex-col gap-2 rounded-[14px] border border-emerald-100 bg-emerald-50/70 p-3 text-xs text-emerald-800">
           <PaymentHistory cardId={card.id} payments={card.payments} />
         </div>
       )}

@@ -2040,3 +2040,130 @@ const openId = picked === undefined ? (groups[0]?.wallets[0]?.id ?? null) : pick
 - [ ] Statement import: same cutoff, and a same-day payment already printed on the statement is not subtracted twice.
 - [ ] In `calculators.ts` only `allocatePayment` changes (JJ-53 edits `monthSummary` in the same file). `npm test`, lint, build pass.
 - Known gaps, tracked as `it.fails` in `src/lib/allocatePayment.edge.test.ts`: JJ-65, JJ-66, JJ-56.
+
+### JJ-65 · `cycleView` installment close puts the whole close amount against all billed periods across plans (bug, follow-up of JJ-58)
+
+| | |
+|---|---|
+| Status | **Done** · PR #114, live 24 Dec 2569 |
+| Phase / Priority | Phase 1 · high (money) |
+| Size | M |
+| Owner | `bug-fixer` **model opus** then `tester` |
+| Branch | `fix/installment-close-per-plan` |
+| Design | none |
+| Depends on | JJ-58 merged (same files) |
+| Likely files | `src/lib/billingCycle.ts` (`cycleView`), `src/lib/allocatePayment.edge.test.ts`, `src/lib/billingCycle.test.ts` |
+| Migration | none |
+
+**User story:** As a user with two installment plans on one card I want closing plan A to affect only plan A, so that plan B's period is still due.
+
+**Now:** `cycleView` applies an `installment_close` payment amount against all billed periods across plans.
+
+**Repro (fake numbers):** card with plan A (remaining 21,000, billed period 3,500) and plan B (฿1,000 per month, billed period 1,000). Close plan A with 21,000. Expected: B's ฿1,000 period still due, B ticked only when paid. Actual: B's period is also counted paid (`due` 0 instead of 1,000) and B is never ticked.
+
+**Findings / suggested fix:** an `installment_close` payment carries a plan id in its metadata; allocate it to that plan's periods only, then allocate the normal bill payments over the remaining periods. An `it.fails` test already exists on `fix/allocate-payment-cycle` in `src/lib/allocatePayment.edge.test.ts`.
+
+**Acceptance criteria:**
+- [ ] Repro above: after closing A, `due` includes B's 1,000 and B's period is not paid.
+- [ ] Paying B's 1,000 afterwards gives `due` 0 and ticks B once.
+- [ ] The `it.fails` test flips to a normal `it` and passes. Existing tests stay green, none edited to fit.
+- [ ] `npm test`, lint, build pass.
+
+**Out of scope (noted):** JJ-66 (credit carry-over), JJ-67 (editPayment).
+
+### JJ-68 · Flaky `WalletSwitchQueue.test.ts` times out under full-suite load (tester)
+
+| | |
+|---|---|
+| Status | **Done** · PR #115, live 24 Dec 2569 |
+| Phase / Priority | low |
+| Size | S |
+| Owner | `tester` |
+| Branch | `test/wallet-switch-queue-timeout` |
+| Design | none |
+| Depends on | none |
+| Likely files | `src/features/wallets/WalletSwitchQueue.test.ts` |
+| Migration | none |
+
+**Now:** the test takes about 5.7 s in a full `npm test` run against the 5 s limit and fails by timeout. Alone it passes.
+
+**Acceptance criteria:**
+- [ ] Find the slow part (heavy setup, real timers, many renders) and fix it; if it can't be cheaper, raise the timeout for that test only, with a comment why.
+- [ ] 3 consecutive full `npm test` runs pass. No global timeout change.
+
+### JJ-70 · Edit the date of a transaction in "แก้ไขรายการ" (enhancement)
+
+| | |
+|---|---|
+| Status | **Done** · PR #118, live 24 Dec 2569 |
+| Phase / Priority | Phase 1 · high |
+| Size | S |
+| Owner | main session |
+| Branch | `feat/edit-transaction-date` |
+| Design | none; same "วันที่" field as "เพิ่มจากสลิป" |
+| Depends on | none. Bill payments wait for JJ-67 |
+| Likely files | `src/features/chat-logger/TransactionForm.tsx`, `src/lib/format.ts`, tests |
+| Migration | none |
+
+**User story:** As a user who logged something on the wrong day I want to change its date, so that I don't have to delete it and add it again.
+
+**Now:** the edit form has only "เวลา"; the date shows in the subtitle and can't be changed.
+
+**Acceptance criteria:**
+- [ ] Editing an expense, income, transfer or loan payment shows "วันที่", filled with the row's date.
+- [ ] Changing only the date keeps the time to the second; the row moves to the new day in the summary, and wallet, card and loan figures follow.
+- [ ] After a move, toast "ย้ายไปวันที่ {d mon yy} แล้ว". No toast if the date is unchanged or saving fails.
+- [ ] An empty date can't be saved and shows an error.
+- [ ] Card bill payments do not show the field: `editPayment` doesn't re-allocate installment periods. Add it with JJ-67.
+- [ ] `npm test`, lint, build pass; flows CL-17 to CL-19 in `docs/REGRESSION.md`.
+
+**Note:** items typed in one chat message share a bubble placed at the earliest item, so moving one item to an earlier day moves the whole bubble in the chat. No e2e spec yet for CL-17 to CL-19.
+
+### JJ-71 · Card payment history box lost its light green (bug, regression from JJ-51)
+
+| | |
+|---|---|
+| Status | **Done** · PR #119, live 24 Dec 2569 |
+| Phase / Priority | Phase 1 · normal |
+| Size | S |
+| Owner | main session |
+| Branch | `fix/payment-history-green` |
+| Design | same look as before JJ-51 |
+| Depends on | none |
+| Likely files | `src/features/cards-and-debt/CardsTab.tsx` (`LatestBill`), `CardsTabCycle.test.tsx` |
+| Migration | none |
+
+**Now:** in the card detail, the payment history box under 🧾 บิลล่าสุด is grey. The rows also shrink to their text, so the dashed line stops short of the box edge.
+
+**Root cause:** JJ-51 (PR #101, commit `acd57fc`) rebuilt the section and moved "จ่ายแล้ว … จาก …" out of the box. The new wrapper got `bg-slate-50` and lost `flex flex-col`. The JJ-51 ticket says payment history is unchanged, so this was not intended.
+
+**Acceptance criteria:**
+- [ ] The box is light green again (background, border, text) with the classes used before JJ-51.
+- [ ] Each row fills the box width: amount and "แก้ไข/ยกเลิก" on the right, dashed line edge to edge.
+- [ ] JJ-49 behaviour (2 newest, toggle) unchanged. A unit test guards the box style. `npm test`, lint, build pass.
+
+### JJ-67 · `editPayment` doesn't re-allocate installment periods when a bill payment changes (bug, follow-up of JJ-58)
+
+| | |
+|---|---|
+| Status | Done (PR #122), in prod. Known limits are listed in the PR; follow-up ticket not opened yet |
+| Phase / Priority | Phase 1 · medium (matters more now that ticks follow the cycle) |
+| Size | M |
+| Owner | `bug-fixer` **model opus** then `tester` |
+| Branch | `fix/edit-payment-realloc` |
+| Design | none |
+| Depends on | JJ-58 merged |
+| Likely files | `src/store/data.ts` (`editPayment`), `src/lib/calculators.ts` (`allocatePayment`), tests |
+| Migration | none |
+
+**User story:** As a user who fixes the date or amount of a card bill payment I want the installment ticks to follow, so that the bill and the progress stay right.
+
+**Now:** `editPayment` changes the date or amount of a bill payment but does not re-run the installment allocation. A payment moved to another cycle keeps its tick.
+
+**Repro (fake numbers):** card bill 9,500 incl. a 3,500 period, paid in full on 5 Jan (period ticked). Edit the payment to 28 Dec (before the statement day). Expected: the 5 Jan bill is unpaid again and the tick is removed (or re-placed on the bill that payment now pays). Actual: tick stays.
+
+**Acceptance criteria:**
+- [ ] Moving a bill payment to another cycle moves or removes its installment tick.
+- [ ] Lowering the amount so the period is no longer covered removes the tick; raising it covers the period and ticks it once.
+- [ ] A payment dated on the statement day follows the JJ-58 rule.
+- [ ] Tests for the three cases above. `npm test`, lint, build pass.

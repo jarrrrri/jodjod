@@ -5,6 +5,7 @@ React (Vite) + TypeScript + Tailwind + Zustand + Supabase · `npm test` · `npm 
 - Pushing to `main` deploys to GitHub Pages immediately. Never commit or push to main directly; all work goes through a PR.
 - Regression (`/regression`, Playwright e2e) runs only when the user types it; agents never start it. Every new feature or changed flow adds or updates its flow in `docs/REGRESSION.md`; the e2e spec is optional (if skipped, `ba` opens a follow-up ticket).
 - Only `/merge` merges PRs (skill in `.claude/skills/merge`). Every other session and agent stops once its PR is open. If the user asks you to merge, run that skill.
+- **PR ready = tell the merge desk.** Once your PR is open, its checks pass and (for code) the reviewer verdict "ready to merge" is on the board, the main session sends one `SendMessage` to the session named `Merge desk` (`ListAgents`): `PR #<n> ready · <branch> · migration: none/<file> · depends on: none/#<n>`. Send it again after pushing fixes. If there is no such session, tell the user the PR is ready for `/merge`. Subagents don't send it; they hand off to their main session.
 - Never put real data from statements or slips (names, card numbers, addresses) in code, tests or commits.
 - Write docs, tickets, the team board and commit messages in English (saves tokens). UI text stays Thai. Reply to the user in the language they write in.
 
@@ -61,7 +62,7 @@ When opening a PR, summarize that branch's board entries in the PR description.
 
 - `ba` writes requirements and tickets in `docs/BACKLOG.md`, no code · `bug-fixer` fixes bugs · `feature-dev` new features · `tester` writes and runs tests · `reviewer` reviews, read-only
 - Status of all work: type `/pm` (skill in `.claude/skills/pm`, runs in the main session, can ping sessions that haven't updated the board, read-only)
-- Normal flow: (ba if there is no ticket or it's unclear) → bug-fixer or feature-dev → tester → reviewer → open PR (ticket number in the title) → `/merge`
+- Normal flow: (ba if there is no ticket or it's unclear) → bug-fixer or feature-dev → tester → reviewer → open PR (ticket number in the title) → message `Merge desk` → `/merge`
 - Every agent updates the board when starting, when done or handing off, and when blocked.
 
 ## Token saving
@@ -69,4 +70,4 @@ When opening a PR, summarize that branch's board entries in the PR description.
 - Never read all of `docs/BACKLOG.md`. Read only the "สถานะรวม" (overview) table and the ticket you're working on (`grep -n '^### JJ-'` then `sed -n` for that range). Finished tickets live in `docs/BACKLOG-DONE.md`.
 - All agents default to sonnet. Pass `model: "opus"` to Agent only for L tasks, anything touching money or calculations (`src/lib/calculators.ts`, statement parsers), migrations, RLS or auth.
 - S tasks touching at most 2 files and none of the above: the main session does them itself, then runs `npm test` and `npm run lint`. Don't spin up every agent in the chain.
-- junior-dev (local qwen, costs no tokens): when taking a ticket, split off sub-tasks whose code will be ~3x longer than the instruction or more (mostly tests of pure functions, fixed lists, mappings) and that don't touch forbidden files. Send `npm run junior -- "task" <file:start-end>` and review only `git diff`. Do 1–3 line edits yourself; the instruction would be as long as the code. On `FAIL`, do it yourself right away, never resend. No separate step or agent for splitting. Details in `docs/JUNIOR.md`.
+- junior-dev (Groq, then qwen on the home PC; costs no Claude tokens): when taking a ticket, split off sub-tasks whose code will be ~3x longer than the instruction or more (mostly tests of pure functions, fixed lists, mappings) and that don't touch forbidden files. Send `npm run junior -- "task" <file:start-end>` and review only `git diff`. Do 1–3 line edits yourself; the instruction would be as long as the code. On `FAIL`, do it yourself right away, never resend. On `UNAVAILABLE` (Groq and PC both down), give the same instruction to `Agent` with `model: "haiku"`. No separate step or agent for splitting. Details in `docs/JUNIOR.md`.
