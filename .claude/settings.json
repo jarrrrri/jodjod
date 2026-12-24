@@ -7,6 +7,9 @@
     "command": "node \"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/scripts/statusline.mjs\""
   },
   "hooks": {
+    "SessionEnd": [
+      { "matcher": "clear", "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/scripts/forget-merge-desk.mjs\"", "timeout": 10 }] }
+    ],
     "PreToolUse": [
       { "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/scripts/ctx-guard.mjs\" pre", "timeout": 10 }] }
     ],
