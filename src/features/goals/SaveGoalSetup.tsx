@@ -1,5 +1,6 @@
 import { Check, ChevronLeft } from 'lucide-react'
 import { useId, useState } from 'react'
+import { MoneyInput } from '../../components/ui/MoneyField'
 import { baht, monthYear, toNumber } from '../../lib/format'
 import {
   editSaveGoal,
@@ -120,7 +121,7 @@ export function SaveGoalSetup({ mode, today, goal, name: idea = '', onClose }: P
             <label htmlFor={`${ids}-amount`} className={LABEL}>
               ยอดที่อยากได้ (บาท)
             </label>
-            <input id={`${ids}-amount`} inputMode="decimal" value={amountText} onChange={(e) => setAmount(e.target.value)} placeholder="0" className={FIELD} />
+            <MoneyInput id={`${ids}-amount`} value={amountText} onValue={setAmount} placeholder="0" className={FIELD} />
           </div>
           <div className="flex flex-col gap-1.5">
             <label htmlFor={`${ids}-month`} className={LABEL}>
