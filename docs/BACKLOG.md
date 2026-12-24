@@ -123,6 +123,7 @@
 | JJ-100 | หน้ารายการที่ผูกกับบัตร: เลือกหลายรายการแล้วลบทีเดียว | รอ JJ-97 |
 | JJ-101 | จัดลำดับบัญชีในหน้า "บัญชีของฉัน" (ปุ่ม "จัดลำดับ" + sheet ลากเรียง) | พร้อมทำ · ขนาด M · `feature-dev` · มีคำถาม PO 1 ข้อ (ไม่บล็อก) |
 | JJ-102 | Design canvas: ไล่เทียบกับแอป แล้วติดป้ายสถานะทุก frame (live / ไม่ใช้แล้ว / ล้าสมัย / ยังไม่สร้าง) | พร้อมทำ · ต่ำ ทำทีหลังได้ · ขนาด S–M · main session + design skill |
+| JJ-103 | ลบหลายรายการที่ผูกบัตรทีเดียว ไม่ติดลิมิต URL (RPC) | รอ enhance · priority ต่ำ · ยังไม่ต้องทำ |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -542,6 +543,40 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 - Statement ของ CardX (`bank: 'cardx'`) กรอกธนาคารเป็น `CardX` แทน `SCB`
 - วงเงินร่วมจับกลุ่มด้วย `bank_name` บัตร CardX จึงแชร์วงเงินได้แค่กับบัตร CardX ด้วยกัน
 - บัตร CardX ที่บันทึกเป็น `SCB` ไว้แล้ว: ไม่ย้ายให้อัตโนมัติ ผู้ใช้เปลี่ยนเองในฟอร์มแก้ไขบัตร (ถ้า PO อยากให้ย้ายให้ ต้องคุยกันก่อน เพราะแยกไม่ได้แน่ว่าบัตร SCB ใบไหนเป็น CardX)
+
+### JJ-103 · Linked-transactions multi-delete: no URL-length limit (RPC with an id array)
+| | |
+|---|---|
+| Status | **Parked · low priority** (PO 24 Dec 2026: do later as an enhance; a card rarely has hundreds of linked rows) |
+| Phase / Priority | Enhance · low |
+| Size | S–M |
+| Owner | `feature-dev` |
+| Branch | `feat/bulk-delete-rpc` |
+| Design | none (no UI change) |
+| Depends on | JJ-100 (merged, PR #201) |
+| Likely files | new migration (next free number after `0017`; check open branches), `src/lib/db.ts` (`removeTransactions`), `src/store/data.ts`, tests, `docs/REGRESSION.md` |
+
+**User story:** As a user with a very long list of linked transactions, I want "เลือกทั้งหมด" then delete to work in one go, so that I do not have to delete in several rounds.
+
+**Now:** `removeTransactions` in `src/lib/db.ts` runs `supabase.from('transactions').delete().in('id', ids)`, so every id goes into the request URL. With several hundred ids the URL can exceed the limit and the request fails. It fails safely (rows roll back, error shown), but the user cannot delete them all at once.
+
+**Findings / suggested fix:**
+- Add a Postgres function, e.g. `delete_transactions(ids uuid[])`, `security invoker` (RLS applies) and also `where user_id = auth.uid()`. Returns the number of deleted rows. Ids are sent in the POST body, so there is no URL limit.
+- `removeTransactions` calls it through the existing `rpc` helper. Single statement = still all-or-none.
+- Keep the store's optimistic update / rollback and the error message from JJ-100 unchanged.
+- Migration: begin/commit, `create or replace function`, grant execute to `authenticated` only. Never edit a merged migration.
+- Not urgent: do it only when the PO moves it into a sprint, or if a user reports the failure.
+
+**Acceptance criteria:**
+- [ ] Deleting 1000 selected rows in one action succeeds (no URL-length error).
+- [ ] All-or-none: if the call fails, no row is deleted and the existing error + rollback behaviour still shows.
+- [ ] RLS respected: ids belonging to another user are not deleted (function does not bypass RLS and filters on `user_id`).
+- [ ] Migration is a new file with begin/commit, no edit of old migrations.
+- [ ] Unit test: `removeTransactions` calls the rpc with the full id array (including 1000 ids) and propagates errors; store rollback test still passes.
+- [ ] `docs/REGRESSION.md` flow for multi-delete updated (large selection).
+- [ ] `npm test`, `npm run lint`, `npm run build` pass.
+
+**Out of scope (noted):** any UI change; undo; deleting rows that are not linked to a card.
 
 ### JJ-46 · ช่องกรอกจำนวนเงินทุกช่อง: ใส่ `,` ให้ระหว่างพิมพ์ และเติม `.00` เมื่อออกจากช่อง (enhancement)
 
@@ -1400,3 +1435,4 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 | 24 ธ.ค. 69 | JJ-97, JJ-100 | PO design D1–D3 done. JJ-97 ready. Multi-select delete in the list was added by PO on purpose: split into JJ-100 so JJ-97 stays M. PO: list includes income rows (same rule as `linkedCount`). Delegated: debt line hidden at 0. |
 | 24 ธ.ค. 69 | JJ-101 | PO asked to choose which wallet comes first on "บัญชีของฉัน". Design W15–W17 done. `sort_order` already exists and every list follows it, so no migration: needs a sheet and `reorderWallets`. PO approved: the main wallet stays pinned first (JJ-39); button hidden with 1 wallet. |
 | 24 ธ.ค. 69 | JJ-102 | PO asked for a later, non-urgent design task: audit every canvas frame against prod and sort into Live / Deprecated / Outdated / Proposed, deprecated ones moved to a separate area, not deleted. Design-only, no code. |
+| 24 ธ.ค. 69 | JJ-103 | PO: batch delete of linked rows (JJ-100) may hit URL length at several hundred rows; fails safely. Parked as a later enhance (RPC with id array), not urgent. |
