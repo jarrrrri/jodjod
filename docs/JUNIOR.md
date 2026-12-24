@@ -46,6 +46,7 @@ npm run junior -- "task" <file or line range>... [--ref <read-only file or range
 - **Before calling junior, your own code must pass `tsc`** (and lint for the files junior edits). The script checks this first and stops with `JUNIOR: REFUSED · working tree มี error อยู่ก่อนแล้ว` if not, so no rounds are wasted. A fresh worktree without `npm ci` fails this too (missing `@playwright/test` types). Typical cause: you call junior for tests before cleaning up the component you just changed (JJ-49: leftover unused imports in `CardsTab.tsx` made all 3 rounds fail).
 - The script sends one file at a time, writes the result, then runs `oxlint`, `tsc` and `vitest related`. On failure it sends the errors back to the model for up to `--retries` rounds (default 2). Only tsc errors in the files junior edits are sent back; if tsc fails only in other files, the run stops at once with `FAIL`. This costs no Claude tokens.
 - If it still fails, the script restores all original files (pass `--keep` to keep them for inspection) and prints only the last problem and the log path.
+- An answer cut off at the model's output limit stops the run at once with `FAIL` (`คำตอบยาวเกินจนโดนตัด`), since another round is cut off the same way. Split the task and resend. The log records every Groq error, the PC fallback check (`fallback → PC ...: up/down`) and why the run ended.
 
 The first output line is one of
 - `JUNIOR: PASS`: the output already holds what to review: `⚠️` warnings (type or lint checks switched off, skipped tests, tests without `expect`), then the diff, or for a new test file just its cases. No second command needed.
@@ -98,6 +99,7 @@ Eligible only if all hold: at most 3 files, you can say exactly what changes to 
 - The main session splits at the start of a ticket, since it's already reading the ticket and grepping code. No separate step or agent for splitting; it would have to read the code again.
 - The `tester` agent sends test files itself: it lists the edge cases, junior writes the tests, tester reviews the diff.
 - Normal order: Claude writes the logic → sends worthwhile sub-tasks to junior (e.g. tests for the function just written) → reviews the diff → runs the full `npm test`.
+- **Size: at most 2–3 functions (or one `describe` block) and ~150 lines of output per call.** A larger task comes back cut off and also busts Groq's 8,000 tokens/minute (JJ-44, 2026-12-24: tests for 13 functions in `review.test.ts` were cut off at line 204 twice, then got a 413). Split into several calls on separate test files (e.g. `review.rows.test.ts`, `review.balance.test.ts`) or one call per range of the same file, and send the matching `--ref` range with each.
 - If the ticket has a "junior can do:" line from the BA, start from it but re-judge by the criteria above.
 - Example JJ-03: Claude writes `payoffOrder` itself, then sends the 5 test cases from the acceptance criteria to junior as a new test file, e.g. `src/lib/payoffOrder.test.ts`, with `--ref src/lib/calculators.ts` (the script refuses files starting with `src/lib/calculators`, including `calculators.test.ts`, so use a separate file).
 

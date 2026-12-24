@@ -64,6 +64,10 @@ function parseArgs(argv) {
 const read = (p) => (existsSync(p) ? readFileSync(p, 'utf8') : null)
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+// The answer hit the model's output limit: another round gets cut off the same way, so stop and split the task.
+class CutOff extends Error {}
+const CUT_OFF = 'คำตอบยาวเกินจนโดนตัดกลางทาง · แบ่งงานให้เล็กลง (ทีละ 2–3 ฟังก์ชัน หรือ describe ละรอบ) แล้วส่งใหม่'
+
 const messages = (prompt) => [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: prompt }]
 
 // Returns the answer text, or null when Groq can't answer.
@@ -81,7 +85,11 @@ async function askGroq(prompt) {
     writeLog(`\n##### ${fallbackNote}\n`)
     return null
   }
-  if (res.ok) return stripThink((await res.json()).choices[0].message.content ?? '')
+  if (res.ok) {
+    const choice = (await res.json()).choices[0]
+    if (choice.finish_reason === 'length') throw new CutOff(`Groq: ${CUT_OFF}`)
+    return stripThink(choice.message.content ?? '')
+  }
   const body = (await res.text()).trim().slice(0, 400)
   const wait = retryAfterSecs(res.headers.get('retry-after'))
   writeLog(`\n##### Groq ${res.status} · retry-after ${wait ?? '-'}\n${body}\n`)
@@ -107,7 +115,9 @@ async function ask(prompt) {
     if (answer !== null) return answer
     // Stay on Ollama for the rest of this run so every attempt uses the same model.
     provider = 'ollama'
-    if (!(await ollamaUp())) throw new Error(`${fallbackNote} · และต่อ PC (${OLLAMA}) ไม่ได้`)
+    const up = await ollamaUp()
+    writeLog(`\n##### fallback → PC ${OLLAMA}: ${up ? 'up' : 'down'}\n`)
+    if (!up) throw new Error(`${fallbackNote} · และต่อ PC (${OLLAMA}) ไม่ได้`)
   }
   return askOllama(prompt)
 }
@@ -126,7 +136,9 @@ async function askOllama(prompt) {
     }),
   })
   if (!res.ok) throw new Error(`Ollama ${res.status}: ${await res.text()}`)
-  return (await res.json()).message.content
+  const body = await res.json()
+  if (body.done_reason === 'length') throw new CutOff(`Ollama: ${CUT_OFF}`)
+  return body.message.content
 }
 
 // Run a command; null when it passes, else its output (full when raw, else the tail).
@@ -271,6 +283,7 @@ async function main() {
   let ok = false
   let attempt = 0
   let down = null
+  let cutOff = null
   const started = Date.now()
 
   // One model call per target: a 7b model answers only the first of several files.
@@ -284,13 +297,16 @@ async function main() {
       try {
         err = await editOne(t, args.task, refs, feedback, attempt, original[t.path])
       } catch (e) {
+        // Cut-off answer: a plain FAIL, but retrying can't help.
+        if (e instanceof CutOff) { cutOff = e.message; break }
         // The model is unreachable: stop, and restore the files below like any other failure.
         down = e.message
         break
       }
       if (err) { errors.push(err); stillPending.push(t) }
     }
-    if (down) { feedback = down; break }
+    if (cutOff) { feedback = cutOff; writeLog(`\n##### cut off\n${cutOff}\n`); attempt++; break }
+    if (down) { feedback = down; writeLog(`\n##### unavailable\n${down}\n`); break }
     if (errors.length) {
       feedback = errors.join('\n\n')
       pending = stillPending
