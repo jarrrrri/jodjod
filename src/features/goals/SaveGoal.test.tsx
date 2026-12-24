@@ -91,6 +91,10 @@ describe('S2', () => {
     expect(text(s2())).not.toContain('฿15,000')
   })
 
+  it('edit: the stored amount is shown with commas, like every money field (JJ-110)', () => {
+    expect(s2({ mode: 'edit', goal: goal() })).toContain('value="60,000.00"')
+  })
+
   it('edit: no wallet field, the live monthly from the wallet now; the start stays', () => {
     const html = text(s2({ mode: 'edit', goal: goal() }))
     expect(html).not.toContain('เก็บไว้ในกระเป๋าไหน')
