@@ -112,16 +112,16 @@
 | JJ-89 | เป้าหมาย G1: "หนี้ 0 ก้อน" ทั้งที่ยอดรวม > 0 (นับก้อนกับยอดรวมใช้กฎต่างกัน) | เสร็จ (PR #170) ขึ้น prod แล้ว |
 | JJ-90 | รายการ "ลำดับการปิดหนี้ที่แนะนำ" ตกการ์ดที่เครดิตมากกว่าผ่อนคงเหลือ (ไม่ตรงกับยอดรวม) | เสร็จ (PR #177) ขึ้น prod แล้ว |
 | JJ-91 | เมนูล่าง: เรียงใหม่ แชท > สรุป > บัญชี > เป้าหมาย | เสร็จ (PR #174) ขึ้น prod แล้ว |
-| JJ-92 | เป้าปลดหนี้ G3 ถึงเป้าแล้ว: ปุ่ม "ตั้งเป้าเก็บเงินต่อ" ไปหน้าตั้งเป้าเก็บเงิน S2 | พร้อมทำ · ขนาด S · `feature-dev` sonnet · รอ #171, #175 merge (#175 merge แล้ว เหลือ #171) |
+| JJ-92 | เป้าปลดหนี้ G3 ถึงเป้าแล้ว: ปุ่ม "ตั้งเป้าเก็บเงินต่อ" ไปหน้าตั้งเป้าเก็บเงิน S2 | เสร็จ (PR #199) |
 | JJ-93 | นำเข้า Statement: เลือกเพิ่มบัตรใหม่ได้หลายใบในครั้งเดียว (UOB เจอ 2 ใบ) | เสร็จ (PR #178) ขึ้น prod แล้ว |
 | JJ-94 | ทรัพย์สินสุทธิในหน้าบัญชีของฉันนับหนี้บัตรไม่เหมือนยอดหนี้รวม (หักเครดิตกับผ่อน) | เสร็จ (PR #183) ขึ้น prod แล้ว |
-| JJ-95 | เพิ่ม unit test ตรงให้ `newCardSpending` (ตอนนี้ทดสอบทางอ้อมอย่างเดียว) | พร้อมทำ · ขนาด S · test only · `junior-dev` ได้ |
+| JJ-95 | เพิ่ม unit test ตรงให้ `newCardSpending` (ตอนนี้ทดสอบทางอ้อมอย่างเดียว) | เสร็จ (PR #202) |
 | JJ-96 | หน้ารายการทั้งหมด: จัดชิปกรองให้อยู่กลาง | เสร็จ (PR #185) ขึ้น prod แล้ว |
 | JJ-97 | ลบบัตร: pop-up แจ้งว่ารายการที่บันทึกไว้ไม่ถูกลบ มีปุ่ม "ดูรายการที่ผูกกับบัตรนี้" | เสร็จ (PR #196) |
 | JJ-98 | หน้ารายการทั้งหมด: ส่วนหัวเป็นแถบพื้นขาวเดียว สรุป 3 คอลัมน์ ตามดีไซน์ | เสร็จ (PR #194) |
-| JJ-99 | หน้ารายการทั้งหมด: กลุ่มวันเป็นการ์ดขาวมุมมน + เครื่องหมาย − หน้ารายจ่าย | พร้อมทำ (หลัง JJ-98) · ขนาด S · `bug-fixer` |
-| JJ-100 | หน้ารายการที่ผูกกับบัตร: เลือกหลายรายการแล้วลบทีเดียว | รอ JJ-97 |
-| JJ-101 | จัดลำดับบัญชีในหน้า "บัญชีของฉัน" (ปุ่ม "จัดลำดับ" + sheet ลากเรียง) | พร้อมทำ · ขนาด M · `feature-dev` · มีคำถาม PO 1 ข้อ (ไม่บล็อก) |
+| JJ-99 | หน้ารายการทั้งหมด: กลุ่มวันเป็นการ์ดขาวมุมมน + เครื่องหมาย − หน้ารายจ่าย | เสร็จ (PR #198) |
+| JJ-100 | หน้ารายการที่ผูกกับบัตร: เลือกหลายรายการแล้วลบทีเดียว | เสร็จ (PR #201) |
+| JJ-101 | จัดลำดับบัญชีในหน้า "บัญชีของฉัน" (ปุ่ม "จัดลำดับ" + sheet ลากเรียง) | เสร็จ (PR #204) |
 | JJ-102 | Design canvas: ไล่เทียบกับแอป แล้วติดป้ายสถานะทุก frame (live / ไม่ใช้แล้ว / ล้าสมัย / ยังไม่สร้าง) | พร้อมทำ · ต่ำ ทำทีหลังได้ · ขนาด S–M · main session + design skill |
 | JJ-103 | ลบหลายรายการที่ผูกบัตรทีเดียว ไม่ติดลิมิต URL (RPC) | รอ enhance · priority ต่ำ · ยังไม่ต้องทำ |
 
@@ -395,91 +395,6 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 4. ผู้ใช้โหมดทดลอง (`isDemo`) ต้องเห็น tutorial ด้วยไหม? (แนะนำ: เห็น ใช้กติกาเดียวกัน)
 5. ส่วน "ปรับหน้าแรก" ของ JJ-12 เดิม ยังต้องทำไหม? ถ้าต้องทำ แนะนำเปิด ticket ใหม่เมื่อมีดีไซน์ (JJ-32 ขึ้นไป) และ JJ-12 นี้เหลือแค่ tutorial
 6. ระหว่าง tutorial กดปุ่มย้อนกลับของเบราว์เซอร์/Android หรือ Esc: แนะนำให้นับเป็น "ข้าม" · แถบหลังจบ (step 6) หายเองเมื่อไหร่: แนะนำหายเองหลัง 6 วินาที หรือเมื่อแตะที่อื่น
-
-### JJ-100 · Linked-transactions list: select and delete several rows at once
-
-| | |
-|---|---|
-| Status | Ready after JJ-97 merges |
-| Phase / Priority | Enhance (PO added to the JJ-97 design, 24 Dec) |
-| Size | S–M |
-| Owner | `feature-dev` |
-| Branch | `feat/card-tx-multi-delete` |
-| Depends on | JJ-97 |
-| Design | same artifact as JJ-97, frame D3 (select mode in `project/Main.dc.html`, search `ctSel`) |
-| Likely files | the JJ-97 linked-transactions screen, the transaction delete in the data store (a batch delete with rollback), `docs/REGRESSION.md` |
-
-**User story:** As a user cleaning up a card before deleting it I want to tick several transactions and delete them together, so that I don't have to open and delete them one by one.
-
-**Design:**
-- Under the note, a row with a "ลบหลายรายการ" button (right). Tapping it enters select mode; the button becomes "ยกเลิก" and the left side shows `เลือกแล้ว ({k}) รายการ`.
-- In select mode each row shows a checkbox instead of the chevron; tapping a row toggles it (no edit form). The note becomes `ติ๊กรายการที่ต้องการลบ เลือกได้หลายรายการ`, or `เลือกแล้ว {k} รายการ · รวม {sum}` once something is ticked.
-- The bottom bar becomes "เลือกทั้งหมด" / "ไม่เลือกเลย" (toggle) and "ลบ {k} รายการ" (red; grey and disabled as "ลบรายการ" when k = 0).
-- "ลบ {k} รายการ" opens a confirm: title `ลบ {k} รายการ?`, body `รวม {sum} · รายการจะหายจากประวัติและสรุปรายเดือน กู้คืนไม่ได้`, buttons "ยกเลิก" / "ลบเลย".
-
-**Acceptance criteria:**
-- [ ] Select mode enters and leaves as above; leaving clears the selection. The button is hidden when the list is empty.
-- [ ] Ticking, "เลือกทั้งหมด" and "ไม่เลือกเลย" update the count and sum.
-- [ ] "ลบเลย" deletes exactly the ticked rows, all or none: if saving fails, every row comes back and an error shows.
-- [ ] After the delete: select mode ends, the list, header count, sum and the pop-up count update; balances and monthly summaries are recalculated as for a single delete.
-- [ ] "ยกเลิก" in the confirm deletes nothing and keeps the selection.
-- [ ] Leaving D3 (back, "ลบบัตรนี้") clears select mode.
-- [ ] Unit tests for selection and batch delete with rollback; `docs/REGRESSION.md` updated; `npm test`, `npm run lint`, `npm run build` pass.
-
-**Out of scope:** multi-select in "รายการทั้งหมด" or other lists; undo after delete.
-
----
-
-### JJ-101 · Reorder wallets on "บัญชีของฉัน" ("จัดลำดับ")
-
-| | |
-|---|---|
-| Status | Ready, with one open question for PO (does not block the build) |
-| Phase / Priority | Enhance (PO request, 24 Dec) |
-| Size | M |
-| Owner | `feature-dev` |
-| Branch | `feat/wallet-sort` |
-| Depends on | none |
-| Design | W15 list + button https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-WalletSort · W16 sheet https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-WalletSortSheet · W17 dragging https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-WalletSortDrag |
-| Likely files | `src/features/wallets/WalletList.tsx`, new `src/features/wallets/WalletSortSheet.tsx`, `src/features/cards-and-debt/SortSheet.tsx` (only if the drag list is extracted), `src/store/data.ts`, `src/store/ui.ts` + `src/App.tsx` (sheet kind), `src/lib/wallets.ts`, `docs/REGRESSION.md` |
-
-**User story:** As a user with several wallets I want to choose which wallet comes first, so that the ones I use most are on top of my account list, the chat "จ่ายจาก" chips and the pickers.
-
-**Now:** `walletGroups` (`src/lib/wallets.ts` ~177-186) sorts by `is_default` then `sort_order`, and `payWallets` uses it, so every list already follows `sort_order`. But `accounts.sort_order` (migration 0007) is only set on create (`endOfGroup`, `src/store/data.ts` ~930-1042). Nothing lets the user change it. Cards already have this: `reorderCards` (`data.ts` ~736-747), `SortSheet.tsx`, the "จัดลำดับ" pill in `CardsTab.tsx:172`.
-
-**Design / behaviour:**
-- `WalletList.tsx` (~line 48-50): the group header "กระเป๋าใช้จ่าย" gets a pill button "จัดลำดับ" (`ArrowDownUp` icon, 40px tall) on the right, same look as `CardsTab.tsx:172`. Only on the spending header (one button; the sheet covers both groups). Hidden when there is only 1 wallet in total (PO approved). Tap opens the sheet like `openSheet({ kind: 'sortCards' })`, with a new kind (e.g. `sortWallets`).
-- Sheet "จัดลำดับบัญชี", subtitle "ใช้ลำดับนี้ทั้งหน้าบัญชีของฉัน ปุ่ม “จ่ายจาก” ในแชท และหน้าเลือกบัญชี". Same pattern as `SortSheet.tsx`: presets row "เรียงอัตโนมัติ", then "หรือจัดเอง: แตะค้างที่ ☰ แล้วลากขึ้นลง", pointer drag, keyboard arrows, numbered 56px rows, saves on every change.
-- Presets (one-shot reorder, like cards, not a standing mode): "ยอดเงินมากก่อน" (balance desc), "ใช้บ่อยก่อน" (transaction count desc), "ชื่อ ก–ฮ / A–Z" (`localeCompare(…, 'th')`). Ties keep the current order. Applied inside each group.
-- Rows are grouped under "กระเป๋าใช้จ่าย" and "เงินเก็บ"; a row can only move inside its own group. Row: number, wallet icon swatch, name (+ "บัญชีหลัก" badge), sub-line "<type label> · ฿balance", ☰ handle.
-- The main wallet (`is_default`) stays locked first in its group (lock icon, no handle), keeping the JJ-39 rule in `walletGroups`. Info line: "บัญชีหลักอยู่บนสุดเสมอ อยากให้บัญชีอื่นขึ้นก่อน ให้ตั้งบัญชีนั้นเป็นบัญชีหลักในหน้าแก้ไขบัญชี".
-- Bottom button "เสร็จ" closes the sheet. Toast "บันทึกลำดับบัญชีแล้ว" is optional.
-
-**Findings / suggested fix:**
-- No migration: `accounts.sort_order` exists. Add `reorderWallets(ids: string[])` in `src/store/data.ts`, modelled on `reorderCards`: write `sort_order = index + 1` only for rows that changed (`accountService.updateAccount`), optimistic with rollback via `commit`, `refresh()` when the save fails partway.
-- Order is global across both groups: number the ids of spending then savings in one pass, or keep per-group numbering; either works because `walletGroups` filters by kind after sorting. The locked main wallet is not in `ids` (or is passed first); its `sort_order` must not change, so `nextDefaultWallet` (uses `sort_order` after dropping the old default) keeps working.
-- Archived wallets are not listed and keep their `sort_order`.
-- Make sure `walletGroups`/`payWallets` callers (`WalletList`, `PayFromChips`, `payFrom.ts`, `payMethod.ts`, `WalletFlowSheet`, `SaveGoalSetup`, `goals.ts`) need no change; check by test, not by edit.
-- Transaction count for "ใช้บ่อยก่อน": count transactions whose wallet is that account (check whether transfers count; pick one rule and state it in the test).
-- Trade-off for the dev: extract the drag list from `SortSheet.tsx` into a shared component (less duplication, but touches the card sheet and needs its tests kept green) or copy it into `WalletSortSheet.tsx` (faster, two copies to maintain). Preferred: extract; if the card sheet's tests become hard to keep, copy and note it in the PR.
-
-**Acceptance criteria:**
-- [ ] "จัดลำดับ" shows on the spending group header on "บัญชีของฉัน", opens the sheet, and is hidden with fewer than 2 wallets.
-- [ ] Dragging a row (pointer) or using the arrow keys changes the order and saves on every change; reload keeps it.
-- [ ] A row cannot leave its group; the main wallet is first in its group, locked, with no handle and no way to move another row above it.
-- [ ] Each preset reorders as specified within each group, ties keep the current order, the main wallet stays first.
-- [ ] The new order shows in the wallet list, the chat "จ่ายจาก" chips and the account pickers.
-- [ ] If saving fails, the list rolls back and an error shows; no half-saved order is left.
-- [ ] `nextDefaultWallet` still picks the right wallet after a reorder, and `wallets.test.ts` still passes.
-- [ ] Unit tests: `reorderWallets` (changed rows only, rollback on failure, main wallet and archived wallets untouched), each preset comparator, `walletGroups` order after a reorder.
-- [ ] `docs/REGRESSION.md` gets the flow in the dev PR; `npm test`, `npm run lint`, `npm run build` pass.
-
-**junior can do:** the preset comparators and their tests (pure functions, last acceptance item).
-
-**Questions for PO (does not block):**
-1. ~~Should the main wallet stay pinned first?~~ PO approved 24 ธ.ค. 69: yes, main wallet stays locked first (JJ-39 unchanged). Button hidden with 1 wallet: approved.
-
-**Out of scope (noted):** investments (`AccountList.tsx` already sorts by `sort_order`); a standing auto-sort mode; reordering archived wallets; moving a wallet between groups.
 
 ### JJ-102 · Design canvas audit: tag every frame Live / Deprecated / Outdated / Proposed
 
@@ -1245,108 +1160,6 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 
 ---
 
-### JJ-92 · "ตั้งเป้าเก็บเงินต่อ" on the debt-goal reached screen (`G3` → `S2`)
-
-| | |
-|---|---|
-| Status | Ready, starts after PR #171 (JJ-85) is merged (PR #175, JJ-86, is merged) |
-| Phase / Priority | Lab "เป้าหมาย" follow-up · Low |
-| Size | S |
-| Owner | `feature-dev` (sonnet) |
-| Branch | `feat/debt-goal-save-next` |
-| Design | none new: reuses S2 (`DebtGoal.dc.html`); only the button is new |
-| Depends on | #171 (JJ-85) and #175 (JJ-86) merged |
-| Likely files | `src/features/goals/DebtGoalProgress.tsx`, `src/features/goals/GoalsTab.tsx`, `src/features/goals/GoalsTab.test.tsx`, `docs/REGRESSION.md` |
-
-**User story:** As someone who just cleared my debts, I want a button on the celebration screen that takes me straight to setting a savings goal, so that the momentum turns into saving.
-
-**Now:** PO approved on 24 Dec. When a debt goal reaches 100%, `DebtGoalProgress` (reached state, `p.state === 'reached'`) shows "ปลดหนี้หมดแล้ว!" and only "เสร็จ" (`completeGoal`). The savings setup S2 (`SaveGoalSetup`, mode `'new'`) is opened from `DebtPlan` in `GoalsTab.tsx` through `saveSetup` state and `startSave(name?)`; the debt goal screen has no way in, so the user must press "เสร็จ" first and then find "ตั้งเป้าเก็บเงิน" / the S1 chips.
-
-**Findings / suggested fix:**
-- `saveSetup` state lives in `DebtPlan`, so pass a new optional prop `onSaveNext?: () => void` to `DebtGoalProgress` and call `startSave()` from `GoalsTab` (no name, same as the link row). Do not duplicate state in the child.
-- Show the button only in the reached state, below "เสร็จ" as a secondary (outlined) button, 44 px tall, label exactly "ตั้งเป้าเก็บเงินต่อ". "เสร็จ" stays the primary action and behaves as today.
-- Only when there is no active savings goal (`activeGoal(goals, 'save')` is empty). If one exists, hide the button: one savings goal at a time, and its card (S3) already shows under the debt goal.
-- Opening S2 does not complete the debt goal. Back (the "‹" in S2, `onClose`) returns to the reached screen with both buttons. After "เริ่มเป้าเก็บเงิน" S2 closes the same way: the reached screen is still there with "เสร็จ", the new savings card shows, and the new button is gone (rule above). The user presses "เสร็จ" when ready.
-- Edge: `SaveGoalSetup` needs no debt data, so nothing else changes. Debt can come back before "เสร็จ" (`p.state` leaves `reached`): the button disappears with the reached block, no special handling.
-
-**Acceptance criteria:**
-- [ ] Reached debt goal with no active savings goal: "ตั้งเป้าเก็บเงินต่อ" shows under "เสร็จ"; tapping opens S2 "ตั้งเป้าเก็บเงิน" in `new` mode, name empty.
-- [ ] The button is absent in every non-reached state (on track, behind, overdue) and when an active savings goal exists.
-- [ ] Back from S2 returns to the reached screen; the debt goal is still active (`status` unchanged) and "เสร็จ" works as before.
-- [ ] Saving the savings goal from S2 creates it (as in JJ-86), returns to the reached screen, the savings card shows and the button is gone; the debt goal is still active until "เสร็จ".
-- [ ] "เสร็จ" is unchanged; after it, the savings card or S1 shows as in JJ-86.
-- [ ] Tests in `GoalsTab.test.tsx`: shown only when reached and no savings goal; tap opens S2; back returns; hidden when a savings goal exists. `npm test`, `npm run lint` and `npm run build` pass.
-- [ ] `docs/REGRESSION.md`: under the debt-goal flows (reached) add one flow: reach 100%, tap "ตั้งเป้าเก็บเงินต่อ", S2 opens; back, the reached screen is intact; start a goal, the button is gone and "เสร็จ" still works. Note "no spec yet" like its neighbours.
-
-**junior can do:** the test cases in the sixth item (fixed setups above).
-
-**Out of scope (noted):** pre-filling the S2 name or amount from the cleared debt (e.g. the former monthly payment); auto-completing the debt goal on the tap; the same button on the chat celebration card (JJ-87).
-
----
-
-### JJ-95 · Direct unit tests for `newCardSpending`
-
-| | |
-|---|---|
-| Status | Ready |
-| Phase / Priority | Test coverage (follow-up of JJ-85) · Low |
-| Size | S |
-| Owner | `feature-dev` or main session (tests only) |
-| Branch | `test/newcardspending` |
-| Design | none |
-| Depends on | none (JJ-85 / PR #171 is merged) |
-| Likely files | `src/lib/goals.test.ts` only |
-
-**User story:** As a dev I want `newCardSpending` covered by direct unit tests so that a change to the "มียอดรูดใหม่" money number fails a small test, not only the component test.
-
-**Now:** `newCardSpending(goal, items, transactions)` in `src/lib/goals.ts` (~line 251) feeds the G3 line "มียอดรูดใหม่". It is only exercised through `src/features/goals/DebtGoalProgress.test.tsx` (one loan case, line ~172). Rules in code: only items with `kind === 'card'` and `startBalance != null`; per card, payments (`CARD_BILL_PAYMENT`, `card_id` = item id, `tx_date >= start_date`) minus `startBalance - balance`, floored at 0; sum rounded with `round2`.
-
-**Findings / suggested fix:** Add a `describe('newCardSpending')` in `src/lib/goals.test.ts` using the existing helpers (`card`, `loan`, `goal`, `cardPay`, `loanPay`, `at`) and `debtProgress(...).items` to build the items. Fake numbers only.
-
-**Acceptance criteria:**
-- [ ] Normal case: start 30,000, paid 10,000, new spend 8,000 (balance now 28,000) returns 8,000.
-- [ ] Overpaid into credit: start 10,000, paid 12,000, balance -2,000 returns 0 (not negative).
-- [ ] A payment dated before `start_date` is ignored.
-- [ ] A card added after the goal start (`startBalance` null) is skipped.
-- [ ] Loan payments and loan interest are never counted (loan item with a payment returns 0).
-- [ ] No code changes outside `src/lib/goals.test.ts`; `npm test` and `npm run lint` pass.
-
-**junior can do:** the whole test block (pure-function tests, one file) per `docs/JUNIOR.md`.
-
-**Out of scope (noted):** changing `newCardSpending` behaviour; component tests.
-
-### JJ-99 · "รายการทั้งหมด": day groups as white cards, and a minus sign on expenses
-
-| | |
-|---|---|
-| Status | Ready (PO confirmed "ทำทั้งสองอย่างตามดีไซน์"; start after JJ-98 merges) |
-| Phase / Priority | UI polish (follow-up of JJ-79) · Low |
-| Size | S |
-| Owner | `bug-fixer` or main session |
-| Branch | `fix/alltx-day-cards` |
-| Design | N2 (canvas, not in the repo); PO screenshot of the design |
-| Depends on | JJ-98 (same file, `AllTransactions.tsx`; merge it first) |
-| Likely files | `src/features/monthly-summary/AllTransactions.tsx`, `src/lib/allTransactions.ts`, `src/lib/allTransactions.test.ts` |
-
-**User story:** As a user I want each day shown as a card, and expenses shown with "−", so that the list matches the design and money out is clear.
-
-**Now:** In `AllTransactions.tsx` each day is a `<section>` with a full-width `sticky top-0 bg-slate-100` day header and a full-width `bg-white px-4` row list (about lines 112-129); rows end with `border-b border-slate-100`. `kindSign` (`src/lib/allTransactions.ts:21`) returns '' for expenses.
-
-**Findings / suggested fix:**
-- Day group: white card (`bg-white rounded-2xl border border-slate-200`, margin `mx-4`, gap between cards) on the gray list background. Day header text (date, "จ่าย ฿X") sits on the gray above the card, total in a lighter color. Last row in a card has no bottom border. Keep `aria-labelledby` on the section and the h2 id.
-- Sticky day header: keep it sticky if it still looks right on gray; if not, drop `sticky` (dev's choice, say which in the PR).
-- Minus sign: `kindSign` is used only in `AllTransactions.tsx` (`Row`) and its own test, so change `kindSign` itself: `'expense'` returns `'−'` (U+2212, same as `deposit`). `loan`, `billPayment` and `wallet` stay '' (not asked). The sign applies to the visible amount only; the row `aria-label` keeps "จ่าย ฿X" via `kindWord`, with no extra sign.
-- Update the `signs and words` test in `src/lib/allTransactions.test.ts` (`['+', '+', '−', '', '−', '', '']` for income, withdraw, deposit, wallet, expense, loan, billPayment).
-
-**Acceptance criteria:**
-- [ ] Each day group is a white card with a thin slate-200 border and rounded corners on the gray background, with horizontal margin and spacing between days.
-- [ ] Day header (date, "· วันนี้", total) is on the gray, above its card; the total is lighter than the date.
-- [ ] Expense rows show "−฿X" (e.g. "−฿120"); income "+", deposit "−", withdraw "+" unchanged; loan, bill payment and wallet rows show no sign.
-- [ ] The day total text (`dayTotalsText`), the summary and the row `aria-label` are unchanged.
-- [ ] Tapping a row, edit/delete return, infinite scroll and filters still work; no text clipping at 320px.
-- [ ] `kindSign` test updated; `npm test`, `npm run lint` and `npm run build` pass.
-
-**Out of scope (noted):** header band (JJ-98); sign for loan, bill-payment and wallet rows; other pages that list transactions; new e2e spec.
 
 ## บันทึกการเปลี่ยนแปลงจาก PO
 
