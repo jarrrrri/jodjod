@@ -18,7 +18,7 @@ export function txKind(t: Pick<Transaction, 'type' | 'metadata'>): TxKind {
 }
 
 /** '+' money in (income, back from savings), '−' money put away, '' otherwise. */
-export const kindSign = (k: TxKind) => (k === 'income' || k === 'withdraw' ? '+' : k === 'deposit' ? '−' : '')
+export const kindSign = (k: TxKind) => (k === 'income' || k === 'withdraw' ? '+' : k === 'deposit' || k === 'expense' ? '−' : '')
 
 /** Word for screen readers. */
 export const kindWord = (k: TxKind) => (k === 'income' ? 'รับ' : k === 'expense' ? 'จ่าย' : 'ไม่นับเป็นรายจ่าย')

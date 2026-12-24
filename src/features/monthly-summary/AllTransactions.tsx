@@ -108,7 +108,7 @@ function Page({ onBack, filter, setFilter }: { onBack: () => void; filter: TxFil
         ))}
       </div>
       </div>
-      <div id="tx-panel" role="tabpanel" aria-labelledby={`tx-chip-${filter}`} className="min-h-0 flex-1 overflow-y-auto pb-6">
+      <div id="tx-panel" role="tabpanel" aria-labelledby={`tx-chip-${filter}`} className="min-h-0 flex-1 overflow-y-auto bg-slate-100 pb-6">
         {data.days.length === 0 ? (
           <div className="flex flex-col items-center gap-1 px-4 py-12 text-center">
             <span className="text-[15px] font-semibold">ยังไม่มีรายการในเดือนนี้</span>
@@ -119,15 +119,15 @@ function Page({ onBack, filter, setFilter }: { onBack: () => void; filter: TxFil
             const totals = dayTotalsText(g, baht)
             const isToday = g.date.toDateString() === today.toDateString()
             return (
-              <section key={g.key} aria-labelledby={`day-${g.key}`}>
-                <div className="sticky top-0 z-[1] flex items-baseline justify-between gap-2 bg-slate-100 px-4 py-1.5 text-xs font-semibold text-slate-700">
+              <section key={g.key} aria-labelledby={`day-${g.key}`} className="pb-3">
+                <div className="sticky top-0 z-[1] flex items-baseline justify-between gap-2 bg-slate-100 px-5 py-1.5 text-xs font-semibold text-slate-700">
                   <h2 id={`day-${g.key}`}>
                     {dayTitle(g.date)}
                     {isToday && ' · วันนี้'}
                   </h2>
-                  {totals && <span className="shrink-0">{totals}</span>}
+                  {totals && <span className="shrink-0 font-medium text-slate-500">{totals}</span>}
                 </div>
-                <ul className="flex flex-col bg-white px-4">
+                <ul className="mx-4 flex flex-col rounded-2xl border border-slate-200 bg-white px-4">
                   {g.rows.map((t) => (
                     <li key={t.id}>
                       <Row t={t} custom={custom} onOpen={() => (tapped.current = { id: t.id, next: neighborId(data.days, t.id) })} />
@@ -161,7 +161,7 @@ function Row({ t, custom, onOpen }: { t: Transaction; custom: ReturnType<typeof 
         onOpen()
         openSheet({ kind: 'tx', tx: t, date: new Date(t.tx_date) })
       }}
-      className="flex w-full items-center gap-3 border-b border-slate-100 py-2.5 text-left"
+      className="flex w-full items-center gap-3 border-b border-slate-100 py-2.5 text-left [li:last-child_&]:border-b-0"
     >
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
         <span className="max-w-full text-[15px] font-semibold break-words">{t.item_title}</span>
