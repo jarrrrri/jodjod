@@ -54,7 +54,7 @@ import {
 import type { Goal, GoalKind, NewGoal } from '../types/database'
 import { showToast, useUi } from './ui'
 
-interface Data {
+export interface Data {
   accounts: Account[]
   loans: Loan[]
   categories: CustomCategory[]
@@ -133,6 +133,13 @@ export async function refresh() {
 }
 
 let pending = 0
+type AppliedListener = (before: Data, after: Data) => void
+const appliedListeners = new Set<AppliedListener>()
+/** Called with the store before and after each change made on this device, when it is shown (not on load, refresh or undo). */
+export function onApplied(listener: AppliedListener) {
+  appliedListeners.add(listener)
+  return () => void appliedListeners.delete(listener)
+}
 let version = 0
 let lastSave: Promise<unknown> = Promise.resolve()
 /** Settles once everything changed so far has been saved. */
@@ -148,7 +155,10 @@ async function commit(apply: (d: Data) => Partial<Data>, undo: (d: Data) => Part
   const userId = useData.getState().user?.id
   pending++
   version++
+  const before = useData.getState()
   useData.setState(apply)
+  const after = useData.getState()
+  for (const listener of appliedListeners) listener(before, after)
   try {
     const saving = lastSave.then(save)
     lastSave = saving.catch(() => {})

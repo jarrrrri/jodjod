@@ -17,8 +17,10 @@ import { askAi } from '../../services/aiService'
 import { setDirection, useCardViews, useCycleViews, useData, whenSaved } from '../../store/data'
 import { openSheet, showToast, useUi } from '../../store/ui'
 import type { Account, Transaction, TxMetadata } from '../../types/database'
+import { useGoalCards } from '../../store/goalCelebrations'
 import { useRecorder } from '../ai/useRecorder'
 import { AccountButton } from '../auth/Account'
+import { GoalChatCard } from '../goals/GoalChatCard'
 import { BillAskRow } from './BillAskRow'
 import { billToAsk, leftLabel, paidInFullLine } from './billAsk'
 import { useLeftToSpend } from './billActions'
@@ -281,6 +283,8 @@ function PlainGroup({ group, cards, cycles, isLast, balances }: GroupProps) {
   const payCard = payment && cardOf(payment)
   // The latest bill paid off in full (JJ-52), by the chat row or PaySheet alike.
   const paidInFull = payment && paidInFullLine(payment, cycles, transactions)
+  // JJ-87: a debt payment saved here that closed an item or passed a % step of the debt goal.
+  const goalCard = useGoalCards((s) => items.map((t) => s.cards[t.id]).find(Boolean))
   return (
     <div className="flex flex-col gap-2">
       {text !== null && (
@@ -411,6 +415,7 @@ function PlainGroup({ group, cards, cycles, isLast, balances }: GroupProps) {
           </>
         )}
       </div>
+      {goalCard && <GoalChatCard card={goalCard} />}
     </div>
   )
 }

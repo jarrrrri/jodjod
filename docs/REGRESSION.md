@@ -430,6 +430,21 @@ Fake data: as DG-5 (goal set 24 Dec 2569, 6 months, start ฿100,000 over a card
 | GP-10 | Card ฿30,000 paid ฿10,000 but ฿8,000 new spending on it | One grey line "มียอดรูดใหม่ ฿8,000 ตั้งแต่เริ่มเป้า" | |
 | GP-11 | GP-7 (reached, no savings goal) | "ตั้งเป้าเก็บเงินต่อ" shows under "เสร็จ"; tap: S2 "ตั้งเป้าเก็บเงิน" opens with an empty name; back: reached screen intact, goal still active; start a goal: back on the reached screen, savings card shows, the button is gone, "เสร็จ" still works. Hidden when a savings goal exists or the goal is not reached. No spec yet | |
 
+### การ์ดฉลองในแชท (JJ-87, no spec yet)
+
+Setup: demo user with an active debt goal as in GP-1 (card ฿30,000, loan ฿70,000, nothing paid). The card is computed on the device, never stored; "shown" ids sit in local storage (`jodjai:goal-card-shown`, `jodjai:goal-milestones`).
+
+| ID | Steps | Expected | Tag |
+|---|---|---|---|
+| GC-1 | In chat record a card payment ฿10,000 | Under the reply: one card "เป้าปลดหนี้ · จุดหมายใหม่" with "ถึงจุดหมาย 10% แล้ว", "ปิดได้แล้ว 0 จาก 2 ก้อน · ปลดไปแล้ว 10%", "ก้อนต่อไป: <card> เหลือ ฿20,000"; no "ปิดหนี้ …" line | smoke |
+| GC-2 | GC-1, pay the card's ฿20,000 from the pay sheet | One card: "ปิดหนี้ <card> ได้แล้ว", "ถึงจุดหมาย 25% แล้ว", "ปิดได้แล้ว 1 จาก 2 ก้อน · ปลดไปแล้ว 30%", "ก้อนต่อไป: <loan> เหลือ ฿70,000" | |
+| GC-3 | Record a payment that crosses nothing (e.g. ฿100 more); also any payment with no active goal | No card | |
+| GC-4 | GC-2, reload the page | No card under either payment | |
+| GC-5 | GC-2, edit the ฿20,000 payment down to ฿5,000 (card open again), then back to ฿20,000, or record a new payment that closes it | No new card (milestone celebrated already) | |
+| GC-6 | Import a card statement whose payment closes a card | No card | |
+| GC-7 | Delete a card of the goal | No card | |
+| GC-8 | Pay off the last item (loan payment from the loan page) | Card with "ปลดหนี้หมดแล้ว!", "ปิดครบทุกก้อนตามที่ตั้งใจไว้ เก่งมาก", 100%, no "ก้อนต่อไป" | |
+
 ### Other features
 
 Not covered yet (JJ-45b: R6-R12). Add a section here (table: Id, Steps, Expected, Tags) when the spec is written.
