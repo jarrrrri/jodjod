@@ -64,7 +64,7 @@
 | JJ-40 | บัค: ปิด "แสดงในปุ่มจ่ายจาก" แล้ว กระเป๋ายังแสดงในแชท | เสร็จ (PR #87) ขึ้น prod แล้ว · ข้อสังเกตจาก reviewer (ยังไม่แก้): กระเป๋าที่เลือกค้างไว้ในเครื่องอื่นจะกลับมาถูกเลือกหลังเปิดสวิตช์คืนแล้วรีโหลด |
 | JJ-41 | ชำระบิลบัตร: เลือกได้ว่าจ่ายจากกระเป๋าไหน หรือเงินสด | เสร็จ (PR #63) ขึ้น prod แล้ว |
 | JJ-42 | นำเข้า Statement บัญชีธนาคาร 1/3: ตัวอ่าน SCB, KBank (ไทย/อังกฤษ) | เสร็จ (PR #93) ขึ้น prod แล้ว · ยังไม่มีหน้าจอ (JJ-44) · หลายหน้า / เดือนว่าง / SCB อังกฤษ ยังไม่ได้ลองกับไฟล์จริง |
-| JJ-43 | นำเข้า Statement บัญชีธนาคาร 2/3: จับคู่กระเป๋า เช็กซ้ำ บันทึก + migration `0013` | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ทำหลัง JJ-38 (JJ-42 เสร็จแล้ว) · PO ตอบข้อ e แล้ว (ยอดไม่ตรง = ห้ามบันทึก) · ขนาด L · `feature-dev` opus |
+| JJ-43 | นำเข้า Statement บัญชีธนาคาร 2/3: จับคู่กระเป๋า เช็กซ้ำ บันทึก + migration `0013` | เสร็จ (PR #132) ขึ้น prod แล้ว |
 | JJ-44 | นำเข้า Statement บัญชีธนาคาร 3/3: หน้าจอจากแชท (B1–B4) และหน้ากระเป๋า (B5) | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · ทำหลัง JJ-43, JJ-39, JJ-37 · ขนาด L · `feature-dev` sonnet · PO ตอบ a–d แล้ว (ตามที่แนะนำ) · ดีไซน์ B1–B5 |
 | JJ-45 | Regression e2e (Playwright) ทั้งแอป + /regression · แยก 45a (เครื่องมือ, skill, กฎ, R1–R5) และ 45b (R6–R12) | 45a เสร็จ (PR #78) ขึ้น prod แล้ว · 45b (R6–R12 + WA-8–WA-10 ของ JJ-39) พร้อมทำ · **รอ PO สั่งเริ่ม** · `tester` sonnet · รันเฉพาะเมื่อผู้ใช้พิมพ์ `/regression` · ฟีเจอร์ใหม่ทุกตัวต้องเพิ่มโฟลว์ใน `docs/REGRESSION.md` |
 | JJ-46 | ช่องกรอกจำนวนเงินทุกช่อง: ใส่ `,` ระหว่างพิมพ์ และเติม `.00` เมื่อออกจากช่อง | **เสร็จบางส่วน** (PR #116) ขึ้น prod แล้ว · เหลือช่องใน `RowEditor` (นำเข้า Statement), ทดสอบบน iPhone จริง และ e2e |
@@ -94,9 +94,10 @@
 | JJ-71 | บั๊ก: กล่องประวัติชำระบิลในรายละเอียดบัตรสีเขียวอ่อนหายไป กลายเป็นเทา | เสร็จ (PR #119) ขึ้น prod แล้ว |
 | JJ-72 | บั๊ก: รายการประจำยังขึ้น "โอน/เงินสด" แทนชื่อบัญชีหลัก | เสร็จ (PR #129) ขึ้น prod แล้ว |
 | JJ-73 | รายการประจำ: เลือกกระเป๋าได้ ทั้งรายจ่ายและรายรับ | **พร้อมทำ** · หลัง JJ-72 merge · ขนาด M · `feature-dev` opus · มี migration (น่าจะ `0014`) |
-| JJ-74 | บั๊ก: แก้ยอด/วันที่จ่ายบิลหนึ่งรายการ แล้วรายการจ่ายอื่นของบิลเดียวกันไม่จัดงวดใหม่ | **พร้อมทำ** · หลัง JJ-75 · ขนาด M · `bug-fixer` opus · มีคำถามเสริม 1 ข้อรอ PO (ตอนลบ) |
+| JJ-74 | บั๊ก: แก้ยอด/วันที่จ่ายบิลหนึ่งรายการ แล้วรายการจ่ายอื่นของบิลเดียวกันไม่จัดงวดใหม่ | เสร็จ (PR #134) ขึ้น prod แล้ว |
 | JJ-75 | บั๊ก: แก้รายการจ่ายเก่าหลังนำเข้า Statement แล้วนับงวดผ่อนซ้ำ | เสร็จ (PR #130) ขึ้น prod แล้ว |
 | JJ-76 | บั๊ก: ย้ายรายการ "ผ่อนเดือนนี้แล้ว" ไปรอบที่ติ๊กแล้ว ได้สองงวดในรอบเดียว | **รอ PO** · ความสำคัญต่ำ · ขนาด S |
+| JJ-77 | บั๊ก: ลบรายการจ่ายบิลหนึ่งรายการ แล้วรายการจ่ายอื่นของบิลเดียวกันไม่จัดงวดใหม่ | **พร้อมทำ** · หลัง JJ-74 (PR #134) · ขนาด S-M · `bug-fixer` opus |
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -530,65 +531,6 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 > **All three tickets: เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม.** Answers JJ-31 PO question 4 ("when to open the bank statement ticket"): design B1–B5 exists (23 Dec 2026) and sample files are in `example data/account-statement/`.
 > Order: **JJ-42** (parser, done) · **JJ-43** (data + migration, after JJ-38) · **JJ-44** (screens, after JJ-43, JJ-39 and JJ-37). Split so each ships alone and no two touch the same file at once.
 > Design (canvas https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ, file `project/Wallet.dc.html`, row "เปิดนำเข้า Statement บัญชีธนาคาร"): board W13 verified by the main session on 23 Dec 2026 (see JJ-44 review). The BA still cannot open the canvas, so whoever takes JJ-44 compares the other screens (B1–B5, W10, W10b, W10c, W11, W12, W2) and reports anything that differs.
-
-### JJ-43 · Bank statement import: wallet matching, duplicate check, save (migration 0013)
-
-| | |
-|---|---|
-| Status | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · after JJ-38 merges (JJ-42 done, PR #93) · 1 PO question (e) |
-| Phase / Priority | Phase 1 · medium |
-| Size | L |
-| Owner | `feature-dev` **model opus** (money, migration) then `tester` (opus) checks balances before reviewer |
-| Branch | `feat/bank-statement-import-data` |
-| Design | none for this part (W11–W13 rows/flags are shown in JJ-44) |
-| Depends on | **JJ-38** (rows with `account_id = null` mean "the default wallet" until JJ-38 makes switching safe; imported rows must not drift. Same files: `src/store/data.ts`, `src/lib/wallets.ts`, migrations) · ~~JJ-42~~ done (PR #93: `BankStatement`, `BankLine`, `readBankStatement` (file) / `parseBankLines` (lines) in `src/lib/bankStatement/`) · related, not blocking: JJ-10 (duplicate warning in chat, waiting on design), JJ-40 |
-| Likely files | new migration `0013_wallet_statement_account.sql` (**re-check the number per CLAUDE.md at start**: JJ-38 plans 0012), `src/types/database.ts` (`Account`), new `src/lib/bankStatement/match.ts` + test, `src/store/data.ts` (new `importBankStatement`), `src/services/accountService.ts`, `src/lib/db.ts` (demo) |
-
-**User story:** As a user I want the imported rows to land in the right wallet, without the ones I already wrote down, so that my wallet balance matches the bank.
-
-**Now:** Wallets (`accounts`, kinds `bank`/`ewallet`/`cash`/`save`) have only free-text `institution`; no account number, so a statement can't be tied to a wallet or checked against the one the user picked. Card import's `buildRows` (`src/lib/statement/match.ts:73`) and `importStatement` (`src/store/data.ts:392`) are card-only (`card_id`, `CREDIT_CARD`). Wallet balance = `base_amount` + `walletEffect` (`src/lib/wallets.ts:58`): `INCOME`/`EXPENSE` count only with `payment_method = 'CASH_TRANSFER'` and `owns(wallet, account_id)`.
-
-**Findings / suggested fix:**
-1. **Migration** (`begin/commit`, `if not exists`, no new table so RLS stays as is): `accounts.statement_bank text null` and `accounts.account_last4 text null check (account_last4 ~ '^[0-9]{4}$')`. Store only the last 4 digits, never the full number. Not unique (two banks can share last 4); match on the pair. Add both to `Account` (optional, like `archived_at`) and the demo db.
-2. **`walletMatch(statement, wallet, wallets)`** pure function → `'same'` (wallet's saved pair equals the file's) · `'unknown'` (wallet has none saved: remembered on save) · `'other'` (wallet has a different pair saved) plus `owner` = the active wallet that has this pair, if any. JJ-44 warns on `'other'`.
-3. **`buildBankRows(statement, wallet, data)`** → rows like `ImportRow` (`title`, `amount` positive, `date`, `category`, `on`, `flag`). Flags, first match wins, flagged rows start unticked:
-   - `done` "นำเข้าแล้ว": a transaction owned by this wallet has `metadata.statement.line === line.key`. Works across the TH/EN copy and overlapping periods (fingerprint alone misses both).
-   - `dup` "อาจบันทึกไว้แล้ว: {title}": same direction, same amount to the satang, within 3 days, owned by this wallet (use `owns`, so `null` rows of the default wallet count): `INCOME`/`EXPENSE` with `CASH_TRANSFER`, `CARD_BILL_PAYMENT`, wallet `TRANSFER` in/out. Each existing transaction can mark only one row.
-   - `pay` card bill payment: description names an issuer of a card in the app (CardX/SCB, Krungsri First Choice, ttb, UOB, ... build the list from `cards`). Ticked, saved as `CARD_BILL_PAYMENT` with that `card_id` and `account_id = wallet.id` (same as JJ-41). No card found → unticked, user picks the card in the row editor or saves as expense.
-   - `self` own transfer (see question c): counterparty name in the description, without title (`นาย`, `นาง`, `น.ส.`, `นางสาว`, `นส.`, `MR.`, `MRS.`, `MS.`) and trailing `+`, is a prefix of `holderName` or the reverse (at least 6 letters, case-insensitive).
-   - none: ticked. `in` → income category guess (`detectCategory` / custom rules like chat), `interest` → income, `out` → `detectExpenseCategory` / `matchCustom` like card `categoryOf`.
-4. **`importBankStatement({ statement, walletId, rows })`** in `src/store/data.ts`, same optimistic pattern as `importStatement`, one `message_id` for the batch (chat shows the existing "นำเข้า Statement แล้ว" line):
-   - in / interest → `INCOME`, out → `EXPENSE`, both `payment_method: 'CASH_TRANSFER'`, `card_id: null`; `pay` → `CARD_BILL_PAYMENT`. **Always `account_id = walletId`, never `null`, even for the default wallet.** `tx_date` = row date at 12:00 local (like card import; time stays in `metadata`). `metadata.statement = { fp, line: key, at, period: periodTo }`.
-   - If the wallet had no saved pair (`'unknown'`), save `statement_bank` + `account_last4` on it in the same save. Never overwrite a different saved pair.
-   - Save fails → roll back rows and the wallet patch, error toast like card import.
-5. **Balance after import (example, fake):** wallet balance before 2,500.00 with nothing after 30 Nov; statement opening 2,500.00, in 1,000.00, out 750.50, closing 2,749.50; all rows ticked → wallet shows 2,749.50. Untick the 450.50 row → 3,200.00. A `dup` row left unticked whose manual twin already exists → still 2,749.50.
-7. **Trap: the same `BankLine.key` can appear twice in one statement.** `key` is `date|time|amountSatang|balanceSatang`, so +100, -100, +100 in the same minute gives rows 1 and 3 the same key (same balance too). So `done` must compare per-key counts, not a `Set`: for each key, rows flagged `done` = number of saved rows with `metadata.statement.line === key` in this wallet; the first N rows with that key are `done`, the rest are new. A first import with the repeated key saves both rows; re-import saves 0.
-8. **Look up only inside the matched wallet.** `key` has no bank or account, so two accounts can share a key. Count saved rows with that key only among transactions owned by the target wallet (`owns`), never across all wallets.
-9. **File fingerprint is not enough.** `fingerprint` differs between the Thai and English copy of one statement, so a file-level check misses that case; only row keys catch it. Do not rely on `fingerprint` to skip rows.
-10. **`balanceChecks === false` means keys and signs may be wrong** (a row mis-split or a sign misread breaks the running balance, and the key uses that balance). **PO decided (23 Dec 2026, question e): block saving.** This is a file-integrity check (the parser read the file wrong), separate from the W13 "เทียบยอด" box, which compares the bank's closing balance with the app balance from the rows the user ticked and is only a warning (JJ-44). `buildBankRows` / `importBankStatement` refuse to save and return a reason; JJ-44 shows an error state instead of review (not in the design).
-6. **Trap: same money in two wallets.** A transfer from wallet A to wallet B shows as "out" in A's statement and "in" in B's. Importing both as `EXPENSE` + `INCOME` inflates spending and income. Point 3 `self` + `dup` against wallet transfers catches most of it; question c decides what a ticked `self` row becomes.
-
-**Acceptance criteria:**
-- [ ] Migration adds the 2 columns with the check; re-runnable; existing rows untouched
-- [ ] `walletMatch` tests: same, unknown, other (+ owner found / not found)
-- [ ] `buildBankRows` tests per flag, incl. `done` via a TH-copy key matching an EN-copy import, overlapping periods, `dup` against a `null`-account row of the default wallet, one existing row marks only one statement row, `pay` with and without a matching card
-- [ ] Repeated key: a statement with the same `key` on 2 rows (e.g. +100, -100, +100 in one minute): both rows are saved on first import; re-import saves 0; with only one of them saved, re-import offers exactly one
-- [ ] Duplicate check compares per-key counts (import count minus saved count), covered by the test above, not a `Set`
-- [ ] Lookup is per wallet: a saved row with the same key in another wallet does not mark a row `done`
-- [ ] TH copy imported after the EN copy of the same statement (different `fingerprint`, same keys) saves 0 rows
-- [ ] `balanceChecks === false`: nothing is saved and a reason is returned (PO answer e), with a test
-- [ ] `importBankStatement` writes `account_id = walletId` on every row, right types/methods, `metadata.statement.line = key`; wallet balance follows example 5 to the satang
-- [ ] Unknown wallet gets bank + last4 saved; a different saved pair is never overwritten
-- [ ] Wallet totals and monthly summary (`walletsTotal`, `monthFlowAll`) include the imported rows; card balances unchanged except by `pay` rows
-- [ ] Failure rolls back rows and wallet patch
-- [ ] Demo mode (`src/lib/db.ts`) works; `npm test`, `npm run lint`, `npm run build` pass
-
-**Note from JJ-55 (23 Dec):** when this ticket starts writing `account_id`, re-check the JJ-55 case "row on a wallet missing from `accounts`" in `src/lib/wallets.reconcile.test.ts`.
-
-**Out of scope (noted):** screens (JJ-44) · editing an imported row's wallet in bulk · auto-adjusting `base_amount` of an existing wallet (question d) · e-wallet top-ups (direct debit to an e-wallet company) saved as wallet transfers: saved as expenses this round.
-
-**Questions to answer first** (a-d shared with JJ-44, see there):
-- e. When `balanceChecks` is false (the parser read the file wrong: running balance chain broken or printed totals don't match), block saving entirely (recommended: keys and signs can't be trusted, so wrong rows or double saves) or only warn? This is about file integrity only, not the W13 "เทียบยอด" box (gap from the user's own ticking, warning only, see JJ-44). **Answer (PO, 23 Dec 2026): block saving.**
 
 ### JJ-44 · Bank statement import screens: from chat (B1–B4) and from wallet detail (B5)
 
@@ -1165,56 +1107,6 @@ a. Restyle the chip to a neutral colour (same text), change the text, or keep it
 
 **PO questions:** none open. Both were answered on 24 Dec 2026 (rules 7 and 11).
 
-### JJ-74 · Editing one bill payment leaves the bill's other payments split as before (bug, follow-up of JJ-67)
-
-| | |
-|---|---|
-| Status | **พร้อมทำ** · after JJ-75 · one side question for the PO (delete), does not block |
-| Phase / Priority | Phase 1 · medium (totals right, installment progress wrong) |
-| Size | M |
-| Owner | `bug-fixer` **model opus** (money) then `tester` |
-| Branch | `fix/realloc-sibling-payments` |
-| Design | none |
-| Depends on | **JJ-75** (same function, and re-splitting more rows without its guard spreads that bug). Don't run with JJ-66 or JJ-76 |
-| Likely files | `src/lib/calculators.ts` (`reallocatePayment`), `src/store/data.ts` (`editPayment`), `src/lib/reallocatePayment.test.ts`, `src/store/data.editPayment.test.ts` |
-| Migration | none |
-
-**User story:** As a user who fixes one of several payments of a card bill, I want the installment ticks to match what I really paid, so that "งวดนี้จ่ายแล้ว" and the plan's progress are right.
-
-**Now:** `reallocatePayment` returns a new split for the edited row only, and `editPayment` writes that row only. The other payments of the same bill keep the split made while the old value existed.
-
-**Repro (fake numbers):** statement day 3, today 12 Dec, normal spending 6,000, plan 3,500 x 10 (bill 9,500). Pay 2,000 on 4 Dec, then 2,000 on 5 Dec: the second one ticks the period (2,000 + 2,000 >= 3,500).
-
-| Edit | Expected | Actual |
-|---|---|---|
-| Lower the 4 Dec payment to 500 | not ticked, plan 0/10, "ผ่อนเดือนนี้แล้ว" offered | ticked, 1/10 (the 5 Dec row still holds it) |
-| Move the 4 Dec payment to 10 Nov | 5 Dec alone (2,000) ticks nothing | ticked, 1/10 |
-| Two payments of 3,500 (4 and 5 Dec), move the 4 Dec one to 10 Nov | each bill has one tick, 2/10 | 1/10, Dec not ticked although the 5 Dec row covers it |
-
-**Confirmed** on `main` (496718e) by running `reallocatePayment`, `allocatePayment`, `cardView` and `cycleView` on the rows above (not through the store or a browser). Total owed and the bill's `due` come out the same as entering the payments fresh; the tick and the paid count do not. `deleteTransaction` has the same symptom: delete the 4 Dec row and the 5 Dec row still ticks.
-
-**Findings / suggested fix:**
-- Re-split every payment of the bill the edited row **left** and the bill it **joined**, oldest bill first, within a bill by `tx_date` then `created_at`, each seeing only the rows before it plus the rows that keep their split.
-- Rows that keep their split (same list as today): `installment`, `installment_close`, statement-imported. Their periods count as already ticked.
-- Keep per row: the plans-added-later filter (`created_at`), the deleted-plan share, the JJ-75 guard, `pay_type` and title.
-- Trap: several rows are now written by one edit. A failed save must leave screen and database consistent (no half re-split). `txEdits` / `splitUnsaved` in `editPayment` only looks after the edited row.
-- Trap: the existing test "lowering one of two payments leaves the other plan ticked by the other payment" must still pass.
-
-**Acceptance criteria:**
-- [ ] The three rows of the table give the expected result.
-- [ ] After any amount or day edit, the ticks of both affected bills equal those of the same payments entered one by one in date order (no rows that keep their split in between).
-- [ ] No plan gets two ticks in one bill from re-split rows.
-- [ ] `installment`, `installment_close` and statement rows are not rewritten. A title or wallet edit rewrites no other row.
-- [ ] A failed save rolls back every row changed by the edit.
-- [ ] Tests for all the above, also a move across the statement day itself (JJ-58 rule). `npm test`, lint, build pass.
-- [ ] `docs/REGRESSION.md`: add a flow with two payments, lower the first. E2e spec optional; if skipped, `ba` opens a follow-up.
-
-**PO question:** should deleting a payment also re-split the others? **Recommend: yes**, same rule, include it here (same code, same symptom). If yes, add: deleting the 4 Dec row in the repro unticks the period, and undo / failed delete restores all rows.
-
-**Out of scope (noted):** re-splitting bills other than the two affected (credit carried to later bills is JJ-66) · repairing rows already stored.
-
----
-
 ### JJ-76 · Moving a "ผ่อนเดือนนี้แล้ว" payment into an already ticked cycle gives the plan two periods there (bug, follow-up of JJ-67)
 
 | | |
@@ -1251,6 +1143,45 @@ a. What happens on save? **Recommend: refuse the date** and show an inline error
 - [ ] `docs/REGRESSION.md` flow updated. E2e spec optional; if skipped, `ba` opens a follow-up.
 
 **Out of scope (noted):** "ปิดยอดผ่อน" rows (they cover every period left) · two ticks that already exist.
+
+---
+
+### JJ-77 · Deleting one bill payment leaves the bill's other payments split as before (bug, follow-up of JJ-74 / JJ-67)
+
+| | |
+|---|---|
+| Status | **พร้อมทำ** · after JJ-74 (PR #134) is merged |
+| Phase / Priority | Phase 1 · medium (totals right, installment progress wrong) |
+| Size | S-M |
+| Owner | `bug-fixer` **model opus** (money) then `tester` |
+| Branch | `fix/realloc-after-delete` |
+| Design | none |
+| Depends on | **JJ-74** (PR #134, open when this was written): reuse its multi-row re-split helper and rollback. Don't run with JJ-74, JJ-66 or JJ-76 (same functions) |
+| Likely files | `src/store/data.ts` (`deleteTransaction`, `commit`), `src/lib/calculators.ts` (the JJ-74 re-split helper), `src/store/data.deleteTransaction.test.ts` (new) |
+| Migration | none |
+
+**User story:** As a user who deletes one of several payments of a card bill, I want the installment ticks to match the payments that are left, so that "งวดนี้จ่ายแล้ว" and the plan's progress are right.
+
+**Now:** `deleteTransaction` only removes the row (`without(d.transactions, id)`) and calls `transactionService.deleteTransaction(id)`. The other payments of the same bill keep the split made while the deleted row existed. PO decision: JJ-74 (PR #134) covers editing only; delete is this ticket.
+
+**Repro (fake numbers, same as JJ-74):** statement day 3, today 12 Dec, normal spending 6,000, plan 3,500 x 10 (bill 9,500). Pay 2,000 on 4 Dec, then 2,000 on 5 Dec: the second one ticks the period. Delete the 4 Dec row: expected not ticked, plan 0/10, "ผ่อนเดือนนี้แล้ว" offered. Actual: still ticked, 1/10 (the 5 Dec row still holds it).
+
+**Findings / suggested fix:**
+- Same rule as the JJ-74 edit fix, no new rule: after the delete, re-split every remaining payment of the bill the deleted row belonged to, oldest first, within a bill by `tx_date` then `created_at`. Rows that keep their split (`installment`, `installment_close`, statement-imported) are not rewritten and count as already ticked. Keep the per-row filters JJ-74 keeps (plans added later, deleted-plan share, JJ-75 guard, `pay_type`, title).
+- Only one bill is affected (a delete does not move a row to another bill). Reuse the JJ-74 helper, don't copy it.
+- Trap: a delete now also writes other rows. The optimistic change and the `undo` callback of `commit` must put back the deleted row and every re-split row exactly as before (old `metadata`, `is_edited` untouched). Same for a failed save: no half-done state on screen or in the database.
+- Trap: `deleteTransaction` is also used for the "ยกเลิก" of a ticked period (`InstallmentSheets.tsx` `cycleUndoTxId`) and by `CardsTab.tsx`. Deleting an `installment`, `installment_close` or statement row must still work, and re-splits the other payments of the bill if it was one that held a tick.
+- Trap: the toast undo (if shown) must restore all rows in one step.
+
+**Acceptance criteria:**
+- [ ] Deleting a bill payment re-splits the other payments of the same bill by the JJ-74 rule. In the repro, deleting the 4 Dec row unticks the period (plan 0/10).
+- [ ] After any delete, the ticks of the bill equal those of the remaining payments entered one by one in date order.
+- [ ] Undo, or a failed delete, restores the deleted row and every re-split row exactly as before (same `metadata`, same ticks on screen).
+- [ ] Rows that keep their split are not rewritten; deleting a non-payment transaction writes no other row.
+- [ ] Tests for the above: delete first of two, delete last of two, delete with the failed save, undo, delete across the statement day (JJ-58 rule). `npm test`, lint, build pass.
+- [ ] `docs/REGRESSION.md`: add to the JJ-74 flow "delete the first payment, period unticks". E2e spec optional; if skipped, `ba` opens a follow-up.
+
+**Out of scope (noted):** re-splitting other bills (credit carried to later bills is JJ-66) · repairing rows already stored · edit (JJ-74).
 
 ---
 
@@ -1326,3 +1257,4 @@ Payday / "ก่อนเงินเดือนเข้า" (PO 23 Dec: users
 | 24 ธ.ค. 69 | JJ-73, JJ-72 | PO decided that the user can choose the wallet of a recurring item, for recurring expenses and also for recurring income. Opened JJ-73 (size M, migration), after JJ-72, which stays display only and has its PO question answered |
 | 24 ธ.ค. 69 | JJ-73 | PO answered both questions: switching the default wallet does not move recurring items (the user moves them), so items always save their wallet and existing ones are backfilled; deleting a wallet that recurring items use shows a warning |
 | 24 ธ.ค. 69 | JJ-74, JJ-75, JJ-76 | Follow-up of the known limits of JJ-67 (PR #122), asked by the PO: other payments of a bill not re-split, a period counted twice after a statement import, two periods in one cycle after moving a "ผ่อนเดือนนี้แล้ว" payment. All three confirmed in code. JJ-76 waits for the PO; JJ-74 and JJ-75 have one side question each |
+| 24 ธ.ค. 69 | JJ-77 | PO decided JJ-74 covers editing only; deleting a bill payment is split into this ticket with the same re-split rule, undo and failed delete restore every row. JJ-74 side question closed |
