@@ -19,8 +19,8 @@ const tx = (over: Partial<Transaction>): Transaction => ({
 const cycle = (rows: Transaction[]) => cycleView(cardView(card, [], [], rows, today), rows, today)
 
 describe('cycleView with a bank statement pay row', () => {
-  // The bank statement ends on the card's statement date (15 Dec), so its `period` is that date.
-  const bankPay = tx({ account_id: 'main', metadata: { payment: { pay_type: 'custom', installment_amount: 0, installments: [] }, statement: { fp: 'fp-bank', line: '2026-12-16|09:00|-200000|50000', at: '2026-12-20T05:00:00Z', period: '2026-12-15' } } })
+  // The bank statement ends on the card's statement date (15 Dec), so its `until` is that date.
+  const bankPay = tx({ account_id: 'main', metadata: { payment: { pay_type: 'custom', installment_amount: 0, installments: [] }, statement: { fp: 'fp-bank', line: '2026-12-16|09:00|-200000|50000', at: '2026-12-20T05:00:00Z', until: '2026-12-15' } } })
 
   it('the card has no card statement imported: not exact from a statement', () => {
     const v = cycle([bankPay])

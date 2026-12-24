@@ -115,7 +115,7 @@ describe('JJ-55 W1 month flow reconciles with the monthly summary', () => {
   })
 
   it('JJ-43: rows imported from a bank statement (account_id set on the default wallet too) still match', () => {
-    const statement = { fp: 'fp-fake', line: 'k', at: '', period: '2026-12-15' }
+    const statement = { fp: 'fp-fake', line: 'k', at: '', until: '2026-12-15' }
     const rows = fixture.map((t) =>
       t.type === 'TRANSFER' || t.payment_method === 'CREDIT_CARD' ? t : { ...t, account_id: t.account_id ?? 'main', metadata: { ...t.metadata, statement } },
     )

@@ -13,7 +13,8 @@ const html = renderToStaticMarkup(<AttachSheet />)
 const tiles = [...html.matchAll(/<div([^>]*aria-disabled="true"[^>]*)>(.*?)<\/div>/gs)]
 const tileOf = (title: string) => tiles.find((m) => m[1].includes(`aria-label="${title} `))
 const receipt = tileOf('ใบเสร็จ')
-const bank = tileOf('นำเข้า Statement บัญชีธนาคาร')
+/** The bank statement entry is a button since JJ-44. */
+const bank = html.match(/<button[^>]*>(?:(?!<\/button>).)*นำเข้า Statement บัญชีธนาคาร.*?<\/button>/s)
 
 /**
  * The 2-column grid, from its open tag to the end of the receipt tile.
@@ -25,20 +26,19 @@ const tileEnd = receipt ? receipt.index! + receipt[0].length : -1
 const grid = gridStart >= 0 && tileEnd > gridStart ? html.slice(gridStart, tileEnd) : ''
 
 describe('AttachSheet coming-soon tiles', () => {
-  it('renders exactly two disabled tiles: receipt and bank statement', () => {
-    expect(html.match(/aria-disabled="true"/g)).toHaveLength(2)
+  it('renders exactly one disabled tile, the receipt; the bank statement is a button', () => {
+    expect(html.match(/aria-disabled="true"/g)).toHaveLength(1)
     expect(receipt).toBeDefined()
     expect(bank).toBeDefined()
   })
 
-  it('keeps both entries off in main, decided in one place', () => {
-    expect(ATTACH_FEATURES).toEqual({ receipt: false, bankStatement: false })
+  it('keeps the receipt off in main, decided in one place', () => {
+    expect(ATTACH_FEATURES).toEqual({ receipt: false, bankStatement: true })
   })
 })
 
 describe.each([
   ['ใบเสร็จ', () => receipt],
-  ['นำเข้า Statement บัญชีธนาคาร', () => bank],
 ])('AttachSheet %s tile', (title, get) => {
   const match = () => get()!
   const attrs = () => match()[1]
@@ -122,7 +122,7 @@ describe('AttachSheet layout and unchanged parts', () => {
       'aria-label="ใบเสร็จ ',
       '>หรือนำเข้าทั้งเดือนจาก Statement<',
       'นำเข้า Statement บัตรเครดิต',
-      'aria-label="นำเข้า Statement บัญชีธนาคาร ',
+      '>นำเข้า Statement บัญชีธนาคาร<',
     ].map((s) => html.indexOf(s))
     expect(order.every((at) => at >= 0)).toBe(true)
     expect(order).toEqual([...order].sort((a, b) => a - b))

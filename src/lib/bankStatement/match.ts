@@ -98,10 +98,12 @@ const ISSUERS: Issuer[] = [
   { words: ['central', 'เซ็นทรัล'], card: ['the 1'] },
 ]
 const CREDIT_WORD = /credit|card|บัตร/i
+/** Spending with a debit card, whatever shop or bank the row names. */
+const DEBIT_WORD = /debit|เดบิต/i
 
 const issuersIn = (text: string) => {
   const t = text.toLowerCase()
-  return ISSUERS.map((i, n) => ({ n, hit: i.words.some((w) => t.includes(w)), card: i.card.some((w) => t.includes(w)) })).filter((i) => i.hit || i.card)
+  return ISSUERS.map((i, n) => ({ n, hit: i.words.some((w) => t.includes(w)), card: i.card.some((w) => new RegExp(`(?<![a-z0-9])${w}(?![a-z0-9])`).test(t)) })).filter((i) => i.hit || i.card)
 }
 
 /**
@@ -110,6 +112,7 @@ const issuersIn = (text: string) => {
  * is not a card payment. `card` is null when none of the app's cards fits (or several do).
  */
 export function cardPaidBy(description: string, cards: CreditCard[]): { pays: boolean; card: CreditCard | null } {
+  if (DEBIT_WORD.test(description)) return { pays: false, card: null }
   const named = issuersIn(description)
   const credit = CREDIT_WORD.test(description)
   const digits = (c: CreditCard) => !!c.last_four_digits && description.includes(c.last_four_digits)
@@ -159,13 +162,12 @@ export function buildBankRows(statement: BankStatement, wallet: Account, data: B
     saved.set(key, (saved.get(key) ?? 0) + 1)
   }
 
-  // Typed in the app, or saved from a card statement (never has account_id, so a card payment there
-  // is the default wallet's and twins this bank row), and moving this wallet's money. Rows from a
-  // bank statement (account_id always set) are handled by `done` above.
+  // Typed in the app, or saved from a card statement (a card payment there twins this bank row), and
+  // moving this wallet's money. Rows from a bank statement (`until`) are handled by `done` above.
   // A transfer the other wallet's statement saved into/out of this one: its mirror line is a twin too.
   const ownKeys = new Set(statement.lines.map((l) => l.key))
   const typed = data.transactions
-    .filter((t) => !t.metadata.statement || t.account_id == null || (t.metadata.transfer === 'wallet' && !ownKeys.has(t.metadata.statement.line)))
+    .filter((t) => !t.metadata.statement?.until || (t.metadata.transfer === 'wallet' && !ownKeys.has(t.metadata.statement.line)))
     .map((t) => ({ t, effect: walletEffect(wallet, t) }))
     .filter((x) => x.effect !== 0)
   const used = new Set<string>()

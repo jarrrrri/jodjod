@@ -2,6 +2,7 @@
 import type { Account, Transaction } from '../../types/database'
 import { round2 } from '../calculators'
 import { dayMonth, shortDate } from '../format'
+import { StatementError } from '../statement/types'
 import { walletBalance, walletEffect } from '../wallets'
 import type { BankRow, WalletMatch } from './match'
 import type { BankStatement } from './types'
@@ -18,6 +19,9 @@ export const saveAs = (r: Pick<BankRow, 'income' | 'toWalletId' | 'cardId'>): Sa
 
 /** The app can't tell what this row is, so ticking it asks first: which wallet, or which card. */
 export const needsChoice = (r: BankRow) => (r.flag === 'self' && !r.toWalletId) || (r.flag === 'pay' && !r.cardId)
+
+/** What the row editor opens on, from what the row looks like: an own transfer or a card payment still asks which wallet or card. */
+export const openingChoice = (r: BankRow): SaveAs => (r.flag === 'self' ? 'xfer' : r.flag === 'pay' && !r.income ? 'card' : saveAs(r))
 
 /** New rows, and the ones the app has already (`done`, `dup`). */
 export const rowGroups = (rows: BankRow[]) => {
@@ -71,3 +75,14 @@ export function importedWalletId(t: Pick<Transaction, 'type' | 'account_id' | 't
   if (amount === undefined) return null
   return (t.type === 'TRANSFER' && !amount.startsWith('-') ? t.to_account_id : t.account_id) ?? null
 }
+
+const ERRORS: Record<string, string> = {
+  not_pdf: 'ไฟล์นี้ไม่ใช่ PDF หรือเปิดไม่ได้ ลองดาวน์โหลดใหม่จากอีเมลหรือแอปธนาคาร',
+  unknown_bank: 'ยังอ่าน Statement ของธนาคารนี้ไม่ได้ ตอนนี้รองรับกสิกรไทยและไทยพาณิชย์',
+  no_lines: 'ไม่พบรายการในไฟล์นี้ ลองเลือก Statement บัญชีอีกครั้ง',
+  locked: 'ไฟล์นี้ล็อกด้วยรหัส กรอกรหัสเปิดไฟล์แล้วลองอีกครั้ง',
+  wrong: 'รหัสเปิดไฟล์ไม่ถูกต้อง ลองอีกครั้ง',
+}
+
+/** `reason`: what the password prompt ended with, if it did. */
+export const bankReadError = (err: unknown, reason: 'locked' | 'wrong' | null) => ERRORS[reason ?? (err instanceof StatementError ? err.code : 'not_pdf')] ?? ERRORS.not_pdf

@@ -6,7 +6,7 @@ import { buildBankRows, walletMatch, type BankRow } from '../lib/bankStatement/m
 import { startsAtOpening } from '../lib/bankStatement/review'
 import type { BankStatement } from '../lib/bankStatement/types'
 import { cycleView, type CycleView } from '../lib/billingCycle'
-import { allocatePayment, cardView, monthIncome, reallocatePayment, round2, type CardView, type InstallmentView } from '../lib/calculators'
+import { allocatePayment, cardView, monthIncome, plansToTick, reallocatePayment, round2, type CardView, type InstallmentView } from '../lib/calculators'
 import { switchDirection } from '../lib/direction'
 import { cleanName } from '../lib/displayName'
 import { baht } from '../lib/format'
@@ -377,11 +377,19 @@ export function payFullBill(card: CardView, amount: number, walletId: string | n
 
 /** A bill payment read from a slip, on the slip's date. */
 export function payBillFromSlip(card: CardView, amount: number, date: Date, ref?: string, walletId: string | null = null) {
-  // Allocated on the card as it was on the slip's date, which may be before today.
-  const { cards, installments, subscriptions, transactions } = useData.getState()
-  const onDate = cardView(cards.find((c) => c.id === card.id) ?? card, installments, subscriptions, transactions, date)
+  const { cards, transactions } = useData.getState()
+  const payment = splitPayment(cards.find((c) => c.id === card.id) ?? card, amount, date, transactions)
+  return addPayment(card, `ชำระบัตร ${card.card_name} (${PAY_LABEL[payment.pay_type === 'full' ? 'full' : 'custom']})`, amount, payment, { walletId, date, slip: { ref } })
+}
+
+/** How a payment made on `date`, which may be before today, is split over the card as it was then. */
+function splitPayment(base: CreditCard, amount: number, date: Date, transactions: Transaction[]) {
+  const { installments, subscriptions } = useData.getState()
+  const onDate = cardView(base, installments, subscriptions, transactions, date)
   const type = amount === cycleView(onDate, transactions, date).due ? 'full' : 'custom'
-  return addPayment(card, `ชำระบัตร ${card.card_name} (${PAY_LABEL[type]})`, amount, allocatePayment(onDate, amount, type), { walletId, date, slip: { ref } })
+  // Plans an imported statement dated after the payment reconciled count its period already (JJ-75).
+  const plans = plansToTick(base.id, installments, transactions, date)
+  return allocatePayment(plans === installments ? onDate : cardView(base, plans, subscriptions, transactions, date), amount, type)
 }
 
 /** "ผ่อนเดือนนี้แล้ว": once per billing cycle; does nothing if the latest bill's period is already ticked. */
@@ -518,7 +526,7 @@ export async function importBankStatement(input: BankStatementImport): Promise<B
 
   const message_id = newId()
   const at = new Date().toISOString()
-  const meta = (line: string) => ({ fp: statement.fingerprint, line, at, period: statement.periodTo })
+  const meta = (line: string) => ({ fp: statement.fingerprint, line, at, until: statement.periodTo })
   const items: NewTransaction[] = []
   for (const r of input.rows) {
     if (!r.on || done.has(r.id)) continue
@@ -557,14 +565,22 @@ export async function importBankStatement(input: BankStatementImport): Promise<B
         payment_method: 'CASH_TRANSFER',
         card_id: card.id,
         card_name_snapshot: card.card_name,
-        // No `period`: on a card's row it would pass for a statement of that card.
-        metadata: { ...metadata, statement: { fp: statement.fingerprint, line: r.line.key, at }, payment: { pay_type: 'custom', installment_amount: 0, installments: [] } },
+        // Split over the card's installments below, once all the payments are known.
+        metadata: { ...metadata, payment: { pay_type: 'custom', installment_amount: 0, installments: [] } },
       })
     } else {
       items.push({ ...base, type: r.income ? 'INCOME' : 'EXPENSE', category: r.category.category, category_id: r.category.category_id ?? null, payment_method: 'CASH_TRANSFER', metadata })
     }
   }
   if (!items.length) return { ok: true, saved: 0 }
+
+  // Like a slip (`payBillFromSlip`): each payment on the card as it was on its day, oldest first, so
+  // two payments in one file don't tick the same period.
+  let known: Transaction[] = transactions
+  for (const pay of items.filter((i) => i.type === 'CARD_BILL_PAYMENT').sort((a, b) => a.tx_date.localeCompare(b.tx_date))) {
+    pay.metadata = { ...pay.metadata, payment: splitPayment(find(cards, pay.card_id!)!, pay.amount, new Date(pay.tx_date), known) }
+    known = [...known, { ...pay, ...serverFields() }]
+  }
 
   // Remember which bank account the wallet is; never replace a different one.
   const match = walletMatch(statement, wallet, accounts)

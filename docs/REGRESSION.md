@@ -186,6 +186,8 @@ JJ-51 flows use the JJ-50 worked example (fake data): today 20 Dec 2569; card A 
 | CD-19 | Card with plan A (฿3,500/month, remaining ฿21,000) and plan B (฿1,000/month), both billed this cycle. Close plan A early (JJ-65), then pay the shown amount | After closing A the bill still shows ฿1,000 due (B's period); after paying it: "จ่ายครบแล้ว", B +1 period (once), A closed | |
 | CD-20 | Statement day 5, typed ฿6,000, plan ฿3,500/month (4/10). On 5 Jan pay "ตามยอด" ฿9,500. Then edit that payment's วันที่ to 28 Dec (JJ-67) | Toast "ย้ายไปวันที่ 28 ธ.ค. …"; the 5 Jan bill is no longer paid in full; the plan has one period ticked, on the December bill | |
 | CD-21 | CD-20 before the date edit: edit the amount to ฿3,000, then back to ฿9,500 (JJ-67) | ฿3,000: plan 4/10, period unticked. ฿9,500: plan 5/10, "จ่ายครบแล้ว" | |
+| CD-22 | Statement day 3, plan ฿3,500 x 10 (1/10). Pay ฿1,000 dated 10 Nov. Import the 3 Dec statement that prints the plan's period 3/10 (plan shows 2/10). Edit the 10 Nov payment to ฿5,000; then move a 4 Dec ฿1,000 payment to 10 Nov at ฿5,000 (JJ-75) | Plan stays 2/10 after both edits. Editing a payment dated 3 Dec or later to ฿5,000 does tick: 3/10 | |
+| CD-23 | CD-22 after the import: log a slip of ฿2,000 dated 20 Nov (JJ-75) | Plan stays 2/10; the slip pays normal spending | |
 
 ### monthly-summary (JJ-53, no spec yet)
 
@@ -235,6 +237,8 @@ The data layer has no screen yet: it is covered by unit tests (`src/lib/bankStat
 | BS-8 | Wallet with no bank saved, import; then import another account's file into it | First import remembers bank + last 4; the second does not overwrite them | |
 | BS-9 | File whose running balance does not add up (`balanceChecks` false) | Nothing saved, an error is shown | |
 | BS-10 | Saving fails (offline) | No rows and no bank/last-4 change stay in the wallet, error toast | |
+| BS-11 | Card with a 1,000 x 10 plan and normal spending; bank statement with a payment of the full bill, then a small one | The plan moves one period, not two; next bill still has the plan's 1,000 | |
+| BS-12 | Import a card statement with its payment row ticked, switch the default wallet, then import the old default wallet's bank statement with the same payment | The bank row starts unticked "อาจบันทึกไว้แล้ว", card debt not lowered twice | |
 
 ### money inputs (JJ-46, no spec yet)
 

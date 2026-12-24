@@ -6,7 +6,8 @@ import { accountBalance } from '../../lib/accounts'
 import type { CycleView } from '../../lib/billingCycle'
 import { round2, type CardView } from '../../lib/calculators'
 import { baht, dateInput, shortDate, signed, timeOf } from '../../lib/format'
-import { isArchived, walletBalance, walletColor } from '../../lib/wallets'
+import { importedWalletId } from '../../lib/bankStatement/review'
+import { isArchived, walletBalance, walletColor, walletLabel } from '../../lib/wallets'
 import { keywordsAreSure, mayHaveAmount, parseMessage, type ParsedItem } from '../../lib/multiParser'
 import { aiConsent } from '../../lib/consent'
 import { recurringCandidate } from '../../lib/subscriptions'
@@ -207,7 +208,8 @@ const IMPORT_SHOWN = 5
 function ImportGroup({ group, cards }: { group: Group; cards: CardView[] }) {
   const [all, setAll] = useState(false)
   const { items, at } = group
-  const period = items.find((t) => t.metadata.statement?.period)?.metadata.statement?.period
+  const source = items[0].metadata.statement
+  const period = source?.period ?? source?.until
   const accounts = useData((s) => s.accounts)
   // JJ-44: a bank statement's rows all belong to one wallet.
   const walletId = importedWalletId(items[0])
