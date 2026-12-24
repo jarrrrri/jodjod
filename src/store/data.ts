@@ -754,6 +754,26 @@ export async function saveCard(id: string | null, input: CardInput, shareWith: s
   ).then((ok) => (ok ? cardId : null))
 }
 
+/**
+ * JJ-101: saves the order of wallets. `ids` = the movable wallets, spending then savings, without the
+ * default wallet (locked first in its group) and without archived ones; their `sort_order` stays.
+ * Only rows whose number changed are written.
+ */
+export async function reorderWallets(ids: string[]) {
+  const before = new Map(useData.getState().accounts.map((a) => [a.id, a.sort_order]))
+  const order = new Map(ids.map((id, i) => [id, i + 1]))
+  const changed = ids.filter((id) => before.has(id) && before.get(id) !== order.get(id))
+  if (!changed.length) return
+  const apply = (to: Map<string, number>) => (d: Data) => ({
+    accounts: d.accounts.map((a) => (to.has(a.id) ? { ...a, sort_order: to.get(a.id) as number } : a)),
+  })
+  const saved = await commit(apply(order), apply(before), async () => {
+    await Promise.all(changed.map((id) => accountService.updateAccount(id, { sort_order: order.get(id) })))
+  })
+  // Some of them may have been saved: show what is really stored.
+  if (!saved) void refresh()
+}
+
 /** Saves the order of `ids` as the order cards are shown in everywhere. */
 export async function reorderCards(ids: string[]) {
   const before = new Map(useData.getState().cards.map((c) => [c.id, c.sort_order]))

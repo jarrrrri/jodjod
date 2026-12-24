@@ -18,6 +18,7 @@ import { CardsTab } from './features/cards-and-debt/CardsTab'
 import { InstallmentForm, InstallmentSheet } from './features/cards-and-debt/InstallmentSheets'
 import { PaySheet } from './features/cards-and-debt/PaySheet'
 import { SortSheet } from './features/cards-and-debt/SortSheet'
+import { WalletSortSheet } from './features/wallets/WalletSortSheet'
 import { CategoriesPage } from './features/categories/CategoriesPage'
 import { CategoryForm } from './features/categories/CategoryForm'
 import { ChatTab } from './features/chat-logger/ChatTab'
@@ -196,6 +197,8 @@ function SheetView({ sheet }: { sheet: Sheet }) {
       return card && <CardLinkedPage card={card} />
     case 'sortCards':
       return <SortSheet />
+    case 'sortWallets':
+      return <WalletSortSheet />
     case 'day':
       return <DaySheet date={sheet.date} />
     case 'tx':
