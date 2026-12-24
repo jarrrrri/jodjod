@@ -109,6 +109,9 @@
 | JJ-86 | Lab เป้าหมาย: เป้าเก็บเงิน S1–S3 | **รอ PO สั่งเริ่ม** · ขนาด M–L · หลัง JJ-84 |
 | JJ-87 | Lab เป้าหมาย: การ์ดฉลองในแชท G4 | **รอ PO สั่งเริ่ม** · enhance ลำดับหลังสุด · หลัง JJ-85 |
 | JJ-88 | เป้าเก็บเงิน: ไม่ขึ้น "ช้ากว่าแผน" ในวันแรก | เสร็จ (PR #165) ขึ้น prod แล้ว |
+| JJ-90 | e2e: ให้ SL-1 (อ่านสลิป OCR) รันได้ โดยเสิร์ฟข้อมูล tesseract ในเครื่อง | พร้อมทำ · ขนาด M · `feature-dev` (รอ PR #208) |
+| JJ-91 | e2e: เปิด AI ใน demo mode เฉพาะตอนเทส เพื่อให้ AI-2 รันได้ | พร้อมทำ · ขนาด S · `feature-dev` (รอ PR #208) |
+| JJ-92 | แก้มูลค่าพอร์ตลงทุนแล้วค่าใหม่ต่อท้ายค่าเก่า (AC-2) | พร้อมทำ · ขนาด S · `bug-fixer` opus (ต้องทำซ้ำให้เห็นก่อน) |
 | JJ-89 | เป้าหมาย G1: "หนี้ 0 ก้อน" ทั้งที่ยอดรวม > 0 (นับก้อนกับยอดรวมใช้กฎต่างกัน) | เสร็จ (PR #170) ขึ้น prod แล้ว |
 | JJ-90 | รายการ "ลำดับการปิดหนี้ที่แนะนำ" ตกการ์ดที่เครดิตมากกว่าผ่อนคงเหลือ (ไม่ตรงกับยอดรวม) | เสร็จ (PR #177) ขึ้น prod แล้ว |
 | JJ-91 | เมนูล่าง: เรียงใหม่ แชท > สรุป > บัญชี > เป้าหมาย | เสร็จ (PR #174) ขึ้น prod แล้ว |
@@ -1161,6 +1164,98 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 ---
 
 
+## E2E follow-ups from JJ-45b (PR #208, three `test.fixme`)
+
+### JJ-90 · e2e: serve tesseract data locally so SL-1 (slip OCR) can run
+
+| | |
+|---|---|
+| Status | Ready |
+| Phase / Priority | Regression tooling · Low |
+| Size | M |
+| Owner | `feature-dev` (tests/tooling only, no app behaviour change) |
+| Branch | `test/e2e-slip-ocr` |
+| Design | none |
+| Depends on | PR #208 (the `test.fixme` and the pages exist only after it merges) |
+| Likely files | `e2e/specs/qr-slip-scanner.spec.ts`, `e2e/pages/` (slip page), `e2e/support/`, `playwright.config.ts`, `src/features/qr-slip-scanner/readSlip.ts` (only if a seam is needed), `docs/REGRESSION.md` |
+
+**User story:** As the PO running `/regression` I want the slip scan flow (R10) covered, so that a break in attach image -> read amount -> save expense is caught.
+
+**Now:** `readSlip.ts` `readText` calls `createWorker(['tha','eng'], 1, ...)` from `tesseract.js`, which downloads the worker, core wasm and `tha`/`eng` traineddata from a CDN at run time. The e2e route guard blocks all outside network, so no slip image can be read. SL-1 is `test.fixme` in `e2e/specs/qr-slip-scanner.spec.ts`.
+
+**Findings / suggested fix:** Pick the smaller of two ways, say which in the PR:
+- (a) Serve the files from the Vite dev server in e2e only: pass `workerPath`, `corePath`, `langPath` to `createWorker` from an env flag (e.g. `VITE_E2E_OCR_BASE`, set in `webServer.env`), pointing to files copied from `node_modules/tesseract.js*` plus the two traineddata files under `e2e/fixtures/ocr/` (or fetched once, git-ignored). Production options stay as today when the flag is empty.
+- (b) A seam: `page.route` can't stub a module call, so expose a test-only stub of `readSlip` behind the same env flag that returns fixed `SlipFields` (amount, date, bank). Cheaper, but the OCR itself is not exercised.
+The slip image is a generated fake (canvas text with a made-up amount, no real slip). Check traineddata size before committing files to git; if big, use (b).
+
+**Acceptance criteria:**
+- [ ] SL-1 runs without the route guard being loosened for outside hosts: attach a fake slip image, the result sheet shows the made-up amount, saving it adds an expense of that amount.
+- [ ] `test.fixme` removed from SL-1 and the comment above it updated; `docs/REGRESSION.md` R10 row says it is automated.
+- [ ] Without the env flag `readSlip` behaves exactly as before (CDN defaults); `npm test`, `npm run lint`, `npm run build` pass.
+- [ ] No real slip data in fixtures.
+
+**Out of scope (noted):** OCR accuracy on real slips; other slip tests.
+
+---
+
+### JJ-91 · e2e: test-only way to enable AI in demo mode so AI-2 can run
+
+| | |
+|---|---|
+| Status | Ready |
+| Phase / Priority | Regression tooling · Low |
+| Size | S |
+| Owner | `feature-dev` |
+| Branch | `test/e2e-ai-consent` |
+| Design | none |
+| Depends on | PR #208 |
+| Likely files | `src/App.tsx` (line ~110 `askConsent`), `src/features/auth/Account.tsx`, `src/features/chat/ChatTab.tsx`, `src/lib/supabase.ts`, `playwright.config.ts`, `e2e/specs/ai.spec.ts`, `docs/REGRESSION.md` |
+
+**User story:** As the PO running `/regression` I want the AI consent and AI entry flow (R11) covered, so that a break in consent -> ai-parse -> filled entry is caught.
+
+**Now:** Demo mode (`isDemo`, empty Supabase keys, forced by `webServer.env`) hides all AI UI: `App.tsx` `askConsent = !isDemo && aiConsent(profile) === 'ask'`, ChatTab hides "เปิดใช้ AI", Account hides the consent row. So the consent sheet, the `ai-parse` call and the decline path can't be reached. AI-2 is `test.fixme` in `e2e/specs/ai.spec.ts`.
+
+**Findings / suggested fix:** Add one build-time flag, e.g. `VITE_E2E_AI=1` in `webServer.env`, read in one helper (`aiAvailable = !isDemo || import.meta.env.VITE_E2E_AI === '1'`) used by the three places above. With the flag, demo profile starts with `ai_consent = null` (or the seed can set it). Production builds never set the flag, so behaviour is unchanged. The call to `ai-parse` goes through `supabase.functions.invoke` (check how it behaves with empty keys); the spec uses `page.route('**/functions/v1/ai-parse', fake JSON)`. If invoking with no client is impossible in demo mode, the flag path must supply a fetch to that URL; note it in the PR.
+
+**Acceptance criteria:**
+- [ ] With the flag: first open shows the consent sheet; accept -> a text entry is filled from the mocked `ai-parse` response; decline -> manual entry still works.
+- [ ] Without the flag, demo mode shows no AI UI, same as today (unit test on the helper or on `App`).
+- [ ] `test.fixme` removed from AI-2, comment updated; `docs/REGRESSION.md` R11 updated.
+- [ ] No outside network is used; `npm test`, `npm run lint`, `npm run build` pass.
+
+**Out of scope (noted):** testing the real `ai-parse` edge function.
+
+---
+
+### JJ-92 · Editing an investment portfolio value appends to the old value (AC-2)
+
+| | |
+|---|---|
+| Status | Ready (reproduce first, see Findings) |
+| Phase / Priority | Bug · Medium (money input) |
+| Size | S |
+| Owner | `bug-fixer` (opus: money input) |
+| Branch | `fix/account-value-edit` |
+| Design | none |
+| Depends on | PR #208 (for the e2e test; the fix itself does not need it) |
+| Likely files | `src/components/ui/MoneyField.tsx`, `src/lib/moneyFormat.ts`, `src/features/accounts/AccountForm.tsx`, their tests, `e2e/specs/accounts.spec.ts` |
+
+**User story:** As a user I want to change a portfolio's value in "แก้ไขพอร์ต / มูลค่า" and get exactly the value I typed, so that my balance is right.
+
+**Now:** Reported by the JJ-45b worker: opening a portfolio with value 10,000 and entering 12,500 in "มูลค่าพอร์ต (บาท)" saves ฿1,000,012,500, i.e. "10000" + "12500". AC-2 in `e2e/specs/accounts.spec.ts` is `test.fixme` for this. Code read so far: `AccountForm` prefills `valueText` with `String(accountBalance(...))` and passes it to `MoneyField` (JJ-46, commit 96660c6). `MoneyInput` keeps its own `editing` text while focused and its `onChange` runs `moneyTyping(shown, el.value, ...)`. `AccountForm.save` just `toNumber(valueText)` and calls `updateAccount`, so the append happens in the input (or in `updateAccount`, not yet checked).
+
+**Findings / suggested fix:** Not yet known whether real users hit it. Playwright `fill` focuses (select-all is lost if `onFocus` re-renders `editing` after selection) then sets the whole value in one `input` event. First step: reproduce in a component test (RTL `userEvent.clear` + `type`, and a single `fireEvent.change` with a full replacement, on an input prefilled with `10000`) and also check `updateAccount` for adding `value` to the old base. Fix the real cause; if it only shows with `fill` and not with real typing/select-all, change the e2e page object (`setValue`: `click`, select all, `type`) and say so in the PR, and do not touch the app. Compare with the other `MoneyField` edit forms (wallet edit works in AC/WA specs, find why this one differs: maybe `item` kind or the `invest` label path).
+
+**Acceptance criteria:**
+- [ ] Root cause stated in the PR (input, `updateAccount`, or test-only).
+- [ ] Editing a portfolio from 10,000 to 12,500 saves exactly 12,500 (test at the level where the bug was: `MoneyField`/`moneyTyping` or `AccountForm` + store).
+- [ ] Same check for the "ยอดเงินตอนนี้" field of a savings account edit.
+- [ ] `test.fixme` removed from AC-2 and it passes when the owner runs `/regression`; `npm test`, `npm run lint` pass.
+
+**Out of scope (noted):** buy more / sell flows (AC-3 passes).
+
+---
+
 ## บันทึกการเปลี่ยนแปลงจาก PO
 
 | วันที่ | เรื่อง | การเปลี่ยนแปลง |
@@ -1249,3 +1344,4 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 | 24 ธ.ค. 69 | JJ-101 | PO asked to choose which wallet comes first on "บัญชีของฉัน". Design W15–W17 done. `sort_order` already exists and every list follows it, so no migration: needs a sheet and `reorderWallets`. PO approved: the main wallet stays pinned first (JJ-39); button hidden with 1 wallet. |
 | 24 ธ.ค. 69 | JJ-102 | PO asked for a later, non-urgent design task: audit every canvas frame against prod and sort into Live / Deprecated / Outdated / Proposed, deprecated ones moved to a separate area, not deleted. Design-only, no code. |
 | 24 ธ.ค. 69 | JJ-103 | PO: batch delete of linked rows (JJ-100) may hit URL length at several hundred rows; fails safely. Parked as a later enhance (RPC with id array), not urgent. |
+| 24 ธ.ค. 69 | JJ-90, JJ-91, JJ-92 | BA tickets from the JJ-45b worker (PR #208), one per `test.fixme`: SL-1 needs tesseract data served locally, AI-2 needs a test-only AI flag in demo mode, AC-2 portfolio value edit appends to the old value (money input, reproduce first). All Ready |
