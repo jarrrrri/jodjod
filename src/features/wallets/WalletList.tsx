@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronDown, ChevronRight, Plus } from 'lucide-react'
+import { ArrowDownLeft, ArrowDownUp, ArrowLeftRight, ArrowUpRight, ChevronDown, ChevronRight, Plus } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { baht } from '../../lib/format'
 import { activeWallets, monthFlowAll, WALLET_KIND_LABEL, walletBalance, walletColor, walletGroups, walletMonthFlow, walletsTotal } from '../../lib/wallets'
@@ -47,7 +47,14 @@ export function WalletList() {
       {groups.map((g) => (
         <section key={g.id} aria-label={g.label} className="flex flex-col rounded-[20px] border border-slate-200 bg-white px-4 pt-3 pb-1.5">
           {/* Just the name: the summary card has the total and each row has its own balance. */}
-          <h2 className="pb-1 text-[15px] font-bold">{g.label}</h2>
+          <div className="flex items-center justify-between pb-1">
+            <h2 className="text-[15px] font-bold">{g.label}</h2>
+            {g.id === 'spending' && wallets.length > 1 && (
+              <button onClick={() => openSheet({ kind: 'sortWallets' })} className="-my-1 -mr-2 flex h-10 items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700">
+                <ArrowDownUp size={15} /> จัดลำดับ
+              </button>
+            )}
+          </div>
           {g.wallets.map((w, i) => (
             <WalletRow
               key={w.id}
