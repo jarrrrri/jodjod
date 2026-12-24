@@ -36,6 +36,7 @@ export type Sheet =
   | { kind: 'day'; date: Date }
   | { kind: 'tx'; tx?: Transaction; slip?: Slip; date: Date }
   | { kind: 'sortCards' }
+  | { kind: 'sortWallets' }
   | { kind: 'pay'; cardId: string }
   | { kind: 'installment'; id: string }
   | { kind: 'installmentForm'; cardId: string; id?: string }
