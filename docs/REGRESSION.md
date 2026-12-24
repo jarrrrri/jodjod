@@ -338,6 +338,7 @@ Goal table, store actions and goal math only; the screens come with JJ-84 to JJ-
 | GD-3 | Insert a second `active` goal of the same kind for one user | Refused by `goals_one_active`; a `debt` and a `save` goal can both be active | |
 | GD-4 | Delete a test user | Their goals are gone | |
 | GD-5 | Log in after the deploy, before the migration ran | App loads as before (no goals table: no goals, no error) | |
+| GD-6 | (JJ-88, unit tests until JJ-86) Set a savings goal today with a monthly amount, deposit nothing; check again the day before and on the same day next month (month-end start: the last day of next month) | On track from the start day until the day before the mark; behind by one monthly amount from the mark day; on track again once that amount is deposited. A withdrawal below the start balance before the mark shows behind | |
 
 ### Other features
 
