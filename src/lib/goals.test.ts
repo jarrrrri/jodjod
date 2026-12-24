@@ -9,6 +9,7 @@ import {
   debtTotal,
   monthsBetween,
   monthsPassed,
+  newCardSpending,
   noGoalState,
   saveProgress,
   targetMonthFor,
@@ -543,5 +544,40 @@ describe('states without a goal', () => {
     expect(noGoalState('debt', 0)).toBe('noDebt')
     expect(noGoalState('debt', 10)).toBe('none')
     expect(noGoalState('save', 0)).toBe('none')
+  })
+})
+
+describe('newCardSpending', () => {
+  // Goal started 2026-12-24 with these cards and loans; `now` is what they owe today.
+  const spending = (start: GoalCard[], startLoans: GoalLoan[], now: GoalCard[], nowLoans: GoalLoan[], txs: Transaction[]) => {
+    const g = goal({ start_amount: debtTotal(start, startLoans), start_items: debtStartItems(start, startLoans) })
+    return newCardSpending(g, debtProgress(g, now, nowLoans, txs, DEC24).items, txs)
+  }
+  const AFTER = at(2026, 12, 26)
+
+  it('returns what was paid beyond how much the balance went down', () => {
+    // 30,000 -> paid 10,000 -> spent 8,000 more -> owes 28,000
+    expect(spending([card('a', 30000)], [], [card('a', 28000)], [], [cardPay('a', 10000, AFTER)])).toBe(8000)
+  })
+
+  it('is 0, not negative, when overpaid into credit', () => {
+    // Built by hand: debtProgress floors a card's balance at 0 (cardDebt), so it never hands over -2,000.
+    const item = { kind: 'card', id: 'a', name: 'บัตร a', balance: -2000, startBalance: 10000, closed: true, added: false, closedAt: null } as const
+    expect(newCardSpending(goal(), [item], [cardPay('a', 12000, AFTER)])).toBe(0)
+  })
+
+  it('ignores a payment dated before start_date', () => {
+    const txs = [cardPay('a', 5000, at(2026, 12, 20))]
+    expect(spending([card('a', 30000)], [], [card('a', 30000)], [], txs)).toBe(0)
+  })
+
+  it('skips a card added after the goal start', () => {
+    const txs = [cardPay('b', 1000, AFTER)]
+    expect(spending([card('a', 5000)], [], [card('a', 5000), card('b', 4000)], [], txs)).toBe(0)
+  })
+
+  it('never counts loan payments or interest', () => {
+    const txs = [loanPay('l', 3000, AFTER)]
+    expect(spending([], [loan('l', 40000)], [], [loan('l', 39000)], txs)).toBe(0)
   })
 })
