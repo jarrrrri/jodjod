@@ -137,8 +137,9 @@ export function toWalletInput(form: WalletFormState): WalletInput {
  * shows at once and goes away again (with a toast from the store) if saving fails.
  * `saved` belongs to one opening of the page: the page only goes away when the browser's back step
  * lands (popstate), so a second tap before that must not add the same wallet again.
+ * `onAdded` (JJ-44) gets the new wallet's id once it is saved.
  */
-export function saveWalletForm(form: WalletFormState, saved: { current: boolean } = { current: false }): boolean {
+export function saveWalletForm(form: WalletFormState, saved: { current: boolean } = { current: false }, onAdded?: (id: string) => void): boolean {
   if (saved.current) return true
   const errors = walletFormErrors(form)
   if (errors.name || errors.base) return false
@@ -151,8 +152,11 @@ export function saveWalletForm(form: WalletFormState, saved: { current: boolean 
   const newId = useData.getState().accounts.find((a) => !before.has(a.id))?.id
   void adding.then(async (ok) => {
     if (!ok) return
+    // JJ-44: back in the statement import, which needs the wallet to be in the database.
+    if (newId) onAdded?.(newId)
     // JJ-39: added first, then made the default. If that fails the wallet stays, and the store shows its own toast.
     if (form.primary && newId && !(await setDefaultWallet(newId))) return
+    if (onAdded) return showToast(`เพิ่ม “${input.name}” แล้ว · เลือกไฟล์ Statement ของบัญชีนี้ต่อได้เลย`)
     showToast(form.primary ? `เพิ่ม “${input.name}” และตั้งเป็นบัญชีหลักแล้ว` : `เพิ่ม “${input.name}” แล้ว`)
   })
   return true

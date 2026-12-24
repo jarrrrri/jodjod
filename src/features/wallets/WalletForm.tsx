@@ -5,6 +5,7 @@ import { X } from 'lucide-react'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { Field, Switch } from '../../components/ui/controls'
 import { MoneyInput } from '../../components/ui/MoneyField'
+import { hasStatements } from '../../lib/bankStatement/review'
 import { findWallet, WALLET_COLORS, WALLET_KIND_LABEL, WALLET_KINDS } from '../../lib/wallets'
 import { useData } from '../../store/data'
 import { WALLET_ICON } from './walletStyle'
@@ -29,7 +30,7 @@ import {
 } from './WalletFormModel'
 
 /** Adds a wallet, or edits the one with `id`. */
-export function WalletForm({ id }: { id?: string }) {
+export function WalletForm({ id, onAdded }: { id?: string; onAdded?: (id: string) => void }) {
   const [form, setForm] = useState(() => {
     const { accounts, transactions } = useData.getState()
     const wallet = findWallet(accounts, id)
@@ -52,13 +53,14 @@ export function WalletForm({ id }: { id?: string }) {
 
   function save(e: FormEvent) {
     e.preventDefault()
-    if (!(id === undefined ? saveWalletForm(form, saved) : saveWalletEdit(id, effective, saved))) setTried(true)
+    if (!(id === undefined ? saveWalletForm(form, saved, onAdded) : saveWalletEdit(id, effective, saved))) setTried(true)
   }
 
   return (
     <WalletFormView
       form={effective}
       editing={id !== undefined}
+      forStatement={onAdded !== undefined}
       editingIsDefault={editingIsDefault}
       defaultName={defaultWallet?.name ?? ''}
       minusKey={startedNegative}
@@ -75,6 +77,8 @@ interface ViewProps {
   form: WalletFormState
   /** The wallet is there already. */
   editing?: boolean
+  /** JJ-44: a new wallet for the bank statement import (W10b), so only kinds that have statements. */
+  forStatement?: boolean
   /** JJ-39: the wallet being edited is the default (box ticked and disabled). */
   editingIsDefault?: boolean
   /** JJ-39: name of the default wallet now. */
@@ -90,9 +94,9 @@ interface ViewProps {
 }
 
 /** The page itself, without state. Exported for tests. */
-export function WalletFormView({ form, editing = false, editingIsDefault = false, defaultName = '', minusKey = false, tried, onKind, onChange, onSubmit, onClose }: ViewProps) {
+export function WalletFormView({ form, editing = false, forStatement = false, editingIsDefault = false, defaultName = '', minusKey = false, tried, onKind, onChange, onSubmit, onClose }: ViewProps) {
   const copy = KIND_COPY[form.kind]
-  const title = editing ? 'แก้ไขบัญชี' : 'เพิ่มบัญชี / วอลเล็ต'
+  const title = editing ? 'แก้ไขบัญชี' : forStatement ? 'เพิ่มบัญชีใหม่' : 'เพิ่มบัญชี / วอลเล็ต'
   const errors = tried ? (editing ? walletEditErrors : walletFormErrors)(form) : {}
   const nameId = useId()
   const nameErrorId = useId()
@@ -108,19 +112,24 @@ export function WalletFormView({ form, editing = false, editingIsDefault = false
   return (
     <form noValidate onSubmit={onSubmit} role="dialog" aria-modal="true" aria-label={title} className="absolute inset-0 z-30 flex flex-col bg-page">
       <header className="flex h-14 shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-2">
-        <button type="button" aria-label={editing ? 'ยกเลิกการแก้ไข' : 'ปิด กลับไปหน้ากระเป๋าเงิน'} onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-xl">
+        <button type="button" aria-label={editing ? 'ยกเลิกการแก้ไข' : forStatement ? 'ปิด กลับไปหน้านำเข้า Statement' : 'ปิด กลับไปหน้ากระเป๋าเงิน'} onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-xl">
           <X size={22} />
         </button>
         <h2 className="text-[17px] font-bold">{title}</h2>
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+        {forStatement && (
+          <p className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2.5 text-xs leading-normal text-indigo-800">
+            เพิ่มเสร็จแล้วจะกลับไปหน้านำเข้า Statement และเลือกบัญชีนี้ไว้ให้ ใช้ได้เฉพาะบัญชีธนาคารและบัญชีเงินเก็บ เพราะ e-Wallet และเงินสดไม่มี Statement
+          </p>
+        )}
         <div className="flex flex-col gap-2">
           <span id={kindTitleId} className="text-[13px] font-semibold text-slate-700">
             ประเภท
           </span>
           <div role="group" aria-labelledby={kindTitleId} className="grid grid-cols-2 gap-2.5">
-            {WALLET_KINDS.map((kind) => {
+            {WALLET_KINDS.filter((kind) => !forStatement || hasStatements({ kind })).map((kind) => {
               const Icon = WALLET_ICON[kind]
               const on = form.kind === kind
               return (
@@ -259,7 +268,7 @@ export function WalletFormView({ form, editing = false, editingIsDefault = false
       </div>
 
       <div className="shrink-0 border-t border-slate-200 bg-white px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
-        <button className="h-[50px] w-full rounded-[14px] bg-indigo-600 text-[15px] font-semibold text-white">{editing ? 'บันทึกการแก้ไข' : 'เพิ่มกระเป๋า'}</button>
+        <button className="h-[50px] w-full rounded-[14px] bg-indigo-600 text-[15px] font-semibold text-white">{editing ? 'บันทึกการแก้ไข' : forStatement ? 'เพิ่มบัญชีแล้วกลับไปนำเข้า Statement' : 'เพิ่มกระเป๋า'}</button>
       </div>
     </form>
   )

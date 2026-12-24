@@ -42,7 +42,8 @@ export type Sheet =
   | { kind: 'walletFlow'; walletId: string; mode: 'in' | 'out' | 'xfer'; amount?: number }
   | { kind: 'walletDelete'; walletId: string }
   /** A new wallet, or the one with `id`. */
-  | { kind: 'walletForm'; id?: string }
+  /** `onAdded`: opened from the bank statement import (JJ-44); gets the id of the new wallet once it is saved. */
+  | { kind: 'walletForm'; id?: string; onAdded?: (id: string) => void }
   /** A credit card or a loan? */
   | { kind: 'addDebt' }
   | { kind: 'loanForm'; id?: string }
@@ -54,6 +55,8 @@ export type Sheet =
   /** The "+" in the chat: a slip or a card statement. */
   | { kind: 'attach' }
   | { kind: 'statement' }
+  /** A bank account's statement; `walletId` when opened from that wallet's details. */
+  | { kind: 'bankStatement'; walletId?: string }
   /** How "เหลือใช้ได้" in the chat header is worked out. */
   | { kind: 'leftToSpend' }
   | { kind: 'confirm'; title: string; body: string; yes: string; danger?: boolean; closes?: number; onYes: () => void }
@@ -130,6 +133,15 @@ export function openWalletDetail(id: string) {
   if (walletDetailId) history.replaceState({ depth: 0, walletDetailId: id, load } satisfies HistoryState, '')
   else history.pushState({ depth: 0, walletDetailId: id, load } satisfies HistoryState, '')
   useUi.setState({ tab: 'cards', walletDetailId: id })
+}
+
+/** Closes every sheet, then shows the wallet's details once the history has gone back. */
+export function closeSheetsToWallet(id: string) {
+  const { sheets } = useUi.getState()
+  if (!sheets.length) return openWalletDetail(id)
+  // Runs after `listenToBack`, which was added first and has emptied `sheets` by then.
+  window.addEventListener('popstate', () => openWalletDetail(id), { once: true })
+  closeSheet(sheets.length)
 }
 
 /** Goes back to the accounts tab, closing any sheets over the details too. */
