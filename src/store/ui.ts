@@ -30,6 +30,9 @@ export type Sheet =
   | { kind: 'pins' }
   /** `focus: 'balance'` opens the form on the balance field ("ใส่ยอดบิลล่าสุด"). */
   | { kind: 'cardForm'; cardId?: string; focus?: 'balance' }
+  /** JJ-97: the card delete pop-up, and the list of rows linked to the card. */
+  | { kind: 'cardDelete'; cardId: string }
+  | { kind: 'cardLinked'; cardId: string }
   | { kind: 'day'; date: Date }
   | { kind: 'tx'; tx?: Transaction; slip?: Slip; date: Date }
   | { kind: 'sortCards' }

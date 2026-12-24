@@ -9,9 +9,8 @@ import { cycleLabel, monthlyCost, nextBilling, perCycle } from '../../lib/subscr
 import { baht, dayMonth, monthShort, shortDate } from '../../lib/format'
 import { accountBalance } from '../../lib/accounts'
 import { loanLabel, loanStyle, type LoanView } from '../../lib/loans'
-import { cardDeleteBody, linkedCount } from '../../lib/deletedLabel'
 import { isArchived, walletsTotal } from '../../lib/wallets'
-import { changeStrategy, deleteCard, deleteTransaction, payLoan, useCardViews, useCycleViews, useData, useLoanViews } from '../../store/data'
+import { changeStrategy, deleteTransaction, payLoan, useCardViews, useCycleViews, useData, useLoanViews } from '../../store/data'
 import { openDebtPlan, openSheet, useUi, type AccountTab, type DebtTab, type Sheet } from '../../store/ui'
 import { AccountList } from '../accounts/AccountList'
 import { WalletList } from '../wallets/WalletList'
@@ -311,16 +310,7 @@ function CardDetail({ card, cycle, cycles, pool }: { card: CardView; cycle: Cycl
           <Pencil size={15} /> แก้ไขบัตร
         </button>
         <button
-          onClick={() =>
-            openSheet({
-              kind: 'confirm',
-              title: `ลบบัตร ${card.card_name}?`,
-              // JJ-82: the count line only when rows stay linked; the card's debt leaves the totals with it.
-              body: cardDeleteBody(linkedCount(useData.getState().transactions, 'card', card.id)),
-              yes: 'ลบเลย',
-              onYes: () => void deleteCard(card.id),
-            })
-          }
+          onClick={() => openSheet({ kind: 'cardDelete', cardId: card.id })}
           className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 text-sm font-semibold text-rose-700"
         >
           <Trash2 size={15} /> ลบบัตร
