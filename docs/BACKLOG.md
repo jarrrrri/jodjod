@@ -160,6 +160,7 @@
 | JJ-144 | e2e spec ของ CD-34 และ CD-35 (แก้ยอดบิล, สวิตช์งวดผ่อน) | พร้อมทำ · ต่ำ · ขนาด S · `tester` |
 | JJ-145 | หน้าบัตร: แถวผ่อนชำระและรายจ่ายประจำเปิดหน้าของตัวเอง แถวที่ยังว่าง (ทั้ง 3 แถว) มีปุ่ม "เพิ่ม" | พร้อมทำ (หลัง JJ-117) · กลาง · ขนาด M · `feature-dev` sonnet |
 | JJ-149 | หน้าบัตร: ปุ่ม "แก้ยอดบิล" ย้ายขึ้นมาบรรทัดเดียวกับหัวข้อ "บิลล่าสุด" | พร้อมทำ · กลาง · ขนาด S · main session |
+| JJ-150 | วงเงินร่วมในหน้า "อัปเดตยอดจากแอปธนาคาร" และกล่องวงเงิน | พร้อมทำ · สูง · ขนาด S · ทำใน PR เดียวกับ JJ-144 (หน้าอัปเดตยอด) · หลัง JJ-143 (ยอดที่ใช้ไป) |
 
 **ลำดับที่แนะนำจาก review 25 ธ.ค.:** JJ-121 → JJ-117 และ JJ-118 → JJ-120 → JJ-119 (หลัง JJ-117, JJ-118) → ข้อเสนอลดขอบเขต JJ-136–139 (PO ตัดสินใจ) → JJ-126/JJ-127 ทีละหน้า → JJ-134 → JJ-131 → JJ-132
 
@@ -2161,8 +2162,10 @@ Also: no new bank statement parsers until users ask for a bank.
 - Shared limit pools (`limitPools`, `cycleText.ts` `limitBar`) read `limitUsed` per card, so they follow without changes; test that a pool of two cards, one with an anchor and one legacy, sums correctly.
 - Debt totals and the payoff plan read the bill/`initial_balance` side, so they should not change. Confirm with a test that editing "used" leaves `totalDebt` and the payoff plan identical, and that editing the bill leaves `limitUsed` identical. State in the PR if any total does move.
 - Demo mode (local store) must carry the same fields.
+- Same-day trap (JJ-150): a spend logged after the save, on the same day, must move used. A date-only "after `used_anchor_date`" cut does not do that; this overrides the date wording in the rule and criteria here.
 
 **Acceptance criteria:**
+- [ ] A spend logged after saving used, on the same day, moves `limitUsed`.
 - [ ] Migration file adds `used_anchor` and `used_anchor_date` with `if not exists`, begin/commit, no new table; types in `database.ts` updated; demo store carries them.
 - [ ] A card with null `used_anchor` computes `limitUsed`, breakdown, debt and payoff plan exactly as before (snapshot test on existing fixtures).
 - [ ] With an anchor, `limitUsed` = anchor + normal charges after the date − normal payments after the date, plus `instRemain`; transactions on or before the anchor date do not move it.
@@ -2189,8 +2192,8 @@ Also: no new bank statement parsers until users ask for a bank.
 | Size | M |
 | Owner | `feature-dev` (opus if the worker also touches calculation code) |
 | Branch | `feat/bank-update-sheet` |
-| Design | Design canvas frame to be linked here by the main session (new section, copy of the old card page). Do not start before it is linked |
-| Depends on | JJ-143 (used anchor and `usedConflict`); the design |
+| Design | Clickable frames at https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ : `#artboard-CuAppCards`, `#artboard-CuAppOpen`, `#artboard-CuAppShared`, `#artboard-CuAppUpdate`, `#artboard-CuAppWarn`, `#artboard-CuAppEdit`. Start after the PO's OK on them |
+| Depends on | JJ-143 (used anchor and `usedConflict`); the design. Shared limits: build JJ-150 in the same PR |
 | Likely files | `src/features/cards-and-debt/CardForm.tsx`, `BillForm.tsx` (merged into or replaced by the new sheet), `CardsTab.tsx` and the card detail view, `src/lib/cycleText.ts` (`limitBar`), `src/store/ui.ts` if the sheet is opened from a store flag, tests, `docs/REGRESSION.md` |
 | Migration | none (columns come from JJ-143) |
 
@@ -2206,9 +2209,10 @@ Also: no new bank statement parsers until users ask for a bank.
 - If `usedConflict`: show a warning like "ยอดไม่ตรง ลองเช็กกับแอปธนาคาร" (final copy from the design); the Save button still works.
 - Card detail like a bank app: วงเงิน / ใช้ไป / วงเงินคงเหลือ with a bar. An expandable breakdown: บิลที่ยังไม่จ่าย, ยอดรูดหลังตัดรอบ, ผ่อน (ธนาคารกันวงเงิน), taken from the JJ-143 view, not recomputed in the UI.
 - `CardForm` keeps name, bank, limit group, dates and interest rate; the "used" field leaves it (new-card creation can open the sheet next, as the design shows).
-- Shared limit pools keep working: the bar for a pooled card still shows pool used/available as today.
+- Shared limit pools: follow JJ-150 (own used vs pool limit, labels, pool totals in the card box).
 
 **Acceptance criteria:**
+- [ ] All JJ-150 acceptance criteria pass.
 - [ ] The combined sheet exists and is the only place to type used, bill and minimum; the old `BillForm` entry and the "ยอดที่ใช้ไป" field in `CardForm` are removed.
 - [ ] Saving the sheet with a changed bill and unchanged used leaves the shown "ใช้ไป" exactly as typed earlier (component test).
 - [ ] Conflict shows the warning and still saves.
@@ -2219,6 +2223,94 @@ Also: no new bank statement parsers until users ask for a bank.
 - [ ] `npm test`, `npm run lint`, `npm run build` pass.
 
 **Out of scope (noted):** calculation changes (JJ-143); statement import UI; installment sheets.
+
+---
+
+### JJ-150 · Shared credit limit (วงเงินร่วม) in the bank-app update flow
+
+| | |
+|---|---|
+| Status | Ready (PO confirmed the pool rule 25 Dec). Open questions below have defaults and don't block |
+| Phase / Priority | Phase 1 · high (part of JJ-144) |
+| Size | S on top of JJ-144 |
+| Owner | same worker and **same PR as JJ-144** (`feature-dev` model opus, reviewer opus: limit money math). Don't dispatch separately |
+| Branch | `feat/bank-update-sheet` |
+| Design | Design canvas `#artboard-CuAppShared`, `#artboard-CuAppUpdate` (links in JJ-144) |
+| Depends on | JJ-143 "used anchor" (`feat/card-used-anchor`). Note: JJ-143 and JJ-144 each name two tickets; here and in JJ-144 they mean the used-anchor and bank-update-sheet ones |
+| Likely files | `src/features/cards-and-debt/` (new sheet, `CardsTab.tsx` `CardLimit`, `CardForm.tsx`), `src/lib/cycleText.ts` (`limitBar`), `src/lib/billingCycle.ts` (`freeLimit`), `src/lib/calculators.ts` (`limitPools`, `poolKey`, `usedHoldsFuture`), `src/store/data.ts` (`saveCard` or a new save action for the sheet), tests, `docs/REGRESSION.md` |
+| Migration | none (`credit_cards.limit_group` from 0008) |
+
+**User story:** As an owner of cards that share one credit limit I want to update each card's own used figure and see one available amount on all of them, so that the app matches my bank app.
+
+**Rule (PO):** used is **per card** and changes only when that card spends. The limit is **one pool**. `available = pool limit − sum(used of every card in the pool)`, identical on every card of the pool.
+
+PO's example, use as the acceptance test. Cards A and B, same bank, shared limit 100,000:
+
+| Day | Spend | Used A | Used B | Available on A and on B |
+|---|---|---|---|---|
+| 1 | A 10,000 | 10,000 | 0 | 90,000 |
+| 2 | B 5,000 | 10,000 | 5,000 | 85,000 |
+| 3 | A 1,000 | 11,000 | 5,000 | 84,000 |
+
+**Now:**
+- A pool is the cards with the same `limit_group` (`poolKey`, `limitPools`). Deleted cards are not in it. `limitPools` takes the **highest** `credit_limit` if members differ.
+- `freeLimit` = pool limit − sum of each card's `limitUsed` (installments left included). This already gives the PO's rule.
+- `limitBar` + `CardLimit`: says "วงเงินร่วม" with no card count, shows available only (no pool used figure), lists other cards as "ใช้โดย …", and the "ใช้วงเงินร่วมกับ …" chip appears only when expanded.
+- `CardForm` "วงเงินของบัตรนี้" picks the pool; `saveCard` writes the typed limit to every card of the target group.
+- The JJ-144 sheet does not exist yet, and JJ-144 as written does not say which "used" it takes or what a limit edit does to the other cards.
+
+**Findings / what to build:**
+
+*Sheet "อัปเดตยอดจากแอปธนาคาร" on a pooled card (2+ cards)*
+- "ยอดที่ใช้ไป" is **this card's own** used: prefill from its own `limitUsed`, never the pool total, and save it to this card only.
+- Limit field: prefill from `pool.limit` (not `card.credit_limit`). Label "วงเงินร่วม (n ใบ)", helper "แก้แล้ววงเงินของ <other cards> จะเปลี่ยนด้วย".
+- Saving writes the limit to every card of the pool that differs (same rule as `saveCard`). Used, bill and minimum of the other cards are not touched. Do it as one store action with rollback on failure.
+- Row "บัตรอื่นในวงเงินร่วมใช้ไป ฿X" = sum of the other cards' `limitUsed`.
+- Live preview: available = typed limit − (this card's used + X), updating on every keystroke. Negative shows "เกินวงเงิน ฿Y"; saving is still allowed.
+- "This card's used" in the preview must be what the card will show **after** save. Trap: at TTB (`usedHoldsFuture` false) the typed figure leaves out unbilled installment periods while `limitUsed` holds them, so own used = typed + those periods. Use the same function as save.
+- A card on its own: no shared label, helper or other-cards row.
+- Labels and helper text above: if the design frame words them differently, the frame wins.
+
+*Card detail limit box, pooled card*
+- Title "วงเงินร่วม (n ใบ)". "ใช้ไป" = pool total. "วงเงินคงเหลือ" = pool available (over: "เกินวงเงิน ฿Y").
+- Chip "ใช้วงเงินร่วมกับ <other card names>" visible without expanding; long lists wrap.
+- Breakdown: this card's lines (JJ-144: unpaid bill, spending after statement, installments) + one "ใช้โดย <name> ฿X" row per other card. All rows add up to the pool "ใช้ไป".
+
+*Per card, never pooled*
+- The `usedConflict` warning (used < unpaid bill + installments left) compares this card's figures only.
+- A card never updated from the bank app (`used_anchor` null) counts with its computed `limitUsed`. One pool can mix both kinds.
+- Installments count in their own card's used, so all of them count against the pool once.
+
+*Joining and leaving*
+- Joining (card form): the card takes the pool's limit; its own used comes with it. Its old limit is dropped.
+- Leaving (card form or bank change): the card keeps the pool's limit as its own; the others keep theirs, minus its used. One card left is not "shared".
+- Deleting a pooled card: its used leaves the pool; other limits unchanged.
+- New card added into a pool: the sheet opened after save shows the pool limit prefilled.
+
+**Trap for JJ-143 (same files):** its draft rule counts only transactions dated *after* `used_anchor_date`. A spend logged later on the same day as the update would then not move used, which breaks the PO's rule. Any spend logged after the save must count.
+
+**Acceptance criteria:**
+- [ ] Test of the PO's table: after each day, used A, used B and available on both cards equal the table. Run it with both cards legacy (`used_anchor` null) and with both anchored.
+- [ ] After day 3, saving A's used as 12,000 changes B's shown available to 83,000 with no edit on B; B's used stays 5,000.
+- [ ] Anchored card: save used, then log a spend on the same day → used and pool available move by that spend.
+- [ ] Sheet on A after day 3 shows used 11,000 (not 16,000), other cards 5,000, preview 84,000. Typing 20,000 previews 75,000 before saving.
+- [ ] Changing the limit to 120,000 in A's sheet stores 120,000 on A and B; both show 104,000. A failed save restores both.
+- [ ] Limit 10,000 with used 11,000 + 5,000 shows "เกินวงเงิน ฿6,000" in the preview and on both cards; save works.
+- [ ] Stored limits that differ (90,000 and 100,000): 100,000 is shown; saving the sheet sets both to the shown figure.
+- [ ] TTB pool with unbilled installment periods: preview equals the figure shown after save.
+- [ ] The warning appears from this card's figures only, also when the pool total is above the bill.
+- [ ] Card box: title with count, pool used and available, chip visible while collapsed, rows add up to pool used.
+- [ ] Leave and delete cases above covered by tests; a single card shows no shared wording.
+- [ ] `docs/REGRESSION.md` has a pooled-card flow following the PO's table; `npm test`, `npm run lint`, `npm run build` pass.
+
+**junior can do:** unit tests of `freeLimit` / `limitBar` for the PO table, over-limit and differing limits.
+
+**PO questions (not blocking, default in brackets):**
+1. Cards in one pool hold different limits (only after a partly failed save): which wins? [highest, as today]
+2. Removing a card from a pool: ask for its new own limit? [no, keep the pool's; editable in its sheet]
+3. Deleting a pooled card that still owes: should its debt keep holding the pool? [no, as today]
+
+**Out of scope (noted):** changing who may share (same bank only); installment flow; a pool-wide update of several cards' used in one sheet; storing the limit once per pool (schema change).
 
 ---
 
@@ -2330,3 +2422,4 @@ Also: no new bank statement parsers until users ask for a bank.
 | 25 ธ.ค. 69 | JJ-149 | User: move the "แก้ยอดบิล" button up to the "บิลล่าสุด" heading row, right-aligned. The design canvas is being updated by the main session. |
 | 25 ธ.ค. 69 | JJ-63 | PO answer: option a, paying ahead is allowed. Cap is `due + cycleSpend`; acceptance criteria added; status ready, owner opus. |
 | 25 ธ.ค. 69 | JJ-143, JJ-144 | PO: editing the bill moves "used" and leaves an unexplained gap. Decided: used and bill are separate anchors, one combined sheet "อัปเดตยอดจากแอปธนาคาร", warn on conflict but still save, installment hold unchanged, bank-style limit/used/available view. JJ-143 = data and calculation (migration, opus), JJ-144 = UI (waits for design). |
+| 25 ธ.ค. 69 | JJ-150 (new), JJ-143, JJ-144 | PO: used is per card, the limit is one pool, available = limit − used of all cards in the pool, same on every card. JJ-150 specifies the shared limit in the bank-update sheet and card box, built with JJ-144. JJ-143: a spend logged the same day after the update must still count. JJ-144: design frame links added. |
