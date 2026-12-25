@@ -155,7 +155,7 @@ Tab "บัญชีของฉัน" > "ลงทุน". Wallet transfers ar
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
 | AC-1 | Add a portfolio "พอร์ตทดสอบ" with ฿10,000 | Row shows ฿10,000 | smoke |
-| AC-2 | Open a portfolio, set the value to ฿12,500 | Row shows ฿12,500. **fixme:** the new value is appended to the old one (฿1,000,012,500), reported to ba | fixme |
+| AC-2 | Portfolio ฿10,000. Open it, set the value to ฿12,500 (`fill`: select all, then type) | Row shows exactly ฿12,500, not ฿1,000,012,500 (JJ-106) | |
 | AC-3 | Main ฿5,000, portfolio ฿10,000. "ซื้อเพิ่ม" ฿2,000 | Portfolio ฿12,000; chat balance of main ฿3,000 | smoke |
 
 ### categories (R4)
@@ -338,6 +338,7 @@ Every amount field uses `MoneyField` / `MoneyInput` (`src/components/ui/MoneyFie
 | MI-8 | Wallet "เงินเข้า", tap a quick amount button | Field shows it formatted (e.g. `5,000.00`) | |
 | MI-9 | PaySheet "ระบุเอง" at 375px width, type `9999999.99` | `9,999,999.99` fits the box, not cut off | |
 | MI-10 | Type `1500` in a transaction amount and press Enter while the field still has focus | Saved ฿1,500, same as after leaving the field | |
+| MI-11 | Edit a portfolio (฿10,000) and a savings account's "ยอดเงินตอนนี้": reach the field with Tab (desktop) so the whole text is selected, type `12500`, save (JJ-106) | On focus the field shows `10,000` still all selected; typing replaces it (`12,500`); saved ฿12,500 | |
 | MI-12 | Statement import: edit a row, look at the amount, save without changes; edit it again, type `12345`, leave the field, save | Prefill has commas and 2 decimals, amount unchanged after saving; shows `12,345` while typing, `12,345.00` after leaving; row saved as ฿12,345 | |
 
 ### recurring items · wallet (JJ-72, JJ-73, no spec yet)

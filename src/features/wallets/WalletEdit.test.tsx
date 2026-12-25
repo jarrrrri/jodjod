@@ -19,6 +19,8 @@ const { useUi, openSheet } = await import('../../store/ui')
 const { monthFlowAll, walletBalance, walletGroups, walletMonthFlow, walletsTotal } = await import('../../lib/wallets')
 const { chatWallet, chatWallets } = await import('../chat-logger/payFrom')
 const accountService = await import('../../services/accountService')
+const { accountBalance } = await import('../../lib/accounts')
+const { toNumber } = await import('../../lib/format')
 
 // Made-up wallets and rows.
 const wallet = (over: Partial<Account>): Account => ({
@@ -353,5 +355,18 @@ describe('an investment, saved by its own form through updateAccount', () => {
     useData.setState({ accounts: [main, ew, fixed, port] })
     await updateAccount('port', { kind: 'invest', type: 'คริปโต', name: 'พอร์ตทดลอง', institution: '', value: 2500 })
     expect(get('port')).toMatchObject({ type: 'คริปโต', base_amount: 2500, sort_order: 2, color: 4, show_in_chat: false })
+  })
+
+  // JJ-106: the value typed in (as the money field hands it over, with commas) replaces the old one, never adds to it.
+  it.each([
+    ['a portfolio', 'invest' as const, 'หุ้น'],
+    ['a savings account', 'save' as const, 'ฝากประจำ'],
+  ])('saves exactly the new value of %s, rows recorded since included', async (_, kind, type) => {
+    const acc = wallet({ id: 'acc', kind, type, name: 'ทดสอบ', base_amount: 8000, show_in_chat: false, sort_order: 3 })
+    const deposit = tx({ id: 'dep', type: 'TRANSFER', item_title: 'ฝาก', amount: 2000, account_id: 'acc', metadata: { transfer: 'deposit' } })
+    useData.setState({ accounts: [main, acc], transactions: [deposit] })
+    expect(accountBalance(get('acc'), useData.getState().transactions)).toBe(10000)
+    await updateAccount('acc', { kind, type, name: 'ทดสอบ', institution: '', value: toNumber('12,500') })
+    expect(accountBalance(get('acc'), useData.getState().transactions)).toBe(12500)
   })
 })

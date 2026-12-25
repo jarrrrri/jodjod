@@ -16,8 +16,8 @@ test.describe('accounts', () => {
     await accounts.expectValue('พอร์ตทดสอบ', baht(10000))
   })
 
-  // Broken at the time of JJ-45b (see board): the new value is typed after the old one (฿1,000,012,500 instead of ฿12,500). Not a spec problem: reported to ba.
-  test.fixme('AC-2 update the value of a portfolio @accounts', async ({ app, accounts }) => {
+  // JJ-106: `fill` selects all before focus; the field used to lose that selection when focus dropped ".00".
+  test('AC-2 update the value of a portfolio @accounts', async ({ app, accounts }) => {
     await app.open(seed.store({ accounts: [portfolio()] }))
     await accounts.open()
 
