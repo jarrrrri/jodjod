@@ -83,7 +83,7 @@
 | JJ-60 | e2e specs + page objects: CD-7..16, MS-1..8, AS-1..10 + แก้คำใน CL-2/3/5–8 | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · หลัง JJ-51–54 · ขนาด M–L · `tester` |
 | JJ-61 | ยอดรวมวงกลมหมวดหมู่ไม่เท่า "ใช้ไป" เมื่อมีผ่อนบัตร | พร้อมทำ · PO 25 ธ.ค. เลือก c (โน้ตใต้วงกลม "ไม่รวมงวดผ่อนในบิล ฿X") · ขนาด S · ความสำคัญต่ำ |
 | JJ-62 | หนี้ & แผน และรายการสินเชื่อยังใช้ "คงเหลือ" และยอดตามเดือนปฏิทิน | **พักไว้** · PO 25 ธ.ค.: ยังไม่ต้องทำ · ขนาด M |
-| JJ-63 | จ่ายยอดรูดล่วงหน้าจากแท็บบัตรไม่ได้แล้ว | **รอ PO ตัดสินใจ** · อธิบายสาเหตุให้ PO แล้ว 25 ธ.ค. · ขนาด S–M |
+| JJ-63 | จ่ายยอดรูดล่วงหน้าจากแท็บบัตรไม่ได้แล้ว | พร้อมทำ · PO 25 ธ.ค. เลือก a (ให้จ่ายล่วงหน้าได้) · กลาง · ขนาด S–M · `feature-dev` opus |
 | JJ-64 | กันเหตุจ่ายสินเชื่อด้วยบัตรถูกนับซ้ำในสรุปรายเดือน | **เขียนเตรียมไว้** · ทำเมื่อเส้นทางนี้เปิด · ขนาด S · ความสำคัญต่ำ |
 | JJ-65 | บั๊ก: `cycleView` ปิดแผนผ่อน A แล้วติ๊กงวดของแผน B ด้วย | เสร็จ (PR #114) ขึ้น prod แล้ว |
 | JJ-66 | บั๊ก: เครดิตจ่ายเกินที่ครอบคลุมทั้งบิลไม่ถูกใช้หมดในงวดถัดไป | เสร็จ (PR #207) ขึ้น prod แล้ว |
@@ -792,10 +792,10 @@ Expected:
 
 | | |
 |---|---|
-| Status | **Waiting on PO** |
+| Status | Ready (PO answered 25 Dec) |
 | Phase / Priority | Phase 1 · medium |
 | Size | S–M |
-| Owner | `feature-dev` sonnet |
+| Owner | `feature-dev` opus (money) |
 | Branch | `feat/pay-ahead` |
 | Design | none for the new entry (PaySheet 5e exists) |
 | Depends on | JJ-51 |
@@ -803,11 +803,27 @@ Expected:
 
 **Now:** after JJ-51 the cards tab has no "ชำระบิล" button in the noBill and paid states, and PaySheet blocks amounts over `due` (it used to allow up to `card.remaining`). So spending in the current cycle can't be paid ahead from the cards tab.
 
-**Questions to answer first:**
+**Questions (answered, see PO decision):**
 - a. Should paying ahead be possible? If yes: (1) show "ชำระบิล" in noBill/paid states, and (2) allow amounts above `due` up to the cycle spending, recorded as an overpayment that reduces the next bill (JJ-51 already shows "จ่ายเกิน ฿X หักจากบิลรอบหน้า")?
 - b. If no, nothing to build; close the ticket.
 
-**Why it happened (explained to PO 25 Dec):** not a PO decision, a side effect of JJ-51 (`acd57fc`). JJ-51 put "ชำระบิล" inside the 🧾 latest bill box, shown only when `v.due > 0` (`CardsTab.tsx` ~L465), and PaySheet now checks against the cycle `due` (`tooMuch = amount > due`, `PaySheet.tsx` L30) instead of the old `card.remaining`. With no bill yet, or the bill already paid, `due` is 0, so there is no button and any amount is "too much". PO is deciding a/b.
+**Why it happened (explained to PO 25 Dec):** not a PO decision, a side effect of JJ-51 (`acd57fc`). JJ-51 put "ชำระบิล" inside the 🧾 latest bill box, shown only when `v.due > 0` (`CardsTab.tsx` ~L465), and PaySheet now checks against the cycle `due` (`tooMuch = amount > due`, `PaySheet.tsx` L30) instead of the old `card.remaining`. With no bill yet, or the bill already paid, `due` is 0, so there is no button and any amount is "too much".
+
+**PO decision 25 Dec:** (a) yes, paying ahead must be possible.
+
+**Rules:** let `ahead = cycleSpend` from `cycleView` (already net of `overpaid`) and `max = round2(due + cycleSpend)`. No change to `billingCycle.ts`, `calculators.ts` or the store: a payment above `due` already becomes `overpaid`, lowers "ยอดรูดรอบนี้" and comes off the next bill.
+
+**Acceptance criteria:**
+- [ ] AC-1 Cards tab: "ชำระบิล" shows whenever `max > 0`, in every state (noBill and paid included). It stays hidden when `max` is 0.
+- [ ] AC-2 PaySheet with `due > 0`: the three options and their default amounts are unchanged ("ตามยอด" is still `due`, never `max`). "ระบุเอง" accepts up to `max`.
+- [ ] AC-3 "ระบุเอง" above `due` and up to `max`: confirm is enabled and a neutral note (not amber or rose) says `จ่ายเกินบิล ฿X จะหักจากบิลรอบหน้า`, X = amount − due.
+- [ ] AC-4 Amount above `max`: confirm disabled, rose warning `ยอดที่ระบุเกินยอดที่จ่ายได้ (฿max)`.
+- [ ] AC-5 PaySheet with `due = 0`: only two options, `ยอดรูดรอบนี้ทั้งหมด` (= `cycleSpend`, default, sub `จ่ายล่วงหน้า หักจากบิลรอบหน้า`) and `ระบุเอง`; no minimum, no interest or late-fee warning. Subtitle shows `ตัดยอด {nextStatementDate}` instead of the due date. Both save with pay type `custom`.
+- [ ] AC-6 After paying ahead: "ยอดรูดรอบนี้" drops by the amount, the box says "จ่ายเกิน ฿X หักจากบิลรอบหน้า", the wallet drops by the amount, and the free limit rises by it. After the next statement date the new bill is lower by the same amount, counted once.
+- [ ] AC-7 Amounts with satang work: paying exactly `max` is accepted and leaves `cycleSpend` at 0.
+- [ ] AC-8 Tests cover paid, noBill, unpaid and partial, the `max` boundary, and the next statement. Update the old tests that expect no button in the paid/noBill states, and CD-10 / CD-12 in `docs/REGRESSION.md`; add one flow for paying ahead.
+
+**Out of scope:** the chat, slip payments, installments not billed yet, and the summary tab.
 
 ### JJ-64 · Loan payment by credit card would be counted twice in the monthly summary (guard, low)
 
@@ -2219,3 +2235,4 @@ Also: no new bank statement parsers until users ask for a bank.
 | 25 ธ.ค. 69 | JJ-134 | PO answers: one zip (store-only writer in `src/lib/zip.ts`, no dependency), add `โปรไฟล์.csv` (display name, monthly income), CE dates, design option B (one tap) with final copy. Status ready, size S–M. |
 | 25 ธ.ค. 69 | JJ-148 | BA: follow-up of JJ-146 (#249): AC-2 and CD-34 still fail in real Chromium at fc4190a. PO allows a throwaway Playwright repro script of one money field (not committed, not `/regression`, no e2e suite). |
 | 25 ธ.ค. 69 | JJ-149 | User: move the "แก้ยอดบิล" button up to the "บิลล่าสุด" heading row, right-aligned. The design canvas is being updated by the main session. |
+| 25 ธ.ค. 69 | JJ-63 | PO answer: option a, paying ahead is allowed. Cap is `due + cycleSpend`; acceptance criteria added; status ready, owner opus. |

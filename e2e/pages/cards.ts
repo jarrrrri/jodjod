@@ -115,4 +115,100 @@ export class Cards {
     await this.cardForm().getByRole('button', { name: 'บันทึกการแก้ไข' }).click()
     await expect(this.cardForm()).toBeHidden()
   }
+
+  // Billing cycle (JJ-51): top box, carousel, bill and this-cycle sections -------------
+
+  private topBox = () => this.page.getByRole('region', { name: 'บิลที่ยังต้องจ่าย', exact: true })
+  private bill = () => this.page.getByRole('region', { name: 'บิลล่าสุด', exact: true })
+  private thisCycle = () => this.page.getByRole('region', { name: 'ยอดรูดรอบนี้', exact: true })
+  private carouselCard = (name: string) => this.page.getByRole('button', { name: `ดูรายละเอียดบัตร ${name}` })
+
+  /** Top box: the total of every unpaid bill (cards + loans) and the line "ครบถัดไป 23 ธ.ค." / "ครบกำหนด 23 ธ.ค.". */
+  async expectToPay(total: string, dueLine?: string) {
+    await expect(this.topBox()).toContainText('บิลที่ยังต้องจ่าย (บัตร + สินเชื่อ)')
+    await expect(this.topBox()).toContainText(total)
+    if (dueLine) await expect(this.topBox()).toContainText(dueLine)
+  }
+
+  async expectNothingToPay() {
+    await expect(this.topBox()).toHaveText('ไม่มีบิลที่ยังต้องจ่าย')
+  }
+
+  /** The bill label on a carousel card, e.g. "จ่าย ~฿10,000", "จ่ายครบแล้ว", "ยังไม่มีบิล". */
+  async expectCarousel(name: string, text: string) {
+    await expect(this.carouselCard(name)).toContainText(text)
+  }
+
+  async expectCarouselNot(name: string, text: string) {
+    await expect(this.carouselCard(name)).not.toContainText(text)
+  }
+
+  /** Text inside the 🧾 "บิลล่าสุด" section (several fragments allowed). */
+  async expectBill(...texts: (string | RegExp)[]) {
+    for (const t of texts) await expect(this.bill()).toContainText(t)
+  }
+
+  async expectNoBillText(text: string | RegExp) {
+    await expect(this.bill()).not.toContainText(text)
+  }
+
+  /** Text inside the 🛒 "ยอดรูดรอบนี้" section. */
+  async expectThisCycle(...texts: (string | RegExp)[]) {
+    for (const t of texts) await expect(this.thisCycle()).toContainText(t)
+  }
+
+  /** Nothing on the card detail or carousel uses a red style (money rule 5: past due is grey). */
+  async expectNoRedBill() {
+    await expect(this.topBox().locator('[class*="rose-"], [class*="red-"]')).toHaveCount(0)
+    await expect(this.bill().locator('[class*="rose-"], [class*="red-"]')).toHaveCount(0)
+  }
+
+  /** "ยอดนี้คำนวณจาก": open it and read the rows. */
+  async openBillSource() {
+    await this.page.getByRole('button', { name: 'ยอดนี้คำนวณจาก' }).click()
+    await expect(this.billSource()).toBeVisible()
+  }
+
+  billSource() {
+    return this.page.getByRole('region', { name: 'ที่มาของยอดบิล' })
+  }
+
+  /** The "ชำระบิล" button exists or not. */
+  payButton() {
+    return this.page.getByRole('button', { name: 'ชำระบิล', exact: true })
+  }
+
+  /** The pay sheet radio by its title, e.g. "ตามยอด (เต็มจำนวน)", "ขั้นต่ำ", "ระบุเอง". */
+  payOption(label: string) {
+    return this.page.getByRole('dialog', { name: 'ชำระบิลบัตร' }).getByRole('radio', { name: new RegExp(`^${label}`) })
+  }
+
+  /** "ระบุเอง" in the open pay sheet: type the amount and confirm. */
+  async payCustom(amount: number) {
+    await this.payOption('ระบุเอง').click()
+    await this.page.getByRole('dialog', { name: 'ชำระบิลบัตร' }).getByLabel('ยอดที่จะชำระ (บาท)').fill(String(amount))
+    await this.confirmPay(`฿${amount.toLocaleString('en-US')}`)
+  }
+
+  /** Open the limit line's details (CD-15). */
+  async openLimitDetails() {
+    await this.page.getByRole('button', { name: /^(วงเงิน|วงเงินร่วม) .*ดูรายละเอียด$/ }).click()
+    await expect(this.page.getByRole('list', { name: 'วงเงินแบ่งเป็น' })).toBeVisible()
+  }
+
+  limitParts() {
+    return this.page.getByRole('list', { name: 'วงเงินแบ่งเป็น' })
+  }
+
+  /** "ลบบัตร" > "ยืนยัน ลบบัตร" for the selected card. */
+  async deleteSelected() {
+    await this.page.getByRole('button', { name: 'ลบบัตร', exact: true }).click()
+    await this.page.getByRole('button', { name: 'ยืนยัน ลบบัตร' }).click()
+  }
+
+  /** The no-bill link opens the bill form with both fields empty (CD-10). */
+  async openBillFormFromNoBill() {
+    await this.page.getByRole('button', { name: /^มีบิลที่ยังไม่ได้จ่ายอยู่/ }).click()
+    return this.page.getByRole('dialog', { name: 'แก้ยอดบิลล่าสุด' })
+  }
 }
