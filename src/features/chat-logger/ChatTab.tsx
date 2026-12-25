@@ -605,10 +605,10 @@ function Composer({ cards, onUnread, onWait }: ComposerProps) {
     if (aiOn && !keywordsAreSure(message, items) && mayHaveAmount(message)) {
       const { answer, limit, sameUser } = await ask(message, async () => ({ text: message }))
       if (!sameUser) return
+      // Over today's AI limit: keep the keyword result quietly, no "AI ไม่ว่าง" toast (JJ-120).
       if (answer?.items.length) {
         items = answer.items
         ai = true
-        // Over today's AI limit: keep the keyword result quietly (JJ-120).
       } else if (!answer && !limit && items.length) showToast('AI ไม่ว่าง จัดหมวดจากคำที่ระบบรู้จักให้แทน')
     }
     if (!items.length) return onUnread(message)
