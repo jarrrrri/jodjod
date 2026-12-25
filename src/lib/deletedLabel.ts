@@ -61,3 +61,8 @@ export function cardEffects(x: { linked: number; installments: number; subscript
 /** Body of the delete confirm for an investment or savings account. */
 export const accountDeleteBody = (count: number) =>
   [linkedLine(count, 'account'), 'ลบออกจากหน้าบัญชีของฉัน ประวัติการฝาก/ถอนในแชทยังอยู่ ไม่กระทบเงินสดคงเหลือ'].filter(Boolean).join(' ')
+
+/** Rows add to what was charged; refunds, cashback and bill payments take away. */
+export const reduces = (t: Transaction) => t.type === 'INCOME' || t.type === 'CARD_BILL_PAYMENT'
+export const net = (rows: Transaction[]) => Math.round(rows.reduce((n, t) => n + (reduces(t) ? -t.amount : t.amount), 0) * 100) / 100
+

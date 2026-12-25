@@ -387,6 +387,9 @@ Soft delete: a deleted card (`deleted_at`) or investment account (`archived_at`)
 | SD-15 | "ลบ 2 รายการ" → "ลบเลย" | Select mode ends; exactly those 2 rows gone from the list, chat, day sheet and month total; header count, sum and the pop-up count drop by 2; card balance updated | smoke |
 | SD-16 | Same as SD-15 while offline | Toast "บันทึกไม่สำเร็จ...", both rows come back, nothing deleted after reload | |
 | SD-17 | In select mode tap back (or "ยกเลิก" on the row), then reopen the list | Select mode is off and nothing is ticked | |
+| SD-18 | Open a card page that has linked rows | Row "รายการที่ใช้บัตรนี้" under this cycle with "{n} รายการ · รวม {sum}"; hidden when the card has no rows | smoke |
+| SD-19 | Tap the row | Linked rows page in view mode: note "แตะรายการเพื่อแก้ไขหรือลบ", no "ไม่ลบบัตร / ลบบัตรนี้" bar; back returns to the card page | |
+| SD-20 | In view mode edit a row, delete a row, and use "ลบหลายรายการ" | Works as in SD-13 to SD-15; after back, the count and sum on the card page row are updated; the delete pop-up flow (SD-7 to SD-17) is unchanged | |
 
 ### เป้าหมาย data (JJ-83, no UI yet, no spec yet)
 
