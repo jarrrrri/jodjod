@@ -507,6 +507,8 @@ export interface StatementImport {
   cardIds: (string | null)[]
   /** New normal spending per card, when its balance should follow the statement. */
   normals: Map<string, number>
+  /** Printed total and minimum per card (JJ-141). */
+  bills?: Map<string, { total: number; minimum?: number }>
   /** Installment plans of the statement: new ones to add, and periods paid to move. */
   installments?: { add: Omit<NewInstallment, 'id'>[]; update: { id: string; patch: Partial<Pick<Installment, 'paid_months' | 'statement_ref'>> }[] }
 }
@@ -564,6 +566,10 @@ export function importStatement(input: StatementImport) {
     const card = id ? find(cards, id) : undefined
     if (!card || (card.last_statement_date && card.last_statement_date > input.statementDate)) continue
     patches.set(card.id, { ...patches.get(card.id), last_statement_date: input.statementDate, last_statement_imported_at: importedAt })
+    const bill = input.bills?.get(card.id)
+    // A bill the user typed for a later cut stays (JJ-141).
+    if (bill && !(card.bill_date && card.bill_date > input.statementDate && !sameCut(card.bill_date, input.statementDate)))
+      patches.set(card.id, { ...patches.get(card.id), bill_date: input.statementDate, bill_total: bill.total, bill_minimum: bill.minimum ?? null, bill_source: 'statement' })
   }
   const rows = items.map((i) => ({ ...i, ...serverFields() }))
   const ids = new Set(items.map((i) => i.id))
@@ -722,6 +728,22 @@ export function updateCard(id: string, patch: Partial<CreditCard>) {
     (d) => ({ cards: patched(d.cards, id, before) }),
     () => cardService.updateCard(id, patch),
   )
+}
+
+/** JJ-141: sets the latest bill to what the bank printed. `minimum` null: not known. */
+export async function saveBill(id: string, total: number, minimum: number | null) {
+  const { cards, installments, transactions } = useData.getState()
+  const { today } = useUi.getState()
+  const card = find(cards, id)
+  const initial = card && initialForBill(card, total, installments, transactions, today)
+  if (!card || initial == null) return false
+  return updateCard(id, {
+    ...(initial === card.initial_balance ? {} : { initial_balance: initial }),
+    bill_date: dateInput(latestStatementDate(card, today)),
+    bill_total: total,
+    bill_minimum: minimum,
+    bill_source: 'user',
+  })
 }
 
 export type CardInput = Omit<NewCard, 'id' | 'sort_order' | 'limit_group'>

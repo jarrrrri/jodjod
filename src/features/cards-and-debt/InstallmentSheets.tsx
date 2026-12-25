@@ -112,7 +112,7 @@ export function InstallmentForm({ card, item }: { card: CardView; item?: Install
   const [totalText, setTotal] = useState(item ? String(item.total_months) : '')
   const [tried, setTried] = useState(false)
   // A new installment is usually one the bank already shows in the card's "used" amount.
-  const [inBalance, setInBalance] = useState(true)
+  const [inBalance, setInBalance] = useState(usedHoldsFuture(card.bank_name))
 
   const amount = toNumber(monthly)
   const paid = Number(paidText || 0)

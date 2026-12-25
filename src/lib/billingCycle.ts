@@ -48,11 +48,14 @@ export function statementDayGap(statementDay: number, printed: string) {
 }
 
 /**
- * The card's last imported statement is the latest bill's (JJ-57): printed within
+ * A date stored on the card is the latest bill's (JJ-57, JJ-141): printed within
  * `STATEMENT_SHIFT_DAYS` of the latest statement date. An older or a later cut is too far away.
  */
-const importedLatest = (card: Pick<CreditCard, 'last_statement_date'>, statementDate: Date) =>
-  !!card.last_statement_date && dayGap(dayOf(card.last_statement_date), statementDate) <= STATEMENT_SHIFT_DAYS
+const isLatestCut = (printed: string | null | undefined, statementDate: Date) =>
+  !!printed && dayGap(dayOf(printed), statementDate) <= STATEMENT_SHIFT_DAYS
+
+/** Two printed dates of the same cut (see `STATEMENT_SHIFT_DAYS`). */
+export const sameCut = (a: string, b: string) => dayGap(dayOf(a), dayOf(b)) <= STATEMENT_SHIFT_DAYS
 
 /** Due date of the latest bill: the first `due_day` after the latest statement date (next month when it is earlier in the month). */
 export const billDueDate = (card: CycleCard, today: Date) => nextDate(card.due_day, addDays(latestStatementDate(card, today), 1))
@@ -89,6 +92,12 @@ export interface BillBreakdown {
   payments: number
 }
 
+/**
+ * Where an exact bill comes from: equal to the printed total of an imported statement, equal to the
+ * total the user typed for this bill ('edited', JJ-141), or only the balance typed on the card.
+ */
+export type BillSource = 'statement' | 'edited' | 'typed'
+
 export interface CycleView {
   card: CardView
   statementDate: Date
@@ -118,7 +127,7 @@ export interface CycleView {
   state: CycleState
   /** The bill is exact (no `~`): from an imported statement, or exactly what the user typed. */
   exact: boolean
-  exactSource: 'statement' | 'typed' | null
+  exactSource: BillSource | null
   /** When that statement was imported (ISO), for "ตรงกับใบแจ้งยอดที่นำเข้าเมื่อ …". */
   importedAt: string | null
   /** Whole baht, if `due` is left unpaid for a month. Never part of any debt total. */
@@ -201,17 +210,21 @@ export function cycleView(card: CardView, transactions: Transaction[], today: Da
   // Same estimate as `cardView`: 8% of normal spending, at least ฿500, plus installments in full.
   const billNormal = Math.max(0, round2(bill - billedInstallments))
   const minimumNormal = billNormal > 0 ? Math.max(Math.min(billNormal, 500), Math.round(billNormal * 0.08)) : 0
-  const minimum = Math.max(0, round2(Math.min(bill, minimumNormal + billedInstallments) - paid))
+  // The bank's own minimum when this bill's is stored (JJ-141).
+  const stored = isLatestCut(card.bill_date, statementDate)
+  const billMinimum = stored && card.bill_minimum != null ? card.bill_minimum : minimumNormal + billedInstallments
+  const minimum = Math.max(0, round2(Math.min(bill, billMinimum) - paid))
 
   const dueDate = billDueDate(card, today)
   const state: CycleState =
     bill === 0 ? (paid > 0 ? 'paid' : 'noBill') : due === 0 ? 'paid' : startOfDay(today) > dueDate ? 'overdue' : paid > 0 ? 'partial' : 'unpaid'
 
-  // The card's own record of its last import (JJ-57), else a row imported with this period (JJ-50).
-  const onCard = importedLatest(card, statementDate)
+  // Only a bill equal to the stored total is the bank's or the user's figure (JJ-141).
+  const matches = stored && card.bill_total != null && round2(Math.max(0, card.bill_total)) === bill
+  const onCard = isLatestCut(card.last_statement_date, statementDate)
   const imported = own.find((t) => t.metadata.statement?.period === dateInput(statementDate))
   const chatInBill = upTo(charges, statementDate).some((t) => !t.metadata.statement)
-  const exactSource = onCard || imported ? 'statement' : chatInBill ? null : 'typed'
+  const exactSource: BillSource | null = matches && card.bill_source ? (card.bill_source === 'user' ? 'edited' : 'statement') : chatInBill ? null : 'typed'
 
   return {
     card,
@@ -241,6 +254,23 @@ export function cycleView(card: CardView, transactions: Transaction[], today: Da
     // the bill's normal part less normal payments plus this cycle's charges).
     limitUsed: round2(Math.max(0, card.normalSigned) + card.instRemain),
   }
+}
+
+/**
+ * JJ-141: the `initial_balance` that makes the latest bill exactly `total`, so the debt, the limit and
+ * what is left to pay all follow. Moving the balance can add or drop credit ticks (JJ-66), which move
+ * the bill again, so it is worked out in steps; null if it does not settle.
+ */
+export function initialForBill(card: CreditCard, total: number, installments: Installment[], transactions: Transaction[], today: Date): number | null {
+  let initial = card.initial_balance
+  for (let i = 0; i < 24; i++) {
+    const v = cycleView(cardView({ ...card, initial_balance: initial }, installments, [], transactions, today), transactions, today)
+    if (v.bill === round2(total)) return initial
+    const b = v.breakdown
+    const raw = b.typed + b.carried + b.spending + b.subscriptions + b.installments - b.payments
+    initial = round2(initial + total - raw)
+  }
+  return null
 }
 
 // All cards ---------------------------------------------------------------

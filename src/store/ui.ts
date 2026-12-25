@@ -29,7 +29,8 @@ export type Sheet =
   | { kind: 'deleteAccount' }
   | { kind: 'pins' }
   /** `focus: 'balance'` opens the form on the balance field ("ใส่ยอดบิลล่าสุด"). */
-  | { kind: 'cardForm'; cardId?: string; focus?: 'balance' }
+  | { kind: 'cardForm'; cardId?: string }
+  | { kind: 'billForm'; cardId: string }
   /** JJ-97: the card delete pop-up, and the list of rows linked to the card. */
   | { kind: 'cardDelete'; cardId: string }
   | { kind: 'cardLinked'; cardId: string }

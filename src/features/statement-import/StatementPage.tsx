@@ -241,6 +241,7 @@ export function StatementPage() {
     if (!chosen.length && !changes.add.length && !movedCount(changes) && !snap.cardIds.some(Boolean)) return
     const now = useData.getState().transactions
     const normals = new Map<string, number>()
+    const bills = new Map(statement.cards.flatMap((sc, i) => (views[i] ? [[views[i].id, { total: sc.totalBalance, minimum: sc.minimumPayment }] as const] : [])))
     statement.cards.forEach((_, i) => {
       const card = views[i]
       // A card added from the statement always follows it, so nothing is counted twice.
@@ -248,7 +249,7 @@ export function StatementPage() {
       if (!snap.rows.some((r) => r.card === i) && !snap.plans.some((p) => p.card === i)) return
       normals.set(card.id, normalFromStatement(statement, i, card, now, addsPlans(snap.plans, i) || undefined))
     })
-    const count = await importStatement({ fingerprint: statement.fingerprint, statementDate: statement.statementDate, rows: snap.rows, cardIds: snap.cardIds, normals, installments: changes })
+    const count = await importStatement({ fingerprint: statement.fingerprint, statementDate: statement.statementDate, rows: snap.rows, cardIds: snap.cardIds, normals, bills, installments: changes })
     if (count === null) return
     const nameOf = (id: string | null | undefined) => views.find((v) => v?.id === id)?.card_name ?? useData.getState().cards.find((c) => c.id === id)?.card_name
     const used = [...chosen.map((r) => snap.cardIds[r.card]), ...changes.add.map((a) => a.card_id), ...snap.plans.filter((p) => p.inst && planChosen(p)).map((p) => snap.cardIds[p.card])]

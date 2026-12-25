@@ -376,7 +376,7 @@ function CardLimit({ card, cycles, pool }: { card: CardView; cycles: CycleView[]
 }
 
 /** An amount on the latest bill: with satang when the bill is from a statement, whole baht otherwise (no `~`). */
-const billText = (cycle: CycleView, n: number) => (cycle.exactSource === 'statement' ? bahtExact(n) : baht(n))
+const billText = (cycle: CycleView, n: number) => (cycle.exactSource === 'statement' || cycle.exactSource === 'edited' ? bahtExact(n) : baht(n))
 
 /** 🧾 บิลล่าสุด: what the card owed on its latest statement date, and what is left of it. */
 function LatestBill({ card, cycle: v }: { card: CardView; cycle: CycleView }) {
@@ -391,12 +391,13 @@ function LatestBill({ card, cycle: v }: { card: CardView; cycle: CycleView }) {
           <span aria-hidden="true">🧾 </span>บิลล่าสุด
         </h3>
         {v.exactSource === 'statement' && <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">จาก Statement</span>}
+        {v.exactSource === 'edited' && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">แก้ยอดเอง</span>}
       </div>
 
       {v.state === 'noBill' ? (
         <div className="flex flex-col gap-2">
           <p className="text-[13px] leading-relaxed text-slate-700">ยังไม่มีบิล บิลแรกจะออกวันที่ {shortDate(v.nextStatementDate)}</p>
-          <button onClick={() => openSheet({ kind: 'cardForm', cardId: card.id, focus: 'balance' })} className="-my-1 min-h-10 self-start text-left text-[13px] font-semibold text-indigo-700">
+          <button onClick={() => openSheet({ kind: 'billForm', cardId: card.id })} className="-my-1 min-h-10 self-start text-left text-[13px] font-semibold text-indigo-700">
             มีบิลที่ยังไม่ได้จ่ายอยู่? ใส่ยอดบิลล่าสุด ›
           </button>
         </div>
@@ -428,6 +429,10 @@ function LatestBill({ card, cycle: v }: { card: CardView; cycle: CycleView }) {
             บิลวันที่ {shortDate(v.statementDate)} · ครบกำหนดจ่าย {shortDate(v.dueDate)}
             {countdown && <span className="font-semibold text-slate-600"> · {countdown}</span>}
           </span>
+
+          <button onClick={() => openSheet({ kind: 'billForm', cardId: card.id })} className="-my-1 flex min-h-10 items-center gap-1 self-start text-xs font-semibold text-indigo-700">
+            <Pencil size={13} /> แก้ยอดบิล
+          </button>
 
           {v.paid > 0 && v.state !== 'paid' && (
             <div className="flex flex-col gap-1.5 text-xs text-slate-700">
@@ -472,7 +477,7 @@ function BillSource({ cycle: v }: { cycle: CycleView }) {
   const from = v.previousStatementDate
   const start = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 1)
   const rows: [string, number, boolean][] = [
-    ['ยอดที่ใส่ไว้ตอนเพิ่มบัตร', b.typed, b.typed !== 0],
+    [v.exactSource === 'statement' || v.exactSource === 'edited' ? 'ยอดตั้งต้น (ปรับให้ตรงบิลแล้ว)' : 'ยอดที่ใส่ไว้ตอนเพิ่มบัตร', b.typed, b.typed !== 0],
     ['ยอดยกมาจากบิลก่อน', b.carried, b.carried !== 0],
     [`ยอดรูด ${dayMonth(start)} – ${dayMonth(v.statementDate)}`, b.spending, true],
     ['รายจ่ายประจำ', b.subscriptions, b.subscriptions !== 0],

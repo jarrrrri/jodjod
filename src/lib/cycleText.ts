@@ -15,7 +15,7 @@ export const bahtExact = (n: number) =>
 
 /** An amount of the latest bill: exact from a statement, as typed, or an estimate with `~` (money rule 4). */
 export function billAmount(view: Pick<CycleView, 'exactSource'>, n: number) {
-  if (view.exactSource === 'statement') return bahtExact(n)
+  if (view.exactSource === 'statement' || view.exactSource === 'edited') return bahtExact(n)
   if (view.exactSource === 'typed') return baht(n)
   return `~${baht(n)}`
 }
