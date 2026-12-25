@@ -64,10 +64,10 @@ Locators: `getByRole` / `getByText` with the Thai UI text first. Add `data-testi
 | accounts | e2e/specs/accounts.spec.ts | covered (R3, investment side) |
 | ai | e2e/specs/ai.spec.ts | yes (R11: privacy page, consent + mocked ai-parse; AI UI only with the e2e flag) |
 | auth | e2e/specs/auth.spec.ts | covered (R5) |
-| cards-and-debt | e2e/specs/cards-and-debt.spec.ts | covered (R6: CD-31 to CD-35; CD-1 to CD-30 still no spec) |
+| cards-and-debt | e2e/specs/cards-and-debt.spec.ts | covered (R6: CD-7 to CD-16 and CD-31 to CD-35; CD-1 to CD-6 and CD-17 to CD-30 still no spec) |
 | categories | e2e/specs/categories.spec.ts | covered (R4) |
 | loans | e2e/specs/loans.spec.ts | covered (R7) |
-| monthly-summary | e2e/specs/monthly-summary.spec.ts | covered (R12: MS-1) |
+| monthly-summary | e2e/specs/monthly-summary.spec.ts | covered (R12: MS-1; JJ-53 MS-1 to MS-8; JJ-54 AS-1 to AS-10) |
 | qr-slip-scanner | e2e/specs/qr-slip-scanner.spec.ts | automated (R10: OCR text stubbed, JJ-104) |
 | statement-import | e2e/specs/statement-import.spec.ts | covered (R9: fake CardX PDF) |
 | subscriptions | e2e/specs/subscriptions.spec.ts | covered (R8) |
@@ -86,13 +86,13 @@ All flows start from a seeded store; main wallet "บัญชีหลัก" u
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
 | CL-1 | Open the app (demo, no data) | Bottom tabs show; chat header shows "เหลือใช้ได้ ~฿0" and, at the right, "คงเหลือใน บัญชีหลัก ฿0"; no console errors | smoke |
-| CL-2 | Main wallet ฿1,000. Send "ข้าว 40" | Bubble item "ข้าว −฿40"; line "จ่ายจาก บัญชีหลัก เหลือ ฿960"; header ฿960 | smoke |
-| CL-3 | Main wallet ฿1,000. Send "เงินเดือน 30000" | Bubble item "เงินเดือน +฿30,000"; line "เข้า บัญชีหลัก เหลือ ฿31,000"; header ฿31,000 | smoke |
+| CL-2 | Main wallet ฿1,000. Send "ข้าว 40" | Bubble item "ข้าว −฿40"; line "จ่ายจาก บัญชีหลัก เหลือ ฿960"; the wallet amount at the right of the chat header reads "คงเหลือใน บัญชีหลัก ฿960" (the big "เหลือใช้ได้" number is separate, CL-9) | smoke |
+| CL-3 | Main wallet ฿1,000. Send "เงินเดือน 30000" | Bubble item "เงินเดือน +฿30,000"; line "เข้า บัญชีหลัก เหลือ ฿31,000"; the header wallet amount reads "คงเหลือใน บัญชีหลัก ฿31,000" | smoke |
 | CL-4 | Main ฿1,000 + e-wallet ฿300. Pick e-wallet in "จ่ายจาก", send "กาแฟ 65" | Line "จ่ายจาก <e-wallet> เหลือ ฿235"; header shows that wallet ฿235; "เหลือใช้ได้" sheet: "เงินในกระเป๋าทั้งหมด" ฿1,235 | |
-| CL-5 | Send "ข้าว 40, กาแฟ 65" | Two items in one bubble; header ฿895 | |
-| CL-6 | Send "ข้าว 40", tap the item, "ลบ", confirm "ลบเลย" | Item gone; header back to ฿1,000 | |
-| CL-7 | Send "ซื้อของ 200", tap "+ รับ", then "− จ่าย" | Header ฿800, then ฿1,200, then ฿800 | |
-| CL-8 | Seed one expense "ส้มตำ" ฿55 | Item shown in the chat; header -฿55 | |
+| CL-5 | Send "ข้าว 40, กาแฟ 65" | Two items in one bubble; the header wallet amount "คงเหลือใน บัญชีหลัก" reads ฿895 | |
+| CL-6 | Send "ข้าว 40", tap the item, "ลบ", confirm "ลบเลย" | Item gone; the header wallet amount is back to ฿1,000 | |
+| CL-7 | Send "ซื้อของ 200", tap "+ รับ", then "− จ่าย" | The header wallet amount reads ฿800, then ฿1,200, then ฿800 | |
+| CL-8 | Seed one expense "ส้มตำ" ฿55 | Item shown in the chat; the header wallet amount reads -฿55 | |
 | CL-9 | Main ฿20,000; card "บัตรเอ" statement day 1, due day 17, balance ฿5,000; recurring rent ฿3,000 on the 24th (not on a card). Today 15 Dec. Tap "เหลือใช้ได้ ⓘ" (JJ-52) | Header "เหลือใช้ได้ ~฿12,000" (no date). Sheet "เหลือใช้ได้ ~฿12,000": เงินในกระเป๋าทั้งหมด ฿20,000 · − บิลบัตรที่ยังไม่จ่าย −฿5,000 · − สินเชื่อและจ่ายประจำที่ยังไม่จ่ายเดือนนี้ −฿3,000 · ~฿12,000; footnote "ไม่หักยอดรูดรอบนี้ …". Lines that are 0 are hidden | smoke |
 | CL-10 | CL-9 without rent | Grey row above today's messages: "บิล บัตรเอ ฿5,000 ครบ 17 ธ.ค. (อีก 2 วัน) จ่ายแล้วหรือยัง?" (no `~`: typed balance). No row 4+ days before the due date, for a card with no bill, or once paid | |
 | CL-11 | CL-10, tap [จ่ายเต็มบิลแล้ว], then [ยกเลิก] on the toast | Toast "บันทึกจ่ายเต็มบิล ฿5,000 จากบัญชีหลักแล้ว" + [ยกเลิก]; row gone; header stays ~฿15,000; "คงเหลือใน บัญชีหลัก" ฿15,000; payment bubble with green line "บิล ธ.ค. จ่ายครบแล้ว · ยอดรูดรอบนี้ ~฿0 ยังไม่ต้องจ่าย". After [ยกเลิก]: payment gone, row back, main ฿20,000, header ~฿15,000 | smoke |
@@ -193,7 +193,7 @@ Opened from the avatar at the top of the chat > "หมวดหมู่".
 | CD-29 | บัญชีของฉัน › บัตร & สินเชื่อ, with a card owing and a loan (JJ-84) | Switch has only "บัตรเครดิต" and "สินเชื่อ" (2 columns); under "บิลที่ยังต้องจ่าย" a row "หนี้ทั้งหมด ฿X · ดูแผนปลดหนี้ ›" with X = the debt total; tapping it opens เป้าหมาย on "หนี้ & แผน". With no card or loan debt: no row | smoke |
 | CD-30 | บัญชีของฉัน › บัตร & สินเชื่อ, with a card that has credit on normal spending (e.g. ฿500) and installments left (e.g. ฿300), plus a loan (JJ-94) | The debt in "ทรัพย์สินสุทธิ" equals X in "หนี้ทั้งหมด ฿X": the card counts its installments left (฿300), credit is not netted against them; net worth = wallets + investments − X | smoke |
 
-JJ-51 flows use the JJ-50 worked example (fake data): today 20 Dec 2569; card A statement 3 / due 23, `initial_balance` 9,300 + chat charges 1 Dec ฿400, 3 Dec ฿300, 4 Dec ฿1,000, 20 Dec ฿800; card B statement 24 / due 10, charge 10 Nov ฿3,000, paid ฿3,000 on 8 Dec, charges 5 and 15 Dec ฿2,500; card C statement 10 / due 25, balance 0, charge 19 Dec ฿400; car loan ฿6,200 due 28 Dec, unpaid.
+JJ-51 flows use the JJ-50 worked example (fake data; e2e seed `seed.billingExample()`, `app.open(store, { today: TODAY_20_DEC })` fixes today; CD-12's overpayment is seeded because the pay sheet caps a payment at the bill; CD-14 seeds the stored statement bill, the import itself is SI-*): today 20 Dec 2569; card A statement 3 / due 23, `initial_balance` 9,300 + chat charges 1 Dec ฿400, 3 Dec ฿300, 4 Dec ฿1,000, 20 Dec ฿800; card B statement 24 / due 10, charge 10 Nov ฿3,000, paid ฿3,000 on 8 Dec, charges 5 and 15 Dec ฿2,500; card C statement 10 / due 25, balance 0, charge 19 Dec ฿400; car loan ฿6,200 due 28 Dec, unpaid.
 
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
@@ -227,7 +227,7 @@ JJ-51 flows use the JJ-50 worked example (fake data): today 20 Dec 2569; card A 
 | CD-31 | Statement day 25, due day 10, typed ฿6,000, plan ฿3,500/month (4/10). On 28 Dec pay ฿20,000 (bill ฿9,500, overpaid ฿10,500). Check the card on 26 Jan, 26 Feb, 26 Mar and 26 Apr (JJ-66) | 28 Dec: plan 5/10, "จ่ายเกิน ฿10,500". 26 Jan: no amount to pay, plan 6/10, credit ฿7,000 left. 26 Feb: plan 7/10, ฿3,500 left. 26 Mar: plan 8/10, ฿0 left. 26 Apr: "ต้องจ่ายรอบนี้ ~฿3,500"; paying it gives plan 9/10. Each plan period ticked once; the credit rows never show in payment history | |
 | CD-25 | Statement day 3, typed ฿10,000, today 20 Dec. Add a plan by hand ฿1,000/month, 0/10 paid (JJ-56) | Card A still "ต้องจ่ายรอบนี้ ~฿10,000"; "ยอดนี้คำนวณจาก" has no installment row; top box and "เหลือใช้ได้" unchanged; "ชำระบิล" ตามยอด ฿10,000 leaves the plan 0/10. With 3/10 paid instead: bill ~฿11,000. On 4 Jan the plan's ฿1,000 is on the new bill | |
 
-### monthly-summary (JJ-53, no spec yet)
+### monthly-summary (JJ-53; e2e: MS-1 to MS-8 in e2e/specs/monthly-summary.spec.ts, JJ-60)
 
 Tab "สรุปรายเดือน". MS-1 uses the JJ-50 worked example (today 20 Dec 2569: cards A, B, C, cash ฿5,000, car loan ฿6,200 unpaid). The "สรุปบัตรทุกใบ" button opens the JJ-54 page (AS-* below).
 
@@ -243,7 +243,7 @@ Tab "สรุปรายเดือน". MS-1 uses the JJ-50 worked example (
 | MS-8 | 390×844 screen, open the summary with cards | At least half of the calendar shows without scrolling | |
 | MS-9 | A card with an installment plan whose period is billed this month (JJ-61) | Under the category pie a muted line "ไม่รวมงวดผ่อนในบิล ฿X"; pie "รวม" + X = ใช้ไป; with no installment billed the line is hidden | |
 
-### monthly-summary · สรุปบัตรทุกใบ (JJ-54, no spec yet)
+### monthly-summary · สรุปบัตรทุกใบ (JJ-54; e2e: AS-1 to AS-10 in e2e/specs/monthly-summary.spec.ts, JJ-60)
 
 Seed: the JJ-50 worked example moved to the e2e clock (cards A statement 3 / due 23 with typed bill, B statement 24 / due 10 paid in full, C new card statement 10 / due 25; cash rows). Open from the monthly summary button "สรุปบัตรทุกใบ".
 

@@ -3,6 +3,7 @@
 import { test as base, expect } from '@playwright/test'
 import { Accounts } from '../pages/accounts'
 import { Ai } from '../pages/ai'
+import { AllCards } from '../pages/allCards'
 import { Auth } from '../pages/auth'
 import { Cards } from '../pages/cards'
 import { Categories } from '../pages/categories'
@@ -30,8 +31,9 @@ export interface App {
    * Open the app logged in to demo mode. `seed` is written to localStorage before the app loads,
    * so state comes from `seed.store(...)` and never from clicking through another feature.
    * With no seed the app starts with just its default wallet.
+   * `options.today` moves the fixed clock (default NOW, 15 Dec 2026) before the app loads: test code only, the app is untouched.
    */
-  open(seed?: SeedStore): Promise<void>
+  open(seed?: SeedStore, options?: { today?: Date }): Promise<void>
   /** Open the app with nobody logged in: the welcome / login screen. */
   openLoggedOut(): Promise<void>
 }
@@ -40,6 +42,7 @@ export interface App {
 interface Fixtures {
   accounts: Accounts
   ai: Ai
+  allCards: AllCards
   app: App
   auth: Auth
   cards: Cards
@@ -101,7 +104,8 @@ export const test = base.extend<Fixtures>({
         { key: DEMO_KEY, sessionKey: DEMO_SESSION_KEY, loggedIn, data },
       )
     await use({
-      async open(seed) {
+      async open(seed, options) {
+        if (options?.today) await page.clock.setFixedTime(options.today)
         await prepare(true, seed ?? null)
         await page.goto('/')
         // The app is ready once the bottom tabs exist (past the splash screen).
@@ -116,6 +120,7 @@ export const test = base.extend<Fixtures>({
 
   accounts: async ({ page }, use) => use(new Accounts(page)),
   ai: async ({ page }, use) => use(new Ai(page)),
+  allCards: async ({ page }, use) => use(new AllCards(page)),
   auth: async ({ page }, use) => use(new Auth(page)),
   cards: async ({ page }, use) => use(new Cards(page)),
   categories: async ({ page }, use) => use(new Categories(page)),
