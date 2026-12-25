@@ -1,6 +1,7 @@
 // Installment plans billed on a card statement, and what each one means for the app's installments:
 // a new one to add, one whose periods paid should move, or one already right.
-import { billedSince, round2, statementsBetween, type InstallmentView } from '../calculators'
+import { STATEMENT_SHIFT_DAYS } from '../billingCycle'
+import { billedSince, lastDate, round2, statementsBetween, type InstallmentView } from '../calculators'
 import type { Installment, NewInstallment } from '../../types/database'
 import type { Statement, StatementLine } from './types'
 
@@ -104,6 +105,8 @@ export interface PlanMatch {
   target: number
   /** `paid_months` to save so that the plan shows `plan.period` on the statement date (JJ-117). */
   paidMonths: number
+  /** For a new plan: the `paid_as_of` to save, the day before the card's own cut of this statement. */
+  paidAsOf: string | null
   /** The plan's number of periods is not the installment's. */
   mismatch: boolean
   /** Ticked to begin with. */
@@ -120,9 +123,21 @@ export interface MatchAt {
 
 const dateOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const localDay = (iso: string) => new Date(`${iso.slice(0, 10)}T00:00:00`)
+/**
+ * The card's own statement date of the printed one: a bank may print a date a few days off the
+ * card's statement day (`STATEMENT_SHIFT_DAYS`), and periods are billed on the card's day.
+ */
+const cutOf = (statementDay: number, iso: string) => {
+  const d = localDay(iso)
+  return lastDate(statementDay, new Date(d.getFullYear(), d.getMonth(), d.getDate() + STATEMENT_SHIFT_DAYS))
+}
 const dayBefore = (iso: string) => {
   const d = localDay(iso)
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1)
+}
+const dayBeforeCut = (statementDay: number, iso: string) => {
+  const c = cutOf(statementDay, iso)
+  return new Date(c.getFullYear(), c.getMonth(), c.getDate() - 1)
 }
 
 /**
@@ -135,16 +150,17 @@ const dayBefore = (iso: string) => {
 export function matchFor(plan: Plan, inst: InstallmentView | null, at: MatchAt): PlanMatch {
   if (!inst) {
     const paidMonths = Math.max(0, plan.period - 1)
-    const target = Math.min(plan.of, paidMonths + statementsBetween(at.statementDay, dayBefore(at.statementDate), at.today))
-    return { plan, inst, status: 'new', target, paidMonths, mismatch: false, on: true }
+    const anchor = dayBeforeCut(at.statementDay, at.statementDate)
+    const target = Math.min(plan.of, paidMonths + statementsBetween(at.statementDay, anchor, at.today))
+    return { plan, inst, status: 'new', target, paidMonths, paidAsOf: dateOf(anchor), mismatch: false, on: true }
   }
   const mismatch = plan.of !== inst.total_months
   // Never more than the plan has, when its number of periods is not the statement's.
-  const paidMonths = Math.min(inst.total_months, Math.max(0, plan.period - billedSince(inst, at.statementDay, localDay(at.statementDate)) - inst.closePeriods))
+  const paidMonths = Math.min(inst.total_months, Math.max(0, plan.period - billedSince(inst, at.statementDay, cutOf(at.statementDay, at.statementDate)) - inst.closePeriods))
   const later = Math.min(billedSince(inst, at.statementDay, at.today), Math.max(0, inst.total_months - paidMonths - inst.closePeriods))
   const target = Math.min(inst.total_months, paidMonths + later + inst.closePeriods)
   const status: PlanStatus = inst.closed ? 'closed' : inst.paid === target ? 'ok' : inst.paid > target ? 'over' : 'update'
-  return { plan, inst, status, target, paidMonths, mismatch, on: status === 'update' && !mismatch }
+  return { plan, inst, status, target, paidMonths, paidAsOf: null, mismatch, on: status === 'update' && !mismatch }
 }
 
 /** Within 1 baht of the principal, or of principal + interest. */
@@ -236,7 +252,7 @@ export function planChanges(plans: PlanRow[], cardIds: (string | null)[], statem
         monthly_amount: p.plan.monthly,
         total_months: p.plan.of,
         paid_months: p.paidMonths,
-        paid_as_of: dateOf(dayBefore(statementDate)),
+        paid_as_of: p.paidAsOf ?? dateOf(dayBefore(statementDate)),
         statement_ref: p.plan.key,
       })
     } else {

@@ -443,6 +443,19 @@ describe('JJ-117: plans billed in the app before the statement is imported', () 
   })
 })
 
+describe('JJ-117: a printed date a few days off the card\'s statement day', () => {
+  // Card statement day 5; the bank prints 7 Dec (or 3 Dec) with period 3/10.
+  it.each(['2026-12-07', '2026-12-03'])('printed %s: anchored the day before the card\'s 5 Dec cut, so that bill holds period 3', (printed) => {
+    const s = statement('ttb', [line({ description: 'PLAN B 003/010', amount: 1000, installment: { ref: 'B', period: 3, of: 10, part: 'principal' } })], printed)
+    const [row] = planRows(s, [{ installments: [], statement_day: 5 }], new Date(2026, 11, 8, 12))
+    expect(row).toMatchObject({ status: 'new', target: 3, paidMonths: 2 })
+    expect(planChanges([row], ['c1'], printed).add[0]).toMatchObject({ paid_months: 2, paid_as_of: '2026-12-04' })
+    // An existing plan billed in the app on 5 Dec: that period counts toward the printed 3.
+    const inst = view({ statement_ref: 'ttb:B', paid_as_of: '2026-12-04', paid_months: 1, paid: 2 })
+    expect(matchFor(row.plan, inst, { statementDay: 5, statementDate: printed, today: new Date(2026, 11, 8, 12) })).toMatchObject({ target: 3, paidMonths: 2 })
+  })
+})
+
 describe('planChanges: keeping the plan key', () => {
   const s = statement('ttb', [line({ description: 'PLAN A 003/010', amount: 1000, installment: { ref: 'A', period: 3, of: 10, part: 'principal' } })])
 

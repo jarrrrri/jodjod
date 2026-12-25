@@ -17,7 +17,7 @@ const inst = (over: Partial<InstallmentView> = {}): InstallmentView => ({
   statement_ref: null, paid: 4, left: 6, remaining: 21000, closed: false, closePeriods: 0, billed: 0, billedThisCycle: false, startsNextBill: false, ...over,
 })
 const row = (over: Partial<PlanRow> = {}): PlanRow => ({
-  id: '0:p0', card: 0, name: 'FAKE PLAN', status: 'new', inst: null, target: 2, paidMonths: 2, mismatch: false, on: true,
+  id: '0:p0', card: 0, name: 'FAKE PLAN', status: 'new', inst: null, target: 2, paidMonths: 2, paidAsOf: null, mismatch: false, on: true,
   plan: { key: 'ttb:1', name: 'FAKE PLAN', period: 3, of: 10, principal: 1000, interest: 0, monthly: 1000, lines: [0] }, ...over,
 })
 const html = (plans: PlanRow[]) => renderToStaticMarkup(<PlansCard plans={plans} onToggle={vi.fn()} onEdit={vi.fn()} />)
