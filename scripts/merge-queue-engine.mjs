@@ -1,0 +1,184 @@
+// Side-effecting half of scripts/merge-queue.mjs. `io` holds every outside call so tests can fake them:
+//   sh(cmd, args) -> stdout, throws on failure · sleep(ms) · now() · log(line)
+//   readBoard() · appendBoard(text) · load() / save(state) · stopped() -> boolean
+import { evaluate, isCode, parseBoard, pickNext } from './merge-queue-lib.mjs'
+
+const FIELDS = 'number,title,headRefName,headRefOid,isDraft,mergeable,baseRefName,isCrossRepository,createdAt,body,additions,deletions,statusCheckRollup'
+const MIN = 60_000
+const UNKNOWN = '(unknown merge result)' // counts as code: needs a look
+const short = (sha) => sha.slice(0, 7)
+
+export class Stop extends Error {}
+/** Something that ends work on one PR; the rest of the queue goes on. */
+export class PrProblem extends Error {}
+
+export function createQueue(io) {
+  const git = (...a) => io.sh('git', a)
+  const gh = (...a) => io.sh('gh', a)
+  const ok = (...a) => { try { git(...a); return true } catch { return false } }
+  const rows = (s) => s.split('\n').filter(Boolean)
+  const checkStop = () => { if (io.stopped()) throw new Stop('stopped') }
+  const pause = async (ms) => { checkStop(); await io.sleep(ms); checkStop() }
+
+  /** Files where a merge commit differs from what git produces by itself, i.e. was resolved by hand. */
+  function handEdits(sha) {
+    const [, p1, p2, more] = git('rev-list', '--parents', '-n1', sha).trim().split(' ')
+    if (more) return [UNKNOWN]
+    let tree
+    try { tree = git('merge-tree', '--write-tree', p1, p2).split('\n')[0] } catch (e) { tree = String(e.stdout ?? '').split('\n')[0] }
+    if (!/^[0-9a-f]{40}$/.test(tree)) return [UNKNOWN]
+    return rows(git('diff', '--name-only', '--no-renames', tree, sha))
+  }
+
+  function commitsOf(head) {
+    return rows(git('log', '--topo-order', '--format=%H %ct %P', `origin/main..${head}`)).map((l) => {
+      const [sha, ct, ...parents] = l.split(' ')
+      const files = parents.length > 1 ? handEdits(sha) : rows(git('diff-tree', '--no-commit-id', '--name-only', '--no-renames', '--root', '-r', sha))
+      return { sha, at: Number(ct) * 1000, code: files.some((f) => isCode(f) || f === UNKNOWN) }
+    })
+  }
+
+  /** True if head is the approved commit, or only adds clean merges of main on top of it. */
+  function covers(approved, head) {
+    let at = head
+    for (let i = 0; i < 20; i++) {
+      if (at.startsWith(approved)) return true
+      const [, p1, p2, more] = git('rev-list', '--parents', '-n1', at).trim().split(' ')
+      if (!p2 || more || !ok('merge-base', '--is-ancestor', p2, 'origin/main') || handEdits(at).length) return false
+      at = p1
+    }
+    return false
+  }
+
+  function worktrees() {
+    const map = new Map()
+    let path = ''
+    for (const l of git('worktree', 'list', '--porcelain').split('\n')) {
+      if (l.startsWith('worktree ')) path = l.slice(9)
+      else if (l.startsWith('branch refs/heads/')) map.set(l.slice(18), path)
+    }
+    return map
+  }
+
+  /** Everything the rules need about the open PRs, read fresh. */
+  function gather() {
+    git('fetch', '-q', '--prune', 'origin')
+    const prs = JSON.parse(gh('pr', 'list', '--state', 'open', '--limit', '100', '--json', FIELDS))
+    const wts = worktrees()
+    for (const p of prs) {
+      p.changes = []; p.commits = []
+      if (!ok('cat-file', '-e', `${p.headRefOid}^{commit}`)) { p.mergeable = 'UNKNOWN'; continue }
+      p.changes = rows(git('diff', '--name-status', '--no-renames', `origin/main...${p.headRefOid}`)).map((l) => { const [status, path] = l.split('\t'); return { status, path } })
+      p.commits = commitsOf(p.headRefOid)
+      const wt = wts.get(p.headRefName)
+      if (wt) {
+        p.dirty = git('-C', wt, 'status', '--porcelain').trim() !== ''
+        p.unpushed = Number(git('rev-list', '--count', `${p.headRefOid}..refs/heads/${p.headRefName}`)) > 0
+      }
+    }
+    const state = io.load()
+    const isOk = (kind, p) => state.oks.some((o) => o.kind === kind && o.n === p.number && covers(o.sha, p.headRefOid))
+    const ctx = {
+      entries: parseBoard(io.readBoard()), open: prs, isOk,
+      mainMigrations: rows(git('ls-tree', '-r', '--name-only', 'origin/main', 'supabase/migrations')),
+    }
+    for (const p of prs) Object.assign(p, evaluate(p, ctx))
+    return prs
+  }
+
+  const view = (n, fields) => JSON.parse(gh('pr', 'view', String(n), '--json', fields))
+
+  async function until(what, ms, every, fn) {
+    const end = io.now() + ms
+    for (;;) {
+      const v = await fn()
+      if (v) return v
+      if (io.now() >= end) throw new PrProblem(`timed out waiting for ${what}`)
+      await pause(every)
+    }
+  }
+
+  /** Merge main into the branch on GitHub and wait for the checks on the new commit. */
+  async function update(p) {
+    io.log(`#${p.number}: updating from main`)
+    try { gh('pr', 'update-branch', String(p.number)) } catch (e) { throw new PrProblem(`cannot update from main: ${String(e.stderr ?? e.message).trim().split('\n')[0]}`) }
+    const head = await until('the updated commit', 2 * MIN, 5_000, () => {
+      const h = view(p.number, 'headRefOid').headRefOid
+      return h !== p.headRefOid && h
+    })
+    git('fetch', '-q', 'origin')
+    if (!covers(p.headRefOid, head)) throw new PrProblem('new commits were pushed during the update')
+    await until('checks', 30 * MIN, 20_000, () => {
+      const v = view(p.number, 'headRefOid,statusCheckRollup')
+      if (v.headRefOid !== head) return true // gather() looks at the new commit
+      const c = v.statusCheckRollup ?? []
+      return c.length > 0 && c.every((x) => x.state ? x.state !== 'PENDING' && x.state !== 'EXPECTED' : x.status === 'COMPLETED')
+    })
+  }
+
+  function merge(p) {
+    checkStop()
+    try { gh('pr', 'merge', String(p.number), '--merge', '--match-head-commit', p.headRefOid) } catch (e) {
+      if (view(p.number, 'state').state !== 'MERGED') throw new PrProblem(`merge refused: ${String(e.stderr ?? e.message).trim().split('\n')[0]}`)
+    }
+    io.log(`#${p.number}: merged at ${short(p.headRefOid)}`)
+    let out = ''
+    try { out = io.sh('scripts/cleanup-merged.sh', [p.headRefName]) } catch (e) { out = String(e.stdout ?? '') || 'SKIP cleanup failed' }
+    return rows(out).filter((l) => l.startsWith('SKIP'))
+  }
+
+  /** Deploy result for the newest commit on main. A newer push cancels older runs, so follow main. */
+  async function deploy() {
+    const end = io.now() + 30 * MIN
+    for (;;) {
+      git('fetch', '-q', 'origin')
+      const sha = git('rev-parse', 'origin/main').trim()
+      const run = JSON.parse(gh('run', 'list', '--workflow', 'deploy.yml', '--branch', 'main', '--limit', '10', '--json', 'databaseId,headSha,status,conclusion')).find((r) => r.headSha === sha)
+      if (run?.status === 'completed') return { ok: run.conclusion === 'success', id: run.databaseId, sha, result: run.conclusion }
+      if (io.now() >= end) return { ok: false, id: run?.databaseId ?? null, sha, result: 'timed out' }
+      await pause(20_000)
+    }
+  }
+
+  /**
+   * Merge everything ready, one at a time. approved: null = standing approval, else [{n, sha}].
+   * Every merge directly follows a full fresh check of that PR.
+   */
+  async function round({ approved = null } = {}) {
+    const merged = [], failed = new Map()
+    let sticky = null, prs = [], updates = new Map(), codeMerged = false
+    const allowed = (p) => !approved || approved.some((a) => a.n === p.number && covers(a.sha, p.headRefOid))
+    const result = () => ({ merged, prs: prs.map((p) => failed.has(p.number) ? { ...p, state: 'problem', reasons: [failed.get(p.number)] } : p), codeMerged })
+    try {
+      for (;;) {
+        checkStop()
+        prs = gather()
+        const p = pickNext(prs.filter((x) => x.state === 'ready' && !failed.has(x.number) && allowed(x)), sticky)
+        if (!p) return result()
+        sticky = p.number
+        try {
+          if (!p.docsOnly && !ok('merge-base', '--is-ancestor', 'origin/main', p.headRefOid)) {
+            const n = (updates.get(p.number) ?? 0) + 1
+            updates.set(p.number, n)
+            if (n > 3) throw new PrProblem('main keeps moving, gave up after 3 updates')
+            await update(p)
+            continue
+          }
+          const skipped = merge(p)
+          merged.push({ number: p.number, title: p.title, head: short(p.headRefOid), docsOnly: p.docsOnly, skipped })
+          if (!p.docsOnly) codeMerged = true
+        } catch (e) {
+          if (!(e instanceof PrProblem)) throw e
+          failed.set(p.number, e.message)
+          io.log(`#${p.number}: ${e.message}`)
+        }
+        sticky = null
+      }
+    } catch (e) {
+      e.partial = result() // merges that already happened must still be reported
+      throw e
+    }
+  }
+
+  return { gather, round, deploy, covers }
+}
