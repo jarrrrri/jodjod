@@ -3,6 +3,7 @@
 # Usage: scripts/dispatch.sh JJ-75 fix/retick-after-import [--model opus] [--review-model opus] [--note "extra instruction"]
 # Run it from the main session with Bash run_in_background: true; you are told when it exits.
 # Then read only the last lines of the log it prints, plus the board and the PR.
+# Workers start lean: no MCP servers, no skills, only the tools below (start context ~36k -> ~16k).
 set -u
 [ $# -ge 2 ] || { sed -n '2,4p' "$0"; exit 2; }
 TICKET=$1 BR=$2; shift 2
@@ -50,7 +51,8 @@ print(s)' "$HERE/dispatch/prompt.txt")
 printf '\n## %s · dispatch · %s\nStatus: started\nTask: %s headless worker (%s)\nFiles: see PR\nMigration: see PR\n' "$(date '+%Y-%m-%d %H:%M')" "$BR" "$TICKET" "$MODEL" >> "$BOARD"
 echo "===== $TICKET $(date) model=$MODEL =====" >> "$LOG"
 echo "worker: $TICKET in $WT, log $LOG"
-cd "$WT" && claude -p "$PROMPT" --model "$MODEL" < /dev/null >> "$LOG" 2>&1; rc=$?
+cd "$WT" && claude -p "$PROMPT" --model "$MODEL" \
+  --strict-mcp-config --disable-slash-commands --tools Bash,Read,Edit,Write,Grep,Glob,Agent < /dev/null >> "$LOG" 2>&1; rc=$?
 
 if [ -s "$OUT/board-$NAME.md" ]; then printf '\n' >> "$BOARD"; cat "$OUT/board-$NAME.md" >> "$BOARD"; : > "$OUT/board-$NAME.md"
 else printf '\n## %s · dispatch · %s\nStatus: done (exit %s)\nTask: %s worker left no board note; see %s\n' "$(date '+%Y-%m-%d %H:%M')" "$BR" "$rc" "$TICKET" "$LOG" >> "$BOARD"; fi
