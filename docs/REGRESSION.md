@@ -535,3 +535,12 @@ Setup: demo user with an active debt goal as in GP-1 (card ฿30,000, loan ฿70
 ### Other features
 
 Everything in R1 to R12 has a section above. Add a section here (table: Id, Steps, Expected, Tags) when the spec is written.
+
+### offline cache pruning (JJ-125, manual only, no spec yet)
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| SW-1 | Build and serve build A (`npm run build && npx vite preview`), open the app once, then DevTools > Application > Cache Storage > `jodjai-v1` | Holds `./`, the build's `assets/index-*.js` and `.css`, fonts and a `__sw-assets` entry | manual |
+| SW-2 | Change any source file, rebuild (new hashes), reload the app twice (second load lets the new index.html be seen) | Cache holds only build B's `assets/*` plus `./`, fonts and `__sw-assets`; build A's `index-*.js/.css` and old chunks are gone | manual |
+| SW-3 | After SW-2, DevTools > Network > Offline, reload | App still opens and works from cache | manual |
+| SW-4 | Reload again with no new build | No `assets/*` entries are deleted (lazy chunks of the current build stay) | manual |
