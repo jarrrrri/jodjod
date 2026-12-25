@@ -2,17 +2,19 @@ import { ChevronRight, FileText, Landmark, Receipt, ScrollText, type LucideIcon 
 import { useEffect, useRef, useState } from 'react'
 import { ErrorNote } from '../../components/ui/controls'
 import { Sheet } from '../../components/ui/Sheet'
-import { categoryStyle } from '../../lib/categories'
+import { categoryStyle, customRef, type CategoryRef } from '../../lib/categories'
 import { baht, shortDate } from '../../lib/format'
+import { walletColor } from '../../lib/wallets'
 import { useData } from '../../store/data'
 import { closeSheet, openSheet, replaceSheet, showToast, useUi } from '../../store/ui'
-import { saveChatMessage } from '../chat-logger/payFrom'
+import { saveChatMessage, targetWallet } from '../chat-logger/payFrom'
+import { walletChoices } from '../chat-logger/payMethod'
 import type { Slip } from '../qr-slip-scanner/readSlip'
 import { readSlipFile, readSlipFiles } from '../qr-slip-scanner/readSlipFile'
 import { BatchProgress, SlipBatchList } from '../qr-slip-scanner/SlipBatchList'
 import { capBatch, classifyBatch, MAX_BATCH, type BatchItem } from '../qr-slip-scanner/slipBatch'
-import { SlipResult } from '../qr-slip-scanner/SlipResult'
-import { slipCategory, slipMessage, slipPayMethod, slipTitle } from '../qr-slip-scanner/slipCaption'
+import { SlipResult, type SlipChoice } from '../qr-slip-scanner/SlipResult'
+import { pickedCategory, pickedPayMethod, sameCategory, slipCategory, slipCategoryChoices, slipMessage, slipPayMethod, slipTitle, type SlipPick } from '../qr-slip-scanner/slipCaption'
 import { ATTACH_FEATURES } from './attachFeatures'
 
 /**
@@ -183,6 +185,9 @@ function SlipSave({ slip, caption, onCaption }: { slip: Slip; caption: string; o
   const accounts = useData((s) => s.accounts)
   const payWith = useUi((s) => s.payWith)
   const chatWalletId = useUi((s) => s.chatWalletId)
+  // Picked for this slip only: the chat's own wallet or card stays as it is.
+  const [ownCategory, setOwnCategory] = useState<CategoryRef | null>(null)
+  const [ownPay, setOwnPay] = useState<SlipPick | null>(null)
   const ref = useRef<HTMLDivElement>(null)
   // The sheet closes on the next popstate; a second tap before then must not save the slip twice.
   const saving = useRef(false)
@@ -193,8 +198,29 @@ function SlipSave({ slip, caption, onCaption }: { slip: Slip; caption: string; o
   const amount = slip.amount!
   const date = slip.date!
   const title = slipTitle(caption, slip.payee)
-  const category = slipCategory(title, custom)
-  const pay = slipPayMethod(slip, cards, payWith, chatWalletId, accounts)
+  const category = pickedCategory(ownCategory, title, custom)
+  const pay = pickedPayMethod(ownPay, cards, accounts) ?? slipPayMethod(slip, cards, payWith, chatWalletId, accounts)
+  const walletId = pay.to.cardId ? undefined : targetWallet(accounts, pay.to)?.id
+  const categories: SlipChoice[] = slipCategoryChoices(custom).map((c) => {
+    const { label, fg, bg } = categoryStyle(c, custom)
+    return { id: c.category_id ?? c.category, label, colors: { fg, bg }, active: sameCategory(c, category), onPick: () => setOwnCategory(c) }
+  })
+  const wallets = walletChoices(accounts)
+  const payChoices: SlipChoice[] = [
+    ...wallets.map((w) => ({ id: w.id, label: w.name, dot: walletColor(w).fg, active: walletId === w.id, onPick: () => setOwnPay({ walletId: w.id }) })),
+    ...cards.map((c) => ({ id: c.id, label: c.card_name, dot: c.card_color, active: pay.to.cardId === c.id, onPick: () => setOwnPay({ cardId: c.id }) })),
+  ]
+
+  function newCategory() {
+    openSheet({
+      kind: 'categoryForm',
+      type: 'out',
+      onCreated: (id) => {
+        const made = useData.getState().categories.find((c) => c.id === id)
+        if (made) setOwnCategory(customRef(made))
+      },
+    })
+  }
 
   function save() {
     if (saving.current) return
@@ -208,7 +234,20 @@ function SlipSave({ slip, caption, onCaption }: { slip: Slip; caption: string; o
 
   return (
     <div ref={ref}>
-      <SlipResult amount={amount} date={date} payee={slip.payee} caption={caption} onCaption={onCaption} category={categoryStyle(category, custom)} pay={pay} onSave={save} />
+      <SlipResult
+        amount={amount}
+        date={date}
+        payee={slip.payee}
+        caption={caption}
+        onCaption={onCaption}
+        category={categoryStyle(category, custom)}
+        categoryPicked={!!ownCategory && sameCategory(ownCategory, category)}
+        categories={categories}
+        onNewCategory={newCategory}
+        pay={pay}
+        payChoices={payChoices}
+        onSave={save}
+      />
     </div>
   )
 }

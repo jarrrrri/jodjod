@@ -4,7 +4,7 @@ import type { Account, CustomCategory } from '../../types/database'
 vi.mock('../../lib/supabase', () => ({ supabase: null, isDemo: true }))
 vi.stubGlobal('window', globalThis)
 
-const { slipCategory, slipMessage, slipNeedsForm, slipPayMethod, slipTitle } = await import('./slipCaption')
+const { pickedCategory, pickedPayMethod, slipCategory, slipCategoryChoices, slipMessage, slipNeedsForm, slipPayMethod, slipTitle } = await import('./slipCaption')
 
 // Made-up slips, cards and wallets.
 const day = new Date(2026, 11, 22, 14, 5)
@@ -100,5 +100,35 @@ describe('slipPayMethod', () => {
 
   it('says โอน/เงินสด with a green dot when no wallet is loaded', () => {
     expect(slipPayMethod({}, cards, null, null, [])).toEqual({ to: { cardId: null, walletId: null }, label: 'โอน/เงินสด', color: '#059669' })
+  })
+})
+
+describe('picking the category by hand', () => {
+  it('offers money-out categories only, the user\'s own ones last', () => {
+    const list = slipCategoryChoices([pet, side])
+    expect(list.at(-1)).toMatchObject({ category_id: 'c1' })
+    expect(list.some((c) => c.category === 'รายรับ' || c.category_id === 'c2')).toBe(false)
+  })
+
+  it('keeps the pick whatever the caption says, and goes back to the found one when it is deleted', () => {
+    const pick = slipCategoryChoices([pet]).at(-1)!
+    expect(pickedCategory(pick, 'ค่าข้าว', [pet])).toEqual(pick)
+    expect(pickedCategory(pick, 'ค่าข้าว', [])).toEqual(slipCategory('ค่าข้าว', []))
+    expect(pickedCategory(null, 'ค่าข้าว', [pet])).toEqual(slipCategory('ค่าข้าว', [pet]))
+  })
+})
+
+describe('pickedPayMethod', () => {
+  const hidden = wallet({ id: 'hidden', name: 'เงินสด', show_in_chat: false })
+
+  it('takes the card or the wallet picked, also a wallet hidden from the chat', () => {
+    expect(pickedPayMethod({ cardId: 'k2' }, cards, [main])).toEqual({ to: { cardId: 'k2', walletId: null }, label: 'บัตรบี', color: '#222222' })
+    expect(pickedPayMethod({ walletId: 'hidden' }, cards, [main, hidden])).toMatchObject({ to: { cardId: null, walletId: 'hidden', exact: true }, label: 'เงินสด' })
+  })
+
+  it('is undefined when nothing was picked or it was deleted since', () => {
+    expect(pickedPayMethod(null, cards, [main])).toBeUndefined()
+    expect(pickedPayMethod({ cardId: 'gone' }, cards, [main])).toBeUndefined()
+    expect(pickedPayMethod({ walletId: 'hidden' }, cards, [main, { ...hidden, archived_at: '2026-12-01' }])).toBeUndefined()
   })
 })

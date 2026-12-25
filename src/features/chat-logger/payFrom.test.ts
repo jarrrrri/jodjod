@@ -58,6 +58,13 @@ describe('picking a wallet', () => {
     expect(vi.mocked(addTransactions).mock.calls[0][0][0].account_id).toBe('main')
   })
 
+  it('saves to a wallet hidden from the chat when it was picked for this one save', async () => {
+    const { addTransactions } = await import('../../services/transactionService')
+    vi.mocked(addTransactions).mockClear()
+    await saveChatMessage('ข้าว 40', [food(40)], { cardId: null, walletId: 'cash', exact: true }, new Date(), {})
+    expect(vi.mocked(addTransactions).mock.calls[0][0][0].account_id).toBe('cash')
+  })
+
   it('JJ-40: a card picked as the payer stays picked: no wallet is used, even if the wallet remembered is hidden', async () => {
     const { addTransactions } = await import('../../services/transactionService')
     vi.mocked(addTransactions).mockClear()
