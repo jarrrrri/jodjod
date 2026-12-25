@@ -191,8 +191,19 @@ describe('the wallets to pick from', () => {
     expect(renderToStaticMarkup(<TransactionForm slip={slip as never} date={date} />)).toContain('aria-label="จ่ายจาก"')
   })
 
-  it('are not shown for a loan instalment or a transfer', () => {
-    expect(editing(tx({ metadata: { loan_id: 'l' } }))).toBeUndefined()
+  // JJ-142: a loan payment's wallet can be changed, old rows (no wallet) included.
+  it('are the pay-from wallets for a loan payment', () => {
+    expect(editing(tx({ metadata: { loan_id: 'l' } }))).toEqual(['จ่ายจาก', '*บัญชีหลัก', 'ใบบี'])
+    expect(editing(tx({ account_id: 'b', metadata: { loan_id: 'l', loan_extra: true } }))).toEqual(['จ่ายจาก', 'บัญชีหลัก', '*ใบบี'])
+  })
+
+  it('leave a loan payment as it was when saved untouched, keeping its loan and extra flag', async () => {
+    useData.setState({ transactions: [tx({ amount: 300, metadata: { loan_id: 'l', loan_extra: true } })] })
+    await press(<TransactionForm tx={rows()[0]} date={date} />)
+    expect(rows()[0]).toMatchObject({ account_id: null, metadata: { loan_id: 'l', loan_extra: true } })
+  })
+
+  it('are not shown for a transfer', () => {
     for (const transfer of ['wallet', 'deposit', 'withdraw'] as const) expect(editing(move({ metadata: { transfer } }))).toBeUndefined()
   })
 })

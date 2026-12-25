@@ -56,6 +56,7 @@ export type Sheet =
   /** A credit card or a loan? */
   | { kind: 'addDebt' }
   | { kind: 'loanForm'; id?: string }
+  | { kind: 'loanPay'; id: string; extra?: boolean }
   | { kind: 'consent' }
   | { kind: 'privacy' }
   | { kind: 'categories' }
