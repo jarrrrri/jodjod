@@ -157,6 +157,7 @@
 | JJ-143 | แถว "รายการที่ใช้บัตรนี้" ในหน้าบัตร เปิดหน้ารายการที่ผูกบัตร | พร้อมทำ · กลาง · ขนาด S · `feature-dev` sonnet · เฟรมดีไซน์รอเผยแพร่ |
 | JJ-144 | e2e spec ของ CD-34 และ CD-35 (แก้ยอดบิล, สวิตช์งวดผ่อน) | พร้อมทำ · ต่ำ · ขนาด S · `tester` |
 | JJ-145 | หน้าบัตร: แถวผ่อนชำระและรายจ่ายประจำเปิดหน้าของตัวเอง แถวที่ยังว่าง (ทั้ง 3 แถว) มีปุ่ม "เพิ่ม" | พร้อมทำ (หลัง JJ-117) · กลาง · ขนาด M · `feature-dev` sonnet |
+| JJ-149 | หน้าบัตร: ปุ่ม "แก้ยอดบิล" ย้ายขึ้นมาบรรทัดเดียวกับหัวข้อ "บิลล่าสุด" | พร้อมทำ · กลาง · ขนาด S · main session |
 
 **ลำดับที่แนะนำจาก review 25 ธ.ค.:** JJ-121 → JJ-117 และ JJ-118 → JJ-120 → JJ-119 (หลัง JJ-117, JJ-118) → ข้อเสนอลดขอบเขต JJ-136–139 (PO ตัดสินใจ) → JJ-126/JJ-127 ทีละหน้า → JJ-134 → JJ-131 → JJ-132
 
@@ -2083,6 +2084,35 @@ Also: no new bank statement parsers until users ask for a bank.
 
 ---
 
+### JJ-149 · Card page: "แก้ยอดบิล" on the "บิลล่าสุด" heading row
+
+| | |
+|---|---|
+| Status | Ready (user request 25 Dec) |
+| Phase / Priority | Phase 1 · medium (follow-up of JJ-141) |
+| Size | S |
+| Owner | main session |
+| Branch | `fix/edit-bill-button-row` |
+| Design | Design canvas https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ (being updated by the main session) |
+| Depends on | none. Open PR #258 (JJ-145) also edits `CardsTab.tsx`, in other hunks |
+| Likely files | `src/features/cards-and-debt/CardsTab.tsx` (`LatestBill`), `CardsTabCycle.test.tsx`, `docs/REGRESSION.md` (CD-34) |
+| Migration | none |
+
+**User story:** As a card owner I want the "แก้ยอดบิล" button next to the "บิลล่าสุด" heading so that I find it right away and the section takes less height.
+
+**Now:** in `LatestBill` (`CardsTab.tsx`) the heading row holds "🧾 บิลล่าสุด" on the left and the tag "จาก Statement" / "แก้ยอดเอง" at the right edge. The "แก้ยอดบิล" button sits on its own row under the statement / due date line.
+
+**Acceptance criteria:**
+- [ ] The button (pencil icon + "แก้ยอดบิล") is on the heading row, at the right edge. Its old row is gone and leaves no empty gap.
+- [ ] The tags "จาก Statement" / "แก้ยอดเอง" move to the left, next to the heading. Heading, tag and button fit on one row at 375px.
+- [ ] The button shows in the same states as today (unpaid and paid bills). In `noBill` there is no button, and the link "มีบิลที่ยังไม่ได้จ่ายอยู่? ใส่ยอดบิลล่าสุด ›" stays.
+- [ ] It opens the same `billForm` sheet. Tap target stays at least 40px high without making the heading row look taller. No calculation change.
+- [ ] `CardsTabCycle.test.tsx` covers the states above, `docs/REGRESSION.md` CD-34 matches the new position; `npm test`, `npm run lint`, `npm run build` pass.
+
+**Out of scope (noted):** other changes to the latest bill section or the `billForm` sheet.
+
+---
+
 ## บันทึกการเปลี่ยนแปลงจาก PO
 
 | วันที่ | เรื่อง | การเปลี่ยนแปลง |
@@ -2188,3 +2218,4 @@ Also: no new bank statement parsers until users ask for a bank.
 | 25 ธ.ค. 69 | JJ-61, JJ-62, JJ-63, JJ-76, JJ-130 | PO answers: JJ-61 option c (note under the pie, criteria added, ready); JJ-62 parked; JJ-63 cause recorded (side effect of JJ-51: button needs `due > 0`, PaySheet caps at `due`), PO deciding; JJ-76 closed (superseded by JJ-117); JJ-130 option (a), ready |
 | 25 ธ.ค. 69 | JJ-134 | PO answers: one zip (store-only writer in `src/lib/zip.ts`, no dependency), add `โปรไฟล์.csv` (display name, monthly income), CE dates, design option B (one tap) with final copy. Status ready, size S–M. |
 | 25 ธ.ค. 69 | JJ-148 | BA: follow-up of JJ-146 (#249): AC-2 and CD-34 still fail in real Chromium at fc4190a. PO allows a throwaway Playwright repro script of one money field (not committed, not `/regression`, no e2e suite). |
+| 25 ธ.ค. 69 | JJ-149 | User: move the "แก้ยอดบิล" button up to the "บิลล่าสุด" heading row, right-aligned. The design canvas is being updated by the main session. |
