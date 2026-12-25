@@ -19,6 +19,7 @@ import { AccountButton } from '../auth/Account'
 import { CardCarousel } from './CardCarousel'
 import { linkedRows, net } from '../../lib/deletedLabel'
 import { PaymentHistory } from './PaymentHistory'
+import { payMax } from './payNote'
 
 const ACCOUNT_TABS: { id: AccountTab; label: string; add: string }[] = [
   { id: 'wallets', label: 'กระเป๋าเงิน', add: 'เพิ่มบัญชี / วอลเล็ต' },
@@ -410,7 +411,7 @@ function LatestBill({ card, cycle: v }: { card: CardView; cycle: CycleView }) {
               <span className="flex items-center gap-1.5 text-[15px] font-bold text-emerald-700">
                 <Check size={16} strokeWidth={2.6} /> จ่ายครบแล้ว {baht(v.paid)}
               </span>
-              {v.overpaid > 0 && <span className="text-xs text-muted">จ่ายเกิน {baht(v.overpaid)} หักจากบิลรอบหน้า</span>}
+              {v.overpaid > 0 && <span className="text-xs text-muted">จ่ายล่วงหน้า {baht(v.overpaid)} หักจากบิลรอบหน้า</span>}
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-2.5">
@@ -458,7 +459,8 @@ function LatestBill({ card, cycle: v }: { card: CardView; cycle: CycleView }) {
         </div>
       )}
 
-      {v.due > 0 && (
+      {/* JJ-63: also with no bill or a paid one, to pay "ยอดรูดรอบนี้" ahead. */}
+      {payMax(v) > 0 && (
         <button
           onClick={() => openSheet({ kind: 'pay', cardId: card.id })}
           className="flex h-[50px] items-center justify-center gap-2 rounded-[14px] bg-indigo-600 text-[15px] font-semibold text-white"

@@ -21,7 +21,7 @@ Baseline, 2026-12-21 to 2026-12-24: 565M tokens.
 |---|---|
 | Every turn re-reads the context, and 80% of main-session input came from turns over 100k. Desk sessions ran to 360k. | One task per session, `/clear` after the PR. The status line turns red at 200k. Auto-compact is set to 52% of the window (about 208k of 400k). |
 | A fresh headless worker cost 1.3–4.4M per ticket; similar work in a long main session cost 10–33M. | Ready tickets run through `scripts/dispatch.sh`. |
-| Messages from other sessions caused 466 turns, 18% of main-session input: each one woke a session with a 200k+ context to answer a few lines. | Progress and ready PRs go on the board as `PR #<n> ready` lines. The merge desk waits on `scripts/pr-watch.sh`, which uses no tokens while it waits. `/pm` asks at most 3 sessions. |
+| Messages from other sessions caused 466 turns, 18% of main-session input: each one woke a session with a 200k+ context to answer a few lines. | Progress and ready PRs go on the board as `PR #<n> ready` lines. The merge desk runs `scripts/merge-queue.mjs auto`, which uses no tokens while it waits or merges. `/pm` asks at most 3 sessions. |
 | Whole-file Reads averaged 20k tokens and then stayed in context for every later turn. Browser screenshots added about 1M. | `grep -n`, then read ranges. Pipe test, lint and build output through `tail`. Do multi-step browser checks in a subagent. |
 | Each subagent spawn starts at ~35k. One ticket used up to 4 agents plus repeat reviews. | No separate tester for S/M work. One reviewer run per PR, and agents get briefed with files and line ranges. |
 
@@ -29,7 +29,7 @@ Baseline, 2026-12-21 to 2026-12-24: 565M tokens.
 
 - `scripts/statusline.mjs`: status line with the model and context size. It is set in `.claude/settings.json`.
 - `scripts/dispatch.sh JJ-xx <branch> [--model opus] [--review-model opus] [--note "..."]`: puts the ticket in a worktree, writes the headless permissions to `settings.local.json` and runs `claude -p` with the ticket text inlined, so the worker never opens `docs/BACKLOG.md`. When the worker exits, the script copies its board note to the board. Logs go to `~/.claude-dispatch/<ticket>.log`. Night runs can chain `dispatch.sh` calls instead of hand-written prompts.
-- `scripts/pr-watch.sh [poll s] [max h]`: exits when open PRs change or a `PR #<n> ready` line is added to the board.
+- `scripts/merge-queue.mjs plan | run | auto | stop`: the merge desk's routine work in one command; it wakes the desk only when someone must look. Baseline 2026-12-24 09:36 to 2026-12-25 13:07: 7.2 desk turns and 0.44M tokens per merged PR. Rules in `merge-queue-lib.mjs`, tests in `merge-queue.test.mjs`.
 - `scripts/ctx-guard.mjs` (hooks in `.claude/settings.json`) enforces the session rules on every model. `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` is a percent of the model's context window, so it fires later on models with a bigger window; on 2026-12-24 an opus-5-6 session reached 295k without compacting. The guard reads the context size from the transcript instead.
   - PreToolUse: blocks `Read` without `limit` (or with `limit` over 300) on a file over 300 lines, `cat` of files that add up to over 300 lines, and `sed -n A,Bp` spans over 300 lines. Piped output and heredocs pass.
   - PreToolUse: from 170k context, one warning per session to wrap up. From 200k, every tool call is blocked except git, gh, `npm test/lint/build` and board appends: write the board, then `/clear`.

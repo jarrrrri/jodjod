@@ -7,7 +7,7 @@ React (Vite) + TypeScript + Tailwind + Zustand + Supabase · `npm test` · `npm 
 - Only `/merge` merges PRs (skill in `.claude/skills/merge`). Every other session and agent stops once its PR is open. If the user asks you to merge, run that skill.
 - **Never ask the user about merging, branches or PRs.** The user doesn't use git. No "merge now?", "open a PR?", "which branch?" questions and no offers to merge; decide these yourself by these rules. Ask the user only about the app itself (what it should do, UI text, data) and the few holds the merge desk raises.
 - **Docs-only PRs merge fast.** A PR with only `.md` files outside `src/`, `supabase/`, `.github/`, `.claude/` and `CLAUDE.md` needs no reviewer and no queue approval; the merge desk merges it as soon as checks pass.
-- **PR ready = one board line, no message.** Once your PR is open, its checks pass and (for code) the reviewer verdict "ready to merge" is on the board, append a line starting `PR #<n> ready · <branch> · migration: none/<file> · depends on: none/#<n>` to your board entry. Append it again after pushing fixes. The merge desk watches PRs and the board itself (`scripts/pr-watch.sh`); don't `SendMessage` it, since every message wakes a session with a big context. Then tell the user in one Thai line, as a statement and not a question, that the work is done and the merge desk will put it live. If `ListAgents` shows no `Merge desk` session, add that they can open one with `/merge auto`.
+- **PR ready = one board line, no message.** Once your PR is open, its checks pass and (for code) the reviewer verdict "ready to merge" is on the board, append a line starting `PR #<n> ready · <branch> · migration: none/<file> · depends on: none/#<n>` to your board entry. Append it again after pushing fixes. The merge desk watches PRs and the board itself (`scripts/merge-queue.mjs`); don't `SendMessage` it, since every message wakes a session with a big context. Then tell the user in one Thai line, as a statement and not a question, that the work is done and the merge desk will put it live. If `ListAgents` shows no `Merge desk` session, add that they can open one with `/merge auto`.
 - Never put real data from statements or slips (names, card numbers, addresses) in code, tests or commits.
 - Write docs, tickets, the team board and commit messages in English (saves tokens). UI text stays Thai. Reply to the user in the language they write in.
 
@@ -18,7 +18,7 @@ React (Vite) + TypeScript + Tailwind + Zustand + Supabase · `npm test` · `npm 
 - Before editing, check you are in your own worktree (`git worktree list`, `git branch --show-current`). If you are in the main checkout on main, create a new worktree first. Never edit files in the main checkout.
 - Never `git switch` or `git checkout` another branch in a worktree that isn't yours.
 - Branch names: `fix/...` bug fixes, `feat/...` new features, `test/...` tests only, `docs/...` requirements and backlog.
-- `docs/BACKLOG.md` and `docs/BACKLOG-DONE.md`: code PRs never edit them. `/merge` records finished tickets; `ba` adds and changes tickets, with at most one open PR touching these files at a time.
+- `docs/BACKLOG.md` and `docs/BACKLOG-DONE.md`: code PRs never edit them. `/merge` records finished tickets; `ba` adds and changes tickets (`tester` opens bug tickets it finds itself), with at most one open PR touching these files at a time.
 - Don't edit a file that another unmerged task is editing. If you must, tell the user first.
 
 ## Migrations (supabase/migrations)
@@ -63,7 +63,7 @@ When opening a PR, summarize that branch's board entries in the PR description.
 
 ## Agent team (.claude/agents)
 
-- `ba` writes requirements and tickets in `docs/BACKLOG.md`, no code · `bug-fixer` fixes bugs · `feature-dev` new features · `tester` writes and runs tests · `reviewer` reviews, read-only
+- `ba` writes requirements and tickets in `docs/BACKLOG.md`, no code · `bug-fixer` fixes bugs · `feature-dev` new features · `tester` writes and runs tests and opens tickets for bugs it finds · `reviewer` reviews, read-only
 - Screen and flow designs: type `/design` (skill in `.claude/skills/design`, main session, builds claude.ai designs from the code and the จดจ่าย Design System artifact)
 - Status of all work: type `/pm` (skill in `.claude/skills/pm`, runs in the main session, can ping sessions that haven't updated the board, read-only)
 - Normal flow: (ba if there is no ticket or it's unclear) → `scripts/dispatch.sh` worker, or bug-fixer / feature-dev → reviewer once → open PR (ticket number in the title) → `PR #<n> ready` board line → `/merge`. A separate tester only for L tasks or money/calculation code; otherwise the dev runs and extends the tests itself.
