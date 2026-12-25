@@ -1,5 +1,5 @@
 import { Check, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, FileText, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CategoryBadge } from '../../components/ui/CategoryBadge'
 import { ErrorNote, Switch } from '../../components/ui/controls'
 import { CardSwatch } from '../../components/ui/Sheet'
@@ -495,7 +495,7 @@ function ReviewStep(p: ReviewProps) {
   const ticked = tickedCards(p.newCards, p.unticked)
   const multiCount = total + ticked.reduce((n, i) => n + rows.filter((r) => r.card === i && r.on && !r.locked).length + plansOf(statement, i).filter((x) => x.monthly > 0).length, 0)
   const known = p.cards.some((c) => !!sc.last4 && c.last_four_digits === sc.last4)
-  const sorted = useMemo(() => [...list].sort((a, b) => a.date.localeCompare(b.date)), [list])
+  const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date))
   const toggle = (id: string) => p.onRows(rows.map((r) => (r.id === id && !r.locked ? { ...r, on: !r.on } : r)))
 
   return (

@@ -6,6 +6,7 @@ import { CardSwatch, Sheet } from '../../components/ui/Sheet'
 import { categoryStyle, customRef, type CategoryRef } from '../../lib/categories'
 import { atDayTime, baht, dateInput, longDate, shortDate, timeOf, toNumber } from '../../lib/format'
 import { accountLabel, cardLabel, deletedCardName, GONE_NAME } from '../../lib/deletedLabel'
+import { isLoanExtra } from '../../lib/loans'
 import { walletColor, walletLabel, walletOf } from '../../lib/wallets'
 import { addTransaction, deleteTransaction, editPayment, editTransaction, payBillFromSlip, useCardViews, useData } from '../../store/data'
 import { closeSheet, openSheet, showToast } from '../../store/ui'
@@ -30,6 +31,7 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
   const isTransfer = tx?.type === 'TRANSFER'
   const loan = useData((s) => (tx?.metadata.loan_id ? (s.loans.find((l) => l.id === tx.metadata.loan_id) ?? null) : undefined))
   const isLoan = loan !== undefined
+  const extra = !!tx && isLoanExtra(tx)
   const accounts = useData((s) => s.accounts)
   const deletedCards = useData((s) => s.deletedCards)
   const account = accounts.find((a) => a.id === tx?.account_id)
@@ -97,8 +99,10 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
       })
     } else if (!tx) void addTransaction(input)
     else if (isPayment) void editPayment(tx.id, input).then(moved)
-    // Their wallets are not picked here, so they are left as they are.
-    else if (isTransfer || isLoan) void editPayment(tx.id, { ...input, walletId: undefined }).then(moved)
+    // A transfer's wallets are not picked here, so they are left as they are.
+    else if (isTransfer) void editPayment(tx.id, { ...input, walletId: undefined }).then(moved)
+    // A loan payment keeps its loan and kind (JJ-142); an untouched wallet is left out of `input`.
+    else if (isLoan) void editPayment(tx.id, input).then(moved)
     else void editTransaction(tx.id, input).then(moved)
   }
 
@@ -111,7 +115,9 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
         body: isPayment
           ? `ยอด ${baht(tx.amount)} จะกลับไปเป็นยอดที่ต้องชำระ และเงินสดคงเหลือจะเพิ่มคืน`
           : isLoan
-            ? `ค่างวดนี้จะกลับไปเป็น “ยังไม่จ่าย” และเงินต้นคงเหลือของสินเชื่อจะคำนวณใหม่ ลบแล้วกู้คืนไม่ได้`
+            ? extra
+              ? `ยอดโปะนี้จะถูกลบ และเงินต้นคงเหลือของสินเชื่อจะคำนวณใหม่ ลบแล้วกู้คืนไม่ได้`
+              : `ค่างวดนี้จะกลับไปเป็น “ยังไม่จ่าย” และเงินต้นคงเหลือของสินเชื่อจะคำนวณใหม่ ลบแล้วกู้คืนไม่ได้`
             : move
             ? `ยอดของ ${move.from} และ ${move.to} จะกลับไปเหมือนก่อนโอน ลบแล้วกู้คืนไม่ได้`
             : isTransfer
@@ -178,9 +184,12 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
             </p>
           </>
         ) : isLoan ? (
-          <p className="rounded-xl bg-orange-50 px-3 py-2.5 text-[13px] leading-relaxed text-orange-900">
-            ค่างวด {loan?.name ?? 'สินเชื่อที่ลบแล้ว'} · นับเป็นการจ่ายหนี้ (“จ่ายหนี้ + เก็บ”) จ่ายด้วยโอน/เงินสด แก้ยอดแล้วเงินต้นคงเหลือจะคำนวณใหม่ให้
-          </p>
+          <>
+            <PayFromChips accounts={accounts} walletId={payFrom} onPick={(id) => setMethod(pickWallet(id))} savedId={tx?.account_id} />
+            <p className="rounded-xl bg-orange-50 px-3 py-2.5 text-[13px] leading-relaxed text-orange-900">
+              {extra ? 'โปะ' : 'ค่างวด'} {loan?.name ?? 'สินเชื่อที่ลบแล้ว'} · นับเป็นการจ่ายหนี้ (“จ่ายหนี้ + เก็บ”){extra ? ' ไม่นับเป็นงวด' : ''} แก้ยอดหรือกระเป๋าที่จ่ายแล้ว เงินต้นคงเหลือและยอดในกระเป๋าจะคำนวณใหม่ให้
+            </p>
+          </>
         ) : move ? (
           <p className="rounded-xl bg-teal-50 px-3 py-2.5 text-[13px] leading-relaxed break-words text-teal-800">
             โอนจาก {move.from} ไป {move.to} · ไม่นับเป็นรายรับ/รายจ่าย แก้ยอดแล้วยอดของทั้งสองกระเป๋าจะคำนวณใหม่ให้

@@ -1,6 +1,5 @@
 import { Info } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
-import { MoneyInput } from '../../components/ui/MoneyField'
 import { OnCard, Sheet } from '../../components/ui/Sheet'
 import { cycleView } from '../../lib/billingCycle'
 import { round2, type CardView } from '../../lib/calculators'
@@ -10,6 +9,7 @@ import { payBill, useData } from '../../store/data'
 import { closeSheet, showToast, useUi } from '../../store/ui'
 import { pickedWalletId } from '../chat-logger/payMethod'
 import { PayFromChips } from '../wallets/PayFromChips'
+import { PayOptions, type PayOption } from './PayOptions'
 
 type Type = 'min' | 'custom' | 'full'
 
@@ -50,7 +50,7 @@ export function PaySheet({ card }: { card: CardView }) {
     })
   }
 
-  const options: { type: Type; label: string; sub: string; amount: string; disabled?: boolean }[] = [
+  const options: PayOption<Type>[] = [
     {
       type: 'min',
       label: 'ขั้นต่ำ',
@@ -65,36 +65,7 @@ export function PaySheet({ card }: { card: CardView }) {
   return (
     <Sheet title="ชำระบิลบัตร" subtitle={<span className="flex flex-wrap gap-x-1.5"><OnCard label="" card={card} />· ครบกำหนด {shortDate(dueDate)}</span>}>
       <form noValidate onSubmit={confirm} className="flex flex-col gap-3.5">
-        <div role="radiogroup" aria-label="เลือกยอดที่จะชำระ" className="flex flex-col gap-2">
-          {options.map((o) => {
-            const on = type === o.type
-            return (
-              <div key={o.type} className={`flex items-center rounded-[14px] border-[1.5px] ${on ? 'border-indigo-500 bg-indigo-50' : 'border-slate-200'} ${o.disabled ? 'bg-slate-50' : ''}`}>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  disabled={o.disabled}
-                  onClick={() => setType(o.type)}
-                  className="flex min-w-0 flex-1 items-center gap-3 px-3.5 py-3 text-left disabled:text-slate-400"
-                >
-                  <span className={`grid size-5 shrink-0 place-items-center rounded-full border-2 ${on ? 'border-indigo-600' : 'border-slate-300'}`}>{on && <span className="size-2.5 rounded-full bg-indigo-600" />}</span>
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-[15px] font-semibold">{o.label}</span>
-                    <span className={`text-xs ${o.disabled ? '' : 'text-muted'}`}>{o.sub}</span>
-                  </span>
-                  {!(on && o.type === 'custom') && <span className="shrink-0 font-bold">{o.amount}</span>}
-                </button>
-                {on && o.type === 'custom' && (
-                  <label className="mr-3 flex h-11 w-[148px] shrink-0 items-center gap-1 rounded-[10px] border-[1.5px] border-indigo-500 bg-white px-2.5 font-bold">
-                    <span aria-hidden="true" className="text-slate-600">฿</span>
-                    <MoneyInput autoFocus aria-label="ยอดที่จะชำระ (บาท)" placeholder="0" value={custom} onValue={setCustom} className="w-full min-w-0 bg-transparent text-right text-base outline-none placeholder:text-slate-400" />
-                  </label>
-                )}
-              </div>
-            )
-          })}
-        </div>
+        <PayOptions options={options} value={type} onPick={setType} customType="custom" custom={custom} onCustom={setCustom} />
         {warning && (
           <div role="alert" className={`rounded-xl px-3 py-2.5 text-[13px] leading-relaxed ${tooMuch ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-800'}`}>
             {warning}

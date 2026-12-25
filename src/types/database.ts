@@ -163,6 +163,8 @@ export interface TxMetadata {
   transfer?: 'deposit' | 'withdraw' | 'wallet'
   /** Set on a loan payment (category LOAN_CATEGORY). */
   loan_id?: string
+  /** JJ-142: a loan payment on top of this month's period (โปะ): not a period, no interest, all principal. */
+  loan_extra?: true
 }
 
 export interface Transaction {

@@ -3,16 +3,11 @@ import { useMemo, useState } from 'react'
 import { CategoryBadge } from '../../components/ui/CategoryBadge'
 import { dayTitle, groupByDay, kindSign, txKind } from '../../lib/allTransactions'
 import type { CardView } from '../../lib/calculators'
-import { cardEffects, linkedRows } from '../../lib/deletedLabel'
+import { cardEffects, linkedRows, net, reduces } from '../../lib/deletedLabel'
 import { baht, timeOf } from '../../lib/format'
 import { allPicked, pickedRows, toggleAll, toggleId } from '../../lib/txSelection'
 import { deleteCard, deleteTransactions, useData } from '../../store/data'
 import { closeSheet, openSheet } from '../../store/ui'
-import type { Transaction } from '../../types/database'
-
-/** Rows add to what was charged; refunds, cashback and bill payments take away. */
-const reduces = (t: Transaction) => t.type === 'INCOME' || t.type === 'CARD_BILL_PAYMENT'
-const net = (rows: Transaction[]) => Math.round(rows.reduce((n, t) => n + (reduces(t) ? -t.amount : t.amount), 0) * 100) / 100
 
 /** JJ-97 (D2): the card delete pop-up; says what stays and what goes, and can open the linked rows first. */
 export function CardDeleteDialog({ card }: { card: CardView }) {
@@ -72,7 +67,8 @@ export function CardDeleteDialog({ card }: { card: CardView }) {
  * JJ-97 (D3): every row linked to the card, from every month, by day; tap one to edit or delete it first.
  * JJ-100: "ลบหลายรายการ" turns on select mode, where rows are ticked and deleted together.
  */
-export function CardLinkedPage({ card }: { card: CardView }) {
+/** JJ-143: `view` opens it from the card page: no delete-card bar, neutral texts. */
+export function CardLinkedPage({ card, view = false }: { card: CardView; view?: boolean }) {
   const transactions = useData((s) => s.transactions)
   const rows = useMemo(() => linkedRows(transactions, card.id), [transactions, card.id])
   const days = useMemo(() => groupByDay(rows), [rows])
@@ -110,7 +106,9 @@ export function CardLinkedPage({ card }: { card: CardView }) {
       </header>
       <div aria-live="polite" className="mx-4 mt-3 rounded-xl bg-sky-50 px-3 py-2 text-[13px] leading-relaxed text-sky-900">
         {!selecting
-          ? 'ถ้าลบบัตร รายการเหล่านี้ยังอยู่ในประวัติและสรุปรายเดือน · แตะรายการเพื่อแก้ไขหรือลบก่อนได้'
+          ? view
+            ? 'แตะรายการเพื่อแก้ไขหรือลบ'
+            : 'ถ้าลบบัตร รายการเหล่านี้ยังอยู่ในประวัติและสรุปรายเดือน · แตะรายการเพื่อแก้ไขหรือลบก่อนได้'
           : k === 0
             ? 'ติ๊กรายการที่ต้องการลบ เลือกได้หลายรายการ'
             : `เลือกแล้ว ${k} รายการ · รวม ${baht(net(picked))}`}
@@ -127,7 +125,7 @@ export function CardLinkedPage({ card }: { card: CardView }) {
         {rows.length === 0 ? (
           <div className="flex flex-col items-center gap-1 px-4 py-12 text-center">
             <span className="text-[15px] font-semibold">ไม่มีรายการที่ผูกกับบัตรนี้แล้ว</span>
-            <span className="text-[13px] text-muted">ลบบัตรได้เลย ไม่มีรายการไหนได้รับผลกระทบ</span>
+            {!view && <span className="text-[13px] text-muted">ลบบัตรได้เลย ไม่มีรายการไหนได้รับผลกระทบ</span>}
           </div>
         ) : (
           days.map((g) => (
@@ -187,7 +185,7 @@ export function CardLinkedPage({ card }: { card: CardView }) {
               {k === 0 ? 'ลบรายการ' : `ลบ ${k} รายการ`}
             </button>
           </>
-        ) : (
+        ) : view ? null : (
           <>
             <button className="h-11 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700" onClick={() => closeSheet(2)}>
               ไม่ลบบัตร

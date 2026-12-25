@@ -15,7 +15,7 @@ import { dueCharges, editedBilling, incomeToCome, startBilling } from '../lib/su
 import { ACCOUNT_TYPES, baseFor, transferTitle } from '../lib/accounts'
 import type { CategoryRef } from '../lib/categories'
 import { findWallet, isArchived, isLastWallet, isWallet, nextDefaultWallet, pinDefaultRows, WALLET_DEFAULTS, walletGroups, walletTransferTitle } from '../lib/wallets'
-import { loanBaseFor, loanPaymentTitle, loanView, type LoanView } from '../lib/loans'
+import { loanBaseFor, loanExtraTitle, loanPaymentTitle, loanView, type LoanView } from '../lib/loans'
 import * as accountService from '../services/accountService'
 import type { AuthUser } from '../services/authService'
 import * as categoryService from '../services/categoryService'
@@ -1570,8 +1570,11 @@ export function deleteLoan(id: string) {
   )
 }
 
-/** Records this month's payment as an expense paid in cash. */
-export const payLoan = (loan: LoanView) =>
+/**
+ * Records a loan payment of `amount` from the wallet `walletId` (null: the default wallet).
+ * `extra`: an extra payment (โปะ, JJ-142), which is not a period and goes to principal in full.
+ */
+export const payLoan = (loan: Pick<LoanView, 'id' | 'name'>, amount: number, walletId: string | null, extra = false) =>
   addTransactions([
     {
       id: newId(),
@@ -1579,11 +1582,12 @@ export const payLoan = (loan: LoanView) =>
       type: 'EXPENSE',
       category: LOAN_CATEGORY,
       category_id: null,
-      item_title: loanPaymentTitle(loan),
-      amount: loan.monthly_amount,
+      item_title: extra ? loanExtraTitle(loan) : loanPaymentTitle(loan),
+      amount,
       ...methodFields(null),
+      account_id: walletId,
       is_edited: false,
-      metadata: { loan_id: loan.id },
+      metadata: extra ? { loan_id: loan.id, loan_extra: true } : { loan_id: loan.id },
     },
   ])
 

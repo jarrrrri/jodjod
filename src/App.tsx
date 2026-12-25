@@ -11,6 +11,7 @@ import { CardForm } from './features/cards-and-debt/CardForm'
 import { AccountForm } from './features/accounts/AccountForm'
 import { TransferSheet } from './features/accounts/TransferSheet'
 import { AddDebtSheet, LoanForm } from './features/loans/LoanSheets'
+import { LoanPaySheetFor } from './features/loans/LoanPaySheet'
 import { CardsTab } from './features/cards-and-debt/CardsTab'
 import { InstallmentForm, InstallmentSheet } from './features/cards-and-debt/InstallmentSheets'
 import { PaySheet } from './features/cards-and-debt/PaySheet'
@@ -226,7 +227,7 @@ function SheetView({ sheet }: { sheet: Sheet }) {
     case 'cardDelete':
       return card && <CardDeleteDialog card={card} />
     case 'cardLinked':
-      return card && <CardLinkedPage card={card} />
+      return card && <CardLinkedPage card={card} view={sheet.view} />
     case 'sortCards':
       return <SortSheet />
     case 'sortWallets':
@@ -263,6 +264,8 @@ function SheetView({ sheet }: { sheet: Sheet }) {
       return <AddDebtSheet />
     case 'loanForm':
       return <LoanForm id={sheet.id} />
+    case 'loanPay':
+      return <LoanPaySheetFor id={sheet.id} extra={sheet.extra} />
     case 'consent':
       return <ConsentSheet />
     case 'privacy':
