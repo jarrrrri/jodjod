@@ -8,9 +8,11 @@
 //     transcript of this project except the ones a live session is using.
 // Transcripts are moved to ~/.claude/merge-desk-old/, not deleted: move one back to
 // ~/.claude/projects/<project>/ to restore it. The board and PRs hold the real record.
+import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const trash = join(homedir(), '.claude', 'merge-desk-old')
 
@@ -56,6 +58,8 @@ if (args.includes('--sweep')) {
   try { hook = JSON.parse(input) } catch { process.exit(0) }
   const p = hook.transcript_path
   if (hook.reason === 'clear' && p && existsSync(p) && dirname(p).includes(join('.claude', 'projects')) && isDesk(p)) {
+    // Auto mode belongs to the cleared conversation, so its merge queue ends with it.
+    try { execFileSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'merge-queue.mjs'), 'stop'], { timeout: 5_000, stdio: 'ignore' }) } catch { /* never block /clear */ }
     try { move(p, false) } catch { /* never block /clear */ }
   }
 }
