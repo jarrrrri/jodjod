@@ -12,7 +12,7 @@ import { isArchived, walletBalance, walletColor, walletLabel } from '../../lib/w
 import { keywordsAreSure, mayHaveAmount, parseMessage, type ParsedItem } from '../../lib/multiParser'
 import { aiConsent } from '../../lib/consent'
 import { recurringCandidate } from '../../lib/subscriptions'
-import { isDemo } from '../../lib/supabase'
+import { aiAvailable } from '../../lib/aiAvailable'
 import { askAi } from '../../services/aiService'
 import { setDirection, useCardViews, useCycleViews, useData, whenSaved } from '../../store/data'
 import { openSheet, showToast, useUi } from '../../store/ui'
@@ -527,7 +527,7 @@ const CANCEL_DISTANCE = 70
 function Composer({ cards, onUnread, onWait }: ComposerProps) {
   const payWith = useUi((s) => s.payWith)
   const consent = useData((s) => aiConsent(s.profile))
-  const aiOn = !isDemo && consent === 'yes'
+  const aiOn = aiAvailable && consent === 'yes'
   const [text, setText] = useState('')
   const [micHint, setMicHint] = useState(false)
   const [cancelling, setCancelling] = useState(false)
@@ -680,7 +680,7 @@ function Composer({ cards, onUnread, onWait }: ComposerProps) {
             <Mic size={13} /> กดค้างที่ไมค์แล้วพูด ปล่อยนิ้วเพื่อบันทึก
           </div>
         )}
-        {!isDemo && !aiOn && (
+        {aiAvailable && !aiOn && (
           <div className="flex items-center gap-2 rounded-xl bg-slate-100 py-1 pr-1 pl-3 text-xs text-slate-700">
             <span className="min-w-0 flex-1 leading-snug">
               <b>โหมดพิมพ์</b> · ไม่ใช้ AI ไม่มีสั่งด้วยเสียง
