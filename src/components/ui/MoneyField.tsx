@@ -1,7 +1,7 @@
 // JJ-46: the one money input of the app. Commas appear while typing; leaving the field shows 2 decimals.
 // Only the screen is formatted: focus and blur never call `onValue`, so a form only hears about real typing
 // (WalletForm's `baseTouched` relies on that). Whatever the parent holds is read by `toNumber` as the same amount.
-import { useId, useState, type InputHTMLAttributes } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type InputHTMLAttributes } from 'react'
 import { moneyBlur, moneyFocus, moneyTyping } from '../../lib/moneyFormat'
 
 export interface MoneyInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value' | 'type' | 'defaultValue'> {
@@ -22,6 +22,21 @@ export function MoneyInput({ value, onValue, allowMinus = false, onFocus, onBlur
     if (editing !== null && value !== editing) setEditing(moneyFocus(value))
   }
   const shown = editing ?? moneyBlur(value)
+  const ref = useRef<HTMLInputElement>(null)
+  // JJ-146: set when the whole field was selected at focus; the selection is applied again after React has
+  // rendered the shorter text, because that render can reset the caret and the next typing would append.
+  const reselect = useRef(false)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!reselect.current || !el) return
+    reselect.current = false
+    if (document.activeElement !== el) return
+    try {
+      el.setSelectionRange(0, el.value.length)
+    } catch {
+      // Some browsers refuse a selection on an input that is not shown.
+    }
+  })
 
   return (
     <input
@@ -29,6 +44,7 @@ export function MoneyInput({ value, onValue, allowMinus = false, onFocus, onBlur
       type="text"
       inputMode={inputMode}
       {...input}
+      ref={ref}
       value={shown}
       onFocus={(e) => {
         // JJ-106: focus by Tab (or a select-all before focus, as Playwright's `fill` does) selects the whole
@@ -37,6 +53,7 @@ export function MoneyInput({ value, onValue, allowMinus = false, onFocus, onBlur
         const el = e.target
         const text = moneyFocus(value)
         const all = el.value !== '' && el.selectionStart === 0 && el.selectionEnd === el.value.length
+        if (all) reselect.current = true
         if (el.value !== text) {
           el.value = text
           if (all) {
