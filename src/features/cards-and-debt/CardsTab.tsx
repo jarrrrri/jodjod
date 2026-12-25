@@ -5,7 +5,7 @@ import { CardSwatch } from '../../components/ui/Sheet'
 import type { CycleView } from '../../lib/billingCycle'
 import { debtParts, installmentChip, limitPools, payoffOrder, poolKey, round2, type CardView, type InstallmentView, type LimitPool } from '../../lib/calculators'
 import { bahtExact, billAmount, billsToPay, dueCountdown, estimate, limitBar, nextDueLabel } from '../../lib/cycleText'
-import { cycleLabel, monthlyCost, nextBilling, perCycle } from '../../lib/subscriptions'
+import { monthlyCost } from '../../lib/subscriptions'
 import { baht, dayMonth, monthShort, shortDate } from '../../lib/format'
 import { accountBalance } from '../../lib/accounts'
 import { loanLabel, loanStyle, type LoanView } from '../../lib/loans'
@@ -41,7 +41,10 @@ export function CardsTab() {
   const transactions = useData((s) => s.transactions)
   const invested = round2(accounts.filter((a) => a.kind === 'invest' && !isArchived(a)).reduce((n, a) => n + accountBalance(a, transactions), 0))
   // JJ-94: card debt counted like the debt total (credit is not netted against installments left).
-  const owed = debtParts(cards, loans.map((l) => l.balance)).total
+  const owed = debtParts(
+    cards,
+    loans.map((l) => l.balance),
+  ).total
   const net = round2(walletsTotal(accounts, transactions) + invested - owed)
   const tab = ACCOUNT_TABS.find((t) => t.id === show) ?? ACCOUNT_TABS[0]
 
@@ -117,7 +120,10 @@ function CardsList({ cards, loans }: { cards: CardView[]; loans: LoanView[] }) {
   const today = useUi((s) => s.today)
   // "หนี้ & แผน" moved to the goals tab (JJ-84): an old or unknown value shows the cards.
   const tab: DebtTab = useUi((s) => (s.debtTab === 'loan' ? 'loan' : 'card'))
-  const debt = debtParts(cards, loans.map((l) => l.balance)).total
+  const debt = debtParts(
+    cards,
+    loans.map((l) => l.balance),
+  ).total
   const tabs: { id: DebtTab; label: string; count: number }[] = [
     { id: 'card', label: 'บัตรเครดิต', count: cards.length },
     { id: 'loan', label: 'สินเชื่อ', count: loans.length },
@@ -171,7 +177,10 @@ function CardsList({ cards, loans }: { cards: CardView[]; loans: LoanView[] }) {
           <div className="flex items-center justify-between px-5 pt-3.5">
             <span className="text-[13px] font-semibold text-slate-700">บัตรเครดิต {cards.length} ใบ</span>
             {cards.length > 1 && (
-              <button onClick={() => openSheet({ kind: 'sortCards' })} className="-my-1 -mr-2 flex h-10 items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700">
+              <button
+                onClick={() => openSheet({ kind: 'sortCards' })}
+                className="-my-1 -mr-2 flex h-10 items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700"
+              >
                 <ArrowDownUp size={15} /> จัดลำดับ
               </button>
             )}
@@ -180,7 +189,9 @@ function CardsList({ cards, loans }: { cards: CardView[]; loans: LoanView[] }) {
           {selected && selectedCycle ? (
             <CardDetail card={selected} cycle={selectedCycle} cycles={cycles} pool={pools.get(poolKey(selected))} />
           ) : (
-            <p className="mx-4 rounded-[20px] border border-slate-200 bg-white p-5 text-center text-[13px] leading-relaxed text-muted">เพิ่มบัตรใบแรกเพื่อติดตามยอดบิล รายการผ่อน และรายจ่ายประจำ ใช้แค่เลข 4 หลักท้าย</p>
+            <p className="mx-4 rounded-[20px] border border-slate-200 bg-white p-5 text-center text-[13px] leading-relaxed text-muted">
+              เพิ่มบัตรใบแรกเพื่อติดตามยอดบิล รายการผ่อน และรายจ่ายประจำ ใช้แค่เลข 4 หลักท้าย
+            </p>
           )}
         </>
       )}
@@ -197,24 +208,7 @@ export function PinBadge({ label }: { label: string }) {
   )
 }
 
-/** A section that opens and closes; it starts closed to keep the page short. */
-function Fold({ title, summary, children }: { title: string; summary: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <div className="flex flex-col gap-2.5">
-      <button aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-11 w-full items-center gap-2.5 text-left">
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-sm font-bold">{title}</span>
-          <span className="truncate text-xs text-muted">{summary}</span>
-        </span>
-        <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-600 ${open ? 'rotate-180' : ''}`}>
-          <ChevronDown size={16} strokeWidth={2.4} />
-        </span>
-      </button>
-      {open && children}
-    </div>
-  )
-}
+export const Empty = ({ children }: { children: ReactNode }) => <span className="rounded-xl bg-slate-50 px-3 py-2.5 text-[13px] text-muted">{children}</span>
 
 function SectionHead({ title, summary }: { title: string; summary: string }) {
   return (
@@ -225,29 +219,26 @@ function SectionHead({ title, summary }: { title: string; summary: string }) {
   )
 }
 
-const Empty = ({ children }: { children: ReactNode }) => <span className="rounded-xl bg-slate-50 px-3 py-2.5 text-[13px] text-muted">{children}</span>
-
-function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <button onClick={onClick} className="flex h-11 items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-dashed border-violet-300 text-sm font-semibold text-violet-800">
-      <Plus size={15} /> {label}
-    </button>
+/** JJ-145: a card page row. With items the whole row opens its page; with none only "เพิ่ม" does. */
+export function ItemRow({ title, count, summary, addLabel, onOpen, onAdd }: { title: string; count: number; summary: string; addLabel: string; onOpen: () => void; onAdd: () => void }) {
+  const body = (
+    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span className="text-sm font-bold">{title}</span>
+      <span className="truncate text-xs text-muted">{count > 0 ? summary : 'ยังไม่มีรายการ'}</span>
+    </span>
   )
-}
-
-/** JJ-143: opens the rows charged to this card; hidden when there are none. */
-export function LinkedRow({ card }: { card: CardView }) {
-  const transactions = useData((s) => s.transactions)
-  const rows = linkedRows(transactions, card.id)
-  if (rows.length === 0) return null
+  if (count === 0)
+    return (
+      <div className="flex min-h-11 w-full items-center gap-2.5">
+        {body}
+        <button aria-label={addLabel} onClick={onAdd} className="flex h-10 shrink-0 items-center gap-1 rounded-xl bg-indigo-50 px-3 text-[13px] font-semibold text-indigo-700">
+          <Plus size={15} /> เพิ่ม
+        </button>
+      </div>
+    )
   return (
-    <button onClick={() => openSheet({ kind: 'cardLinked', cardId: card.id, view: true })} className="flex min-h-11 w-full items-center gap-2.5 text-left">
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-sm font-bold">รายการที่ใช้บัตรนี้</span>
-        <span className="truncate text-xs text-muted">
-          {rows.length} รายการ · รวม {baht(net(rows))}
-        </span>
-      </span>
+    <button onClick={onOpen} className="flex min-h-11 w-full items-center gap-2.5 text-left">
+      {body}
       <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-600">
         <ChevronRight size={16} strokeWidth={2.4} />
       </span>
@@ -255,8 +246,24 @@ export function LinkedRow({ card }: { card: CardView }) {
   )
 }
 
-function CardDetail({ card, cycle, cycles, pool }: { card: CardView; cycle: CycleView; cycles: CycleView[]; pool?: LimitPool }) {
+/** JJ-143, JJ-145: the rows charged to this card. */
+export function LinkedRow({ card }: { card: CardView }) {
+  const transactions = useData((s) => s.transactions)
   const today = useUi((s) => s.today)
+  const rows = linkedRows(transactions, card.id)
+  return (
+    <ItemRow
+      title="รายการที่ใช้บัตรนี้"
+      count={rows.length}
+      summary={`${rows.length} รายการ · รวม ${baht(net(rows))}`}
+      addLabel="เพิ่มรายการที่ใช้บัตรนี้"
+      onOpen={() => openSheet({ kind: 'cardLinked', cardId: card.id, view: true })}
+      onAdd={() => openSheet({ kind: 'tx', cardId: card.id, date: today })}
+    />
+  )
+}
+
+function CardDetail({ card, cycle, cycles, pool }: { card: CardView; cycle: CycleView; cycles: CycleView[]; pool?: LimitPool }) {
   const subsMonthly = monthlyCost(card.subscriptions)
 
   return (
@@ -276,60 +283,28 @@ function CardDetail({ card, cycle, cycles, pool }: { card: CardView; cycle: Cycl
       <ThisCycle cycle={cycle} />
       <LinkedRow card={card} />
 
-      <Fold
+      <ItemRow
         title="รายการผ่อนชำระ"
-        summary={card.installments.length ? `${card.installments.length} รายการ · ${baht(card.installmentMonthly)} / เดือน` : 'ไม่มีรายการผ่อน · แตะเพื่อเพิ่ม'}
-      >
-        {card.installments.map((i) => (
-          <button key={i.id} onClick={() => openSheet({ kind: 'installment', id: i.id })} className="flex flex-col gap-2 rounded-[14px] border border-slate-100 bg-slate-50 p-3 text-left">
-            <span className="flex items-center gap-2">
-              <span className="min-w-0 flex-1 text-sm font-semibold break-words">{i.item_name}</span>
-              <span className="text-[13px] font-semibold text-violet-800">{baht(i.monthly_amount)} / งวด</span>
-              <ChevronRight size={16} className="shrink-0 text-slate-400" />
-            </span>
-            <ProgressBar percent={(i.paid / i.total_months) * 100} className="h-1.5 bg-slate-200 text-violet-600" />
-            <span className="flex justify-between gap-2 text-xs text-muted">
-              <span className="flex items-center gap-1.5">
-                งวดที่ {i.paid}/{i.total_months}
-                <InstallmentChip item={i} />
-              </span>
-              {!i.closed && <span>เหลืออีก {baht(i.remaining)}</span>}
-            </span>
-          </button>
-        ))}
-        {card.installments.length === 0 && <Empty>ไม่มีรายการผ่อนชำระในบัตรนี้</Empty>}
-        <AddButton label="เพิ่มรายการผ่อน" onClick={() => openSheet({ kind: 'installmentForm', cardId: card.id })} />
-      </Fold>
-
-      <Fold
+        count={card.installments.length}
+        summary={`${card.installments.length} รายการ · ${baht(card.installmentMonthly)} / เดือน`}
+        addLabel="เพิ่มรายการผ่อนชำระ"
+        onOpen={() => openSheet({ kind: 'installments', cardId: card.id })}
+        onAdd={() => openSheet({ kind: 'installmentForm', cardId: card.id })}
+      />
+      <ItemRow
         title="รายจ่ายประจำที่ผูกกับบัตรนี้"
-        summary={card.subscriptions.length ? `${card.subscriptions.length} รายการ · เฉลี่ย ${baht(subsMonthly)} / เดือน` : 'ยังไม่มี · แตะเพื่อเพิ่ม'}
-      >
-        {card.subscriptions.map((s) => (
-          <button key={s.id} aria-label={`แก้ไข ${s.service_name}`} onClick={() => openSheet({ kind: 'subscriptionForm', cardId: card.id, id: s.id })} className="flex items-center gap-3 rounded-[14px] border border-slate-100 bg-slate-50 px-3 py-2.5 text-left">
-            <span aria-hidden="true" className="grid size-[38px] shrink-0 place-items-center rounded-[10px] bg-violet-100 font-bold text-violet-800 uppercase">
-              {[...s.service_name][0]}
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-sm font-semibold">{s.service_name}</span>
-              <span className="text-xs text-muted">
-                {s.cycle_months > 1 ? `${cycleLabel(s.cycle_months)} · ครั้งถัดไป ${shortDate(nextBilling(s, today))}` : `ตัดทุกวันที่ ${s.billing_day} · ครั้งถัดไป ${dayMonth(nextBilling(s, today))}`} ·{' '}
-                {s.auto_record ? 'บันทึกอัตโนมัติ' : 'บันทึกเอง'}
-              </span>
-            </span>
-            <span className="flex shrink-0 flex-col items-end text-sm font-bold">
-              {baht(s.monthly_amount)}
-              {s.cycle_months > 1 && <span className="text-[11px] font-normal text-muted">{perCycle(s.cycle_months)}</span>}
-            </span>
-            <ChevronRight size={16} className="shrink-0 text-slate-400" />
-          </button>
-        ))}
-        {card.subscriptions.length === 0 && <Empty>ยังไม่มีรายจ่ายประจำที่ผูกกับบัตรนี้</Empty>}
-        <AddButton label="เพิ่มรายจ่ายประจำ" onClick={() => openSheet({ kind: 'subscriptionForm', cardId: card.id })} />
-      </Fold>
+        count={card.subscriptions.length}
+        summary={`${card.subscriptions.length} รายการ · เฉลี่ย ${baht(subsMonthly)} / เดือน`}
+        addLabel="เพิ่มรายจ่ายประจำที่ผูกกับบัตรนี้"
+        onOpen={() => openSheet({ kind: 'cardSubs', cardId: card.id })}
+        onAdd={() => openSheet({ kind: 'subscriptionForm', cardId: card.id })}
+      />
 
       <div className="grid grid-cols-2 gap-2.5">
-        <button onClick={() => openSheet({ kind: 'cardForm', cardId: card.id })} className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700">
+        <button
+          onClick={() => openSheet({ kind: 'cardForm', cardId: card.id })}
+          className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700"
+        >
           <Pencil size={15} /> แก้ไขบัตร
         </button>
         <button
@@ -355,8 +330,7 @@ function CardLimit({ card, cycles, pool }: { card: CardView; cycles: CycleView[]
       <button aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full flex-col gap-2 rounded-[14px] border border-slate-200 bg-slate-50 px-3 py-2.5 text-left">
         <span className="flex w-full items-center gap-2">
           <span className="min-w-0 flex-1 text-[13px] text-slate-600">
-            {word} <b className="font-bold text-slate-900">{baht(limit)}</b> ·{' '}
-            <b className="font-bold text-slate-900">{over ? `เกินวงเงิน ${baht(-free)}` : `วงเงินว่าง ${baht(free)}`}</b>
+            {word} <b className="font-bold text-slate-900">{baht(limit)}</b> · <b className="font-bold text-slate-900">{over ? `เกินวงเงิน ${baht(-free)}` : `วงเงินว่าง ${baht(free)}`}</b>
           </span>
           <span className="shrink-0 text-xs font-semibold text-indigo-700">{open ? 'ซ่อน' : 'ดูรายละเอียด'}</span>
           <ChevronDown size={14} strokeWidth={2.6} aria-hidden="true" className={`shrink-0 text-indigo-700 ${open ? 'rotate-180' : ''}`} />
@@ -473,9 +447,7 @@ function LatestBill({ card, cycle: v }: { card: CardView; cycle: CycleView }) {
           </button>
           {showSource && <BillSource cycle={v} />}
 
-          {v.due > 0 && v.interestEstimate > 0 && (
-            <span className="text-xs leading-relaxed text-muted">ถ้าจ่ายไม่เต็ม ดอกเบี้ยรอบหน้า ~{baht(v.interestEstimate)} (ประมาณ) ไม่บวกเข้ายอดหนี้ในแอป</span>
-          )}
+          {v.due > 0 && v.interestEstimate > 0 && <span className="text-xs leading-relaxed text-muted">ถ้าจ่ายไม่เต็ม ดอกเบี้ยรอบหน้า ~{baht(v.interestEstimate)} (ประมาณ) ไม่บวกเข้ายอดหนี้ในแอป</span>}
           {v.exactSource === 'statement' && v.importedAt && <span className="text-xs text-muted">ตรงกับใบแจ้งยอดที่นำเข้าเมื่อ {shortDate(new Date(v.importedAt))}</span>}
         </>
       )}
@@ -487,7 +459,10 @@ function LatestBill({ card, cycle: v }: { card: CardView; cycle: CycleView }) {
       )}
 
       {v.due > 0 && (
-        <button onClick={() => openSheet({ kind: 'pay', cardId: card.id })} className="flex h-[50px] items-center justify-center gap-2 rounded-[14px] bg-indigo-600 text-[15px] font-semibold text-white">
+        <button
+          onClick={() => openSheet({ kind: 'pay', cardId: card.id })}
+          className="flex h-[50px] items-center justify-center gap-2 rounded-[14px] bg-indigo-600 text-[15px] font-semibold text-white"
+        >
           <CreditCard size={18} /> ชำระบิล
         </button>
       )}
@@ -534,7 +509,10 @@ function BillSource({ cycle: v }: { cycle: CycleView }) {
           </div>
         </>
       )}
-      <span className="text-[11px] leading-normal text-muted">{v.minimumStored ? 'ขั้นต่ำตามใบแจ้งยอด' : 'ขั้นต่ำ = 8% ของยอดรูดและรายจ่ายประจำ (อย่างน้อย ฿500) + งวดผ่อนในบิล'}{v.paid > 0 && ' − ที่จ่ายแล้ว'}</span>
+      <span className="text-[11px] leading-normal text-muted">
+        {v.minimumStored ? 'ขั้นต่ำตามใบแจ้งยอด' : 'ขั้นต่ำ = 8% ของยอดรูดและรายจ่ายประจำ (อย่างน้อย ฿500) + งวดผ่อนในบิล'}
+        {v.paid > 0 && ' − ที่จ่ายแล้ว'}
+      </span>
       <div className="flex items-start gap-1.5 rounded-[10px] bg-amber-50 px-2.5 py-2 text-[11px] leading-normal text-amber-800">
         <CircleAlert size={14} className="mt-px shrink-0" />
         <span>เป็นการประมาณการจากข้อมูลที่บันทึกในแอปเท่านั้น ยอดจริงให้ยึดตามใบแจ้งยอดของธนาคาร ซึ่งอาจมีดอกเบี้ย ค่าธรรมเนียม หรือรายการที่ไม่ได้บันทึกไว้</span>
@@ -562,7 +540,12 @@ function ThisCycle({ cycle: v }: { cycle: CycleView }) {
   )
 }
 
-const LIMIT_COLORS = { normal: 'bg-indigo-500', installments: 'bg-violet-300', others: 'bg-slate-400', loans: 'bg-amber-500' }
+const LIMIT_COLORS = {
+  normal: 'bg-indigo-500',
+  installments: 'bg-violet-300',
+  others: 'bg-slate-400',
+  loans: 'bg-amber-500',
+}
 
 /** A bar of the parts, as wide as the whole. */
 function PartsBar({ parts }: { parts: { percent: number; color: string }[] }) {
@@ -590,7 +573,10 @@ function PartRow({ color, label, note, amount, className = '' }: { color: string
 
 /** "หนี้คงเหลือทั้งหมด"; shown on the goals tab's "หนี้ & แผน" (JJ-84). */
 export function DebtSummary({ cards, loans, due }: { cards: CardView[]; loans: LoanView[]; due: number }) {
-  const d = debtParts(cards, loans.map((l) => l.balance))
+  const d = debtParts(
+    cards,
+    loans.map((l) => l.balance),
+  )
   const pct = (n: number) => (d.total > 0 ? (n / d.total) * 100 : 0)
   return (
     <section aria-label="หนี้ทั้งหมด" className="mx-4 mt-3 flex shrink-0 flex-col gap-3 rounded-[20px] border border-slate-200 bg-white p-4">
@@ -623,15 +609,30 @@ export function PayoffPlan({ cards, loans }: { cards: CardView[]; loans: LoanVie
   const strategy = useData((s) => s.profile?.payoff_strategy ?? 'AVALANCHE')
   const order = payoffOrder(cards, loans, strategy)
   const options = [
-    { id: 'AVALANCHE' as const, label: 'ดอกเบี้ยแพงก่อน', name: 'Avalanche', icon: <Flame size={16} /> },
-    { id: 'SNOWBALL' as const, label: 'ยอดน้อยก่อน', name: 'Snowball', icon: <Snowflake size={16} /> },
+    {
+      id: 'AVALANCHE' as const,
+      label: 'ดอกเบี้ยแพงก่อน',
+      name: 'Avalanche',
+      icon: <Flame size={16} />,
+    },
+    {
+      id: 'SNOWBALL' as const,
+      label: 'ยอดน้อยก่อน',
+      name: 'Snowball',
+      icon: <Snowflake size={16} />,
+    },
   ]
   return (
     <section aria-label="ลำดับการปิดหนี้ที่แนะนำ" className="mx-4 mt-3 flex shrink-0 flex-col gap-3 rounded-[20px] border border-slate-200 bg-white px-4 pt-2 pb-2">
       <SectionHead title="ลำดับการปิดหนี้ที่แนะนำ" summary={`${strategy === 'AVALANCHE' ? 'ดอกเบี้ยแพงก่อน' : 'ยอดน้อยก่อน'}${order.length ? ` · ปิด ${order[0].name} ก่อน` : ''}`} />
       <div role="group" aria-label="วิธีจัดลำดับการปิดหนี้" className="grid grid-cols-2 gap-1 rounded-[14px] bg-slate-100 p-1">
         {options.map((o) => (
-          <button key={o.id} aria-pressed={strategy === o.id} onClick={() => changeStrategy(o.id)} className={`flex h-[50px] items-center justify-center gap-1.5 rounded-[10px] ${strategy === o.id ? 'bg-white shadow-sm' : 'text-slate-600'}`}>
+          <button
+            key={o.id}
+            aria-pressed={strategy === o.id}
+            onClick={() => changeStrategy(o.id)}
+            className={`flex h-[50px] items-center justify-center gap-1.5 rounded-[10px] ${strategy === o.id ? 'bg-white shadow-sm' : 'text-slate-600'}`}
+          >
             {o.icon}
             <span className="flex flex-col items-start leading-tight">
               <span className="text-[13px] font-semibold">{o.label}</span>
@@ -676,20 +677,20 @@ function LoanList({ loans }: { loans: LoanView[] }) {
   return (
     <section aria-label="สินเชื่อ" className="mx-4 mt-3 flex shrink-0 flex-col rounded-[20px] border border-slate-200 bg-white px-4 py-2">
       <SectionHead title={`สินเชื่อ ${loans.length} รายการ`} summary={loans.length ? `ค่างวดรวม ${baht(monthly)} / เดือน` : 'ผ่อนบ้าน ผ่อนรถ หรือสินเชื่อส่วนบุคคล'} />
-        <div className="flex flex-col pb-2">
-          {loans.map((l, i) => (
-            <LoanRow key={l.id} loan={l} first={i === 0} />
-          ))}
-          <button
-            onClick={() => openSheet({ kind: 'loanForm' })}
-            className={`flex min-h-12 items-center gap-2.5 text-left text-sm font-semibold text-orange-800 ${loans.length ? 'border-t border-slate-100 pt-2' : ''}`}
-          >
-            <span className="grid size-9 shrink-0 place-items-center rounded-[10px] border-[1.5px] border-dashed border-orange-300">
-              <Plus size={16} />
-            </span>
-            เพิ่มสินเชื่อ บ้าน / รถ / ส่วนบุคคล
-          </button>
-        </div>
+      <div className="flex flex-col pb-2">
+        {loans.map((l, i) => (
+          <LoanRow key={l.id} loan={l} first={i === 0} />
+        ))}
+        <button
+          onClick={() => openSheet({ kind: 'loanForm' })}
+          className={`flex min-h-12 items-center gap-2.5 text-left text-sm font-semibold text-orange-800 ${loans.length ? 'border-t border-slate-100 pt-2' : ''}`}
+        >
+          <span className="grid size-9 shrink-0 place-items-center rounded-[10px] border-[1.5px] border-dashed border-orange-300">
+            <Plus size={16} />
+          </span>
+          เพิ่มสินเชื่อ บ้าน / รถ / ส่วนบุคคล
+        </button>
+      </div>
     </section>
   )
 }
@@ -736,13 +737,19 @@ function LoanRow({ loan: l, first }: { loan: LoanView; first: boolean }) {
         </span>
       ) : l.paidTx ? (
         <div className="flex items-center justify-between gap-2">
-          <button onClick={() => openSheet({ kind: 'loanPay', id: l.id, extra: true })} className="flex h-10 items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50 px-3.5 text-[13px] font-semibold text-orange-800">
+          <button
+            onClick={() => openSheet({ kind: 'loanPay', id: l.id, extra: true })}
+            className="flex h-10 items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50 px-3.5 text-[13px] font-semibold text-orange-800"
+          >
             <Plus size={15} /> โปะเพิ่ม
           </button>
         </div>
       ) : (
         <div className="flex items-center justify-between gap-2">
-          <button onClick={() => openSheet({ kind: 'loanPay', id: l.id })} className="flex h-10 items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50 px-3.5 text-[13px] font-semibold text-orange-800">
+          <button
+            onClick={() => openSheet({ kind: 'loanPay', id: l.id })}
+            className="flex h-10 items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50 px-3.5 text-[13px] font-semibold text-orange-800"
+          >
             <Check size={15} /> จ่ายค่างวด {baht(l.due)}
           </button>
           <span className={`text-xs ${overdue ? 'font-semibold text-amber-700' : 'text-muted'}`}>{dueText}</span>
@@ -775,7 +782,7 @@ function LoanPaymentLine({ tx, label }: { tx: Transaction; label: string }) {
   )
 }
 
-function InstallmentChip({ item }: { item: InstallmentView }) {
+export function InstallmentChip({ item }: { item: InstallmentView }) {
   const chip = installmentChip(item)
   if (!chip) return null
   const tone = chip.kind === 'next' ? 'bg-violet-50 text-violet-700' : 'bg-emerald-50 text-emerald-700'

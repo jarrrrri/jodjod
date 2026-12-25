@@ -13,6 +13,7 @@ import { TransferSheet } from './features/accounts/TransferSheet'
 import { AddDebtSheet, LoanForm } from './features/loans/LoanSheets'
 import { LoanPaySheetFor } from './features/loans/LoanPaySheet'
 import { CardsTab } from './features/cards-and-debt/CardsTab'
+import { CardInstallmentsPage, CardSubscriptionsPage } from './features/cards-and-debt/CardItemPages'
 import { InstallmentForm, InstallmentSheet } from './features/cards-and-debt/InstallmentSheets'
 import { PaySheet } from './features/cards-and-debt/PaySheet'
 import { SortSheet } from './features/cards-and-debt/SortSheet'
@@ -228,6 +229,10 @@ function SheetView({ sheet }: { sheet: Sheet }) {
       return card && <CardDeleteDialog card={card} />
     case 'cardLinked':
       return card && <CardLinkedPage card={card} view={sheet.view} />
+    case 'installments':
+      return card && <CardInstallmentsPage card={card} />
+    case 'cardSubs':
+      return card && <CardSubscriptionsPage card={card} />
     case 'sortCards':
       return <SortSheet />
     case 'sortWallets':
@@ -235,7 +240,7 @@ function SheetView({ sheet }: { sheet: Sheet }) {
     case 'day':
       return <DaySheet date={sheet.date} />
     case 'tx':
-      return <TransactionForm tx={sheet.tx} slip={sheet.slip} date={sheet.date} />
+      return <TransactionForm tx={sheet.tx} slip={sheet.slip} date={sheet.date} cardId={sheet.cardId} />
     case 'pay':
       return card && <PaySheet card={card} />
     case 'installment': {

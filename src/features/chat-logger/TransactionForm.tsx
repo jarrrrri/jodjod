@@ -24,7 +24,7 @@ const choices = (custom: CustomCategory[]): CategoryRef[] => [
 ]
 
 /** Adds a transaction on `date`, filled in from `slip` if there is one, or edits `tx`. Used from the chat, the calendar and the cards tab. */
-export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: Slip; date: Date }) {
+export function TransactionForm({ tx, slip, date, cardId }: { tx?: Transaction; slip?: Slip; date: Date; cardId?: string }) {
   const cards = useCardViews()
   const custom = useData((s) => s.categories)
   const isPayment = tx?.type === 'CARD_BILL_PAYMENT'
@@ -59,11 +59,11 @@ export function TransactionForm({ tx, slip, date }: { tx?: Transaction; slip?: S
   // Paying one's own card bill moves debt, it isn't spending.
   const [asPayment, setAsPayment] = useState(!!billCard)
   const paying = asPayment && billCard
-  const [chosen, setMethod] = useState(() => startMethod(tx, payerCard?.id))
+  const [chosen, setMethod] = useState(() => startMethod(tx, payerCard?.id ?? cardId))
   const [tried, setTried] = useState(false)
 
   // A wallet or card deleted from another device while this form is open.
-  const method = resolveMethod(chosen, tx, accounts, cards, payerCard?.id)
+  const method = resolveMethod(chosen, tx, accounts, cards, payerCard?.id ?? cardId)
   const income = category?.category === INCOME_CATEGORY
   const wallets = walletChoices(accounts)
   const goneWallet = deletedWallet(tx, accounts)

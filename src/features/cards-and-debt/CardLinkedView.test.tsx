@@ -22,9 +22,13 @@ const text = (html: string) => html.replace(/<!-- -->/g, '').replace(/<[^>]+>/g,
 const load = (rows: unknown[]) => useData.setState({ transactions: rows, cards: [], accounts: [], status: 'ready' } as never)
 
 describe('card page row (JJ-143)', () => {
-  it('is hidden with no linked rows', () => {
+  it('shows "เพิ่ม" instead of ">" with no linked rows (JJ-145)', () => {
     load([])
-    expect(renderToStaticMarkup(<LinkedRow card={card} />)).toBe('')
+    const h = renderToStaticMarkup(<LinkedRow card={card} />)
+    expect(text(h)).toContain('ยังไม่มีรายการ')
+    expect(h).toContain('aria-label="เพิ่มรายการที่ใช้บัตรนี้"')
+    expect(h).not.toContain('lucide-chevron-right')
+    expect(h.startsWith('<div')).toBe(true)
   })
   it('shows count and net sum (refunds take away)', () => {
     load([tx('a', 500, 'EXPENSE'), tx('b', 200, 'EXPENSE'), tx('c', 100, 'INCOME')])
