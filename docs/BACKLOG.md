@@ -1925,6 +1925,71 @@ Also: no new bank statement parsers until users ask for a bank.
 
 ---
 
+### JJ-146 · Money input appends to the old amount again (reopen of JJ-106)
+
+| | |
+|---|---|
+| Status | Ready |
+| Phase / Priority | Bug · High (every money field) |
+| Size | S |
+| Owner | `bug-fixer` |
+| Branch | `fix/money-input-select-all` |
+| Design | none |
+| Likely files | `src/components/ui/MoneyField.tsx`, `src/components/ui/MoneyField.test.tsx` |
+
+**User story:** As a user editing an amount I want to select the whole field and type a new number so that it replaces the old amount instead of being added after it.
+
+**Now:** The JJ-106 fix in `MoneyInput` (`onFocus`, ~lines 33-52) sets `el.value` to the ".00"-less text and calls `setSelectionRange(0, text.length)` to keep the whole-field selection. It does not work: the regression run of 25 Dec (commit 9424d40, run folder `.claude/regression-runs/2026-12-25_112527_HEAD_9424d40`) still fails e2e AC-2 (failing since 24 Dec) and both CD-34 tests. Playwright `fill` on a field that already holds an amount gives old + new digits: portfolio 10,000 + "12500" gives ฿1,000,012,500; bill edit 6,000 + "7234.56" gives ฿60,007,234.56. Likely a real user bug too (select all, or Tab into the field, then type). Affects every money field: bill edit sheet in `CardsTab`, portfolio update, card form.
+
+**Findings / suggested fix:**
+- Probable cause: `setEditing(text)` re-renders the controlled input after the manual `setSelectionRange`, and React resets the value/caret, so the selection is lost. Reproduce first in a real browser (or the e2e AC-2 spec), then fix. Do not remove the ".00" dropping on focus.
+- One option: re-apply the selection after the render (`useLayoutEffect` / `requestAnimationFrame` keyed on the focus), only when the whole field was selected at focus.
+- Check the final value after typing is only the new digits, with grouping commas.
+
+**Acceptance criteria:**
+- [ ] Select the whole field (select-all, Tab focus, or Playwright `fill`) and type: the amount is replaced, not appended
+- [ ] Clicking into the field and typing at the caret still inserts at the caret (no regression)
+- [ ] e2e AC-2 and both CD-34 tests pass at the next `/regression`
+- [ ] Unit test in `MoneyField.test.tsx`: field holds an amount with ".00", select all, type new digits, value is the new amount only
+- [ ] `npm test` and `npm run lint` pass
+
+**junior can do:** the unit test in the last two items, once the fix is in.
+
+**Out of scope (noted):** changing money formatting or the ".00" rule.
+
+---
+
+### JJ-147 · Slip result sheet does not show after attaching a slip
+
+| | |
+|---|---|
+| Status | Ready |
+| Phase / Priority | Bug · High (slip import blocked on new Chrome) |
+| Size | S |
+| Owner | `bug-fixer` |
+| Branch | `fix/slip-sheet-effect` |
+| Design | none |
+| Likely files | `src/features/statement-import/AttachSheet.tsx` |
+
+**User story:** As a user I want to see the slip result sheet after attaching a slip so that I can check and save it.
+
+**Now:** Regression run of 25 Dec (commit 9424d40, folder `.claude/regression-runs/2026-12-25_112527_HEAD_9424d40`): e2e SL-1 fails, "อ่านสลิปสำเร็จ" never appears. Console error from React: "useEffect must not return anything besides a function, which is used for clean-up" (it returned a Promise). Cause: `AttachSheet.tsx:189` is `useEffect(() => ref.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), [slip])`. The arrow body returns the result of `scrollIntoView`, which newer Chromium returns as a Promise. The line dates from 23 Dec; SL-1 passed in the previous run, so a Chromium update likely exposed it. Real users on new Chrome are likely affected.
+
+**Findings / suggested fix:**
+- Put the effect body in braces so it returns nothing: `useEffect(() => { ref.current?.scrollIntoView({ ... }) }, [slip])`.
+- Grepped `src` for other expression-bodied effects: `src/App.tsx:159` `useEffect(() => void refresh(), [today])` is safe (`void` returns undefined); `src/features/chat-logger/ChatTab.tsx:93` `useEffect(() => stopSelect, [])` returns a cleanup function on purpose, safe. No others found. Add braces to `App.tsx:159` only if trivial (optional).
+
+**Acceptance criteria:**
+- [ ] The effect body returns nothing
+- [ ] After attaching a slip, the result sheet shows ("อ่านสลิปสำเร็จ") and the slip saves
+- [ ] No React console errors on this flow
+- [ ] e2e SL-1 passes at the next `/regression`
+- [ ] `npm test` and `npm run lint` pass
+
+**Out of scope (noted):** other slip parsing changes.
+
+---
+
 ## บันทึกการเปลี่ยนแปลงจาก PO
 
 | วันที่ | เรื่อง | การเปลี่ยนแปลง |
@@ -2025,3 +2090,4 @@ Also: no new bank statement parsers until users ask for a bank.
 | 25 ธ.ค. 69 | JJ-145 | PO: on the card page, "รายการผ่อนชำระ" and "รายจ่ายประจำที่ผูกกับบัตรนี้" use ">" like "รายการที่ใช้บัตรนี้" and each opens its own full page; no in-place expand. |
 | 25 ธ.ค. 69 | JJ-01, JJ-136, JJ-117 | PO closed PR #217 (4 interest types, migration 0018): too complex, risk of amounts not matching the bank. JJ-01 rewritten as an S form helper (optional "ดอกเบี้ย % ต่อเดือน" fills "ยอดต่องวด", rate not stored, no migration), starts after JJ-117 merges. JJ-136 superseded. JJ-117 unblocked, migration 0021 |
 | 25 ธ.ค. 69 | JJ-145 | PO: on the card page, a row with 0 items shows a small "เพิ่ม" button instead of ">"; a row with 1+ items shows ">". Applies to "รายการที่ใช้บัตรนี้" (no longer hidden at 0), "รายการผ่อนชำระ" and "รายจ่ายประจำที่ผูกกับบัตรนี้". Frame `CardRowsEmpty`. Size S to M. |
+| 25 ธ.ค. 69 | JJ-146, JJ-147 | BA: two bugs from the 25 Dec regression run (commit 9424d40): money input appends to the old amount (reopen of JJ-106); slip result sheet not shown (`useEffect` returns a Promise in `AttachSheet.tsx`). |
