@@ -1865,7 +1865,7 @@ Also: no new bank statement parsers until users ask for a bank.
 | Size | S |
 | Owner | `feature-dev` sonnet |
 | Branch | `feat/card-row-pages` |
-| Design | canvas frames `CardRowsV2` (card page), `CardInstPage`, `CardSubsPage`: https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-CardRowsV2 , `#artboard-CardInstPage` , `#artboard-CardSubsPage` |
+| Design | canvas frames `CardRowsV2` (card page), `CardInstPage`, `CardSubsPage`: https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-CardRowsV2 , `#artboard-CardInstPage` , `#artboard-CardSubsPage` (rendering checked 25 Dec 2026). No frame for the empty state: the empty-state acceptance item below is the spec |
 | Depends on | nothing blocking (JJ-142 / PR #237 and JJ-143 / PR #238 are merged). Open PR #240 (JJ-123) also edits `src/App.tsx` (imports, lazy loading, `Suspense` around `SheetView`): if it merges first, rebase and keep the new pages eagerly imported, like `CardLinkedPage`. PRs #240 / #241 also edit `docs/REGRESSION.md`. PR #217 (HOLD) edits `CardsTab.tsx`: rebase if it lands first |
 | Likely files | `src/features/cards-and-debt/CardsTab.tsx` (`Fold`, `LinkedRow`, `CardDetail`), a new file for the two pages (suggested), `src/store/ui.ts` (`Sheet`), `src/App.tsx` (`SheetView`), tests, `docs/REGRESSION.md` |
 | Migration | none |
@@ -1877,6 +1877,7 @@ Also: no new bank statement parsers until users ask for a bank.
 - `LinkedRow` (`:239`), the row to match, has a `ChevronRight` and opens `{ kind: 'cardLinked', view: true }` (`store/ui.ts:36`, `App.tsx:200`), rendered by `CardLinkedPage` (`CardDeleteSheets.tsx:71`).
 
 **Suggested fix:**
+- Reuse the installment detail sheet and the existing add/edit forms unchanged. The add-installment sheet on the canvas shows JJ-01 interest types (PR #217, HOLD): not part of this ticket.
 - Two new `Sheet` kinds with `cardId` (`SheetView` already resolves `card` from it), each a full page with the `CardLinkedPage` shell and header (`role="dialog"`, `z-20`, "กลับ" calls `closeSheet()`).
 - Move the item cards, `Empty` and `AddButton` from the two `Fold`s into the pages, then delete `Fold`.
 - The forms are sheets stacked above the page, so their `closeSheet()` and the confirm pop-up's `closes: 1` already land back on it. No extra navigation code needed.
@@ -1887,7 +1888,7 @@ Also: no new bank statement parsers until users ask for a bank.
 - [ ] Tapping a row opens its full page. Back arrow and the phone's back gesture return to the card page with the same card selected.
 - [ ] Page title is "รายการผ่อนชำระ {card_name}" / "รายจ่ายประจำ {card_name}". Under it, the count and monthly sum, same values as the row: "{n} รายการ · {sum} / เดือน" / "{n} รายการ · เฉลี่ย {sum} / เดือน". At 0 items the same pattern with 0 (as `CardLinkedPage` does), not the row's "แตะเพื่อเพิ่ม" text.
 - [ ] The pages show the item cards now inside each `Fold` (same content, order and tap target) and the button "เพิ่มรายการผ่อน" / "เพิ่มรายจ่ายประจำ", with this card preset in the form.
-- [ ] With 0 items the page shows "ไม่มีรายการผ่อนชำระในบัตรนี้" / "ยังไม่มีรายจ่ายประจำที่ผูกกับบัตรนี้" and the add button.
+- [ ] Empty state (no frame, this item is the spec): with 0 items the page shows "ไม่มีรายการผ่อนชำระในบัตรนี้" / "ยังไม่มีรายจ่ายประจำที่ผูกกับบัตรนี้" and the add button.
 - [ ] After closing, saving or deleting in the installment sheet, installment form or recurring form, the user is on the same page and the list, count and sum are updated (a recurring item moved to another card or wallet leaves the list). The card page row shows the same values after back.
 - [ ] No change to calculations, `src/store/data.ts` or the forms' save logic.
 - [ ] `docs/REGRESSION.md`: add the flows (next free `CD-*` ids) and update the steps of any existing flow that expands these sections.
@@ -1895,7 +1896,7 @@ Also: no new bank statement parsers until users ask for a bank.
 
 **junior can do:** the component tests for the rows and pages once built.
 
-**Out of scope (noted):** multi-select delete on the new pages; changing the item cards or forms; `CardLinkedPage` and the delete-card flow; `SubscriptionsPage`.
+**Out of scope (noted):** multi-select delete on the new pages; changing the item cards, the installment detail sheet or the add/edit forms; JJ-01 interest types shown on the canvas add-installment sheet (PR #217, HOLD); `CardLinkedPage` and the delete-card flow; `SubscriptionsPage`.
 
 ---
 
