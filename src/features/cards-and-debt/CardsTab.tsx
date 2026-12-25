@@ -686,7 +686,7 @@ export function PayoffPlan({ cards, loans }: { cards: CardView[]; loans: LoanVie
 }
 
 /** Loans: home, car, personal. Each month's payment is ticked off here and recorded as an expense. */
-function LoanList({ loans }: { loans: LoanView[] }) {
+export function LoanList({ loans }: { loans: LoanView[] }) {
   const monthly = round2(loans.filter((l) => !l.closed).reduce((n, l) => n + l.monthly_amount, 0))
   return (
     <section aria-label="สินเชื่อ" className="mx-4 mt-3 flex shrink-0 flex-col rounded-[20px] border border-slate-200 bg-white px-4 py-2">
@@ -729,6 +729,9 @@ function LoanRow({ loan: l, first }: { loan: LoanView; first: boolean }) {
         <span className="flex shrink-0 flex-col items-end">
           <span className="text-sm font-bold">{baht(l.balance)}</span>
           <span className="text-[11px] text-muted">{l.type === 'car' ? 'ยอดคงเหลือ' : 'เงินต้นคงเหลือ'}</span>
+        </span>
+        <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-600">
+          <ChevronRight size={16} strokeWidth={2.4} />
         </span>
       </button>
       {l.total_months && (
@@ -773,23 +776,23 @@ function LoanRow({ loan: l, first }: { loan: LoanView; first: boolean }) {
   )
 }
 
-/** One of this month's loan payments: "แก้ไข" opens it in the transaction form, "ยกเลิก" deletes only it. */
+/** One of this month's loan payments: "แก้ยอดที่จ่าย" opens it in the transaction form, "ยกเลิกการจ่าย" deletes only it. */
 function LoanPaymentLine({ tx, label }: { tx: Transaction; label: string }) {
   return (
-    <div className="flex items-center justify-between gap-2">
-      <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-emerald-700">
+    <div className="flex flex-wrap items-center justify-between gap-x-2">
+      <span className="flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-emerald-700">
         <Check size={14} strokeWidth={2.6} className="shrink-0" />
-        <span className="truncate">
+        <span>
           {label} {baht(tx.amount)}
         </span>
       </span>
-      {/* No side padding on the last button: its text lines up with the balance above. */}
-      <span className="-my-2 flex shrink-0 items-center gap-4">
+      {/* Wraps below the amount when narrow. No side padding: the last button ends at the row's right edge. */}
+      <span className="-my-2 ml-auto flex shrink-0 items-center gap-4">
         <button onClick={() => openSheet({ kind: 'tx', tx, date: new Date(tx.tx_date) })} className="h-10 text-xs font-semibold text-slate-600 underline">
-          แก้ไข
+          แก้ยอดที่จ่าย
         </button>
         <button onClick={() => void deleteTransaction(tx.id)} className="h-10 text-xs font-semibold text-slate-600 underline">
-          ยกเลิก
+          ยกเลิกการจ่าย
         </button>
       </span>
     </div>
