@@ -106,7 +106,7 @@ export function SummaryTab() {
             จัดการหมวด <ChevronRight size={15} />
           </button>
         </div>
-        {s.categories.length === 0 ? <p className="py-4 text-center text-[13px] text-muted">ยังไม่มีรายจ่ายในเดือนนี้</p> : <CategoryPie categories={s.categories} total={s.expense} />}
+        {s.categories.length === 0 ? <p className="py-4 text-center text-[13px] text-muted">ยังไม่มีรายจ่ายในเดือนนี้</p> : <CategoryPie categories={s.categories} total={s.expense} installments={top.split.installments} />}
       </section>
     </div>
   )
@@ -161,7 +161,7 @@ function DayCell({ day, date }: { day: DayTotal; date: Date }) {
   )
 }
 
-function CategoryPie({ categories, total }: { categories: ReturnType<typeof monthSummary>['categories']; total: number }) {
+function CategoryPie({ categories, total, installments }: { categories: ReturnType<typeof monthSummary>['categories']; total: number; installments: number }) {
   const custom = useData((s) => s.categories)
   const style = (c: (typeof categories)[number]) => categoryStyle(c, custom)
   const upTo = (n: number) => categories.slice(0, n).reduce((sum, c) => sum + c.percent, 0)
@@ -191,6 +191,7 @@ function CategoryPie({ categories, total }: { categories: ReturnType<typeof mont
           ))}
         </div>
       </div>
+      {installments > 0 && <p className="text-[11px] text-muted">ไม่รวมงวดผ่อนในบิล {baht(installments)}</p>}
       <div className="flex flex-col">
         {categories.map((c) => (
           <div key={c.key} className="flex items-center gap-2.5 border-t border-slate-100 py-2">
