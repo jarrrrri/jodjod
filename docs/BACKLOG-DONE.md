@@ -3954,3 +3954,877 @@ The slip image is a generated fake (canvas text with a made-up amount, no real s
 **Out of scope (noted):** reading in the background after the sheet closes; receipts (JJ-04); uploading images to a server.
 
 ---
+
+### JJ-01 · Installment rate helper in the add/edit form (slim version)
+
+| | |
+|---|---|
+| Status | **Done** (PR #252, 25 Dec) |
+| Phase / Priority | Phase 1 · low |
+| Size | S |
+| Owner | `feature-dev` (sonnet OK: no stored money logic changes). It is still a money formula, so `reviewer` checks the test numbers |
+| Branch | `feat/installment-rate-helper` |
+| Migration | none |
+| Design | none (one optional field in the existing form) |
+| Depends on | JJ-117 merged |
+| Likely files | `src/features/cards-and-debt/InstallmentSheets.tsx`, `src/lib/calculators.ts`, `src/lib/calculators.test.ts`, `docs/REGRESSION.md` |
+
+**Decided 25 Dec (PO):** the full version (4 interest types, rate ranges, schedule table, migration 0018, PR #217) is closed and not merged: too complex, too high a risk of amounts not matching the bank. JJ-136 is superseded by this rewrite.
+
+**User story:** As a card user with an interest-bearing installment plan I want to type the monthly rate and get the per-period amount filled in so that I don't have to do the math by hand.
+
+**Now:** the add/edit form in `src/features/cards-and-debt/InstallmentSheets.tsx` (form ~L105-150, field "ยอดต่องวด" ~L148) already lets the user type the per-period amount. All calculations use `monthly_amount` only. No interest concept exists.
+
+**New:**
+- Optional field "ดอกเบี้ย % ต่อเดือน" (flat rate) in the form.
+- When it is filled and total amount and months are filled, set "ยอดต่องวด" = total ÷ months + total × rate% , rounded to 2 decimals.
+- Empty rate = no change (0% as today: total ÷ months if the form already does that, otherwise leave as is; dev checks the current behaviour).
+- The user can always overwrite "ยอดต่องวด"; the typed value wins and is what gets saved.
+- The rate is NOT stored: no migration, no new column, no interest type. No schedule table, no default rate, no reducing balance.
+
+**Reuse:** closed PR #217, branch `origin/feat/card-installment-interest`, has the flat formula in `src/lib/calculators.ts` (~L120-130) and tests in `calculators.test.ts`. Copy only the flat math, nothing else.
+
+**Acceptance criteria**
+- [ ] Pure helper in `calculators.ts` (flat per-period amount from total, months, rate %), rounded to 2 decimals
+- [ ] Optional field "ดอกเบี้ย % ต่อเดือน" in the add form; filling it (with total and months) fills "ยอดต่องวด"
+- [ ] Editing "ยอดต่องวด" after the helper ran keeps the user's value; changing the rate again recomputes it
+- [ ] Empty rate: behaviour unchanged
+- [ ] Edit mode of an existing plan is unaffected (no rate shown or applied unless the user types one)
+- [ ] Nothing new is saved: payload and DB unchanged
+- [ ] Unit tests: 24,000 baht, 10 months, 0.74% → 2,577.60; 0% → 2,400; months 0 or empty total does not crash
+- [ ] Flow row added to `docs/REGRESSION.md`
+- [ ] `npm test`, `npm run lint`, `npm run build` pass
+
+**junior can do:** the unit tests in the criteria above (pure function).
+
+**Out of scope (noted):** reducing balance, rate ranges, schedule table, storing the rate, fees and VAT.
+
+---
+
+### JJ-60 · e2e specs and page objects for the billing-cycle flows
+
+| | |
+|---|---|
+| Status | **Done** (PR #267, 25 Dec) |
+| Phase / Priority | Phase 1 · medium |
+| Size | M–L |
+| Owner | `tester` |
+| Branch | `test/billing-cycle-e2e` |
+| Design | none |
+| Depends on | JJ-51, JJ-52, JJ-53, JJ-54 merged |
+| Likely files | `e2e/specs/*`, `e2e/pages/*`, e2e seed, `docs/REGRESSION.md` (wording only) |
+
+**Goal:** automate the flows already written in `docs/REGRESSION.md` for the billing-cycle work.
+
+**Scope:**
+- cards-and-debt **CD-7..CD-16** (JJ-51), monthly-summary **MS-1..MS-8** (JJ-53), "สรุปบัตรทุกใบ" **AS-1..AS-10** (JJ-54), with page objects.
+- The seed needs a way to **fix "today"** (the flows depend on days to due date and statement day).
+- Measure JJ-53's "at least half of the calendar visible on 390x844" in a spec.
+- Tidy REGRESSION **CL-2, CL-3, CL-5..CL-8**: wording "header ฿X" is now the wallet amount on the right of the chat header; the big number is "เหลือใช้ได้".
+
+**Acceptance criteria:**
+- [ ] Specs and page objects for CD-7..CD-16, MS-1..MS-8, AS-1..AS-10 exist and pass when the user runs `/regression` (agents never start it).
+- [ ] "Today" is fixed in the seed without changing app code behaviour in production.
+- [ ] The half-calendar check is a spec on 390x844.
+- [ ] CL-2/3/5-8 wording updated. Lint passes.
+
+---
+
+### JJ-61 · Category pie "รวม" differs from "ใช้ไป" when a card has installments (low, waiting for PO)
+
+| | |
+|---|---|
+| Status | **Done** (PR #256, 25 Dec) |
+| Phase / Priority | Phase 1 · low |
+| Size | S |
+| Owner | `feature-dev` (after PO picks) |
+| Branch | `fix/summary-pie-total` |
+| Design | none |
+| Depends on | JJ-53 |
+| Likely files | `src/features/monthly-summary/SummaryTab.tsx`, `src/lib/calculators.ts` |
+
+**Now:** the pie "รวม" in the monthly summary = expense rows only, while "ใช้ไป" (`monthSpendSplit.total`) also includes installment periods billed this month. They differ when a card has installments.
+
+**Questions to answer first (options):**
+- a. Leave as is (PO choice for now).
+- b. Add the installment periods to the pie as their own slice (e.g. "ผ่อนบัตร") so "รวม" = "ใช้ไป".
+- c. Keep the pie, add a note under it "ไม่รวมงวดผ่อนในบิล ฿X".
+
+**PO 25 Dec: c.** Pie and its "รวม" stay as they are.
+
+**Acceptance criteria:**
+- [ ] When the month has installment periods billed (the part of `monthSpendSplit` that the pie leaves out) > 0, a small muted line under the pie reads "ไม่รวมงวดผ่อนในบิล ฿X" with X = that amount, so pie "รวม" + X = "ใช้ไป".
+- [ ] X = 0: no line.
+- [ ] Test for X computed from the same source as "ใช้ไป"; `npm test`, lint, build pass.
+- [ ] `docs/REGRESSION.md` monthly-summary flow mentions the note.
+
+---
+
+### JJ-63 · Paying unbilled card spending ahead is no longer possible (PO question)
+
+| | |
+|---|---|
+| Status | **Done** (PR #268, 25 Dec) |
+| Phase / Priority | Phase 1 · medium |
+| Size | S–M |
+| Owner | `feature-dev` opus (money) |
+| Branch | `feat/pay-ahead` |
+| Design | none for the new entry (PaySheet 5e exists) |
+| Depends on | JJ-51 |
+| Likely files | `src/features/cards-and-debt/CardsTab.tsx`, `PaySheet.tsx` |
+
+**Now:** after JJ-51 the cards tab has no "ชำระบิล" button in the noBill and paid states, and PaySheet blocks amounts over `due` (it used to allow up to `card.remaining`). So spending in the current cycle can't be paid ahead from the cards tab.
+
+**Questions (answered, see PO decision):**
+- a. Should paying ahead be possible? If yes: (1) show "ชำระบิล" in noBill/paid states, and (2) allow amounts above `due` up to the cycle spending, recorded as an overpayment that reduces the next bill (JJ-51 already shows "จ่ายเกิน ฿X หักจากบิลรอบหน้า")?
+- b. If no, nothing to build; close the ticket.
+
+**Why it happened (explained to PO 25 Dec):** not a PO decision, a side effect of JJ-51 (`acd57fc`). JJ-51 put "ชำระบิล" inside the 🧾 latest bill box, shown only when `v.due > 0` (`CardsTab.tsx` ~L465), and PaySheet now checks against the cycle `due` (`tooMuch = amount > due`, `PaySheet.tsx` L30) instead of the old `card.remaining`. With no bill yet, or the bill already paid, `due` is 0, so there is no button and any amount is "too much".
+
+**PO decision 25 Dec:** (a) yes, paying ahead must be possible.
+
+**Rules:** let `ahead = cycleSpend` from `cycleView` (already net of `overpaid`) and `max = round2(due + cycleSpend)`. No change to `billingCycle.ts`, `calculators.ts` or the store: a payment above `due` already becomes `overpaid`, lowers "ยอดรูดรอบนี้" and comes off the next bill.
+
+**Acceptance criteria:**
+- [ ] AC-1 Cards tab: "ชำระบิล" shows whenever `max > 0`, in every state (noBill and paid included). It stays hidden when `max` is 0.
+- [ ] AC-2 PaySheet with `due > 0`: the three options and their default amounts are unchanged ("ตามยอด" is still `due`, never `max`). "ระบุเอง" accepts up to `max`.
+- [ ] AC-3 "ระบุเอง" above `due` and up to `max`: confirm is enabled and a neutral note (not amber or rose) says `จ่ายเกินบิล ฿X จะหักจากบิลรอบหน้า`, X = amount − due.
+- [ ] AC-4 Amount above `max`: confirm disabled, rose warning `ยอดที่ระบุเกินยอดที่จ่ายได้ (฿max)`.
+- [ ] AC-5 PaySheet with `due = 0`: only two options, `ยอดรูดรอบนี้ทั้งหมด` (= `cycleSpend`, default, sub `จ่ายล่วงหน้า หักจากบิลรอบหน้า`) and `ระบุเอง`; no minimum, no interest or late-fee warning. Subtitle shows `ตัดยอด {nextStatementDate}` instead of the due date. Both save with pay type `custom`.
+- [ ] AC-6 After paying ahead: "ยอดรูดรอบนี้" drops by the amount, the box says "จ่ายเกิน ฿X หักจากบิลรอบหน้า", the wallet drops by the amount, and the free limit rises by it. After the next statement date the new bill is lower by the same amount, counted once.
+- [ ] AC-7 Amounts with satang work: paying exactly `max` is accepted and leaves `cycleSpend` at 0.
+- [ ] AC-8 Tests cover paid, noBill, unpaid and partial, the `max` boundary, and the next statement. Update the old tests that expect no button in the paid/noBill states, and CD-10 / CD-12 in `docs/REGRESSION.md`; add one flow for paying ahead.
+
+**Out of scope:** the chat, slip payments, installments not billed yet, and the summary tab.
+
+---
+
+### JJ-107 · Delete toast names the wrong next default after a remote delete (P0002)
+
+| | |
+|---|---|
+| Status | **Done** (PR #264, 25 Dec) |
+| Phase / priority | Polish · low (message only, no data damage) |
+| Size | S |
+| Owner | `bug-fixer` (sonnet is fine; opus if the fix changes default logic in `src/store/data.ts`) → `reviewer` |
+| Branch | `fix/jj107-delete-toast-default` |
+| Design | none |
+| Migration | none |
+| Depends on | JJ-48 (PR #209) merged. Do not run in parallel with another ticket editing `src/store/data.ts` |
+| Likely files | `src/features/wallets/WalletDeleteModel.ts` (+ its test), `src/store/data.ts` (`archiveWallet`), `docs/REGRESSION.md` |
+
+**User story:** As a user who deletes my default wallet I want the success toast to name the wallet that really became the default, so that the message matches the badge I see.
+
+**Now:** after JJ-48 (PR #209), when the deleted wallet was the default and the server answers P0002 (already archived on another device), `archiveWallet` in `data.ts` reloads accounts and transactions, so the badge and balances are right. But `deleteWallet` in `WalletDeleteModel.ts` builds the toast "ลบ “<wallet>” แล้ว … เป็นบัญชีหลักแทน" from the client's guess (`nextDefaultWallet`) computed before the await. The toast can therefore name a different wallet than the server picked.
+
+**Findings / suggested fix:**
+- After `archiveWallet` settles, read the wallet with `is_default` from the store and use its name in the toast.
+- If no single default can be found (or it is the deleted wallet), drop the "เป็นบัญชีหลักแทน" part rather than guess.
+- Normal path (no P0002): the toast text must stay identical, and it must still name the same wallet as before (the store default after the save equals the guess).
+
+**Acceptance criteria:**
+- [ ] Test: default wallet deleted, server answers P0002 and its default differs from the client guess. The toast names the server's default.
+- [ ] Test: normal delete of the default wallet, toast text unchanged from today.
+- [ ] Test: delete of a non-default wallet, toast unchanged (no "เป็นบัญชีหลักแทน").
+- [ ] Test: no default found after the reload, toast omits the "เป็นบัญชีหลักแทน" part.
+- [ ] `docs/REGRESSION.md` flow WA-6b updated: expected result also says the toast names the server's default wallet.
+- [ ] `npm test`, `npm run lint`, `npm run build` pass.
+
+**Out of scope (noted):** the e2e spec (JJ-108); the user-change case (done in JJ-48).
+
+---
+
+### JJ-108 · e2e spec for REGRESSION flows WA-6b and WA-6c
+
+| | |
+|---|---|
+| Status | **Done** (PR #263, 25 Dec) |
+| Phase / priority | Test coverage · low |
+| Size | S |
+| Owner | `tester` (test-only) |
+| Branch | `test/wa-6b-6c-e2e` |
+| Design | none |
+| Migration | none |
+| Depends on | JJ-48 (PR #209) merged (adds the two flows). If JJ-107 changes the WA-6b expected result, take it after JJ-107 |
+| Likely files | the Playwright spec folder used by `/regression` (follow the existing WA specs), `docs/REGRESSION.md` (mark the flows as covered) |
+
+**User story:** As the PO I want WA-6b and WA-6c covered by a Playwright spec, so that `/regression` checks them without manual steps.
+
+**Now:** PR #209 added two flows to `docs/REGRESSION.md` but skipped the spec:
+- **WA-6b:** two tabs, same user, main default + B + C. Tab 1 deletes main (B becomes default), then sets C as default. Tab 2 (not reloaded, still shows main as default) deletes main. Expect: no error toast; after saving the "บัญชีหลัก" badge is on C (the server's default, not B), main is gone, balances equal tab 1, no page reload.
+- **WA-6c:** delete a wallet on a slow network, then log out and log in as another user before it saves. Expect: the other user sees no "ลบ “…” แล้ว" toast; their chat wallet is untouched.
+
+**Findings / suggested fix:** use two browser contexts for WA-6b; throttle or delay the archive request (route interception) for WA-6c. Use test accounts and made-up wallet names only. Agents never run regression themselves: the spec is written here and run only when the user types `/regression`.
+
+**Acceptance criteria:**
+- [ ] One spec per flow (WA-6b, WA-6c) following the existing e2e conventions, each asserting the expected result above.
+- [ ] Specs listed or marked as covered in `docs/REGRESSION.md`.
+- [ ] `npm run lint` and the type check pass. The specs are not run by the agent.
+
+**Out of scope (noted):** running `/regression`; app code changes.
+
+---
+
+### JJ-117 · Installments advance by billing cycle, not by bill payments (replaces the payment split)
+
+| | |
+|---|---|
+| Status | **Done** (PR #245, 25 Dec) |
+| Phase / Priority | Phase 1 · high (root of JJ-58, 65, 66, 67, 74, 75, 76, 77) |
+| Size | L |
+| Owner | `feature-dev` **model opus** (money + migration), then `tester` opus |
+| Branch | `feat/installment-by-cycle` |
+| Design | none (UI only loses a button and a row) |
+| Depends on | none (PR #217 closed 25 Dec). Do not run in parallel with JJ-119 (T2) or anything touching `src/store/data.ts` payment actions |
+| Likely files | `src/lib/calculators.ts`, `src/lib/billingCycle.ts`, `src/lib/statement/installments.ts`, `src/lib/statement/match.ts`, `src/store/data.ts`, `src/features/cards-and-debt/InstallmentSheets.tsx`, `src/features/cards-and-debt/CardsTab.tsx`, `src/types/database.ts`, new migration, tests listed below |
+| Migration | yes: `0021` (main has up to 0020), adds `installments.paid_as_of` + backfill |
+
+**User story:** As a card user with installment plans I want the paid periods to move on by themselves each billing cycle so that I never have to tick "ผ่อนเดือนนี้แล้ว" or worry about how a bill payment was split.
+
+**Now:**
+- A plan's progress is `paid_months + Σ periods` ticked by bill payments (`installmentView`, calculators.ts ~L83). Each `CARD_BILL_PAYMENT` stores a split in `metadata.payment` (`allocatePayment` ~L301). Every edit or delete re-splits the bill (`reallocatePayment`, `reallocateBills`, `reallocateAfterDelete(s)`, `resplitBills`, `splitAt`). Statement imports fight double counting with `plansToTick`, `statementDay`, `paidAfterStatement`. Overpaid credit needs virtual rows (`creditTicks`, JJ-66).
+- Store: `payInstallmentMonth`, `closeInstallment`, `editPayment`, `deleteTransaction(s)`, `payBillFromSlip`/`splitPayment` (data.ts ~L342-490).
+- UI: `InstallmentSheet` shows "ผ่อนเดือนนี้แล้ว (งวดที่ n)" and an undo row "จ่ายงวดเดือนนี้แล้ว … ยกเลิก" (InstallmentSheets.tsx ~L57-73).
+- Every bug in this area so far came from the split (JJ-58/65/66/67/74/75/77; JJ-76 still open).
+
+**New rule (PO):** a plan's paid periods = periods whose bill (statement date) has passed since the plan entered the app, plus the user's manual correction. Paying a bill never touches periods.
+
+**Findings / suggested model:**
+- New column `installments.paid_as_of date` (anchor). Billed-since count: `billedSince(plan, asOf)` = number of the card's statement dates `S` with `paid_as_of < S ≤ asOf` (statement day clamped to month end, same as `dayInMonth`).
+- `paid(asOf) = min(total_months, paid_months + billedSince + closePeriods)`, where `closePeriods` = periods of `installment_close` rows of that plan (the only payment type that still carries periods).
+- `paid_months` keeps its meaning "periods not billed inside the app" and stays the manual correction: the edit form field "จ่ายแล้ว (งวด)" (InstallmentSheets.tsx:146) saves `paid_months = typed − billedSince(today) − closePeriods`, as the form already does with `item.paid_months + paid − item.paid`. The anchor never moves on edit.
+- Anchor when a plan is created:
+  - hand-typed, `paid_months = 0`: `paid_as_of` = the day before `created_at`, so a plan added on a statement day is on that bill and one added after the cut starts next bill (JJ-56, same as `onBillAt`).
+  - hand-typed, `paid_months = k > 0`: `paid_as_of` = `created_at` day. **BA decision:** the typed k is what the user sees right away (it includes the latest bill); first in-app period on the next statement. This drops the JJ-56 "k>0 is on the current bill" case. PO may override; not blocking.
+  - from a statement import dated `D` printing period `n/N` (JJ-21): new plan saves `paid_months = n − 1`, `paid_as_of = D − 1 day`, so bill D holds period n. Existing plan keeps its anchor; `matchFor` sets `paid_months = n − billedSince(D) − closePeriods`. Re-importing the same file changes nothing.
+- Card money (`cardView`): a billed period becomes a charge on its statement date. `normalSigned = initial_balance + charges + Σ monthly × inAppBilled − Σ (payment − installmentPart)`, with `inAppBilled = min(billedSince(asOf), max(0, total − paid_months − closePeriods))`. New payments carry no split, so `installmentPart` is 0 for them; legacy rows keep theirs (see compat). `instRemain = (total − paid) × monthly`. Total owed is unchanged by paying, and a statement date only moves one period from `instRemain` into the bill.
+- "ยอดผ่อนในบิล" / `billedInstallmentsAt(card, date)` = Σ monthly of plans whose `paid` goes up on that statement date. `cycleView` payments = all payments of the cycle (JJ-58 day rule stays), no `paidToInstallments`.
+- "ปิดยอด" (close early) stays: one `installment_close` payment of `remaining` with `installments: [{ id, periods: left }]`. Its `installmentPart` = amount, so normal spending does not move.
+- Fake example (statement day 25, plan ฿1,000 × 10 added 10 Mar with 0 paid, card starts at ฿0):
+  - 1–20 Mar charges ฿5,000.
+  - 25 Mar bill = 5,000 + 1,000 = ฿6,000, plan shows 1/10.
+  - Pay ฿6,000 on 5 Apr: `normalSigned = 0 + 5,000 + 1,000 − 6,000 = 0`, `instRemain = 9 × 1,000 = 9,000`, owed ฿9,000.
+  - 25 Apr: plan 2/10, bill ฿1,000 + April charges.
+  - If the same plan were added on 26 Mar, its first period would be on the 25 Apr bill.
+
+**Compat / migration (existing rows):**
+- SQL backfill per plan, inside the migration (begin/commit, `if not exists`):
+  1. `P = least(total_months, paid_months + Σ periods)` over its `CARD_BILL_PAYMENT` rows except `installment_close`. Then set `paid_months = P`.
+  2. `L` = the card's latest statement date ≤ migration day.
+  3. `paid_as_of = L` if a payment dated ≥ L already ticked it, or if the plan is not on bill L (`statement_ref` null, `paid_months` = 0, created after L). Otherwise `paid_as_of = L − 1 day`, so the billed-but-unpaid period of L counts once.
+- After the switch, `metadata.payment.installments` of non-close rows is ignored for progress (already folded into `paid_months`), so nothing is counted twice. Their `installment_amount` keeps counting in `installmentPart`, so `normalSigned` of old history does not move.
+- Editing or deleting an old payment keeps its stored split (no re-split). If the edited amount is below its `installment_amount`, the gap becomes credit. Known edge, accepted.
+- Known gap: periods paid only by `creditTicks` (virtual, never stored) are not in the backfill, so such plans may show 1 period less. The user fixes it with the edit form. Rare (big overpayment).
+- `PayType` `installment` stays in the type for old rows (label "ผ่อนรายเดือน" in `PaymentHistory`); nothing new writes it.
+
+**Code to delete:**
+- `allocatePayment`, `reallocatePayment`, `reallocateBills`, `reallocateAfterDelete(s)`, `resplitBills`, `splitAt`, `keepsSplit`, `creditTicks`/`isCreditTick`/`CardView.creditTicks`, `plansToTick`, `paidAfterStatement`, `payInstallmentMonth`.
+- `InstallmentView.paidThisMonth`, `undoTxId`, `cycleUndoTxId`.
+- The split handling in `editPayment`/`deleteTransaction(s)` (`splitPatches`, `sameSplit`, `splitUnsaved`).
+- Keep `statementDay` only if something else still needs it.
+
+**Trap:** `installmentView` now needs the card (statement day); its only caller is `cardView`, but `matchFor` (statement/installments.ts) relies on `inst.paid - inst.paid_months` meaning "periods ticked in app", which becomes `billedSince + closePeriods`.
+
+**Acceptance criteria:**
+- [ ] Migration adds `paid_as_of` and backfills as above; safe to run twice; RLS unchanged (no new table).
+- [ ] Plan progress follows the rule above; a plan added after the cut starts next bill; a statement date passing moves exactly one period per open plan; paying, editing or deleting a bill payment never changes any plan's periods.
+- [ ] Bill amount and "ยอดผ่อนในบิล" stay right: fake example above as a test (bill ฿6,000, after payment owed ฿9,000, next bill has ฿1,000 of installments).
+- [ ] Overpaid credit pays later bills through `normalSigned` alone (old JJ-66 scenarios in `allocatePayment.edge.test.ts` rewritten against the new model: same bill totals, each period counted once).
+- [ ] Statement import (JJ-21): new plan shows the printed `n/N`; existing plan updated to `n/N`; the imported bill equals the statement total; re-import is a no-op.
+- [ ] "จ่ายแล้ว (งวด)" edit shows exactly the typed value afterwards and moves on at the next statement; "ปิดยอด" closes the plan with the remaining amount and leaves normal spending as it was.
+- [ ] `InstallmentSheet`: button "ผ่อนเดือนนี้แล้ว (งวดที่ n)", its helper line and the undo row are gone. The status chip shows "ปิดยอดแล้ว", "งวดนี้เข้าบิลแล้ว" (plan billed on the latest statement; **BA proposed copy, replaces "งวดนี้จ่ายแล้ว" because paying no longer ticks, PO may change**), "เริ่มในบิลรอบหน้า", or none. Same for the chip in `CardsTab.tsx:271`.
+- [ ] Backfill test: a pure TS mirror of the SQL rule (`legacyAnchor`) tested on fake rows: ticked latest bill, unticked latest bill, plan created after cut, statement plan, closed plan.
+- [ ] Tests:
+  - Deleted: `allocatePayment.test.ts`, `reallocatePayment.test.ts`, the split cases in `data.editPayment.test.ts`, `data.deleteTransaction.test.ts`, `payBillFromSlip.test.ts`.
+  - Rewritten: `allocatePayment.edge.test.ts` → `installmentCycle.test.ts`, `calculators.test.ts` installmentView cases, `billingCycle.edge.test.ts`, `billingCycle.jj51.test.ts`, `InstallmentSheetCycle.test.tsx`.
+  - Every figure test whose scenario is "pay the full bill each month" keeps its numbers.
+- [ ] `docs/REGRESSION.md`: card/installment flows that tick "ผ่อนเดือนนี้แล้ว" updated or removed; new flow "statement date passes → period moves on".
+- [ ] `npm test`, `npm run lint`, `npm run build` pass.
+
+**junior can do:** the `legacyAnchor` fake-row tests in the backfill acceptance item.
+
+**Trade-off:**
+- Gain: about 400 lines of split logic and their bug class go away. The paid count no longer depends on how or when the user paid, and slips and imports get simpler.
+- Give up: the app no longer knows whether a period was really paid, only that it was billed. A missed bill shows as card debt (normal spending), not as an unpaid period. One-off migration risk; a few legacy plans may need a manual fix.
+
+**Out of scope (noted):** interest schedules (JJ-01 / PR #217); auto-closing a plan on its last period beyond the count; showing per-period payment history.
+
+**Supersedes:** JJ-66 (code merged in 6de07d8, removed here) and JJ-76 (the button it is about is removed).
+
+---
+
+### JJ-120 · Per-user daily limit on AI calls (50 a day)
+
+| | |
+|---|---|
+| Status | **Done** (PR #230, 25 Dec) |
+| Phase / Priority | Phase 1 · high (one user can use up the shared Gemini quota) |
+| Size | S |
+| Owner | `feature-dev` **model opus** (migration + RLS + edge function) |
+| Branch | `feat/ai-daily-limit` |
+| Design | none |
+| Depends on | none (migration number: next free at start) |
+| Likely files | `supabase/functions/ai-parse/index.ts`, new migration, `src/services/aiService.ts`, `src/features/chat-logger/ChatTab.tsx` |
+| Migration | yes: table `ai_usage` + function |
+
+**User story:** As the app owner I want each user limited to 50 AI calls a day so that one account cannot use up the Gemini quota for everyone.
+
+**Now:** `ai-parse` checks login, size, audio format and consent, then calls Gemini (`MODELS`, fallback model). It has no per-user limit. The client (`askAi`) throws on any non-2xx. In chat, typed text then falls back to keyword parsing; voice fails.
+
+**Findings / suggested fix:**
+- Table `ai_usage (user_id uuid references auth.users on delete cascade, day date, count int, primary key (user_id, day))` with RLS on and **no** insert/update policy for users (a user must not reset their own count). Optional select policy for own rows.
+- `security definer` function `use_ai_quota(max int)` increments the caller's (`auth.uid()`) row for today in `Asia/Bangkok` and returns whether the call is allowed, atomically (`insert … on conflict do update … returning`).
+- `ai-parse` calls it after the consent check, before Gemini. Over the limit → `429 { error: 'limit' }`. Every accepted request counts, even if Gemini then fails (simple, and protects quota).
+- Client: on 429, typed text silently keeps the keyword result (as today on failure); voice shows a toast (proposed copy "ใช้ AI ครบ 50 ครั้งของวันนี้แล้ว พิมพ์แทนได้เลย", PO may change).
+
+**Acceptance criteria:**
+- [ ] Migration per CLAUDE.md (begin/commit, `if not exists`, RLS, `user_id` cascade); a user cannot update or delete their `ai_usage` rows via the REST API.
+- [ ] Call 51 of a Bangkok day returns 429 `limit`; counting restarts after midnight Bangkok time.
+- [ ] Typed text over the limit still saves via keywords; voice over the limit shows the toast.
+- [ ] Limit 50 is one constant in the edge function.
+- [ ] Test: unit test of the client handling of `limit`; edge function logic covered where the repo already tests it (or a documented manual check in the PR).
+- [ ] `npm test`, `npm run lint`, `npm run build` pass.
+
+**Trade-off:**
+- Gain: quota and cost protected; abuse capped.
+- Give up: a heavy honest user hits a wall at 50, and each AI call costs one more DB round trip (~30–80 ms).
+
+**Out of scope (noted):** per-user quota settings or a usage screen; global limits.
+
+---
+
+### JJ-121 · Tests run only this checkout, and pin Node 22
+
+| | |
+|---|---|
+| Status | **Done** (PR #234, 25 Dec) |
+| Phase / Priority | Tech debt · high (false failures waste every session) |
+| Size | S |
+| Owner | main session (S, 2 files + 1 new) |
+| Branch | `fix/vitest-scope-node22` |
+| Design | none |
+| Likely files | `vite.config.ts`, `package.json`, new `.nvmrc` |
+| Migration | none |
+
+**Now:**
+- `vite.config.ts` excludes only `e2e/**`, so `npm test` from the main checkout also runs every worktree under `.claude/worktrees` (about 800 files, about 71 false failures).
+- On Node 20, `WalletPrimaryHint.test.ts` and `WalletFormModel.test.ts` fail because supabase realtime needs a native `WebSocket`.
+
+**Acceptance criteria:**
+- [ ] `test.exclude` adds `.claude/**`; `npm test` in the main checkout runs only its own `src/` tests.
+- [ ] `.nvmrc` with `22`, and `"engines": { "node": ">=22" }` in `package.json`.
+- [ ] `npm test`, `npm run lint`, `npm run build` pass on Node 22.
+
+**Trade-off:**
+- Gain: honest test results everywhere.
+- Give up: anyone on Node 20 gets an engines warning and must upgrade.
+
+---
+
+### JJ-123 · Lazy-load rarely used screens
+
+| | |
+|---|---|
+| Status | **Done** (PR #240, 25 Dec) |
+| Phase / Priority | Performance · low |
+| Size | S |
+| Owner | main session or `feature-dev` |
+| Branch | `feat/lazy-screens` |
+| Design | none |
+| Likely files | `src/App.tsx` (sheet/page switch), statement import pages, categories, privacy, subscriptions entry points |
+| Migration | none |
+
+**Now:** everything is in one bundle, about 250 KB gzip. The statement import pages (pdf.js itself is already a dynamic import in `src/lib/statement/read.ts`), categories, privacy and subscriptions load on first paint though most sessions never open them.
+
+**Acceptance criteria:**
+- [ ] Those screens use `React.lazy` + `Suspense` with a small spinner fallback.
+- [ ] Main chunk gzip size before/after in the PR (target −15% or explain).
+- [ ] Opening each screen offline after first visit still works (SW caches the chunks).
+- [ ] `npm test`, `npm run lint`, `npm run build` pass.
+
+**Trade-off:**
+- Gain: faster first open.
+- Give up: a short spinner the first time each screen opens, and a chunk that is missing offline if it was never opened online.
+
+---
+
+### JJ-124 · Fix React Compiler memoization lint warnings
+
+| | |
+|---|---|
+| Status | **Done** (PR #239, 25 Dec) |
+| Phase / Priority | Tech debt · low |
+| Size | S |
+| Owner | main session |
+| Branch | `fix/compiler-memo-warnings` |
+| Design | none |
+| Likely files | `src/features/monthly-summary/SummaryTab.tsx` (~L31), `src/features/monthly-summary/AllTransactions.tsx` (~L32), `src/features/statement-import/StatementPage.tsx` (~L436) |
+| Migration | none |
+
+**Now:** `npm run lint` shows `preserve-manual-memoization` warnings in those three places, so the compiler skips optimising those components.
+
+**Acceptance criteria:**
+- [ ] The three warnings are gone (remove the manual `useMemo`/`useCallback` or fix its dependencies) and no new ones appear.
+- [ ] No behaviour change; `npm test`, `npm run lint`, `npm run build` pass.
+
+**Trade-off:** small win in render cost and less lint noise; risk of subtle re-render change, covered by existing tests.
+
+---
+
+### JJ-125 · Service worker never prunes old hashed assets
+
+| | |
+|---|---|
+| Status | **Done** (PR #241, 25 Dec) |
+| Phase / Priority | Tech debt · low |
+| Size | S |
+| Owner | main session |
+| Branch | `fix/sw-prune-cache` |
+| Design | none |
+| Likely files | `public/sw.js` |
+| Migration | none |
+
+**Now:** `public/sw.js` caches every fetched asset in `jodjai-v1` and only deletes other cache names on activate. Hashed files of old builds pile up after every deploy.
+
+**Suggested fix:** version the cache name per build, or on activate delete entries of `jodjai-v1` not referenced by the current `index.html`.
+
+**Acceptance criteria:**
+- [ ] After two deploys the cache holds only the current build's assets plus `./`.
+- [ ] Offline open still works after an update.
+- [ ] Manual check steps written in the PR.
+
+**Trade-off:** less storage on phones; a bug here can break offline open, so test it by hand.
+
+---
+
+### JJ-130 · Savings deposit/withdraw sheet shows a different "cash" figure than chat
+
+| | |
+|---|---|
+| Status | **Done** (PR #257, 25 Dec) |
+| Phase / Priority | Logic · low |
+| Size | S |
+| Owner | main session or `bug-fixer` |
+| Branch | `fix/transfer-sheet-cash` |
+| Design | none |
+| Related | JJ-61 (another "two numbers that look the same" case) |
+| Likely files | `src/features/accounts/TransferSheet.tsx` (~L27, ~L75), maybe `src/lib/calculators.ts` (`cashSummary`) |
+| Migration | none |
+
+**Now:**
+- `TransferSheet` shows "เงินสดคงเหลือเดือนนี้ X → Y" from `cashSummary` (calculators.ts ~L560): this month's income + income to come − cash out (incl. card bill payments) − net transfers.
+- Chat's "เหลือใช้ได้" (with its explanation in `LeftToSpendSheet.tsx`) is wallets − unpaid card bills − unpaid recurring. Users see two different "money left" numbers.
+
+**Options:**
+- (a) Show "เหลือใช้ได้" on the same basis as the chat, before → after the transfer.
+- (b) Remove the line from the sheet.
+
+**Questions to answer first:**
+1. (a) or (b)? (BA leans (a): one meaning of "money left" across the app.) **PO 25 Dec: (a).**
+
+**Acceptance criteria (after answer):**
+- [ ] (a) the sheet's figure equals the chat header figure before the transfer and changes by the amount after; label follows the chat wording. Or (b) the line is gone.
+- [ ] Test for the chosen option; `npm test`, lint, build pass.
+
+**Trade-off:** (a) one consistent number, a bit more logic in the sheet. (b) simplest, but loses the "can I afford this deposit" hint.
+
+---
+
+### JJ-134 · Export all my data as CSV
+
+| | |
+|---|---|
+| Status | **Done** (PR #261, 25 Dec) |
+| Phase / Priority | New feature · medium (PDPA data portability) |
+| Size | S–M (zip writer added: one pure builder + ~60-line store-only zip, one button, no migration, no new dependency) |
+| Owner | main session or `feature-dev` |
+| Branch | `feat/export-csv` |
+| Design | PO chose option B (one tap, no explainer sheet): [B1 idle](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-ExportB1Idle), [B2 busy](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-ExportB2Busy), [B3 done](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-ExportB3Done), [B4 error](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-ExportB4Error). Copy below is final. |
+| Likely files | `src/features/auth/Account.tsx`, new `src/lib/exportCsv.ts` + `src/lib/exportCsv.test.ts`, `docs/REGRESSION.md` |
+| Migration | none |
+
+**User story:** As a user I want to download all my data as files that open in Excel so that I keep a backup and can take my data with me (PDPA).
+
+**Now:** nothing exports data. The signed-in user's rows are already loaded into `useData` (`src/store/data.ts`: `accounts`, `loans`, `categories`, `cards` + `deletedCards`, `installments`, `subscriptions`, `transactions`, `goals`, `profile`). The loader `db.list` (`src/lib/db.ts:37`) pages with `.range()` and RLS limits every table to `user_id = auth.uid()`, so the store already holds all rows and only the user's own. Demo mode (`isDemo`) holds the same shape locally.
+
+**Findings / suggested fix:**
+
+*Zip (PO decision 25 Dec).* One download: `jodjai-export-YYYY-MM-DD.zip` (Bangkok date) holding the CSVs below. `package.json` has no zip library; do not add one. Write a store-only (no compression) zip writer in `src/lib/zip.ts`, about 60 lines: CRC32 table, local file headers, central directory, end record; set the UTF-8 name flag (general purpose bit 11) so Thai file names open right. One `Blob` + `<a download>` click; this avoids the multi-download prompt and iOS Safari dropping files.
+
+*Source.* Build from `useData.getState()`; no extra network call, works in demo mode. If `status !== 'ready'`, the button is disabled.
+
+*CSV rules (`buildCsv(headers, rows)`, pure):* UTF-8 with BOM (`\uFEFF`), `\r\n` line ends, fields containing `,` `"` `\r` `\n` are quoted with `"` doubled, `null`/`undefined` -> empty cell, booleans -> `ใช่` / `ไม่ใช่`, amounts plain numbers with `.` decimal and no thousands separator or currency sign, no negative-for-out sign change (type column tells direction). Guard against CSV formula injection: a text cell starting with `=` `+` `-` `@` gets a leading `'`. Dates: `tx_date` and other timestamps as `YYYY-MM-DD HH:mm` in `Asia/Bangkok` (Gregorian year, not Buddhist); date-only fields (`start_date`, `target_month`, `billed_through`) as `YYYY-MM-DD`. Enum values shown as Thai labels where the app already has one (type, kind); otherwise the raw value. Ids and `user_id` are never exported; foreign keys show the name (wallet/card/loan name; a deleted card or archived wallet still shows its name, which is why `deletedCards` and archived accounts are included). Include deleted cards and archived wallets with a `ลบแล้ว` / `เก็บถาวรแล้ว` date column so history stays explainable. Empty entity: still write the file with the header row only.
+
+*Files and columns* (Thai header strings are data; PO may adjust wording):
+
+| File | Columns (in order) |
+|---|---|
+| `รายการ.csv` (transactions) | วันที่เวลา, ประเภท, หมวด, ชื่อรายการ, จำนวนเงิน, วิธีจ่าย, บัตร (name from `card_id`, else `card_name_snapshot`), กระเป๋า (name from `account_id`), กระเป๋าปลายทาง (`to_account_id`), แก้ไขแล้ว, ข้อความที่พิมพ์ (`metadata.message_text`), ที่มา (บันทึกเอง / AI / เสียง / สลิป / สเตทเมนต์ / รายจ่ายประจำ, from `metadata`) |
+| `กระเป๋าเงิน.csv` (accounts) | ชื่อ, ชนิด, ประเภท, สถาบัน, ยอดตั้งต้น, ยอดอัปเดตล่าสุด, บัญชีหลัก, แสดงในแชต, 4 ตัวท้ายบัญชี, เก็บถาวรเมื่อ |
+| `บัตรเครดิต.csv` | ธนาคาร, ชื่อบัตร, 4 ตัวท้าย, วงเงิน, ยอดยกมา, ดอกเบี้ย %, วันตัดรอบ, วันครบกำหนด, กลุ่มวงเงินร่วม, ยอดบิลล่าสุด, ขั้นต่ำ, วันที่บิล, ลบเมื่อ |
+| `ผ่อนชำระ.csv` | บัตร, ชื่อรายการ, ยอดรวม, ต่อเดือน, จำนวนงวด, ชำระแล้ว (งวด) |
+| `สินเชื่อ.csv` (loans) | ชื่อ, ประเภท, ผู้ให้กู้, ยอดคงเหลือตั้งต้น, ต่อเดือน, วันครบกำหนด, ดอกเบี้ย %, จำนวนงวด, ชำระแล้ว (งวด) |
+| `รายการประจำ.csv` (subscriptions) | ชนิด (รายรับ/รายจ่าย), ชื่อ, จำนวนเงินต่อรอบ, วันที่เรียกเก็บ, ทุกกี่เดือน, บัตร, กระเป๋า, หมวด, บันทึกอัตโนมัติ, เปิดใช้งาน |
+| `เป้าหมาย.csv` (goals) | ชนิด (ปลดหนี้/ออม), ชื่อ, ยอดเป้าหมาย, เดือนเป้าหมาย, กระเป๋า, วันเริ่ม, ยอดตอนเริ่ม, ต่อเดือน, สถานะ, สำเร็จเมื่อ |
+| `หมวดหมู่.csv` | ชื่อ, ชนิด (รายรับ/รายจ่าย), คำที่จัดเข้าหมวด (keywords joined with `; `) |
+| `โปรไฟล์.csv` (PO decision 25 Dec) | ชื่อที่แสดง (`profile.display_name`), รายได้ต่อเดือน (`profile.monthly_income`); one data row |
+
+Not exported: AI consent fields; raw `metadata` JSON (only the readable fields above); `sort_order`, `color`, `is_pinned`, `card_color` (display only).
+
+*UI (design B, copy final):* last row of the account-sheet menu in `Account.tsx`, not in `LINKS` (it acts, does not open a sheet): label `ส่งออกข้อมูลทั้งหมด`, 12px subline `ไฟล์ CSV เปิดใน Excel หรือ Google Sheets ได้`, download icon (lucide `Download`) in place of the chevron, min-height 62px. Busy: row disabled, `aria-busy`, label `กำลังเตรียมไฟล์…`, subline `อย่าเพิ่งปิดหน้านี้`, spinner (no spin under reduced motion). Done: note under the menu, `role="status"`, `bg-emerald-50 text-emerald-800`, check icon, `ดาวน์โหลดไฟล์แล้ว ดูได้ในโฟลเดอร์ดาวน์โหลดของเครื่อง`. Error: existing `ErrorNote` `ส่งออกไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง`.
+
+*Fake sample (transactions, as the builder must output):*
+`วันที่เวลา,ประเภท,หมวด,ชื่อรายการ,จำนวนเงิน,...` then `2025-12-24 18:30,รายจ่าย,อาหาร,"ข้าว, ""ร้านตัวอย่าง""",120.5,...`
+
+**Acceptance criteria:**
+- [ ] Account menu has one row; one tap downloads one zip with the 9 CSVs above (8 entities + โปรไฟล์) and shows busy, then done or error states as in design B with the copy above.
+- [ ] No new dependency in `package.json`; no migration; no extra network call (reads `useData`).
+- [ ] Every file starts with BOM, uses `\r\n`, Thai headers exactly as in the table, and opens in Excel with Thai text intact.
+- [ ] Amounts are plain numbers; dates are `YYYY-MM-DD HH:mm` in `Asia/Bangkok` (a `tx_date` of `2025-12-24T17:30:00Z` exports as `2025-12-25 00:30`).
+- [ ] No ids or `user_id` in any file; wallet/card/loan show names; deleted cards and archived wallets are included and still named.
+- [ ] Empty entity gives a header-only file; user with no data gets a zip of header-only files (โปรไฟล์ still has its row) without error.
+- [ ] The zip opens with the OS unzip (macOS Finder, Windows Explorer) and Thai file names show correctly.
+- [ ] Button disabled until `status === 'ready'`; works in demo mode.
+- [ ] Tests in `src/lib/exportCsv.test.ts` with fake rows: comma, quote, newline in a field; Thai text; null cells; formula-injection guard (`=1+1` becomes `'=1+1`); BOM present; timezone conversion around midnight; FK name lookup incl. deleted card and archived wallet; empty list; row count equals input; a row for each of the 9 builders (header list equal to the table). `src/lib/zip.test.ts`: CRC32 of known strings, entry count and names read back from the central directory, UTF-8 flag set, stored sizes equal input sizes.
+- [ ] `npm test`, `npm run lint`, `npm run build` pass.
+- [ ] Flow added to `docs/REGRESSION.md` (see below).
+
+**junior can do:** the tests in the last test item (pure function, many cases) once `buildCsv` exists.
+
+**Regression flow (add to `docs/REGRESSION.md`):** sign in with seeded data (2+ wallets incl. one archived, 1 deleted card, 1 loan, 1 goal, 1 recurring, 3 transactions) -> บัญชี -> tap export -> one zip downloads, done note shows -> unzip: 9 CSVs with Thai names; `รายการ.csv` header row Thai, row count 3, no uuid anywhere, time matches the app's list; `โปรไฟล์.csv` shows display name and income. Repeat with a new empty account: header-only files plus โปรไฟล์.
+
+**Out of scope (noted):** import back into the app, PDF export, choosing a date range or entities, exporting AI consent, scheduled or emailed backups. Every new column added later must be added to the export (maintenance cost).
+
+**PO answers (25 Dec):** one zip file; include display name and monthly income; CE years (`YYYY-MM-DD`); UI option B (one tap).
+
+---
+
+### JJ-141 · Edit the latest card bill + honest "จาก Statement" badge
+
+| | |
+|---|---|
+| Status | **Done** (PR #231, 25 Dec) |
+| Phase / Priority | Phase 1 · high |
+| Size | M |
+| Owner | `feature-dev` opus (money) |
+| Branch | `feat/editable-bill` |
+| Design | none (extends 🧾 บิลล่าสุด and `CardForm`) |
+| Likely files | `src/lib/billingCycle.ts`, `src/store/data.ts` (`importStatement`), `src/features/cards-and-debt/CardsTab.tsx`, `CardForm`, `src/types/database.ts` |
+| Migration | `0019_card_bill.sql` (must run before deploy): `credit_cards` gets `bill_date`, `bill_total`, `bill_minimum`, `bill_source` (`'statement'` or `'user'`) |
+
+**User story:** As a card owner I want to correct the latest bill to the printed total and minimum, so that debt, limit and due date follow the real bill and "จาก Statement" is only shown when it is true.
+
+**Design of the fix:** saving a bill total T shifts `initial_balance` until `cycleView.bill` = T (the same way the statement import does), so debt, limit and due all follow.
+
+**Acceptance criteria (all done in PR #231):**
+- [x] "แก้ยอดบิล" on 🧾 บิลล่าสุด (also from the no-bill state): total plus optional minimum as printed. Payments from the statement date on come off the bill; later charges go to the next bill.
+- [x] The printed minimum replaces the 8% estimate while `bill_date` is the latest bill.
+- [x] Import stores the printed total and minimum; an older file never overwrites a newer bill.
+- [x] `exactSource` is `'statement'` only when bill = printed total; an edited bill is `'edited'` (chip "แก้ยอดเอง"). Imports from before 0019 have no stored total, so no badge until the next import.
+- [x] `CardForm` "ยอดที่ใช้ไป": switch "ยอดนี้รวมงวดผ่อนที่ยังไม่ถึงกำหนด" (ttb off, others on); off = only the unpaid billed periods come out. An untouched amount never changes `initial_balance`.
+- [x] Zero-bill credit handled in `initialForBill` / `signedBill`.
+- [x] Regression flows CD-34, CD-35 in `docs/REGRESSION.md`.
+
+**Out of scope (noted):** a plan typed at n/N gets n+1 on the bill: left to JJ-117 (JJ-56 decision, needs an anchor date); editing the bill corrects the total meanwhile. The e2e spec for CD-34/CD-35 is JJ-144.
+
+---
+
+### JJ-142 · Loan payment sheet: choose the amount and wallet, and record extra payments (โปะ)
+
+| | |
+|---|---|
+| Status | **Done** (PR #237, 25 Dec) |
+| Phase / Priority | Phase 1 · high (an extra payment cannot be recorded correctly today) |
+| Size | M |
+| Owner | `feature-dev` **model opus** (money), reviewer opus |
+| Branch | `feat/loan-pay-sheet` |
+| Design | none in canvas: reuse the card `PaySheet` layout |
+| Depends on | JJ-141 (`feat/editable-bill`) and PR #228 (JJ-118) merged first: they edit `CardsTab.tsx`, `store/data.ts`, `store/ui.ts`. PR #217 (HOLD) also edits `CardsTab.tsx` |
+| Likely files | `src/lib/loans.ts` + test, `src/features/cards-and-debt/CardsTab.tsx` (`LoanRow`), new `src/features/loans/LoanPaySheet.tsx` + test, `src/store/data.ts` (`payLoan`), `src/store/ui.ts` and where sheets are rendered, `src/features/chat-logger/TransactionForm.tsx`, `src/types/database.ts` (metadata type), `docs/REGRESSION.md` |
+| Migration | none (the new flag lives in the transaction's `metadata` JSON) |
+
+**User story:** As a user paying off a loan I want to enter how much I really paid and from which wallet, so that extra payments bring the balance down correctly.
+
+**Now:**
+- "จ่ายงวดนี้แล้ว ฿X" calls `payLoan` at once: always `monthly_amount`, always the default wallet, no sheet.
+- Once paid, the row only offers "ยกเลิก". There is no way to add an extra payment in the same month.
+- The amount can be changed only by finding the row in the transaction list; `TransactionForm` hides the wallet for loan payments.
+- "ยกเลิก" has `px-2`, so its text is not flush with the balance above it.
+
+**Findings (do not just allow a second payment):**
+- `loanView` counts every payment as one period (`paid_months + payments.length`), and `loanBaseFor` does the same. An extra payment would move "งวด n/total" forward and could close the loan early.
+- `principalPart` takes a month's interest out of every payment, so a second payment in a month would be charged interest twice.
+- With an interest rate, paying exactly `balance` leaves that month's interest as a remainder. The pay-off amount must include it.
+
+**Rules:**
+1. A regular payment, of any amount, is one period and pays that month's interest once. ฿5,200 paid on a ฿200 period is one period; the rest reduces principal.
+2. An extra payment is saved with `metadata.loan_extra: true`. It is not a period, does not change `paidTx` or `due`, and all of it reduces principal.
+3. Rows without the flag keep today's behaviour, so saved history does not change.
+
+**UI (copy proposed by BA):**
+- Not paid this month: the button opens the sheet "จ่ายค่างวด" with "ค่างวดนี้" (default), "ระบุเอง" and "ปิดยอดทั้งหมด", then `PayFromChips`.
+- Paid this month: the row keeps "งวดนี้จ่ายแล้ว ฿X" and gains a "โปะเพิ่ม" button. It opens the same sheet with "ระบุเอง" (default) and "ปิดยอดทั้งหมด".
+- Each extra payment this month has its own line "โปะเพิ่ม ฿X". Every payment line has "แก้ไข" (opens `TransactionForm`) and "ยกเลิก".
+- Closed loan: no pay buttons, but this month's payment lines stay so a wrong pay-off can be undone.
+
+**Acceptance criteria:**
+- [ ] The sheet saves the chosen amount and wallet; the wallet balance drops by that amount. Default wallet preselected; low balance only warns, as in `PaySheet`.
+- [ ] Amount 0 or empty cannot be saved. Below the monthly amount: warn, still allowed. Above the pay-off amount: warn, still allowed; the balance never goes below 0.
+- [ ] "ค่างวดนี้" is never more than the pay-off amount. "ปิดยอดทั้งหมด" = balance + this month's interest for a regular payment, or the balance for an extra one; afterwards the balance is exactly 0 and the row says "ผ่อนครบแล้ว".
+- [ ] Extra payment: balance drops by the full amount; `paid`, `left` from `total_months`, `paidTx` and `due` do not change.
+- [ ] Editing a loan's balance or periods after an extra payment shows exactly what was typed (`loanBaseFor` ignores extra payments when counting periods).
+- [ ] "ยกเลิก" removes only the payment on its line. Editing keeps `loan_id` and `loan_extra`.
+- [ ] `TransactionForm` lets the user change the wallet of a loan payment, old ones included; leaving it alone does not change it.
+- [ ] Extra payments count in "จ่ายหนี้ + เก็บ" and in debt goal progress, not in ใช้ไป.
+- [ ] Button text on the right is flush with the balance above it; rows align at 375 px and 430 px, tap targets stay at least 40 px high.
+- [ ] Unit tests in `loans.test.ts`: over-paid regular, extra with and without interest, car loan, pay-off to 0 with interest, delete, `loanBaseFor` with extras, old rows unchanged. Component test for the sheet.
+- [ ] `docs/REGRESSION.md`: new loan flows after LN-2 (custom amount + wallet, extra payment, pay-off, undo); check CM-8 and DG-7 still hold.
+- [ ] `npm test`, `npm run lint`, `npm run build` pass.
+
+**junior can do:** the `loans.test.ts` cases, once the rules are coded.
+
+**Trade-off:** the button takes two taps instead of one for a normal period, in exchange for the right amount and wallet.
+
+**Out of scope (noted):** "ผ่อนครบประมาณ" still follows the periods left when `total_months` is set, so it does not move earlier after an extra payment; daily interest and early pay-off fees; paying a loan by credit card (JJ-64).
+
+---
+
+### JJ-143 · Card page: row "รายการที่ใช้บัตรนี้" opens the linked-transactions page
+
+| | |
+|---|---|
+| Status | **Done** (PR #238, 25 Dec) |
+| Phase / Priority | Phase 1 · medium (follow-up of JJ-97 / JJ-100) |
+| Size | S |
+| Owner | `feature-dev` sonnet |
+| Branch | `feat/card-linked-row` |
+| Design | canvas frames `CardLinkedRow` (card page with the row) and `CardLinkedView` (list in view mode): https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-CardLinkedRow and `#artboard-CardLinkedView` (frames pending: may not be published yet) |
+| Depends on | JJ-141 merged (PR #231). PR #217 (HOLD) also edits `CardsTab.tsx`: rebase if it lands first |
+| Likely files | `src/features/cards-and-debt/CardsTab.tsx` (`CardDetail`, between `ThisCycle` and the Fold "รายการผ่อนชำระ"), `CardDeleteSheets.tsx` (`CardLinkedPage` view mode; share `net`), `src/store/ui.ts` (the `cardLinked` sheet gets a view flag), `src/App.tsx`, tests, `docs/REGRESSION.md` |
+| Migration | none |
+
+**User story:** As a card owner I want to see and edit the transactions charged to a card from its page, so that I do not have to start deleting the card to reach that list.
+
+**Now:** the linked-transactions page exists only inside the delete-card flow (JJ-97, JJ-100); the card page has no entry to it.
+
+**Acceptance criteria:**
+- [ ] New row "รายการที่ใช้บัตรนี้" in `CardDetail`: same look as the Fold with a `ChevronRight`, sub text "{n} รายการ · รวม {sum}", using the same `linkedRows` and `net` as the page. Hidden when n = 0. Tap opens the page; back returns to the card page.
+- [ ] View mode of the page: note "แตะรายการเพื่อแก้ไขหรือลบ", no "ไม่ลบบัตร / ลบบัตรนี้" bar, neutral empty text (no "ลบบัตรได้เลย"). Row edit and "ลบหลายรายการ" with its select bar still work. Title unchanged.
+- [ ] The delete pop-up flow is unchanged (SD-7 to SD-17).
+- [ ] Count and sum on the row update after an edit or delete.
+- [ ] `docs/REGRESSION.md`: new flows from SD-18.
+- [ ] Tests for the row (shown, hidden at 0, text) and the view mode; `npm test`, `npm run lint`, `npm run build` pass.
+
+**junior can do:** the component tests for the row once it is built.
+
+**Out of scope (noted):** changing the delete flow; showing the list inline on the card page.
+
+---
+
+### JJ-144 · e2e spec for CD-34 and CD-35 (edit bill, installment switch)
+
+| | |
+|---|---|
+| Status | **Done** (PR #243, 25 Dec) |
+| Phase / Priority | Phase 1 · low |
+| Size | S |
+| Owner | `tester` sonnet |
+| Branch | `test/card-bill-e2e` |
+| Design | none |
+| Depends on | JJ-141 merged (PR #231) |
+| Likely files | `e2e/specs/cards-and-debt.spec.ts`, `docs/REGRESSION.md` |
+| Migration | none |
+
+**User story:** As the PO I want CD-34 and CD-35 covered by the e2e run, so that the bill edit does not break unnoticed.
+
+**Acceptance criteria:**
+- [ ] CD-34: "แก้ยอดบิล" with total and minimum, "บันทึกยอดบิล", toast "แก้ยอดบิลแล้ว", the bill, minimum and chip "แก้ยอดเอง" show the new values.
+- [ ] CD-35: ttb card with a plan, "แก้ไขบัตร": switch "ยอดนี้รวมงวดผ่อนที่ยังไม่ถึงกำหนด" is off (on for other banks); saving without touching the amount keeps the debt.
+- [ ] Use made-up data only. A case that demo mode cannot reach becomes `test.fixme` with a reason.
+- [ ] The coverage row for `cards-and-debt` in `docs/REGRESSION.md` lists CD-34 and CD-35 as covered.
+
+---
+
+### JJ-145 · Card page: rows open their own pages; empty rows show "เพิ่ม"
+
+| | |
+|---|---|
+| Status | **Done** (PR #258, 25 Dec) |
+| Phase / Priority | Phase 1 · medium (follow-up of JJ-143) |
+| Size | M |
+| Owner | `feature-dev` sonnet |
+| Branch | `feat/card-row-pages` |
+| Design | canvas frames `CardRowsV2` (card page), `CardInstPage`, `CardSubsPage`: https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-CardRowsV2 , `#artboard-CardInstPage` , `#artboard-CardSubsPage` (rendering checked 25 Dec 2026). Rows with 0 items: frame `CardRowsEmpty`, `#artboard-CardRowsEmpty` (rendering and its 3 buttons checked 25 Dec 2026). No frame for an empty page: the empty-page acceptance item below is the spec |
+| Depends on | JJ-117 (PR #245, draft): it edits the installment item cards in `CardsTab.tsx` (adds `InstallmentChip`), which this ticket moves, and `docs/REGRESSION.md`. Start after it merges and move the cards with the chip. JJ-123 (#240, `src/App.tsx`), JJ-142 (#237) and JJ-143 (#238) are merged: keep the new pages eagerly imported, like `CardLinkedPage`. PR #241 also edits `docs/REGRESSION.md` |
+| Likely files | `src/features/cards-and-debt/CardsTab.tsx` (`Fold`, `LinkedRow`, `CardDetail`), a new file for the two pages (suggested), `src/store/ui.ts` (`Sheet`), `src/App.tsx` (`SheetView`), `src/features/chat-logger/TransactionForm.tsx` (initial payment method only), `src/features/cards-and-debt/CardLinkedView.test.tsx`, other tests, `docs/REGRESSION.md` |
+| Migration | none |
+
+**User story:** As a card owner I want the installment and recurring-charge rows on the card page to open their own pages, like "รายการที่ใช้บัตรนี้", so that the card page stays short and the three rows behave the same. When a row has nothing yet, I want to add the first item straight from it.
+
+**PO decision (25 Dec):** on the card page, a row with 0 items shows a small "เพิ่ม" button instead of ">"; a row with 1+ items shows ">". All three rows: "รายการที่ใช้บัตรนี้", "รายการผ่อนชำระ", "รายจ่ายประจำที่ผูกกับบัตรนี้". The button style, labels, sub text and tap behaviour below are design-session proposals, drawn in `CardRowsEmpty`, not PO words.
+
+**Now** (lines at `75971e0`):
+- `CardDetail` (`CardsTab.tsx:258`) puts "รายการผ่อนชำระ" (`:279-302`) and "รายจ่ายประจำที่ผูกกับบัตรนี้" (`:304-329`) in `Fold` (`:201`), which expands in place (chevron down). Only those two use `Fold`.
+- `LinkedRow` (`:239`), the row to match, has a `ChevronRight` and opens `{ kind: 'cardLinked', view: true }` (`store/ui.ts:36`, `App.tsx:200`), rendered by `CardLinkedPage` (`CardDeleteSheets.tsx:71`).
+- `LinkedRow` returns `null` at 0 rows (JJ-143), and `CardLinkedView.test.tsx:27` expects `''` there. The two `Fold`s show at 0 with "ไม่มีรายการผ่อน · แตะเพื่อเพิ่ม" / "ยังไม่มี · แตะเพื่อเพิ่ม".
+- Sheet `tx` (`store/ui.ts:38`) has no card. `TransactionForm.tsx:62` picks the first payment method with `startMethod(tx, payerCard?.id)`, and `:66` passes the same id to `resolveMethod` (`payMethod.ts`).
+
+**Suggested fix:**
+- Reuse the installment detail sheet and the existing installment and recurring forms unchanged.
+- "เพิ่ม" button: the classes of the one at `monthly-summary/DaySheet.tsx:27` (`h-10 shrink-0 rounded-xl bg-indigo-50 px-3 text-[13px] font-semibold text-indigo-700`, `Plus` size 15 + "เพิ่ม"). It opens: transactions `{ kind: 'tx', cardId, date: today }` (`today` from `useUi`), installments `{ kind: 'installmentForm', cardId }`, recurring `{ kind: 'subscriptionForm', cardId }`.
+- Add an optional `cardId` to Sheet `tx`, pass it through `SheetView` to `TransactionForm`, and use it only as the initial card of a new row, in both calls (`payerCard?.id ?? cardId`). `startMethod` already ignores it when editing. No other caller changes.
+- A new row in that form has no date field (`canPickDay`), so it is saved on today. The date can be changed by editing the row.
+- Two new `Sheet` kinds with `cardId` (`SheetView` already resolves `card` from it), each a full page with the `CardLinkedPage` shell and header (`role="dialog"`, `z-20`, "กลับ" calls `closeSheet()`).
+- Move the item cards, `Empty` and `AddButton` from the two `Fold`s into the pages, then delete `Fold`.
+- The forms are sheets stacked above the page or the card page, so their `closeSheet()` and the confirm pop-up's `closes: 1` already land back where they were opened; the selected card stays in `useUi.cardId`. No extra navigation code needed.
+- Trap: a row left at 0 after saving is correct when the user changed the payment method in the form (another card, a wallet, or an income category, which hides the cards).
+- Trap: `card.installments.length` includes closed plans (so a card with only closed plans shows ">"), `card.installmentMonthly` (`calculators.ts`) sums only unclosed ones. Keep both as they are. The recurring sum is `monthlyCost(card.subscriptions)` (`subscriptions.ts:82`), an average, shown with "เฉลี่ย".
+
+**Acceptance criteria:**
+- [ ] Rows with 1+ items (all three) look like `LinkedRow` today: whole row tappable, same classes, round `ChevronRight`, no "เพิ่ม", no `aria-expanded`, nothing expands in place. Title and sub text unchanged. Order stays: "รายการที่ใช้บัตรนี้", installments, recurring.
+- [ ] Rows with 0 items (all three, "รายการที่ใช้บัตรนี้" is no longer hidden): same title, sub text "ยังไม่มีรายการ", a "เพิ่ม" button instead of ">". The row is not a button and tapping it does nothing; only "เพิ่ม" does. Each button has its own `aria-label`: "เพิ่มรายการที่ใช้บัตรนี้", "เพิ่มรายการผ่อนชำระ", "เพิ่มรายจ่ายประจำที่ผูกกับบัตรนี้".
+- [ ] Each "เพิ่ม" opens the existing add form with this card preset: a new transaction dated today with the card picked in "จ่ายด้วย", a new installment, a new recurring charge. After saving, the user is on the card page with the same card, and the row shows its count/sum and ">".
+- [ ] Sheet `tx` without `cardId` behaves as before (new row: default wallet, or the slip's card; editing: what the row was paid with). The slip's card wins over `cardId`.
+- [ ] Tapping a row with 1+ items opens its full page. Back arrow and the phone's back gesture return to the card page with the same card selected.
+- [ ] Page title is "รายการผ่อนชำระ {card_name}" / "รายจ่ายประจำ {card_name}". Under it, the count and monthly sum, same values as the row: "{n} รายการ · {sum} / เดือน" / "{n} รายการ · เฉลี่ย {sum} / เดือน". At 0 items the same pattern with 0 (as `CardLinkedPage` does), not "ยังไม่มีรายการ".
+- [ ] The pages show the item cards now inside each `Fold` (same content, order and tap target) and the button "เพิ่มรายการผ่อน" / "เพิ่มรายจ่ายประจำ", with this card preset in the form.
+- [ ] Empty page (no frame, this item is the spec; reachable only by deleting or moving the last item while on the page): it stays open with "ไม่มีรายการผ่อนชำระในบัตรนี้" / "ยังไม่มีรายจ่ายประจำที่ผูกกับบัตรนี้" and the add button. After back, the card page row shows "เพิ่ม". The linked-transactions page keeps its current empty text (it has no add button) and its row also shows "เพิ่ม" after back.
+- [ ] After closing, saving or deleting in the installment sheet, installment form or recurring form, the user is on the same page and the list, count and sum are updated (a recurring item moved to another card or wallet leaves the list). The card page row shows the same values after back.
+- [ ] No change to calculations, `src/store/data.ts` or the forms' save logic.
+- [ ] `docs/REGRESSION.md`: add the flows (next free `CD-*` ids), including each "เพิ่ม" at 0 items and delete-last-item then back; update SD-18 ("hidden when the card has no rows" is no longer true) and any flow that expands these sections.
+- [ ] Tests: all three rows at 0 (sub text, button label, no ">", row not a button) and at 1+ (">", no "เพิ่ม"); both new pages (header, list, empty state, add button); the tx form with `cardId` picks that card and without it is unchanged. Change `CardLinkedView.test.tsx` "is hidden with no linked rows". `npm test`, `npm run lint`, `npm run build` pass. e2e spec optional.
+
+**junior can do:** the component tests for the rows and pages once built.
+
+**Out of scope (noted):** multi-select delete on the new pages; an add button on `CardLinkedPage`; changing the item cards, the installment detail sheet or the add/edit forms (apart from the initial card in `TransactionForm`); JJ-01; the delete-card flow; `SubscriptionsPage`.
+
+---
+
+### JJ-146 · Money input appends to the old amount again (reopen of JJ-106)
+
+| | |
+|---|---|
+| Status | **Done** (PR #249, 25 Dec) |
+| Phase / Priority | Bug · High (every money field) |
+| Size | S |
+| Owner | `bug-fixer` |
+| Branch | `fix/money-input-select-all` |
+| Design | none |
+| Likely files | `src/components/ui/MoneyField.tsx`, `src/components/ui/MoneyField.test.tsx` |
+
+**User story:** As a user editing an amount I want to select the whole field and type a new number so that it replaces the old amount instead of being added after it.
+
+**Now:** The JJ-106 fix in `MoneyInput` (`onFocus`, ~lines 33-52) sets `el.value` to the ".00"-less text and calls `setSelectionRange(0, text.length)` to keep the whole-field selection. It does not work: the regression run of 25 Dec (commit 9424d40, run folder `.claude/regression-runs/2026-12-25_112527_HEAD_9424d40`) still fails e2e AC-2 (failing since 24 Dec) and both CD-34 tests. Playwright `fill` on a field that already holds an amount gives old + new digits: portfolio 10,000 + "12500" gives ฿1,000,012,500; bill edit 6,000 + "7234.56" gives ฿60,007,234.56. Likely a real user bug too (select all, or Tab into the field, then type). Affects every money field: bill edit sheet in `CardsTab`, portfolio update, card form.
+
+**Findings / suggested fix:**
+- Probable cause: `setEditing(text)` re-renders the controlled input after the manual `setSelectionRange`, and React resets the value/caret, so the selection is lost. Reproduce first in a real browser (or the e2e AC-2 spec), then fix. Do not remove the ".00" dropping on focus.
+- One option: re-apply the selection after the render (`useLayoutEffect` / `requestAnimationFrame` keyed on the focus), only when the whole field was selected at focus.
+- Check the final value after typing is only the new digits, with grouping commas.
+
+**Acceptance criteria:**
+- [ ] Select the whole field (select-all, Tab focus, or Playwright `fill`) and type: the amount is replaced, not appended
+- [ ] Clicking into the field and typing at the caret still inserts at the caret (no regression)
+- [ ] e2e AC-2 and both CD-34 tests pass at the next `/regression`
+- [ ] Unit test in `MoneyField.test.tsx`: field holds an amount with ".00", select all, type new digits, value is the new amount only
+- [ ] `npm test` and `npm run lint` pass
+
+**junior can do:** the unit test in the last two items, once the fix is in.
+
+**Out of scope (noted):** changing money formatting or the ".00" rule.
+
+---
+
+### JJ-147 · Slip result sheet does not show after attaching a slip
+
+| | |
+|---|---|
+| Status | **Done** (PR #248, 25 Dec) |
+| Phase / Priority | Bug · High (slip import blocked on new Chrome) |
+| Size | S |
+| Owner | `bug-fixer` |
+| Branch | `fix/slip-sheet-effect` |
+| Design | none |
+| Likely files | `src/features/statement-import/AttachSheet.tsx` |
+
+**User story:** As a user I want to see the slip result sheet after attaching a slip so that I can check and save it.
+
+**Now:** Regression run of 25 Dec (commit 9424d40, folder `.claude/regression-runs/2026-12-25_112527_HEAD_9424d40`): e2e SL-1 fails, "อ่านสลิปสำเร็จ" never appears. Console error from React: "useEffect must not return anything besides a function, which is used for clean-up" (it returned a Promise). Cause: `AttachSheet.tsx:189` is `useEffect(() => ref.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), [slip])`. The arrow body returns the result of `scrollIntoView`, which newer Chromium returns as a Promise. The line dates from 23 Dec; SL-1 passed in the previous run, so a Chromium update likely exposed it. Real users on new Chrome are likely affected.
+
+**Findings / suggested fix:**
+- Put the effect body in braces so it returns nothing: `useEffect(() => { ref.current?.scrollIntoView({ ... }) }, [slip])`.
+- Grepped `src` for other expression-bodied effects: `src/App.tsx:159` `useEffect(() => void refresh(), [today])` is safe (`void` returns undefined); `src/features/chat-logger/ChatTab.tsx:93` `useEffect(() => stopSelect, [])` returns a cleanup function on purpose, safe. No others found. Add braces to `App.tsx:159` only if trivial (optional).
+
+**Acceptance criteria:**
+- [ ] The effect body returns nothing
+- [ ] After attaching a slip, the result sheet shows ("อ่านสลิปสำเร็จ") and the slip saves
+- [ ] No React console errors on this flow
+- [ ] e2e SL-1 passes at the next `/regression`
+- [ ] `npm test` and `npm run lint` pass
+
+**Out of scope (noted):** other slip parsing changes.
+
+---
+
+### JJ-148 · Money input still appends to the old amount in real Chromium (JJ-146 follow-up)
+
+| | |
+|---|---|
+| Status | **Done** (PR #255, 25 Dec) |
+| Phase / Priority | Bug · High (every money field) |
+| Size | S |
+| Owner | `bug-fixer` |
+| Branch | `fix/money-input-chromium` |
+| Design | none |
+| Depends on | JJ-146 (merged, PR #249) |
+| Likely files | `src/components/ui/MoneyField.tsx`, `src/components/ui/MoneyField.test.tsx`, `src/lib/moneyFormat.ts` |
+
+**User story:** As a user editing an amount I want to select the whole field (or Tab into it) and type a new number so that it replaces the old amount instead of being added after it.
+
+**Now:** PR #249 re-applies the whole-field selection in a `useLayoutEffect` in `MoneyField.tsx`. Its jsdom unit test passes but does not reproduce real Chromium. Regression run at origin/main fc4190a (folder `/Users/jarikka/hopeithelps/.claude/regression-runs/2026-12-25_115358_HEAD_fc4190a`): e2e AC-2 and both CD-34 tests still fail with identical values: portfolio 10,000 + fill "12500" gives ฿1,000,012,500; bill 6,000 + fill "7234.56" gives ฿60,007,234.56.
+
+**Findings / suggested fix:**
+- `moneyTyping` (`src/lib/moneyFormat.ts:71`) uses the raw input value wholesale. The value "10,00012500" shows the browser itself already produced old + new text, so the selection is lost before the typed text goes in. The bug is in the focus handling, not in formatting.
+- Playwright `fill` on an input calls `select()` before `focus()`, then inserts the text. The `onFocus` handler rewrites `el.value` (drops ".00"), and setting `value` collapses the selection. A `useLayoutEffect` that re-selects after render is too late or keyed wrongly for this order.
+- Ideas (dev decides after reproducing): on focus, skip rewriting `el.value` when it would only drop ".00" and instead format at blur/first input; or select inside `requestAnimationFrame` / `setTimeout(0)` after the rewrite; or keep the ".00" text and strip it in `moneyTyping`. Keep the ".00" dropping behaviour visible to the user.
+- PO decision (25 Dec): the dev MAY write and run a small throwaway Playwright script, outside `e2e/specs`, not committed (worktree scratch dir), that opens only one money field in the demo app and fills it, to reproduce before the fix and confirm after. This is not `/regression`: running the e2e suite or `npm run e2e*` stays forbidden.
+
+**Acceptance criteria:**
+- [ ] Throwaway repro script reproduces the append before the fix, and after the fix shows replace-not-append for (a) `fill` over an existing amount and (b) Tab focus then typing
+- [ ] Clicking mid-amount and typing still inserts at the caret
+- [ ] Unit test in `MoneyField.test.tsx` updated to cover the real event order (select before focus, value rewrite on focus), if jsdom can express it
+- [ ] `npm test` and `npm run lint` pass
+- [ ] e2e AC-2 and both CD-34 tests pass at the next `/regression` (the user runs it)
+- [ ] Repro script is not committed
+
+**Out of scope (noted):** changing money formatting beyond the ".00" focus handling; running the e2e suite.
+
+---
+
+### JJ-149 · Card page: "แก้ยอดบิล" on the "บิลล่าสุด" heading row
+
+| | |
+|---|---|
+| Status | **Done** (PR #260, 25 Dec) |
+| Phase / Priority | Phase 1 · medium (follow-up of JJ-141) |
+| Size | S |
+| Owner | main session |
+| Branch | `fix/edit-bill-button-row` |
+| Design | Design canvas https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ (being updated by the main session) |
+| Depends on | none. Open PR #258 (JJ-145) also edits `CardsTab.tsx`, in other hunks |
+| Likely files | `src/features/cards-and-debt/CardsTab.tsx` (`LatestBill`), `CardsTabCycle.test.tsx`, `docs/REGRESSION.md` (CD-34) |
+| Migration | none |
+
+**User story:** As a card owner I want the "แก้ยอดบิล" button next to the "บิลล่าสุด" heading so that I find it right away and the section takes less height.
+
+**Now:** in `LatestBill` (`CardsTab.tsx`) the heading row holds "🧾 บิลล่าสุด" on the left and the tag "จาก Statement" / "แก้ยอดเอง" at the right edge. The "แก้ยอดบิล" button sits on its own row under the statement / due date line.
+
+**Acceptance criteria:**
+- [ ] The button (pencil icon + "แก้ยอดบิล") is on the heading row, at the right edge. Its old row is gone and leaves no empty gap.
+- [ ] The tags "จาก Statement" / "แก้ยอดเอง" move to the left, next to the heading. Heading, tag and button fit on one row at 375px.
+- [ ] The button shows in the same states as today (unpaid and paid bills). In `noBill` there is no button, and the link "มีบิลที่ยังไม่ได้จ่ายอยู่? ใส่ยอดบิลล่าสุด ›" stays.
+- [ ] It opens the same `billForm` sheet. Tap target stays at least 40px high without making the heading row look taller. No calculation change.
+- [ ] `CardsTabCycle.test.tsx` covers the states above, `docs/REGRESSION.md` CD-34 matches the new position; `npm test`, `npm run lint`, `npm run build` pass.
+
+**Out of scope (noted):** other changes to the latest bill section or the `billForm` sheet.
+
+---
