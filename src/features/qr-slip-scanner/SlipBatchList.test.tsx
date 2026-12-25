@@ -1,16 +1,22 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Slip } from './readSlip'
-import { SlipBatchList, type BatchRowState } from './SlipBatchList'
+import type { BatchRowState } from './SlipBatchList'
+import type { SlipPicked } from './slipCaption'
+
+vi.mock('../../lib/supabase', () => ({ supabase: null, isDemo: true }))
+vi.stubGlobal('window', globalThis)
+
+const { SlipBatchList } = await import('./SlipBatchList')
 
 // Made-up slips.
 const day = new Date(2026, 11, 22, 14, 5)
 const slip = (ref: string, payee: string, amount: number) => ({ amount, date: day, ref, payee }) as Slip
-const row = (item: BatchRowState['item'], ticked = false, saved = false): BatchRowState => ({ item, ticked, saved })
+const row = (item: BatchRowState['item'], ticked = false, saved = false, picked: SlipPicked = {}): BatchRowState => ({ item, ticked, saved, picked })
 const noop = () => {}
 const html = (rows: BatchRowState[]) =>
   renderToStaticMarkup(
-    <SlipBatchList rows={rows} custom={[]} cards={[]} accounts={[]} payWith={null} chatWalletId={null} onToggle={noop} onForm={noop} onSave={noop} />,
+    <SlipBatchList rows={rows} data={{ custom: [], cards: [], accounts: [], payWith: null, chatWalletId: null }} onToggle={noop} onPick={noop} onForm={noop} onSave={noop} />,
   )
 
 describe('SlipBatchList', () => {
@@ -34,6 +40,20 @@ describe('SlipBatchList', () => {
   })
   it('offers the form only for a needsForm row', () => {
     expect(out.match(/กรอกเพิ่ม/g)).toHaveLength(1)
+  })
+  it('lets only the ready rows change category and payment', () => {
+    expect(out.match(/aria-expanded="false"/g)).toHaveLength(4)
+    expect(out).toContain('หมวดและบัญชีของสลิปที่ 1')
+    expect(out).toContain('หมวดและบัญชีของสลิปที่ 2')
+    expect(out).not.toContain('หมวดและบัญชีของสลิปที่ 3')
+  })
+  it('shows a pick on its own row only', () => {
+    const o = html([
+      row({ status: 'ready', slip: slip('a', 'ร้านทดสอบ', 1) }, true, false, { category: { category: 'เดินทาง', category_id: null } }),
+      row({ status: 'ready', slip: slip('b', 'ร้านทดสอบ', 2) }, true),
+    ])
+    expect(o.match(/>เดินทาง</g)).toHaveLength(1)
+    expect(o.match(/หมวดที่ตรวจพบ/g)).toHaveLength(1)
   })
   it('shows a saved row as saved and unticks it from the count', () => {
     const o = html([row({ status: 'needsForm', slip: slip('c', 'ร้านทดสอบ', 10) }, true, true)])

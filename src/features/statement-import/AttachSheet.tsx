@@ -2,19 +2,17 @@ import { ChevronRight, FileText, Landmark, Receipt, ScrollText, type LucideIcon 
 import { useEffect, useRef, useState } from 'react'
 import { ErrorNote } from '../../components/ui/controls'
 import { Sheet } from '../../components/ui/Sheet'
-import { categoryStyle, customRef, type CategoryRef } from '../../lib/categories'
 import { baht, shortDate } from '../../lib/format'
-import { walletColor } from '../../lib/wallets'
 import { useData } from '../../store/data'
 import { closeSheet, openSheet, replaceSheet, showToast, useUi } from '../../store/ui'
-import { saveChatMessage, targetWallet } from '../chat-logger/payFrom'
-import { walletChoices } from '../chat-logger/payMethod'
+import { saveChatMessage } from '../chat-logger/payFrom'
 import type { Slip } from '../qr-slip-scanner/readSlip'
 import { readSlipFile, readSlipFiles } from '../qr-slip-scanner/readSlipFile'
 import { BatchProgress, SlipBatchList } from '../qr-slip-scanner/SlipBatchList'
 import { capBatch, classifyBatch, MAX_BATCH, type BatchItem } from '../qr-slip-scanner/slipBatch'
-import { SlipResult, type SlipChoice } from '../qr-slip-scanner/SlipResult'
-import { pickedCategory, pickedPayMethod, sameCategory, slipCategory, slipCategoryChoices, slipMessage, slipPayMethod, slipTitle, type SlipPick } from '../qr-slip-scanner/slipCaption'
+import { SlipPicks } from '../qr-slip-scanner/SlipPicks'
+import { SlipResult } from '../qr-slip-scanner/SlipResult'
+import { slipMessage, slipTarget, slipTitle, type SlipData, type SlipPicked } from '../qr-slip-scanner/slipCaption'
 import { ATTACH_FEATURES } from './attachFeatures'
 
 /**
@@ -127,36 +125,41 @@ export function AttachSheet() {
   )
 }
 
+/** What a slip's category and payment are found in. */
+const useSlipData = (): SlipData => ({
+  custom: useData((s) => s.categories),
+  cards: useData((s) => s.cards),
+  accounts: useData((s) => s.accounts),
+  payWith: useUi((s) => s.payWith),
+  chatWalletId: useUi((s) => s.chatWalletId),
+})
+
 /** JJ-118: the review list for several slips; saves the ticked rows, one chat message each, then one toast. */
 function SlipBatchSave({ items }: { items: BatchItem[] }) {
-  const data = {
-    custom: useData((s) => s.categories),
-    cards: useData((s) => s.cards),
-    accounts: useData((s) => s.accounts),
-    payWith: useUi((s) => s.payWith),
-    chatWalletId: useUi((s) => s.chatWalletId),
-  }
+  const data = useSlipData()
   const saving = useRef(false)
   const transactions = useData((s) => s.transactions)
   const [ticked, setTicked] = useState(() => items.map((i) => i.status === 'ready'))
+  // Picked per slip: the chat's own wallet or card stays as it is.
+  const [picks, setPicks] = useState<SlipPicked[]>(() => items.map(() => ({})))
   const rows = items.map((item, i) => {
     const ref = item.slip?.ref
     const saved = (item.status !== 'duplicate' && item.status !== 'failed' && !!ref && transactions.some((t) => t.metadata.slip?.ref === ref))
-    return { item, saved, ticked: ticked[i] }
+    return { item, saved, ticked: ticked[i], picked: picks[i] }
   })
 
   function save() {
     // The sheet closes on the next popstate; a second tap before then must not save twice.
     if (saving.current) return
     saving.current = true
-    const picked = rows.flatMap((r) => (r.ticked && !r.saved && r.item.status === 'ready' ? [{ slip: r.item.slip! }] : []))
+    const chosen = rows.flatMap((r) => (r.ticked && !r.saved && r.item.status === 'ready' ? [{ slip: r.item.slip!, picked: r.picked }] : []))
     closeSheet()
     void (async () => {
       let n = 0
-      for (const { slip } of picked) {
+      for (const { slip, picked } of chosen) {
         const title = slipTitle('', slip.payee)
-        const pay = slipPayMethod(slip, data.cards, data.payWith, data.chatWalletId, data.accounts)
-        const { saved } = await saveChatMessage(slipMessage(''), [{ title, amount: slip.amount!, ...slipCategory(title, data.custom) }], pay.to, slip.date!, { slip: { ref: slip.ref } })
+        const { category, pay } = slipTarget(slip, title, picked, data)
+        const { saved } = await saveChatMessage(slipMessage(''), [{ title, amount: slip.amount!, ...category }], pay.to, slip.date!, { slip: { ref: slip.ref } })
         if (saved) n++
       }
       if (n > 0) showToast(`บันทึก ${n} สลิปแล้ว`)
@@ -166,8 +169,9 @@ function SlipBatchSave({ items }: { items: BatchItem[] }) {
   return (
     <SlipBatchList
       rows={rows}
-      {...data}
+      data={data}
       onToggle={(i) => setTicked((t) => t.map((v, j) => (j === i ? !v : v)))}
+      onPick={(i, change) => setPicks((p) => p.map((v, j) => (j === i ? { ...v, ...change } : v)))}
       onForm={(i) => {
         const slip = items[i].slip!
         // Opened over the sheet (not instead of it), so the list is still here after the form closes.
@@ -180,14 +184,9 @@ function SlipBatchSave({ items }: { items: BatchItem[] }) {
 
 /** A clean slip (amount and date read) ready to save into the chat with the caption typed. */
 function SlipSave({ slip, caption, onCaption }: { slip: Slip; caption: string; onCaption: (caption: string) => void }) {
-  const custom = useData((s) => s.categories)
-  const cards = useData((s) => s.cards)
-  const accounts = useData((s) => s.accounts)
-  const payWith = useUi((s) => s.payWith)
-  const chatWalletId = useUi((s) => s.chatWalletId)
+  const data = useSlipData()
   // Picked for this slip only: the chat's own wallet or card stays as it is.
-  const [ownCategory, setOwnCategory] = useState<CategoryRef | null>(null)
-  const [ownPay, setOwnPay] = useState<SlipPick | null>(null)
+  const [picked, setPicked] = useState<SlipPicked>({})
   const ref = useRef<HTMLDivElement>(null)
   // The sheet closes on the next popstate; a second tap before then must not save the slip twice.
   const saving = useRef(false)
@@ -198,29 +197,7 @@ function SlipSave({ slip, caption, onCaption }: { slip: Slip; caption: string; o
   const amount = slip.amount!
   const date = slip.date!
   const title = slipTitle(caption, slip.payee)
-  const category = pickedCategory(ownCategory, title, custom)
-  const pay = pickedPayMethod(ownPay, cards, accounts) ?? slipPayMethod(slip, cards, payWith, chatWalletId, accounts)
-  const walletId = pay.to.cardId ? undefined : targetWallet(accounts, pay.to)?.id
-  const categories: SlipChoice[] = slipCategoryChoices(custom).map((c) => {
-    const { label, fg, bg } = categoryStyle(c, custom)
-    return { id: c.category_id ?? c.category, label, colors: { fg, bg }, active: sameCategory(c, category), onPick: () => setOwnCategory(c) }
-  })
-  const wallets = walletChoices(accounts)
-  const payChoices: SlipChoice[] = [
-    ...wallets.map((w) => ({ id: w.id, label: w.name, dot: walletColor(w).fg, active: walletId === w.id, onPick: () => setOwnPay({ walletId: w.id }) })),
-    ...cards.map((c) => ({ id: c.id, label: c.card_name, dot: c.card_color, active: pay.to.cardId === c.id, onPick: () => setOwnPay({ cardId: c.id }) })),
-  ]
-
-  function newCategory() {
-    openSheet({
-      kind: 'categoryForm',
-      type: 'out',
-      onCreated: (id) => {
-        const made = useData.getState().categories.find((c) => c.id === id)
-        if (made) setOwnCategory(customRef(made))
-      },
-    })
-  }
+  const { category, pay } = slipTarget(slip, title, picked, data)
 
   function save() {
     if (saving.current) return
@@ -240,12 +217,7 @@ function SlipSave({ slip, caption, onCaption }: { slip: Slip; caption: string; o
         payee={slip.payee}
         caption={caption}
         onCaption={onCaption}
-        category={categoryStyle(category, custom)}
-        categoryPicked={!!ownCategory && sameCategory(ownCategory, category)}
-        categories={categories}
-        onNewCategory={newCategory}
-        pay={pay}
-        payChoices={payChoices}
+        picks={<SlipPicks slip={slip} title={title} picked={picked} data={data} onPick={(change) => setPicked((p) => ({ ...p, ...change }))} />}
         onSave={save}
       />
     </div>

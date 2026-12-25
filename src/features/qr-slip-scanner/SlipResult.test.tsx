@@ -1,20 +1,29 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
-import { SlipResult } from './SlipResult'
+import type { Slip } from './readSlip'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('../../lib/supabase', () => ({ supabase: null, isDemo: true }))
+vi.stubGlobal('window', globalThis)
+
+const { SlipPicks } = await import('./SlipPicks')
+const { SlipResult } = await import('./SlipResult')
 
 // Made-up slip.
+const data = {
+  custom: [{ id: 'c1', user_id: 'u', label: 'สัตว์เลี้ยง', kind: 'out' as const, color: 0, keywords: [], created_at: '' }],
+  cards: [],
+  accounts: [{ id: 'main', user_id: 'u', kind: 'bank' as const, type: 'บัญชีธนาคาร', name: 'บัญชีหลัก', institution: null, base_amount: 0, value_updated_at: null, sort_order: 0, color: 0, show_in_chat: true, is_default: true, created_at: '' }],
+  payWith: null,
+  chatWalletId: null,
+}
+const rows = (picked = {}) => <SlipPicks slip={{ amount: 350, date: new Date(2026, 11, 22, 14, 5) } as Slip} title="ค่าช็อป" picked={picked} data={data} onPick={() => {}} />
 const props = {
   amount: 350,
   date: new Date(2026, 11, 22, 14, 5),
   payee: 'ร้านค้า (QR พร้อมเพย์)',
   caption: 'อันนี้ค่าช็อป',
   onCaption: () => {},
-  category: { label: 'ช้อปปิ้ง', fg: '#BE185D', bg: '#FCE7F3' },
-  pay: { label: 'บัญชีหลัก', color: '#2563EB' },
-  categoryPicked: false,
-  categories: [{ id: 'ช้อปปิ้ง', label: 'ช้อปปิ้ง', active: true, onPick: () => {} }, { id: 'c1', label: 'สัตว์เลี้ยง', active: false, onPick: () => {} }],
-  onNewCategory: () => {},
-  payChoices: [{ id: 'main', label: 'บัญชีหลัก', active: true, onPick: () => {} }, { id: 'k1', label: 'บัตรเอ', active: false, onPick: () => {} }],
+  picks: rows(),
   onSave: () => {},
 }
 const html = renderToStaticMarkup(<SlipResult {...props} />)
@@ -50,18 +59,15 @@ describe('SlipResult', () => {
 
   it('shows the category and the payment as closed rows that open the choices', () => {
     expect(html).toContain('หมวดที่ตรวจพบ')
-    expect(html).toContain('color:#BE185D;background:#FCE7F3')
     expect(html).toContain('>ช้อปปิ้ง<')
     expect(html).toContain('จ่ายด้วย')
-    expect(html).toContain('background:#2563EB')
     expect(html).toContain('>บัญชีหลัก<')
     expect(html.match(/<button type="button" aria-expanded="false"/g)).toHaveLength(2)
     expect(html).not.toContain('สัตว์เลี้ยง')
-    expect(html).not.toContain('บัตรเอ')
   })
 
   it('no longer says "found" once the category was picked by hand', () => {
-    const picked = renderToStaticMarkup(<SlipResult {...props} categoryPicked />)
+    const picked = renderToStaticMarkup(rows({ category: { category: 'อาหาร', category_id: null } }))
     expect(picked).toContain('>หมวด<')
     expect(picked).not.toContain('หมวดที่ตรวจพบ')
   })
