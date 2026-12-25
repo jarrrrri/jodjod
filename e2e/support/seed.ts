@@ -10,6 +10,12 @@ export const DEMO_SESSION_KEY = 'jodjai:demo-session'
 /** The frozen "now" of every test (Asia/Bangkok), see fixtures.ts. */
 export const NOW = new Date('2026-12-15T10:00:00+07:00')
 
+/** A moment in 2026 (Asia/Bangkok), month 1-12: `at(12, 20)` is 20 Dec 2026 = 20 ธ.ค. 2569, noon. */
+export const at = (month: number, day: number, hour = 12) => new Date(`2026-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}T${String(hour).padStart(2, '0')}:00:00+07:00`)
+
+/** "Today" of the billing-cycle flows (JJ-50 worked example). Pass it as `app.open(store, { today: TODAY_20_DEC })`. */
+export const TODAY_20_DEC = at(12, 20)
+
 /** What gets written to localStorage: every table, as the app stores it. */
 export type SeedStore = { [T in TableName]: Tables[T][] }
 
@@ -75,6 +81,23 @@ const tx = (over: Partial<Transaction> = {}): Transaction => ({
   ...over,
 })
 
+/** A card charge dated `date`. */
+const charge = (cardId: string, amount: number, date: Date, over: Partial<Transaction> = {}): Transaction =>
+  tx({ payment_method: 'CREDIT_CARD', card_id: cardId, amount, tx_date: date.toISOString(), item_title: 'รูดบัตรทดสอบ', ...over })
+
+/** A bill payment on a card, as the pay sheet saves it (custom amount, no installment part). */
+const cardPayment = (cardId: string, amount: number, date: Date, over: Partial<Transaction> = {}): Transaction =>
+  tx({
+    type: 'CARD_BILL_PAYMENT',
+    category: 'ชำระบัตรเครดิต',
+    item_title: 'ชำระบัตรทดสอบ',
+    amount,
+    card_id: cardId,
+    tx_date: date.toISOString(),
+    metadata: { payment: { pay_type: 'custom', installment_amount: 0, installments: [] } },
+    ...over,
+  })
+
 const category = (over: Partial<CustomCategory> = {}): CustomCategory => ({
   id: nextId('category'),
   ...BASE,
@@ -135,6 +158,43 @@ const subscription = (over: Partial<Subscription> = {}): Subscription => ({
   ...over,
 })
 
+/**
+ * The JJ-50 worked example (fake data), meant for today = 20 Dec 2569 (`TODAY_20_DEC`):
+ * card A statement 3 / due 23, typed balance 9,300 + charges 1 Dec 400, 3 Dec 300, 4 Dec 1,000, 20 Dec 800;
+ * card B statement 24 / due 10, charge 10 Nov 3,000, paid 3,000 on 8 Dec, charges 5 Dec 1,000 and 15 Dec 1,500;
+ * card C (new) statement 10 / due 25, charge 19 Dec 400; car loan 6,200 due 28 Dec, unpaid; cash spending 5,000.
+ * Bill A ~10,000, B paid, C no bill; to pay 16,200; spent 10,400.
+ */
+function billingExample(options: { cards?: ('A' | 'B' | 'C')[]; loan?: boolean; extra?: Transaction[]; over?: Partial<SeedStore> } = {}) {
+  const A = card({ id: 'card-A', card_name: 'บัตรเอทดสอบ', last_four_digits: '1111', credit_limit: 80000, initial_balance: 9300, statement_day: 3, due_day: 23, sort_order: 0 })
+  const B = card({ id: 'card-B', card_name: 'บัตรบีทดสอบ', last_four_digits: '2222', credit_limit: 30000, initial_balance: 0, statement_day: 24, due_day: 10, sort_order: 1 })
+  const C = card({ id: 'card-C', card_name: 'บัตรซีทดสอบ', last_four_digits: '3333', credit_limit: 20000, initial_balance: 0, statement_day: 10, due_day: 25, sort_order: 2 })
+  const car = loan({ id: 'loan-car', name: 'รถทดสอบ', base_balance: 300000, monthly_amount: 6200, due_day: 28, total_months: 48, paid_months: 10 })
+  const all = [
+    charge(A.id, 400, at(12, 1)),
+    charge(A.id, 300, at(12, 3)),
+    charge(A.id, 1000, at(12, 4)),
+    charge(A.id, 800, at(12, 20)),
+    charge(B.id, 3000, at(11, 10)),
+    cardPayment(B.id, 3000, at(12, 8)),
+    charge(B.id, 1000, at(12, 5)),
+    charge(B.id, 1500, at(12, 15)),
+    charge(C.id, 400, at(12, 19)),
+    tx({ item_title: 'ข้าวสดทดสอบ', amount: 5000, tx_date: at(12, 12).toISOString() }),
+  ]
+  const picked = (options.cards ?? ['A', 'B', 'C']).map((k) => ({ A, B, C })[k])
+  const ids = new Set(picked.map((c) => c.id))
+  // Cash spending has no card; keep it and the rows of the cards picked.
+  const transactions = [...all.filter((t) => !t.card_id || ids.has(t.card_id)), ...(options.extra ?? [])]
+  return {
+    A,
+    B,
+    C,
+    car,
+    store: store({ accounts: [mainWallet({ base_amount: 20000 })], credit_cards: picked, loans: options.loan === false ? [] : [car], transactions, ...options.over }),
+  }
+}
+
 const profile = (over: Partial<Profile> = {}): Profile => ({
   id: 'demo',
   display_name: null,
@@ -167,4 +227,4 @@ function store(tables: Partial<SeedStore> = {}): SeedStore {
   }
 }
 
-export const seed = { store, mainWallet, wallet, card, tx, category, loan, installment, subscription, profile }
+export const seed = { store, mainWallet, wallet, card, tx, charge, cardPayment, billingExample, category, loan, installment, subscription, profile }

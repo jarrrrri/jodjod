@@ -29,4 +29,70 @@ export class Summary {
   async expectCardBill(amount: string) {
     await expect(this.page.getByText(`บิลที่ยังต้องจ่าย ${amount}`)).toBeVisible()
   }
+
+  /** The third box: its label tells the case ("เก็บเงิน" / "จ่ายบัตร + เก็บ" / "จ่ายหนี้ + เก็บ"). */
+  async expectBox3(label: 'เก็บเงิน' | 'จ่ายบัตร + เก็บ' | 'จ่ายหนี้ + เก็บ', amount: string) {
+    await this.expectTotal(label, amount)
+  }
+
+  /** "รอเข้า ฿X" under เงินเข้า; pass null to expect no such line. */
+  async expectToCome(amount: string | null) {
+    const note = this.page.getByText(/^รอเข้า /)
+    if (amount === null) await expect(note).toHaveCount(0)
+    else await expect(note).toHaveText(`รอเข้า ${amount}`)
+  }
+
+  async expectMonth(label: string) {
+    await expect(this.page.getByRole('button', { name: `เลือกเดือน ตอนนี้ ${label}` })).toBeVisible()
+  }
+
+  private splitBar = () => this.page.getByRole('img', { name: /^ใช้ไปแยกตามการตัดเงิน/ })
+
+  /** The split bar's text, e.g. "จ่ายสด/โอน ฿5,000 · รูดบัตร ฿700 · ยังไม่ตัดรอบบิล ~฿4,700". */
+  async expectSplit(text: string) {
+    await expect(this.splitBar()).toHaveAttribute('aria-label', `ใช้ไปแยกตามการตัดเงิน ${text}`)
+  }
+
+  async splitText() {
+    return ((await this.splitBar().getAttribute('aria-label')) ?? '').replace('ใช้ไปแยกตามการตัดเงิน ', '')
+  }
+
+  async expectNoSplit() {
+    await expect(this.splitBar()).toHaveCount(0)
+  }
+
+  /** The "สรุปบัตรทุกใบ" button (it has a subtitle line). */
+  allCardsButton() {
+    return this.page.getByRole('button', { name: /^สรุปบัตรทุกใบ/ })
+  }
+
+  async expectAllCardsSubtitle(text: string) {
+    await expect(this.allCardsButton()).toContainText(text)
+  }
+
+  async openAllCards() {
+    await this.allCardsButton().click()
+    await expect(this.page.getByRole('heading', { name: 'สรุปบัตรทุกใบ' })).toBeVisible()
+  }
+
+  /** Pick a month from the month list: 0 = this month, 1 = last month. */
+  async pickMonth(back: number) {
+    await this.page.getByRole('button', { name: /^เลือกเดือน ตอนนี้/ }).click()
+    await this.page.getByRole('listbox', { name: 'เลือกเดือน' }).getByRole('option').nth(back).click()
+  }
+
+  private calendarGrid = () => this.page.getByRole('heading', { name: 'ใช้จ่ายรายวัน' }).locator('xpath=ancestor::section[1]').locator('.grid-cols-7')
+
+  /**
+   * How much of the day calendar (weekday row and day cells) is on screen without scrolling,
+   * 0 to 1: its part above the bottom tab bar (JJ-53 wants at least half on 390x844).
+   */
+  async calendarVisibleShare() {
+    const grid = await this.calendarGrid().boundingBox()
+    const bar = await this.page.getByRole('navigation', { name: 'เมนูหลัก' }).boundingBox()
+    const viewport = this.page.viewportSize()
+    if (!grid || !bar || !viewport) throw new Error('calendar, tab bar or viewport not measurable')
+    const bottom = Math.min(viewport.height, bar.y, grid.y + grid.height)
+    return Math.max(0, bottom - Math.max(grid.y, 0)) / grid.height
+  }
 }
