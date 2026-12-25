@@ -166,11 +166,16 @@ describe('loanBaseFor with extra payments (JJ-142)', () => {
       const v = loanView({ ...l, ...loanBaseFor(typed, 12, l, t) }, t, today)
       expect(v.balance).toBe(typed)
     }
-    // Rounded interest can skip a satang: never more than that away.
-    for (let typed = 170000; typed < 171000; typed += 13.37) {
+    // Rounded interest skips some balances: a few satang off at most here (PO accepted, JJ-142).
+    let worst = 0
+    for (let typed = 150000; typed < 150100; typed += 0.37) {
       const v = loanView({ ...l, ...loanBaseFor(round2(typed), 12, l, t) }, t, today)
-      expect(Math.abs(v.balance - round2(typed))).toBeLessThanOrEqual(0.011)
+      worst = Math.max(worst, Math.abs(v.balance - round2(typed)))
     }
+    expect(worst).toBeLessThanOrEqual(0.1)
+    // Typing the shown balance again keeps it: the drift doesn't build up.
+    const first = loanView({ ...l, ...loanBaseFor(150004.81, 12, l, t) }, t, today).balance
+    expect(loanView({ ...l, ...loanBaseFor(first, 12, l, t) }, t, today).balance).toBe(first)
   })
 })
 

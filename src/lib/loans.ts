@@ -89,7 +89,10 @@ export function loanView(loan: Loan, transactions: Transaction[], today: Date): 
 /**
  * The `base_balance` and `paid_months` that show `balance` and `paid`, keeping the payments made in the app.
  * Extra payments are not periods. With interest, each payment's interest follows the base, so the base is
- * found by secant steps, then nudged by a satang to the closest balance (rounded interest can skip one).
+ * found by secant steps, then nudged by a satang to the closest balance shown. Each payment's interest is
+ * rounded, so some balances can't be reached: the shown balance can be a few satang off the typed one, more
+ * at high rates over many payments (about ฿0.20 at 28% over 84 payments). The PO accepted this (JJ-142,
+ * 25 ธ.ค. 69). It doesn't build up: typing the shown balance again keeps it.
  */
 export function loanBaseFor(balance: number, paid: number, loan: Loan | null, transactions: Transaction[]) {
   if (!loan) return { base_balance: balance, paid_months: paid }
