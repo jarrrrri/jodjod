@@ -119,4 +119,22 @@ test.describe('wallets', () => {
     await chat.expectToast('เพิ่ม “ใหม่หลักทดสอบ” และตั้งเป็นบัญชีหลักแล้ว')
     await wallets.expectPrimary('ใหม่หลักทดสอบ')
   })
+
+  // WA-6b / WA-6c (JJ-48) cannot be reproduced in demo mode, the only mode e2e runs in: there is no Supabase,
+  // so no server-side default wallet and no archive request to delay. The steps are kept here as fixme so
+  // `/regression` lists them as known gaps; enable once e2e has a Supabase (or a mocked REST layer).
+  test.fixme('WA-6b two tabs delete the same default wallet, the server default wins (JJ-48) @wallets', async () => {
+    // Needs: two browser contexts of the SAME user with a shared server. Demo state lives in per-context localStorage.
+    // Steps: seed main (default) + B + C in both tabs. Tab 1: delete main (B becomes default), then make C the default.
+    // Tab 2 (not reloaded, still shows main as default): delete main.
+    // Expect in tab 2: no error toast; the "บัญชีหลัก" badge ends on C (not B); main gone; balances equal tab 1; no reload.
+    // Do not assert the toast's named default wallet: JJ-107 is not merged.
+  })
+
+  test.fixme('WA-6c deleting on a slow network, then switching user, shows no toast to the other user (JJ-48) @wallets', async () => {
+    // Needs: a real archive request to delay (page.route + delayed fulfil) and a second user. Demo mode has neither:
+    // delete is local and instant, and "log in as another user" only clears localStorage.
+    // Steps: delete a wallet with the archive request held; log out; log in as another user; release the request.
+    // Expect: the other user sees no "ลบ “…” แล้ว" toast; their chat wallet is untouched.
+  })
 })
