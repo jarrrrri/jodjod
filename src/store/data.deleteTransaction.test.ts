@@ -1,5 +1,5 @@
-// JJ-77: deleting a bill payment splits the other payments of its bill again, in one change that is
-// taken back whole when any save fails. All data is made up.
+// Deleting rows in the store (JJ-117: no re-split). Deleting a bill payment writes no other row and
+// never moves plan periods; a failed delete puts the rows back. All data is made up.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CreditCard, Installment, PayType, Transaction } from '../types/database'
 
@@ -16,7 +16,7 @@ vi.stubGlobal('window', globalThis)
 
 const { deleteTransaction, deleteTransactions, useData } = await import('./data')
 const service = await import('../services/transactionService')
-const { allocatePayment, cardView } = await import('../lib/calculators')
+const { cardView } = await import('../lib/calculators')
 
 // Statement day 5. The 5 January bill is 6,000 typed + a 3,500 period = 9,500.
 const jan = (d: number, h = 12) => new Date(2027, 0, d, h)
@@ -27,12 +27,12 @@ const CARD: CreditCard = {
 const PLAN: Installment = {
   id: 'i1', user_id: 'u', card_id: 'c', item_name: 'Fake Phone', total_amount: 35000, monthly_amount: 3500, total_months: 10, paid_months: 4, created_at: '',
 }
-/** A payment split as the app splits it when it is entered after `others`. */
-function pay(id: string, amount: number, on: Date, others: Transaction[] = [], pay_type: PayType = 'full', created_at = ''): Transaction {
+/** A bill payment; `payment`: its stored split (old rows have one, new rows none). */
+function pay(id: string, amount: number, on: Date, payment: Record<string, unknown> = NO_TICK, pay_type: PayType = 'full'): Transaction {
   return {
     id, user_id: 'u', tx_date: on.toISOString(), type: 'CARD_BILL_PAYMENT', category: 'ชำระบัตรเครดิต', category_id: null, item_title: 'ชำระ', amount,
-    payment_method: 'CASH_TRANSFER', card_id: 'c', card_name_snapshot: 'Fake Card', account_id: 'main', is_edited: false, created_at,
-    metadata: { payment: pay_type === 'installment' ? { pay_type, installment_amount: amount, installments: [{ id: 'i1', periods: 1 }] } : allocatePayment(cardView(CARD, [PLAN], [], others, on), amount, pay_type) },
+    payment_method: 'CASH_TRANSFER', card_id: 'c', card_name_snapshot: 'Fake Card', account_id: 'main', is_edited: false, created_at: '',
+    metadata: { payment: { ...payment, pay_type } as never },
   }
 }
 const TICK = { pay_type: 'full', installment_amount: 3500, installments: [{ id: 'i1', periods: 1 }] }
@@ -77,113 +77,29 @@ beforeEach(() => {
   vi.mocked(service.deleteTransactions).mockReset().mockImplementation((ids) => wait(() => void (db = db.filter((r) => !ids.includes(r.id)))))
 })
 
-/** 2,000 on 6 Jan, then 2,000 on 7 Jan: the second ticks the period (repro of the ticket). */
-const two = () => {
-  const a = pay('a', 2000, jan(6))
-  return [a, pay('b', 2000, jan(7), [a])]
-}
+/** 2,000 on 6 Jan (no split), then an old row of 2,000 on 7 Jan that ticked the period. */
+const two = () => [pay('a', 2000, jan(6)), pay('b', 2000, jan(7), TICK)]
+const expense = (id: string): Transaction => ({ ...two()[0], id, type: 'EXPENSE', category: 'อาหาร', payment_method: 'CREDIT_CARD', metadata: {} })
+const paidPeriods = () => cardView(CARD, [PLAN], [], rows(), jan(10)).installments[0].paid
 
-describe('the other payments of the bill are split again', () => {
-  it('the repro is as the ticket says', () => {
-    const [a, b] = two()
-    expect(a.metadata.payment).toEqual(NO_TICK)
-    expect(b.metadata.payment).toEqual(TICK)
-  })
-
-  it('deleting the first of two unticks the period the second ticked, on screen and in the database', async () => {
-    start(two())
-    const done = deleteTransaction('a')
-    expect(row('a')).toBeUndefined()
-    expect(row('b')!.metadata.payment).toEqual(NO_TICK)
-    await settle()
-    expect(await done).toBe(true)
-    expect(stored('a')).toBeUndefined()
-    expect(stored('b')!.metadata.payment).toEqual(NO_TICK)
-    expect(updates().map((c) => c[0])).toEqual(['b'])
-    expect(deletes().map((c) => c[0])).toEqual(['a'])
-  })
-
-  it('deleting the last of two writes no other row', async () => {
-    start(two())
-    const done = deleteTransaction('b')
+describe('deleting a bill payment', () => {
+  it.each(['a', 'b'])('deleting %s writes no other row, the other keeps its split', async (id) => {
+    const list = two()
+    start(list)
+    const before = paidPeriods()
+    const done = deleteTransaction(id)
+    expect(row(id)).toBeUndefined()
     await settle()
     expect(await done).toBe(true)
     expect(updates()).toEqual([])
-    expect(row('a')!.metadata.payment).toEqual(NO_TICK)
-    expect(stored('b')).toBeUndefined()
-  })
-
-  it('the ticks left are those of the remaining payments entered one by one', async () => {
-    const [a, b] = two()
-    const c = pay('c', 4000, jan(8), [a, b])
-    expect(c.metadata.payment).toEqual(NO_TICK)
-    start([a, b, c])
-    const done = deleteTransaction('b')
-    await settle()
-    expect(await done).toBe(true)
-    expect(row('a')!.metadata.payment).toEqual(pay('a', 2000, jan(6)).metadata.payment)
-    expect(row('c')!.metadata.payment).toEqual(pay('c', 4000, jan(8), [a]).metadata.payment)
-    expect(row('c')!.metadata.payment).toEqual(TICK)
-    expect(updates().map((u) => u[0])).toEqual(['c'])
-  })
-
-  it('same day: the one entered first goes first (created_at)', async () => {
-    const a = pay('a', 2000, jan(6), [], 'full', '2027-01-06T01:00:00Z')
-    const b = pay('b', 2000, jan(6), [a], 'full', '2027-01-06T02:00:00Z')
-    const c = pay('c', 2000, jan(6), [a, b], 'full', '2027-01-06T03:00:00Z')
-    expect(b.metadata.payment).toEqual(TICK)
-    start([c, b, a])
-    void deleteTransaction('a')
-    expect(row('b')!.metadata.payment).toEqual(NO_TICK)
-    expect(row('c')!.metadata.payment).toEqual(TICK)
-    await settle()
-  })
-
-  it('across the statement day (JJ-58): a payment of the other bill is not touched', async () => {
-    const early = pay('early', 2000, jan(4)) // pays the 5 December bill
-    const a = pay('a', 2000, jan(5)) // on the statement day: pays the 5 January bill
-    const b = pay('b', 2000, jan(6), [early, a])
-    expect(b.metadata.payment).toEqual(TICK)
-    start([early, a, b])
-    void deleteTransaction('early')
-    expect(row('b')!.metadata.payment).toEqual(TICK)
-    await settle()
-    expect(updates()).toEqual([])
-    start([early, a, b])
-    vi.mocked(service.updateTransaction).mockClear()
-    void deleteTransaction('a')
-    expect(row('b')!.metadata.payment).toEqual(NO_TICK)
-    await settle()
-    expect(updates().map((u) => u[0])).toEqual(['b'])
-  })
-})
-
-describe('rows that keep their split, and rows that are not payments', () => {
-  it('deleting "ผ่อนเดือนนี้แล้ว" (the cycle undo) lets a later full payment tick the period', async () => {
-    const inst = pay('inst', 3500, jan(6), [], 'installment')
-    const p = pay('p', 6000, jan(7), [inst])
-    expect(p.metadata.payment).toEqual(NO_TICK)
-    start([inst, p])
-    const done = deleteTransaction('inst')
-    expect(row('p')!.metadata.payment).toEqual(TICK)
-    await settle()
-    expect(await done).toBe(true)
-    expect(stored('p')!.metadata.payment).toEqual(TICK)
-  })
-
-  it('a row that keeps its split is not rewritten', async () => {
-    const [a, b] = two()
-    const inst = pay('inst', 3500, jan(8), [a, b], 'installment')
-    start([a, b, inst])
-    void deleteTransaction('a')
-    expect(row('inst')).toEqual(inst)
-    await settle()
-    expect(updates().map((u) => u[0])).toEqual(['b'])
+    expect(deletes().map((d) => d[0])).toEqual([id])
+    const other = list.find((t) => t.id !== id)!
+    expect(stored(other.id)).toEqual(other)
+    expect(paidPeriods()).toBe(before)
   })
 
   it('deleting a non-payment writes no other row', async () => {
-    const expense: Transaction = { ...two()[0], id: 'x', type: 'EXPENSE', category: 'อาหาร', payment_method: 'CREDIT_CARD', metadata: {} }
-    start([...two(), expense])
+    start([...two(), expense('x')])
     const done = deleteTransaction('x')
     await settle()
     expect(await done).toBe(true)
@@ -197,36 +113,19 @@ describe('rows that keep their split, and rows that are not payments', () => {
     expect(updates()).toEqual([])
     expect(deletes()).toEqual([])
   })
-})
 
-describe('a save that fails puts every row back as it was', () => {
-  it('the re-split save fails: the row is not deleted, both rows are back on screen', async () => {
+  it('the delete fails: the row is back on screen', async () => {
     const list = two()
     start(list)
     const done = deleteTransaction('a')
     await settle(() => true)
     expect(await done).toBe(false)
-    expect(deletes()).toEqual([])
-    expect(rows().find((t) => t.id === 'a')).toEqual(list[0])
-    expect(rows().find((t) => t.id === 'b')).toEqual(list[1])
+    expect([...rows()].sort((p, q) => p.id.localeCompare(q.id))).toEqual(list)
     expect(db).toEqual(list)
-  })
-
-  it('the delete fails after the re-split was saved: the re-split row is put back in the database too', async () => {
-    const list = two()
-    start(list)
-    const done = deleteTransaction('a')
-    await settle((n) => n === 1)
-    expect(await done).toBe(false)
-    expect([...rows()].sort((x, y) => x.id.localeCompare(y.id))).toEqual(list)
-    expect(stored('a')).toEqual(list[0])
-    expect(stored('b')!.metadata.payment).toEqual(TICK)
-    expect(stored('b')!.is_edited).toBe(false)
   })
 })
 
 describe('JJ-100: several rows deleted together, all or none', () => {
-  const expense = (id: string): Transaction => ({ ...two()[0], id, type: 'EXPENSE', category: 'อาหาร', payment_method: 'CREDIT_CARD', metadata: {} })
   const batches = () => vi.mocked(service.deleteTransactions).mock.calls
   const sorted = () => [...rows()].sort((p, q) => p.id.localeCompare(q.id))
 
@@ -242,63 +141,25 @@ describe('JJ-100: several rows deleted together, all or none', () => {
     expect(db.map((t) => t.id)).toEqual(['a', 'b'])
   })
 
-  it('a bill payment among them: the payments left are split again in the same change', async () => {
+  it('a bill payment among them: no other row is rewritten and periods stay', async () => {
     start([...two(), expense('x')])
+    const before = paidPeriods()
     const done = deleteTransactions(['a', 'x'])
-    expect(row('b')!.metadata.payment).toEqual(NO_TICK)
-    await settle()
-    expect(await done).toBe(true)
-    expect(updates().map((u) => u[0])).toEqual(['b'])
-    expect(batches()).toEqual([[['a', 'x']]])
-    expect(stored('b')!.metadata.payment).toEqual(NO_TICK)
-  })
-
-  it('payments on two bills: the ones left get the ticks of being entered one by one', async () => {
-    const feb = (d: number) => new Date(2027, 1, d, 12)
-    const [a, b] = two()
-    const c = pay('c', 2000, feb(6), [a, b])
-    const d = pay('d', 5000, feb(7), [a, b, c])
-    start([a, b, c, d])
-    const done = deleteTransactions(['a', 'c'])
-    const b2 = { ...b, metadata: { payment: pay('b', 2000, jan(7)).metadata.payment } }
-    expect(row('b')!.metadata.payment).toEqual(b2.metadata.payment)
-    expect(row('d')!.metadata.payment).toEqual(pay('d', 5000, feb(7), [b2]).metadata.payment)
-    await settle()
-    expect(await done).toBe(true)
-    expect(batches()).toEqual([[['a', 'c']]])
-    expect(stored('d')!.metadata.payment).toEqual(row('d')!.metadata.payment)
-  })
-
-  it('every payment of the bill deleted: no row is rewritten', async () => {
-    start(two())
-    const done = deleteTransactions(['a', 'b'])
     await settle()
     expect(await done).toBe(true)
     expect(updates()).toEqual([])
-    expect(db).toEqual([])
+    expect(db.map((t) => t.id)).toEqual(['b'])
+    expect(paidPeriods()).toBe(before)
   })
 
-  it('the delete fails: every row comes back on screen and the re-split is taken back in the database', async () => {
-    const list = [...two(), expense('x')]
-    start(list)
-    const done = deleteTransactions(['a', 'x'])
-    await settle((n) => n === 1)
-    expect(await done).toBe(false)
-    expect(sorted()).toEqual(list)
-    expect(stored('a')).toEqual(list[0])
-    expect(stored('x')).toEqual(list[2])
-    expect(stored('b')!.metadata.payment).toEqual(TICK)
-  })
-
-  it('the re-split save fails: nothing is deleted', async () => {
+  it('the delete fails: every row comes back on screen', async () => {
     const list = [...two(), expense('x')]
     start(list)
     const done = deleteTransactions(['a', 'x'])
     await settle(() => true)
     expect(await done).toBe(false)
-    expect(batches()).toEqual([])
-    expect(db).toEqual(list)
     expect(sorted()).toEqual(list)
+    expect(db).toEqual(list)
   })
 
   it('unknown and repeated ids are dropped; one row left goes as a single delete', async () => {

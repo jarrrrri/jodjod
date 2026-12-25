@@ -2,7 +2,7 @@
 // the app already has, so nothing is counted twice.
 import { sameCut } from '../billingCycle'
 import type { CardView } from '../calculators'
-import { round2 } from '../calculators'
+import { installmentPart, round2 } from '../calculators'
 import { matchCustom, type CategoryRef } from '../categories'
 import { detectExpenseCategory } from '../multiParser'
 import type { CustomCategory, Subscription, Transaction } from '../../types/database'
@@ -121,13 +121,13 @@ export const importedBefore = (statement: Statement, transactions: Transaction[]
   transactions.some((t) => t.metadata.statement?.fp === statement.fingerprint)
 
 /**
- * The card's normal spending once its balance follows the statement: the statement's balance, less
- * the installment periods it bills (the app counts those apart, if the card has installments), plus
- * what the app has on the card after the statement date (payments: from the statement day on, unless
- * the statement already prints them). `tracksInstallments`: whether the app counts the card's
- * installments apart once saved; by default, when the card has open ones.
+ * The card's `normalSigned` once its balance follows the statement (JJ-117): the statement's balance
+ * (its installment periods included: they are charges of that bill), plus what the app has on the
+ * card after the statement date (payments: from the statement day on, unless the statement already
+ * prints them). Installment periods billed in the app after the statement date are not in it; see
+ * `importStatement`, which adds them for the plans as saved.
  */
-export function normalFromStatement(statement: Statement, index: number, card: CardView, transactions: Transaction[], tracksInstallments = card.installments.some((i) => !i.closed)) {
+export function normalFromStatement(statement: Statement, index: number, card: CardView, transactions: Transaction[]) {
   // The card has a later bill stored, whose total holds this file's rows already: its balance stays (JJ-141).
   if (card.bill_date && card.bill_date > statement.statementDate && !sameCut(card.bill_date, statement.statementDate)) return card.normalSigned
   const sc = statement.cards[index]
@@ -149,7 +149,6 @@ export function normalFromStatement(statement: Statement, index: number, card: C
   const paid = own
     .filter((t) => t.type === 'CARD_BILL_PAYMENT' && new Date(t.tx_date).getTime() >= after - DAY / 2)
     .filter(notPrinted)
-    .reduce((n, t) => n + t.amount - (t.metadata.payment?.pay_type?.startsWith('installment') ? t.amount : (t.metadata.payment?.installment_amount ?? 0)), 0)
-  const installments = tracksInstallments ? sc.lines.filter((l) => l.kind === 'installment').reduce((n, l) => n + l.amount, 0) : 0
-  return round2(sc.totalBalance - installments + charged - paid)
+    .reduce((n, t) => n + t.amount - installmentPart(t), 0)
+  return round2(sc.totalBalance + charged - paid)
 }

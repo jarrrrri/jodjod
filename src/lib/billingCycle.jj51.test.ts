@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CreditCard, Installment, Loan, PayType, Transaction } from '../types/database'
 import { cycleView, freeLimit } from './billingCycle'
-import { allocatePayment, cardView, limitPools, poolKey } from './calculators'
+import { cardView, limitPools, poolKey } from './calculators'
 import { billsToPay, carouselLabel, dueCountdown, limitBar, nextDueLabel } from './cycleText'
 import { loanView } from './loans'
 
@@ -25,53 +25,53 @@ const loan = (over: Partial<Loan> = {}): Loan => ({
   total_months: 48, paid_months: 10, sort_order: 0, created_at: '', ...over,
 })
 
-/** A PaySheet payment: allocated with `allocatePayment` on the card as it is on that day, like `payBill`. */
-function paySheet(c: CreditCard, insts: Installment[], rows: Transaction[], amount: number, type: PayType, day: Date): Transaction {
-  const view = cardView(c, insts, [], rows, day)
-  return tx({ type: 'CARD_BILL_PAYMENT', category: 'ชำระบัตรเครดิต', amount, tx_date: day.toISOString(), card_id: c.id, metadata: { payment: allocatePayment(view, amount, type) } })
+/** A PaySheet payment: no split (JJ-117), like `payBill`. */
+function paySheet(c: CreditCard, _insts: Installment[], _rows: Transaction[], amount: number, type: PayType, day: Date): Transaction {
+  return tx({ type: 'CARD_BILL_PAYMENT', category: 'ชำระบัตรเครดิต', amount, tx_date: day.toISOString(), card_id: c.id, metadata: { payment: { pay_type: type, installment_amount: 0, installments: [] } } })
 }
 const cycle = (c: CreditCard, insts: Installment[], rows: Transaction[], today: Date) => cycleView(cardView(c, insts, [], rows, today), rows, today)
+const NO_SPLIT = { installment_amount: 0, installments: [] }
 
-describe('PaySheet amounts and allocatePayment (bill with an installment period)', () => {
-  // Bill of 3 Dec: typed 6,000 + period 3,500 = 9,500.
+describe('PaySheet amounts (bill with an installment period)', () => {
+  // Bill of 3 Dec: typed 6,000 + period 5/10 of 3,500 = 9,500 (JJ-117: billed from paid_as_of on).
   const I = card({ id: 'c', initial_balance: 6000 })
+  const P = plan({ paid_as_of: '2026-12-02' })
   const day = (d: number, m = 11, y = 2026) => new Date(y, m, d, 12)
+  const paidPeriods = (c: CreditCard, insts: Installment[], rows: Transaction[], d: Date) => cycle(c, insts, rows, d).card.installments[0].paid
 
-  it('"ตามยอด" pays the whole bill: the period goes to the installment, due 0', () => {
-    const p = paySheet(I, [plan()], [], cycle(I, [plan()], [], day(20)).due, 'full', day(20))
+  it('"ตามยอด" pays the whole bill: due 0, the period count does not move', () => {
+    const p = paySheet(I, [P], [], cycle(I, [P], [], day(20)).due, 'full', day(20))
     expect(p.amount).toBe(9500)
-    expect(p.metadata.payment).toMatchObject({ installment_amount: 3500, installments: [{ id: 'i1', periods: 1 }] })
-    expect(cycle(I, [plan()], [p], day(20))).toMatchObject({ due: 0, state: 'paid', overpaid: 0 })
+    expect(p.metadata.payment).toMatchObject(NO_SPLIT)
+    expect(cycle(I, [P], [p], day(20))).toMatchObject({ due: 0, state: 'paid', overpaid: 0 })
+    expect(paidPeriods(I, [P], [p], day(20))).toBe(paidPeriods(I, [P], [], day(20)))
   })
 
-  it('partial ฿4,000 then "ตามยอด" in the same month: second payment is the due ฿5,500, period not allocated twice', () => {
-    const p1 = paySheet(I, [plan()], [], 4000, 'custom', day(10))
-    const after1 = cycle(I, [plan()], [p1], day(15))
+  it('partial ฿4,000 then "ตามยอด" in the same month: second payment is the due ฿5,500', () => {
+    const p1 = paySheet(I, [P], [], 4000, 'custom', day(10))
+    const after1 = cycle(I, [P], [p1], day(15))
     expect(after1).toMatchObject({ paid: 4000, due: 5500, state: 'partial' })
-    const p2 = paySheet(I, [plan()], [p1], after1.due, 'full', day(15))
-    expect(p2.metadata.payment?.installment_amount).toBe(0)
-    expect(cycle(I, [plan()], [p1, p2], day(15))).toMatchObject({ paid: 9500, due: 0, state: 'paid', overpaid: 0 })
+    const p2 = paySheet(I, [P], [p1], after1.due, 'full', day(15))
+    expect(cycle(I, [P], [p1, p2], day(15))).toMatchObject({ paid: 9500, due: 0, state: 'paid', overpaid: 0 })
   })
 
   it('"ขั้นต่ำ" = 8% of 6,000 (480 → at least 500) + 3,500 = 4,000', () => {
-    const v = cycle(I, [plan()], [], day(20))
+    const v = cycle(I, [P], [], day(20))
     expect(v.minimum).toBe(4000)
-    const p = paySheet(I, [plan()], [], v.minimum, 'min', day(20))
-    expect(p.metadata.payment?.installment_amount).toBe(3500)
-    expect(cycle(I, [plan()], [p], day(20))).toMatchObject({ due: 5500, minimum: 0 })
+    const p = paySheet(I, [P], [], v.minimum, 'min', day(20))
+    expect(cycle(I, [P], [p], day(20))).toMatchObject({ due: 5500, minimum: 0 })
   })
 
-  // JJ-58: a period paid earlier in the same billing cycle (even in the previous calendar month) is
-  // not allocated again. Statement 25 Dec, due 10 Jan: ฿4,000 on 28 Dec pays the ฿3,500 period;
-  // "ตามยอด" on 5 Jan (due ฿5,500) goes to normal spending, so the ฿9,500 bill ends at due 0.
+  // JJ-58: every payment of the billing cycle pays its bill, even in the previous calendar month.
+  // Statement 25 Dec, due 10 Jan: ฿4,000 on 28 Dec and "ตามยอด" ฿5,500 on 5 Jan end the ฿9,500 bill at due 0.
   it('part-payment in Dec + "ตามยอด" in Jan of the same bill leaves due 0', () => {
     const X = card({ id: 'c', initial_balance: 6000, statement_day: 25, due_day: 10 })
-    const p1 = paySheet(X, [plan()], [], 4000, 'custom', day(28))
-    const mid = cycle(X, [plan()], [p1], day(5, 0, 2027))
+    const PX = plan({ paid_as_of: '2026-12-24' })
+    const p1 = paySheet(X, [PX], [], 4000, 'custom', day(28))
+    const mid = cycle(X, [PX], [p1], day(5, 0, 2027))
     expect(mid).toMatchObject({ bill: 9500, paid: 4000, due: 5500 })
-    const p2 = paySheet(X, [plan()], [p1], mid.due, 'full', day(5, 0, 2027))
-    expect(p2.metadata.payment?.installment_amount).toBe(0)
-    expect(cycle(X, [plan()], [p1, p2], day(5, 0, 2027))).toMatchObject({ paid: 9500, due: 0, state: 'paid' })
+    const p2 = paySheet(X, [PX], [p1], mid.due, 'full', day(5, 0, 2027))
+    expect(cycle(X, [PX], [p1, p2], day(5, 0, 2027))).toMatchObject({ paid: 9500, due: 0, state: 'paid' })
   })
 
   it('decimal bill: ฿1,234.56 paid ฿1,000.06 leaves exactly ฿234.50', () => {
@@ -150,9 +150,9 @@ describe('shared limit', () => {
   it('shared pool with a credit balance: the bar and วงเงินว่าง agree', () => {
     const G1 = card({ id: 'G1', credit_limit: 50000, initial_balance: 7000, limit_group: 'g' })
     const G2 = card({ id: 'G2', credit_limit: 50000, initial_balance: 0, limit_group: 'g' })
-    const insts = [plan({ card_id: 'G2' })]
-    // G2 has a ฿3,500 period on the bill of 3 Dec; ฿5,500 paid after it is ฿2,000 too much on normal spending.
-    const p = tx({ type: 'CARD_BILL_PAYMENT', category: 'ชำระบัตรเครดิต', amount: 5500, tx_date: at(11, 10), card_id: 'G2', metadata: { payment: { pay_type: 'custom', installment_amount: 3500, installments: [{ id: 'i1', periods: 1 }] } } })
+    const insts = [plan({ card_id: 'G2', paid_as_of: '2026-12-02' })]
+    // G2 has a ฿3,500 period on the bill of 3 Dec; ฿5,500 paid after it is ฿2,000 too much (JJ-117: no split).
+    const p = tx({ type: 'CARD_BILL_PAYMENT', category: 'ชำระบัตรเครดิต', amount: 5500, tx_date: at(11, 10), card_id: 'G2', metadata: { payment: { pay_type: 'custom', installment_amount: 0, installments: [] } } })
     const rows = [p]
     const v1 = cycleView(cardView(G1, [], [], rows, TODAY), rows, TODAY)
     const v2 = cycleView(cardView(G2, insts, [], rows, TODAY), rows, TODAY)

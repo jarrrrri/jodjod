@@ -1,7 +1,8 @@
 // Installment plans billed on a card statement, and what each one means for the app's installments:
 // a new one to add, one whose periods paid should move, or one already right.
-import { round2, type InstallmentView } from '../calculators'
-import type { Installment, NewInstallment, Transaction } from '../../types/database'
+import { STATEMENT_SHIFT_DAYS } from '../billingCycle'
+import { billedSince, lastDate, round2, statementsBetween, type InstallmentView } from '../calculators'
+import type { Installment, NewInstallment } from '../../types/database'
 import type { Statement, StatementLine } from './types'
 
 /** One plan billed this month: a principal line, and the interest line that goes with it if any. */
@@ -100,50 +101,66 @@ export interface PlanMatch {
   /** The app's installment, or null for a new one. */
   inst: InstallmentView | null
   status: PlanStatus
-  /** Periods paid once saved, as `installmentView` counts them. */
+  /** Periods paid today once saved, as `installmentView` counts them. */
   target: number
-  /** `paid_months` to save so that `installmentView(...).paid` becomes `target`. */
+  /** `paid_months` to save so that the plan shows `plan.period` on the statement date (JJ-117). */
   paidMonths: number
+  /** For a new plan: the `paid_as_of` to save, the day before the card's own cut of this statement. */
+  paidAsOf: string | null
   /** The plan's number of periods is not the installment's. */
   mismatch: boolean
   /** Ticked to begin with. */
   on: boolean
 }
 
+/** The statement's card and date, and today: what a plan's count is worked out against (JJ-117). */
+export interface MatchAt {
+  statementDay: number
+  /** The printed statement date, `YYYY-MM-DD`. */
+  statementDate: string
+  today: Date
+}
+
+const dateOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const localDay = (iso: string) => new Date(`${iso.slice(0, 10)}T00:00:00`)
 /**
- * Installments with a period paid in the app from the statement day on, i.e. the bill this
- * statement prints was already paid in the app. A payment on the statement day itself pays that
- * bill (JJ-58, as in `allocatePayment` and `cycleView`); one before it paid an earlier bill. The cut is
- * the local midnight that opens the statement day.
+ * The card's own statement date of the printed one: a bank may print a date a few days off the
+ * card's statement day (`STATEMENT_SHIFT_DAYS`), and periods are billed on the card's day.
  */
-export function paidAfterStatement(statementDate: string, transactions: Transaction[]): Set<string> {
-  const from = new Date(`${statementDate}T00:00:00`).getTime()
-  const ids = new Set<string>()
-  for (const t of transactions) {
-    const payment = t.type === 'CARD_BILL_PAYMENT' ? t.metadata.payment : undefined
-    if (!payment || new Date(t.tx_date).getTime() < from) continue
-    for (const i of payment.installments ?? []) if (i.periods > 0) ids.add(i.id)
-  }
-  return ids
+const cutOf = (statementDay: number, iso: string) => {
+  const d = localDay(iso)
+  return lastDate(statementDay, new Date(d.getFullYear(), d.getMonth(), d.getDate() + STATEMENT_SHIFT_DAYS))
+}
+const dayBefore = (iso: string) => {
+  const d = localDay(iso)
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1)
+}
+const dayBeforeCut = (statementDay: number, iso: string) => {
+  const c = cutOf(statementDay, iso)
+  return new Date(c.getFullYear(), c.getMonth(), c.getDate() - 1)
 }
 
 /**
- * Period `p` is on this bill and not paid yet: paid is `p - 1`, and paying the bill in the app
- * counts `p`. If the app paid the installment from the statement day on (`paidAfter`, from
- * `paidAfterStatement`), this bill is paid and so is `p`. Periods paid in the app are kept, so only
- * `paid_months` changes.
+ * The bill of statement date `D` holds period `p` (JJ-117: a plan moves on one period per statement
+ * date). A new plan saves `paid_months = p - 1` and is billed from the day before `D` on (see
+ * `planChanges`), so bill `D` is its period `p`. A plan in the app keeps its anchor; only
+ * `paid_months` moves, so that the periods billed in the app up to `D` and those closed early make
+ * `p`. Imported again, it is already right. `target`: what the plan then shows today.
  */
-export function matchFor(plan: Plan, inst: InstallmentView | null, paidAfter: ReadonlySet<string> = new Set()): PlanMatch {
+export function matchFor(plan: Plan, inst: InstallmentView | null, at: MatchAt): PlanMatch {
   if (!inst) {
-    const target = Math.max(0, plan.period - 1)
-    return { plan, inst, status: 'new', target, paidMonths: target, mismatch: false, on: true }
+    const paidMonths = Math.max(0, plan.period - 1)
+    const anchor = dayBeforeCut(at.statementDay, at.statementDate)
+    const target = Math.min(plan.of, paidMonths + statementsBetween(at.statementDay, anchor, at.today))
+    return { plan, inst, status: 'new', target, paidMonths, paidAsOf: dateOf(anchor), mismatch: false, on: true }
   }
   const mismatch = plan.of !== inst.total_months
-  const target = Math.min(inst.total_months, paidAfter.has(inst.id) ? plan.period : plan.period - 1)
-  const inApp = inst.paid - inst.paid_months
-  const paidMonths = Math.max(0, target - inApp)
+  // Never more than the plan has, when its number of periods is not the statement's.
+  const paidMonths = Math.min(inst.total_months, Math.max(0, plan.period - billedSince(inst, at.statementDay, cutOf(at.statementDay, at.statementDate)) - inst.closePeriods))
+  const later = Math.min(billedSince(inst, at.statementDay, at.today), Math.max(0, inst.total_months - paidMonths - inst.closePeriods))
+  const target = Math.min(inst.total_months, paidMonths + later + inst.closePeriods)
   const status: PlanStatus = inst.closed ? 'closed' : inst.paid === target ? 'ok' : inst.paid > target ? 'over' : 'update'
-  return { plan, inst, status, target, paidMonths, mismatch, on: status === 'update' && !mismatch }
+  return { plan, inst, status, target, paidMonths, paidAsOf: null, mismatch, on: status === 'update' && !mismatch }
 }
 
 /** Within 1 baht of the principal, or of principal + interest. */
@@ -154,7 +171,7 @@ const sameAmount = (inst: InstallmentView, plan: Plan) => Math.abs(inst.monthly_
  * installment with no ref, the same number of periods and the same amount, when exactly one fits.
  * One installment pairs with one plan only.
  */
-export function matchPlans(plans: Plan[], installments: InstallmentView[], paidAfter: ReadonlySet<string> = new Set()): PlanMatch[] {
+export function matchPlans(plans: Plan[], installments: InstallmentView[], at: MatchAt): PlanMatch[] {
   const taken = new Set<string>()
   const byRef = plans.map((p) => {
     const inst = installments.find((i) => i.statement_ref === p.key && !taken.has(i.id)) ?? null
@@ -170,7 +187,7 @@ export function matchPlans(plans: Plan[], installments: InstallmentView[], paidA
         taken.add(inst.id)
       }
     }
-    return matchFor(p, inst, paidAfter)
+    return matchFor(p, inst, at)
   })
 }
 
@@ -186,16 +203,13 @@ export interface PlanRow extends PlanMatch {
   name: string
 }
 
-/**
- * Plans of every card the user chose an app card for; `views[i]` is that card, or null.
- * `transactions`: the app's, to tell whether this bill was already paid in the app.
- */
-export function planRows(statement: Statement, views: ({ installments: InstallmentView[] } | null)[], transactions: Transaction[]): PlanRow[] {
-  const paidAfter = paidAfterStatement(statement.statementDate, transactions)
+/** Plans of every card the user chose an app card for; `views[i]` is that card, or null. */
+export function planRows(statement: Statement, views: ({ installments: InstallmentView[]; statement_day: number } | null)[], today: Date): PlanRow[] {
   return statement.cards.flatMap((_, ci) => {
     const v = views[ci]
     if (!v) return []
-    return matchPlans(plansOf(statement, ci), v.installments, paidAfter).map((m, i) => ({ ...m, id: `${ci}:p${i}`, card: ci, name: m.plan.name }))
+    const at = { statementDay: v.statement_day, statementDate: statement.statementDate, today }
+    return matchPlans(plansOf(statement, ci), v.installments, at).map((m, i) => ({ ...m, id: `${ci}:p${i}`, card: ci, name: m.plan.name }))
   })
 }
 
@@ -216,8 +230,9 @@ export const movedCount = (c: PlanChanges) => c.update.filter((u) => u.patch.pai
  * only gets its periods paid, and the plan's key when it holds another or none (the user may pair
  * it by hand): name, amount and periods stay. A plan already right that was paired by amount gets
  * the key too, so next month it is found by key even when the amount moves (the last period).
+ * A new one is billed in the app from the day before the statement date on (JJ-117, `matchFor`).
  */
-export function planChanges(plans: PlanRow[], cardIds: (string | null)[]): PlanChanges {
+export function planChanges(plans: PlanRow[], cardIds: (string | null)[], statementDate: string): PlanChanges {
   const out: PlanChanges = { add: [], update: [] }
   for (const p of plans) {
     const card_id = cardIds[p.card]
@@ -237,6 +252,7 @@ export function planChanges(plans: PlanRow[], cardIds: (string | null)[]): PlanC
         monthly_amount: p.plan.monthly,
         total_months: p.plan.of,
         paid_months: p.paidMonths,
+        paid_as_of: p.paidAsOf ?? dateOf(dayBefore(statementDate)),
         statement_ref: p.plan.key,
       })
     } else {

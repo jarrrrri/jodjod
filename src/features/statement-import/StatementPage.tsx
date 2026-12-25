@@ -6,7 +6,7 @@ import { CardSwatch } from '../../components/ui/Sheet'
 import { cardView, round2, type CardView } from '../../lib/calculators'
 import { STATEMENT_SHIFT_DAYS, statementDayGap } from '../../lib/billingCycle'
 import { baht, shortDate } from '../../lib/format'
-import { movedCount, paidAfterStatement, pairable, planChanges, planChosen, planRows, plansOf, type PlanRow } from '../../lib/statement/installments'
+import { movedCount, pairable, planChanges, planChosen, planRows, plansOf, type PlanRow } from '../../lib/statement/installments'
 import { buildRows, FLAG_LABEL, importedBefore, normalFromStatement, type ImportRow } from '../../lib/statement/match'
 import { cardDraftFrom, cardRowFrom, newCardIndexes, tickedCards, type CardDraft } from '../../lib/statement/newCard'
 import { MAX_STATEMENT_BYTES, readStatement } from '../../lib/statement/read'
@@ -71,8 +71,6 @@ const matchData = () => {
   return { transactions: d.transactions, subscriptions: d.subscriptions, custom: d.categories }
 }
 
-/** Whether saving adds installments to statement card `i`: then its billed periods leave normal spending. */
-const addsPlans = (plans: PlanRow[], i: number) => plans.some((p) => p.card === i && !p.inst && planChosen(p))
 
 /** "นำเข้า Statement": pick a PDF, read it on this device, check the rows, save them. */
 export function StatementPage() {
@@ -132,7 +130,7 @@ export function StatementPage() {
       setStatement(s)
       setCardIds(matched.map((c) => c?.id ?? null))
       setRows(buildRows(s, matched, { transactions, subscriptions, custom }))
-      setPlans(planRows(s, matched, transactions))
+      setPlans(planRows(s, matched, useUi.getState().today))
       setChoices(s.cards.map(() => 'new'))
       setAdded([])
       setUnticked([])
@@ -172,7 +170,7 @@ export function StatementPage() {
     const views = viewsOf(ids)
     setCardIds(ids)
     setRows(buildRows(statement, views, matchData()))
-    setPlans(planRows(statement, views, useData.getState().transactions))
+    setPlans(planRows(statement, views, useUi.getState().today))
     setPickError(false)
   }
 
@@ -187,7 +185,7 @@ export function StatementPage() {
     setAdded(nextAdded)
     if (!f.thenSave) return chooseCards(ids)
     // "เพิ่มบัตรและบันทึก": the rows as ticked; the new card has no installments, so every plan is new.
-    const nextPlans = [...plans.filter((p) => p.card !== f.index), ...planRows(statement, viewsOf(ids), useData.getState().transactions).filter((p) => p.card === f.index)]
+    const nextPlans = [...plans.filter((p) => p.card !== f.index), ...planRows(statement, viewsOf(ids), useUi.getState().today).filter((p) => p.card === f.index)]
     setCardIds(ids)
     setPlans(nextPlans)
     void save({ cardIds: ids, rows, plans: nextPlans, added: nextAdded })
@@ -223,7 +221,7 @@ export function StatementPage() {
       done.push(i)
     }
     // As for one card: the rows as ticked; the new cards have no installments, so every plan is new.
-    const fresh = planRows(statement, viewsOf(ids), useData.getState().transactions)
+    const fresh = planRows(statement, viewsOf(ids), useUi.getState().today)
     const nextPlans = [...plans.filter((p) => !done.includes(p.card)), ...fresh.filter((p) => done.includes(p.card))]
     setAdded(nextAdded)
     setCardIds(ids)
@@ -236,7 +234,7 @@ export function StatementPage() {
     if (!statement) return
     const views = viewsOf(snap.cardIds)
     const chosen = snap.rows.filter((r) => r.on && !r.locked && snap.cardIds[r.card])
-    const changes = planChanges(snap.plans, snap.cardIds)
+    const changes = planChanges(snap.plans, snap.cardIds, statement.statementDate)
     // Nothing ticked (every line already in chat) still confirms the statement for its cards (JJ-57).
     if (!chosen.length && !changes.add.length && !movedCount(changes) && !snap.cardIds.some(Boolean)) return
     const now = useData.getState().transactions
@@ -247,7 +245,7 @@ export function StatementPage() {
       // A card added from the statement always follows it, so nothing is counted twice.
       if (!card || !(follow || snap.added.includes(card.id))) return
       if (!snap.rows.some((r) => r.card === i) && !snap.plans.some((p) => p.card === i)) return
-      normals.set(card.id, normalFromStatement(statement, i, card, now, addsPlans(snap.plans, i) || undefined))
+      normals.set(card.id, normalFromStatement(statement, i, card, now))
     })
     const count = await importStatement({ fingerprint: statement.fingerprint, statementDate: statement.statementDate, rows: snap.rows, cardIds: snap.cardIds, normals, bills, installments: changes })
     if (count === null) return
@@ -331,7 +329,7 @@ export function StatementPage() {
           before={importedBefore(statement, transactions)}
           normalOf={(i) => {
             const card = viewOf(i)
-            return card ? { now: card.normal, next: Math.max(0, normalFromStatement(statement, i, card, transactions, addsPlans(plans, i) || undefined)) } : null
+            return card ? { now: card.normal, next: Math.max(0, normalFromStatement(statement, i, card, transactions)) } : null
           }}
         />
       )}
@@ -340,7 +338,7 @@ export function StatementPage() {
       {editedPlan && (
         <PlanEditor
           row={editedPlan}
-          paidAfter={statement ? paidAfterStatement(statement.statementDate, transactions) : new Set()}
+          at={{ statementDay: viewOf(editedPlan.card)?.statement_day ?? 1, statementDate: statement?.statementDate ?? '', today: useUi.getState().today }}
           choices={pairable(viewOf(editedPlan.card)?.installments ?? [], plans.filter((x) => x.card === editedPlan.card), plans.filter((x) => x.card === editedPlan.card).indexOf(editedPlan))}
           onClose={() => setEditingPlan(null)}
           onSave={(next) => (setPlans(plans.map((x) => (x.id === next.id ? next : x))), setEditingPlan(null))}

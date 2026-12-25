@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cycleView } from '../../lib/billingCycle'
-import { allocatePayment, cardView } from '../../lib/calculators'
+import { cardView } from '../../lib/calculators'
 import type { CreditCard, Transaction } from '../../types/database'
 import { askText, billAmount, billToAsk, leftLabel, paidInFullLine } from './billAsk'
 
@@ -35,7 +35,6 @@ const example: Transaction[] = [
   charge('C', 400, at(11, 19)),
 ]
 const views = (rows: Transaction[], today = TODAY, cards = [A, B, C]) => cards.map((c) => cycleView(cardView(c, [], [], rows, today), rows, today))
-const viewOf = (id: string, rows: Transaction[], today = TODAY) => views(rows, today).find((v) => v.card.id === id)!
 
 describe('leftLabel', () => {
   it('is whole baht with ~', () => {
@@ -143,9 +142,3 @@ describe('paidInFullLine', () => {
   })
 })
 
-describe('pay in full from the chat', () => {
-  it('uses the same allocation as PaySheet "เต็มบิล" for what is left', () => {
-    const v = viewOf('A', [...example, pay('A', 4000, at(11, 18))])
-    expect(allocatePayment(v.card, v.due, 'full')).toEqual({ pay_type: 'full', installment_amount: 0, installments: [] })
-  })
-})

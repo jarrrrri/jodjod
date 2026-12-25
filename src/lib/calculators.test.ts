@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CreditCard, Installment, PayType, Transaction } from '../types/database'
-import { allocatePayment, cardView, cashSummary, debtParts, initialFromUsed, lastDate, monthSummary, nextDate, payoffOrder } from './calculators'
+import { cardView, cashSummary, debtParts, initialFromUsed, lastDate, monthSummary, nextDate, payoffOrder } from './calculators'
 
 const today = new Date(2026, 11, 20, 12)
 const nextMonth = new Date(2027, 0, 5, 12)
@@ -11,6 +11,8 @@ const card = (over: Partial<CreditCard> = {}): CreditCard => ({
 })
 const iphone: Installment = {
   id: 'i1', user_id: 'u', card_id: 'ktc', item_name: 'iPhone', total_amount: 35000, monthly_amount: 3500, total_months: 10, paid_months: 4, created_at: '',
+  // JJ-117: billed in the app from the 3 Dec statement on, so that bill holds period 5/10.
+  paid_as_of: '2026-12-02',
 }
 let seq = 0
 const tx = (over: Partial<Transaction>): Transaction => ({
@@ -19,21 +21,24 @@ const tx = (over: Partial<Transaction>): Transaction => ({
 })
 const charge = (amount: number) => tx({ amount, payment_method: 'CREDIT_CARD', card_id: 'ktc' })
 const view = (list: Transaction[], now = today, inst = [iphone]) => cardView(card(), inst, [], list, now)
-const pay = (list: Transaction[], amount: number, type: PayType = 'custom') =>
-  tx({ type: 'CARD_BILL_PAYMENT', category: 'ชำระบัตรเครดิต', amount, card_id: 'ktc', metadata: { payment: allocatePayment(view(list), amount, type) } })
+/** A bill payment: no split (JJ-117). */
+const pay = (_list: Transaction[], amount: number, type: PayType = 'custom') =>
+  tx({ type: 'CARD_BILL_PAYMENT', category: 'ชำระบัตรเครดิต', amount, card_id: 'ktc', metadata: { payment: { pay_type: type, installment_amount: 0, installments: [] } } })
 
 describe('cardView', () => {
   it('adds charges and this month of installments to the bill', () => {
     const v = view([charge(699)])
-    expect(v).toMatchObject({ normal: 6699, chatAdded: 699, remaining: 10199, owed: 27699, dueIn: 3, minimumDue: 4036 })
+    // JJ-117: the period billed on 3 Dec is a charge, so it is in normal.
+    expect(v).toMatchObject({ normal: 10199, chatAdded: 699, remaining: 10199, owed: 27699, dueIn: 3, minimumDue: 4036 })
   })
 
-  it('full payment clears the bill and advances the installment; deleting it undoes both', () => {
+  it('full payment clears the bill; the period moved on with the statement, not the payment', () => {
     const p = pay([], 9500, 'full')
     const v = view([p])
     expect(v).toMatchObject({ normal: 0, remaining: 0, minimumDue: 0, fullyPaid: true, statement: 9500, owed: 17500 })
-    expect(v.installments[0]).toMatchObject({ paid: 5, paidThisMonth: true })
-    expect(view([])).toMatchObject({ normal: 6000, remaining: 9500, fullyPaid: false })
+    expect(v.installments[0]).toMatchObject({ paid: 5 })
+    expect(view([])).toMatchObject({ normal: 9500, remaining: 9500, fullyPaid: false })
+    expect(view([]).installments[0]).toMatchObject({ paid: 5 })
   })
 
   it('minimum payment leaves the rest owed and no further minimum', () => {
@@ -46,10 +51,10 @@ describe('cardView', () => {
     const only = (list: Transaction[]) => cardView(card({ initial_balance: 0 }), [iphone], [], list, today)
     const step = (list: Transaction[], amount: number) => [
       ...list,
-      tx({ type: 'CARD_BILL_PAYMENT', amount, card_id: 'ktc', metadata: { payment: allocatePayment(only(list), amount, 'custom') } }),
+      pay(list, amount),
     ]
     const first = step([], 1000)
-    expect(only(first)).toMatchObject({ remaining: 2500, normal: 0, statement: 3500 })
+    expect(only(first)).toMatchObject({ remaining: 2500, normal: 2500, statement: 3500 })
     const second = only(step(first, 2500))
     expect(second).toMatchObject({ remaining: 0, normalSigned: 0, fullyPaid: true })
     expect(second.installments[0].paid).toBe(5)
@@ -71,7 +76,7 @@ describe('cardView', () => {
   it('starts a new cycle next month without resetting anything', () => {
     const v = view([pay([], 9500, 'full')], nextMonth)
     expect(v).toMatchObject({ remaining: 3500, paidThisMonth: 0, fullyPaid: false })
-    expect(v.installments[0]).toMatchObject({ paid: 5, paidThisMonth: false })
+    expect(v.installments[0]).toMatchObject({ paid: 6, billedThisCycle: true })
   })
 
   it('closing an installment early does not touch normal spending, even if the bank charged less', () => {
@@ -160,7 +165,7 @@ it('clamps day 31 and rolls over the year', () => {
 
 describe('debtParts', () => {
   it('adds up card spending, installments left and loans', () => {
-    expect(debtParts([view([])], [100000, 5000])).toEqual({ normal: 6000, installments: 21000, loans: 105000, total: 132000 })
+    expect(debtParts([view([])], [100000, 5000])).toEqual({ normal: 9500, installments: 17500, loans: 105000, total: 132000 })
   })
 })
 
