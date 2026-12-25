@@ -573,3 +573,9 @@ Everything in R1 to R12 has a section above. Add a section here (table: Id, Step
 - Edit "จ่ายแล้ว (งวด)" → the sheet shows exactly the typed value; it moves on at the next statement date.
 - "ปิดยอดทั้งหมด" → plan closed, normal spending unchanged.
 - Statement import: a new plan shows the printed n/N; an existing plan updates to n/N; the bill equals the statement total; importing the same file again changes nothing.
+
+## JJ-134 · Export all my data as CSV (zip)
+- Seeded account (2+ wallets incl. one archived, 1 deleted card, 1 loan, 1 goal, 1 recurring, 3 transactions) → บัญชี → "ส่งออกข้อมูลทั้งหมด": row shows "กำลังเตรียมไฟล์…" then one `jodjai-export-YYYY-MM-DD.zip` downloads and the green note "ดาวน์โหลดไฟล์แล้ว…" shows.
+- Unzip (macOS Finder / Windows Explorer): 9 CSVs with Thai names. `รายการ.csv` has Thai header row, 3 data rows, no uuid anywhere, time (Bangkok, Gregorian year) matches the app list. `โปรไฟล์.csv` shows display name and income. The deleted card and archived wallet appear with their deletion/archive dates. Opens in Excel with Thai text intact.
+- New empty account: zip holds header-only files, and `โปรไฟล์.csv` still has its row; no error.
+- Row is disabled until data has loaded; works in demo mode.
