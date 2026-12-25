@@ -152,6 +152,7 @@
 | JJ-137 | ข้อเสนอ: ตัด JJ-87 การ์ดฉลอง | บันทึกไว้ · PO ยังไม่ตัดสินใจ |
 | JJ-138 | ข้อเสนอ: JJ-86 เป้าเก็บเงินเป็นเป้าบนกระเป๋าเก็บเงิน | บันทึกไว้ · PO ยังไม่ตัดสินใจ |
 | JJ-139 | ข้อเสนอ: พัก ticket เก่า + ไม่เพิ่มตัวอ่าน Statement ธนาคารใหม่ | บันทึกไว้ · PO ยังไม่ตัดสินใจ |
+| JJ-142 | จ่ายค่างวดสินเชื่อ: ระบุยอด เลือกกระเป๋า และโปะเพิ่มได้ + จัดแนวปุ่ม | พร้อมทำ · สูง · ขนาด M · `feature-dev` opus · หลัง JJ-141 และ PR #228 |
 
 **ลำดับที่แนะนำจาก review 25 ธ.ค.:** JJ-121 → JJ-117 และ JJ-118 → JJ-120 → JJ-119 (หลัง JJ-117, JJ-118) → ข้อเสนอลดขอบเขต JJ-136–139 (PO ตัดสินใจ) → JJ-126/JJ-127 ทีละหน้า → JJ-134 → JJ-131 → JJ-132
 
@@ -1818,6 +1819,66 @@ Also: no new bank statement parsers until users ask for a bank.
 
 ---
 
+### JJ-142 · Loan payment sheet: choose the amount and wallet, and record extra payments (โปะ)
+
+| | |
+|---|---|
+| Status | Ready (PO asked 25 Dec) |
+| Phase / Priority | Phase 1 · high (an extra payment cannot be recorded correctly today) |
+| Size | M |
+| Owner | `feature-dev` **model opus** (money), reviewer opus |
+| Branch | `feat/loan-pay-sheet` |
+| Design | none in canvas: reuse the card `PaySheet` layout |
+| Depends on | JJ-141 (`feat/editable-bill`) and PR #228 (JJ-118) merged first: they edit `CardsTab.tsx`, `store/data.ts`, `store/ui.ts`. PR #217 (HOLD) also edits `CardsTab.tsx` |
+| Likely files | `src/lib/loans.ts` + test, `src/features/cards-and-debt/CardsTab.tsx` (`LoanRow`), new `src/features/loans/LoanPaySheet.tsx` + test, `src/store/data.ts` (`payLoan`), `src/store/ui.ts` and where sheets are rendered, `src/features/chat-logger/TransactionForm.tsx`, `src/types/database.ts` (metadata type), `docs/REGRESSION.md` |
+| Migration | none (the new flag lives in the transaction's `metadata` JSON) |
+
+**User story:** As a user paying off a loan I want to enter how much I really paid and from which wallet, so that extra payments bring the balance down correctly.
+
+**Now:**
+- "จ่ายงวดนี้แล้ว ฿X" calls `payLoan` at once: always `monthly_amount`, always the default wallet, no sheet.
+- Once paid, the row only offers "ยกเลิก". There is no way to add an extra payment in the same month.
+- The amount can be changed only by finding the row in the transaction list; `TransactionForm` hides the wallet for loan payments.
+- "ยกเลิก" has `px-2`, so its text is not flush with the balance above it.
+
+**Findings (do not just allow a second payment):**
+- `loanView` counts every payment as one period (`paid_months + payments.length`), and `loanBaseFor` does the same. An extra payment would move "งวด n/total" forward and could close the loan early.
+- `principalPart` takes a month's interest out of every payment, so a second payment in a month would be charged interest twice.
+- With an interest rate, paying exactly `balance` leaves that month's interest as a remainder. The pay-off amount must include it.
+
+**Rules:**
+1. A regular payment, of any amount, is one period and pays that month's interest once. ฿5,200 paid on a ฿200 period is one period; the rest reduces principal.
+2. An extra payment is saved with `metadata.loan_extra: true`. It is not a period, does not change `paidTx` or `due`, and all of it reduces principal.
+3. Rows without the flag keep today's behaviour, so saved history does not change.
+
+**UI (copy proposed by BA):**
+- Not paid this month: the button opens the sheet "จ่ายค่างวด" with "ค่างวดนี้" (default), "ระบุเอง" and "ปิดยอดทั้งหมด", then `PayFromChips`.
+- Paid this month: the row keeps "งวดนี้จ่ายแล้ว ฿X" and gains a "โปะเพิ่ม" button. It opens the same sheet with "ระบุเอง" (default) and "ปิดยอดทั้งหมด".
+- Each extra payment this month has its own line "โปะเพิ่ม ฿X". Every payment line has "แก้ไข" (opens `TransactionForm`) and "ยกเลิก".
+- Closed loan: no pay buttons, but this month's payment lines stay so a wrong pay-off can be undone.
+
+**Acceptance criteria:**
+- [ ] The sheet saves the chosen amount and wallet; the wallet balance drops by that amount. Default wallet preselected; low balance only warns, as in `PaySheet`.
+- [ ] Amount 0 or empty cannot be saved. Below the monthly amount: warn, still allowed. Above the pay-off amount: warn, still allowed; the balance never goes below 0.
+- [ ] "ค่างวดนี้" is never more than the pay-off amount. "ปิดยอดทั้งหมด" = balance + this month's interest for a regular payment, or the balance for an extra one; afterwards the balance is exactly 0 and the row says "ผ่อนครบแล้ว".
+- [ ] Extra payment: balance drops by the full amount; `paid`, `left` from `total_months`, `paidTx` and `due` do not change.
+- [ ] Editing a loan's balance or periods after an extra payment shows exactly what was typed (`loanBaseFor` ignores extra payments when counting periods).
+- [ ] "ยกเลิก" removes only the payment on its line. Editing keeps `loan_id` and `loan_extra`.
+- [ ] `TransactionForm` lets the user change the wallet of a loan payment, old ones included; leaving it alone does not change it.
+- [ ] Extra payments count in "จ่ายหนี้ + เก็บ" and in debt goal progress, not in ใช้ไป.
+- [ ] Button text on the right is flush with the balance above it; rows align at 375 px and 430 px, tap targets stay at least 40 px high.
+- [ ] Unit tests in `loans.test.ts`: over-paid regular, extra with and without interest, car loan, pay-off to 0 with interest, delete, `loanBaseFor` with extras, old rows unchanged. Component test for the sheet.
+- [ ] `docs/REGRESSION.md`: new loan flows after LN-2 (custom amount + wallet, extra payment, pay-off, undo); check CM-8 and DG-7 still hold.
+- [ ] `npm test`, `npm run lint`, `npm run build` pass.
+
+**junior can do:** the `loans.test.ts` cases, once the rules are coded.
+
+**Trade-off:** the button takes two taps instead of one for a normal period, in exchange for the right amount and wallet.
+
+**Out of scope (noted):** "ผ่อนครบประมาณ" still follows the periods left when `total_months` is set, so it does not move earlier after an extra payment; daily interest and early pay-off fees; paying a loan by credit card (JJ-64).
+
+---
+
 ## บันทึกการเปลี่ยนแปลงจาก PO
 
 | วันที่ | เรื่อง | การเปลี่ยนแปลง |
@@ -1910,3 +1971,4 @@ Also: no new bank statement parsers until users ask for a bank.
 | 24 ธ.ค. 69 | JJ-107, JJ-108 | BA tickets from the JJ-48 worker (PR #209): the delete toast can name a different next default than the server after P0002 (JJ-107, PO asked), and the e2e spec for WA-6b/WA-6c was skipped (JJ-108). Both wait for PO to start and for PR #209 |
 | 24 ธ.ค. 69 | JJ-109 | PO asked for e2e specs for the delete flows of JJ-97, JJ-100 and JJ-48. SD-1..SD-17 become JJ-109 (SD-11 and SD-16 fixme: demo has no remote); JJ-48 WA-6b/6c already is JJ-108. |
 | 25 ธ.ค. 69 | JJ-117 to JJ-139 | App review approved by the PO. Decided: JJ-117 installments advance by billing cycle (option A; "ผ่อนเดือนนี้แล้ว" removed, users fix periods in the edit form; supersedes JJ-66, JJ-76), JJ-118 multi-slip import max 10 (do first), JJ-120 AI limit 50 per user per day, JJ-119 store split after JJ-117/118. Tech debt JJ-121–125, design system JJ-126–129 (wait for design), JJ-130 transfer-sheet cash figure (PO picks option), features JJ-131–135. Scope-cut proposals JJ-136–139 recorded only, PO has not decided; existing tickets unchanged. JJ-06: keep the health tab hidden. |
+| 25 ธ.ค. 69 | JJ-142 | PO: the loan row can only record the fixed monthly amount. Needs a pay sheet like the credit card (amount, wallet), extra payments (โปะ) and aligned buttons. BA proposed: an extra payment does not count as a period. |
