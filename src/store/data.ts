@@ -573,13 +573,24 @@ export function importStatement(input: StatementImport) {
   }
   const rows = items.map((i) => ({ ...i, ...serverFields() }))
   const ids = new Set(items.map((i) => i.id))
-  const before = cards.filter((c) => patches.has(c.id))
   const known = new Set(cards.map((c) => c.id))
   const newInst: NewInstallment[] = (input.installments?.add ?? []).filter((i) => known.has(i.card_id)).map((i) => ({ id: newId(), ...i }))
   const instIds = new Set(newInst.map((i) => i.id))
   const instPatches = new Map((input.installments?.update ?? []).map((u) => [u.id, u.patch]))
   const oldInst = useData.getState().installments.filter((i) => instPatches.has(i.id))
   for (const id of instPatches.keys()) if (!oldInst.some((i) => i.id === id)) instPatches.delete(id)
+  // A file older than the bill stored on the card: what it adds is in that bill already, so the bill stays (JJ-141).
+  for (const id of input.normals.keys()) {
+    const card = find(cards, id)
+    if (!card?.bill_date || card.bill_date <= input.statementDate || sameCut(card.bill_date, input.statementDate)) continue
+    const { installments, transactions } = useData.getState()
+    const { today } = useUi.getState()
+    const { bill } = cycleView(cardView(card, installments, [], transactions, today), transactions, today)
+    const plans = [...installments.map((i) => ({ ...i, ...instPatches.get(i.id) })), ...newInst.map((i) => ({ ...i, ...serverFields() }))]
+    const initial = initialForBill(card, bill, plans, [...transactions, ...rows], today)
+    if (initial !== null) patches.set(id, { ...patches.get(id), initial_balance: initial })
+  }
+  const before = cards.filter((c) => patches.has(c.id))
   return commit(
     (d) => ({
       transactions: [...d.transactions, ...rows],
@@ -725,7 +736,8 @@ export function updateCard(id: string, patch: Partial<CreditCard>) {
   if (!before) return Promise.resolve(false)
   return commit(
     (d) => ({ cards: patched(d.cards, id, patch) }),
-    (d) => ({ cards: patched(d.cards, id, before) }),
+    // Every field of the patch goes back, also ones the card did not have yet (JJ-141).
+    (d) => ({ cards: patched(d.cards, id, Object.fromEntries((Object.keys(patch) as (keyof CreditCard)[]).map((k) => [k, before[k]]))) }),
     () => cardService.updateCard(id, patch),
   )
 }
@@ -772,7 +784,9 @@ export async function saveCard(id: string | null, input: CardInput, shareWith: s
   const row = before ? { ...input, limit_group } : { id: newId(), ...input, limit_group, sort_order: Math.max(0, ...cards.map((c) => c.sort_order)) + 1 }
   const cardId = before?.id ?? (row as CreditCard).id
   // Sent only when it changes, so a database without migration 0008 still saves other edits.
-  const patch: Partial<CreditCard> = { ...input, ...(before?.limit_group === limit_group ? {} : { limit_group }) }
+  // A stored bill belongs to the old statement day's cut: a new day drops it (JJ-141).
+  const dropBill = before?.bill_date && before.statement_day !== input.statement_day ? { bill_date: null, bill_total: null, bill_minimum: null, bill_source: null } : {}
+  const patch: Partial<CreditCard> = { ...input, ...dropBill, ...(before?.limit_group === limit_group ? {} : { limit_group }) }
   const oldOthers = cards.filter((c) => others.has(c.id))
   if (!before) useUi.setState({ cardId })
   const applyOthers = (list: CreditCard[]) => list.map((c) => (others.has(c.id) ? { ...c, ...others.get(c.id) } : c))

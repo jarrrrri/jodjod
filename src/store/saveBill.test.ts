@@ -5,9 +5,10 @@ import type { CreditCard, Installment, Transaction } from '../types/database'
 vi.mock('../lib/supabase', () => ({ supabase: null, isDemo: true }))
 vi.mock('../services/transactionService', () => ({ addTransactions: vi.fn(async () => {}) }))
 vi.mock('../services/cardService', () => ({ addCard: vi.fn(async () => {}), updateCard: vi.fn(async () => {}), sortCards: (c: unknown[]) => c }))
+vi.mock('../services/installmentService', () => ({ addInstallments: vi.fn(async () => {}) }))
 vi.stubGlobal('window', globalThis)
 
-const { importStatement, saveBill, useData } = await import('./data')
+const { importStatement, saveBill, saveCard, useData } = await import('./data')
 const { useUi } = await import('./ui')
 const cardService = await import('../services/cardService')
 const { cardView, initialFromUsed, usedHoldsFuture } = await import('../lib/calculators')
@@ -98,6 +99,8 @@ describe('saveBill', () => {
     expect(await saveBill('c1', 7000, 700)).toBe(false)
     expect(saved().initial_balance).toBe(5000)
     expect(cycle().bill).toBe(5000)
+    expect(cycle().minimumStored).toBe(false)
+    expect(saved().bill_source).toBeUndefined()
   })
 })
 
@@ -135,6 +138,29 @@ describe('importStatement stores the printed bill', () => {
     await run(statement('2026-11-10', 2000, 200))
     expect(saved()).toMatchObject({ last_statement_date: '2026-11-10', bill_date: '2026-12-10', bill_source: 'user' })
     expect(cycle()).toMatchObject({ bill: 6500, exactSource: 'edited' })
+  })
+
+  it('an older file that adds a plan and a row keeps the edited bill', async () => {
+    await saveBill('c1', 6500, 650)
+    const s = statement('2026-11-10', 2000, 200)
+    await importStatement({
+      fingerprint: s.fingerprint, statementDate: s.statementDate, cardIds: ['c1'], bills: new Map(),
+      rows: [{ id: '0-0', card: 0, on: true, date: '2026-11-05', title: 'ร้านสมมติ', amount: 300, category: { category: 'อาหาร' } } as never],
+      normals: new Map([['c1', normalFromStatement(s, 0, view(), [], true)]]),
+      installments: { add: [{ card_id: 'c1', item_name: 'แผนสมมติ', total_amount: 10000, monthly_amount: 1000, total_months: 10, paid_months: 2 }], update: [] },
+    })
+    expect(useData.getState().installments).toHaveLength(1)
+    expect(useData.getState().transactions).toHaveLength(1)
+    expect(cycle()).toMatchObject({ bill: 6500, billedInstallments: 1000, exactSource: 'edited' })
+  })
+
+  it('a new statement day drops the stored bill, so its statement imports normally', async () => {
+    await saveBill('c1', 6500, 650)
+    const { bank_name, card_name, last_four_digits, card_color, credit_limit, initial_balance, interest_rate, due_day, is_pinned } = saved()
+    await saveCard('c1', { bank_name, card_name, last_four_digits, card_color, credit_limit, initial_balance, interest_rate, due_day, is_pinned, statement_day: 25 }, null)
+    expect(saved().bill_date).toBeNull()
+    await run(statement('2026-11-25', 2000, 200))
+    expect(cycle()).toMatchObject({ bill: 2000, minimum: 200, exactSource: 'statement' })
   })
 
   it('a file of the same cut replaces the edited bill', async () => {
