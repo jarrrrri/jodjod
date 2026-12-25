@@ -64,7 +64,7 @@ Locators: `getByRole` / `getByText` with the Thai UI text first. Add `data-testi
 | accounts | e2e/specs/accounts.spec.ts | covered (R3, investment side) |
 | ai | e2e/specs/ai.spec.ts | yes (R11: privacy page, consent + mocked ai-parse; AI UI only with the e2e flag) |
 | auth | e2e/specs/auth.spec.ts | covered (R5) |
-| cards-and-debt | e2e/specs/cards-and-debt.spec.ts | covered (R6: CD-31 to CD-33; CD-1 to CD-30, CD-34, CD-35 still no spec) |
+| cards-and-debt | e2e/specs/cards-and-debt.spec.ts | covered (R6: CD-31 to CD-35; CD-1 to CD-30 still no spec) |
 | categories | e2e/specs/categories.spec.ts | covered (R4) |
 | loans | e2e/specs/loans.spec.ts | covered (R7) |
 | monthly-summary | e2e/specs/monthly-summary.spec.ts | covered (R12: MS-1) |
