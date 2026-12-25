@@ -57,6 +57,7 @@ describe('billAmount', () => {
   it('shows a statement amount with satang and no ~, a typed one as is, else ~', () => {
     expect(billAmount({ exactSource: 'statement' }, 10000)).toBe('฿10,000.00')
     expect(billAmount({ exactSource: 'statement' }, 1234.5)).toBe('฿1,234.50')
+    expect(billAmount({ exactSource: 'edited' }, 1234.5)).toBe('฿1,234.50')
     expect(billAmount({ exactSource: 'typed' }, 10000)).toBe('฿10,000')
     expect(billAmount({ exactSource: null }, 6000)).toBe('~฿6,000')
   })
@@ -82,7 +83,7 @@ describe('states', () => {
   })
   it('statement imported for the latest statement date: exact, with satang', () => {
     const imported = tx({ amount: 700.25, tx_date: at(11, 2), payment_method: 'CREDIT_CARD', card_id: 'S', metadata: { statement: { fp: 'f', line: '1', at: '2026-12-05T10:00:00Z', period: '2026-12-03' } } })
-    const v = cycle(card({ id: 'S' }), [imported])
+    const v = cycle(card({ id: 'S', bill_date: '2026-12-03', bill_total: 700.25, bill_source: 'statement' }), [imported])
     expect(v.exactSource).toBe('statement')
     expect(carouselLabel(v)).toBe('จ่าย ฿700.25')
   })

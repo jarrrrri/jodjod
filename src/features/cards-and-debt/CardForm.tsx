@@ -3,11 +3,12 @@ import { useState, type FormEvent } from 'react'
 import { Chip, digitsOnly, ErrorNote, Field, moneyOnly, Switch } from '../../components/ui/controls'
 import { MoneyField } from '../../components/ui/MoneyField'
 import { BANKS } from '../../lib/banks'
-import { initialFromUsed, limitPools, round2, type CardView } from '../../lib/calculators'
+import { cycleView } from '../../lib/billingCycle'
+import { initialFromUsed, limitPools, round2, usedHoldsFuture, type CardView } from '../../lib/calculators'
 import { baht, toNumber } from '../../lib/format'
 import type { CardDraft } from '../../lib/statement/newCard'
-import { saveCard, useCardViews } from '../../store/data'
-import { closeSheet } from '../../store/ui'
+import { saveCard, useCardViews, useData } from '../../store/data'
+import { closeSheet, useUi } from '../../store/ui'
 import { CardSwatch } from '../../components/ui/Sheet'
 import { PinBadge } from './CardsTab'
 
@@ -21,14 +22,24 @@ const isDay = (n: number) => n >= 1 && n <= 31
  * Adds or edits a card. `draft` starts a new card with values read from a statement; with `onDone`
  * the form is a layer of the page that opened it: it gets the new card's id, or null on back.
  */
-export function CardForm({ card, draft, onDone, focus }: { card?: CardView; draft?: CardDraft; onDone?: (cardId: string | null) => void; focus?: 'balance' }) {
+export function CardForm({ card, draft, onDone }: { card?: CardView; draft?: CardDraft; onDone?: (cardId: string | null) => void }) {
   const cards = useCardViews()
+  const transactions = useData((s) => s.transactions)
+  const today = useUi((s) => s.today)
+  const instLeft = card?.instRemain ?? 0
+  // JJ-141: some banks' "used" amount holds only the periods already billed.
+  const [holdsFuture, setHoldsFuture] = useState(!card || usedHoldsFuture(card.bank_name))
+  const cycle = card && cycleView(card, transactions, today)
+  const instBilled = cycle ? Math.min(instLeft, round2(cycle.billedInstallments - cycle.paidToInstallments)) : 0
+  const instInUsed = holdsFuture ? instLeft : instBilled
+  // Until the amount is typed in, the field shows the app's own figure and saving leaves it alone.
+  const [balanceTyped, setBalanceTyped] = useState(!card)
   const [f, setF] = useState({
     bank: card?.bank_name ?? draft?.bank ?? '',
     name: card?.card_name ?? draft?.name ?? '',
     last4: card?.last_four_digits ?? draft?.last4 ?? '',
     limit: card ? String(card.credit_limit) : draft?.limit ? String(draft.limit) : '',
-    balance: card ? String(round2(card.normal + card.instRemain)) : draft ? String(draft.balance) : '',
+    balance: draft ? String(draft.balance) : '',
     apr: card ? String(card.interest_rate) : '16',
     statement: card ? String(card.statement_day) : draft ? String(draft.statementDay) : '',
     due: card ? String(card.due_day) : draft?.dueDay ? String(draft.dueDay) : '',
@@ -47,9 +58,9 @@ export function CardForm({ card, draft, onDone, focus }: { card?: CardView; draf
   const shareOptions = pools.map((p) => ({ id: p.cards[0].id, keys: p.cards.map((c) => c.id), names: p.cards.map((c) => c.card_name).join(', '), limit: p.limit, color: p.cards[0].card_color }))
   const sharing = shareOptions.find((o) => o.keys.includes(f.shareWith))
   const limit = toNumber(f.limit)
-  const balance = f.balance.trim() ? toNumber(f.balance) : 0
-  const instLeft = card?.instRemain ?? 0
-  const normal = round2(balance - instLeft)
+  const balanceText = balanceTyped || !card ? f.balance : String(round2(card.normal + instInUsed))
+  const balance = balanceText.trim() ? toNumber(balanceText) : 0
+  const normal = round2(balance - instInUsed)
   const apr = toNumber(f.apr)
   const due = Number(f.due)
   // Most banks close the bill about 20 days before it is due.
@@ -60,7 +71,7 @@ export function CardForm({ card, draft, onDone, focus }: { card?: CardView; draf
     f.last4.length !== 4 && 'เลข 4 หลักท้าย',
     !(limit > 0) && 'วงเงิน',
     !(balance >= 0) && 'ยอดที่ใช้ไป',
-    !(normal >= 0) && 'ยอดที่ใช้ไป (น้อยกว่ายอดผ่อนคงเหลือ)',
+    !(normal >= 0) && 'ยอดที่ใช้ไป (น้อยกว่ายอดผ่อนที่รวมอยู่)',
     !(apr >= 0 && apr < 100) && 'ดอกเบี้ย',
     !isDay(due) && 'วันครบกำหนด (1–31)',
     f.statement !== '' && !isDay(statement) && 'วันสรุปยอด (1–31)',
@@ -77,7 +88,7 @@ export function CardForm({ card, draft, onDone, focus }: { card?: CardView; draf
       card_color: f.color,
       credit_limit: limit,
       // The form takes what the bank app shows as used, installments left included.
-      initial_balance: initialFromUsed(balance, card),
+      initial_balance: card && !balanceTyped ? card.initial_balance : initialFromUsed(balance, card, instInUsed),
       interest_rate: apr,
       statement_day: statement,
       due_day: due,
@@ -137,7 +148,7 @@ export function CardForm({ card, draft, onDone, focus }: { card?: CardView; draf
           <div className="grid grid-cols-2 gap-3">
             <Field label="เลข 4 หลักท้าย" placeholder="0000" inputMode="numeric" value={f.last4} onValue={(v) => set({ last4: digitsOnly(v, 4) })} />
             <MoneyField label={sharing ? 'วงเงินร่วม (บาท)' : 'วงเงิน (บาท)'} placeholder="เช่น 50,000" value={f.limit} onValue={(limit) => set({ limit })} />
-            <MoneyField label="ยอดที่ใช้ไป" placeholder="0" autoFocus={focus === 'balance'} value={f.balance} onValue={(balance) => set({ balance })} />
+            <MoneyField label="ยอดที่ใช้ไป" placeholder="0" value={balanceText} onValue={(balance) => { setBalanceTyped(true); set({ balance }) }} />
             <Field label="ดอกเบี้ย (%/ปี)" placeholder="16" inputMode="decimal" value={f.apr} onValue={(v) => set({ apr: moneyOnly(v).slice(0, 5) })} />
             <Field label="วันสรุปยอด" placeholder="เช่น 25" inputMode="numeric" value={f.statement} onValue={(v) => set({ statement: digitsOnly(v, 2) })} />
             <Field label="วันครบกำหนด" placeholder="เช่น 15" inputMode="numeric" value={f.due} onValue={(v) => set({ due: digitsOnly(v, 2) })} />
@@ -178,9 +189,18 @@ export function CardForm({ card, draft, onDone, focus }: { card?: CardView; draf
               </span>
             </div>
           )}
+          {instLeft > 0 && (
+            <div className="flex items-center gap-3 rounded-[14px] border border-slate-200 px-3 py-2.5">
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-sm font-semibold">ยอดนี้รวมงวดผ่อนที่ยังไม่ถึงกำหนด</span>
+                <span className="text-xs leading-normal text-muted">{holdsFuture ? 'ปิดถ้าแอปธนาคารนับเฉพาะงวดที่เข้าบิลแล้ว (เช่น ttb)' : 'แอปธนาคารนับเฉพาะงวดที่เข้าบิลแล้ว'}</span>
+              </span>
+              <Switch on={holdsFuture} label="ยอดนี้รวมงวดผ่อนที่ยังไม่ถึงกำหนด" onClick={() => setHoldsFuture(!holdsFuture)} />
+            </div>
+          )}
           <p className="text-xs leading-relaxed text-muted">
             {instLeft > 0
-              ? `กรอกยอดที่ใช้ไปตามแอปธนาคารได้เลย ยอดนี้รวมผ่อนคงเหลือ ${baht(instLeft)} แล้ว แอปหักออกให้ · ยอดรูดปกติ ${normal >= 0 ? baht(normal) : '฿—'}`
+              ? `กรอกยอดที่ใช้ไปตามแอปธนาคารได้เลย แอปหักยอดผ่อนที่รวมอยู่ ${baht(instInUsed)} ออกให้ · ยอดรูดปกติ ${normal >= 0 ? baht(normal) : '฿—'}`
               : 'กรอกยอดที่ใช้ไปตามแอปธนาคารได้เลย ถ้ามีรายการผ่อน เพิ่มแยกได้หลังบันทึกบัตร แอปจะหักยอดผ่อนออกจากยอดนี้ให้'}
           </p>
           <div className="flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-xs leading-relaxed text-slate-600">

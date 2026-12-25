@@ -5,11 +5,11 @@ import type { ImportRow } from '../lib/statement/match'
 import { buildBankRows, walletMatch, type BankRow } from '../lib/bankStatement/match'
 import { startsAtOpening } from '../lib/bankStatement/review'
 import type { BankStatement } from '../lib/bankStatement/types'
-import { cycleView, type CycleView } from '../lib/billingCycle'
+import { cycleView, initialForBill, latestStatementDate, sameCut, signedBill, type CycleView } from '../lib/billingCycle'
 import { allocatePayment, cardView, monthIncome, onBillAt, plansToTick, reallocateAfterDelete, reallocateAfterDeletes, reallocateBills, round2, type CardView, type InstallmentView } from '../lib/calculators'
 import { switchDirection } from '../lib/direction'
 import { cleanName } from '../lib/displayName'
-import { baht } from '../lib/format'
+import { baht, dateInput } from '../lib/format'
 import type { ParsedItem } from '../lib/multiParser'
 import { dueCharges, editedBilling, incomeToCome, startBilling } from '../lib/subscriptions'
 import { ACCOUNT_TYPES, baseFor, transferTitle } from '../lib/accounts'
@@ -507,6 +507,8 @@ export interface StatementImport {
   cardIds: (string | null)[]
   /** New normal spending per card, when its balance should follow the statement. */
   normals: Map<string, number>
+  /** Printed total and minimum per card (JJ-141). */
+  bills?: Map<string, { total: number; minimum?: number }>
   /** Installment plans of the statement: new ones to add, and periods paid to move. */
   installments?: { add: Omit<NewInstallment, 'id'>[]; update: { id: string; patch: Partial<Pick<Installment, 'paid_months' | 'statement_ref'>> }[] }
 }
@@ -564,16 +566,31 @@ export function importStatement(input: StatementImport) {
     const card = id ? find(cards, id) : undefined
     if (!card || (card.last_statement_date && card.last_statement_date > input.statementDate)) continue
     patches.set(card.id, { ...patches.get(card.id), last_statement_date: input.statementDate, last_statement_imported_at: importedAt })
+    const bill = input.bills?.get(card.id)
+    // A bill the user typed for a later cut stays (JJ-141).
+    if (bill && !(card.bill_date && card.bill_date > input.statementDate && !sameCut(card.bill_date, input.statementDate)))
+      patches.set(card.id, { ...patches.get(card.id), bill_date: input.statementDate, bill_total: bill.total, bill_minimum: bill.minimum ?? null, bill_source: 'statement' })
   }
   const rows = items.map((i) => ({ ...i, ...serverFields() }))
   const ids = new Set(items.map((i) => i.id))
-  const before = cards.filter((c) => patches.has(c.id))
   const known = new Set(cards.map((c) => c.id))
   const newInst: NewInstallment[] = (input.installments?.add ?? []).filter((i) => known.has(i.card_id)).map((i) => ({ id: newId(), ...i }))
   const instIds = new Set(newInst.map((i) => i.id))
   const instPatches = new Map((input.installments?.update ?? []).map((u) => [u.id, u.patch]))
   const oldInst = useData.getState().installments.filter((i) => instPatches.has(i.id))
   for (const id of instPatches.keys()) if (!oldInst.some((i) => i.id === id)) instPatches.delete(id)
+  // A file older than the bill stored on the card: what it adds is in that bill already, so the bill stays (JJ-141).
+  for (const id of input.normals.keys()) {
+    const card = find(cards, id)
+    if (!card?.bill_date || card.bill_date <= input.statementDate || sameCut(card.bill_date, input.statementDate)) continue
+    const { installments, transactions } = useData.getState()
+    const { today } = useUi.getState()
+    const bill = signedBill(cycleView(cardView(card, installments, [], transactions, today), transactions, today))
+    const plans = [...installments.map((i) => ({ ...i, ...instPatches.get(i.id) })), ...newInst.map((i) => ({ ...i, ...serverFields() }))]
+    const initial = initialForBill(card, bill, plans, [...transactions, ...rows], today, true)
+    if (initial !== null) patches.set(id, { ...patches.get(id), initial_balance: initial })
+  }
+  const before = cards.filter((c) => patches.has(c.id))
   return commit(
     (d) => ({
       transactions: [...d.transactions, ...rows],
@@ -719,9 +736,26 @@ export function updateCard(id: string, patch: Partial<CreditCard>) {
   if (!before) return Promise.resolve(false)
   return commit(
     (d) => ({ cards: patched(d.cards, id, patch) }),
-    (d) => ({ cards: patched(d.cards, id, before) }),
+    // Every field of the patch goes back, also ones the card did not have yet (JJ-141).
+    (d) => ({ cards: patched(d.cards, id, Object.fromEntries((Object.keys(patch) as (keyof CreditCard)[]).map((k) => [k, before[k]]))) }),
     () => cardService.updateCard(id, patch),
   )
+}
+
+/** JJ-141: sets the latest bill to what the bank printed. `minimum` null: not known. */
+export async function saveBill(id: string, total: number, minimum: number | null) {
+  const { cards, installments, transactions } = useData.getState()
+  const { today } = useUi.getState()
+  const card = find(cards, id)
+  const initial = card && initialForBill(card, total, installments, transactions, today)
+  if (!card || initial == null) return false
+  return updateCard(id, {
+    ...(initial === card.initial_balance ? {} : { initial_balance: initial }),
+    bill_date: dateInput(latestStatementDate(card, today)),
+    bill_total: total,
+    bill_minimum: minimum,
+    bill_source: 'user',
+  })
 }
 
 export type CardInput = Omit<NewCard, 'id' | 'sort_order' | 'limit_group'>
@@ -750,7 +784,9 @@ export async function saveCard(id: string | null, input: CardInput, shareWith: s
   const row = before ? { ...input, limit_group } : { id: newId(), ...input, limit_group, sort_order: Math.max(0, ...cards.map((c) => c.sort_order)) + 1 }
   const cardId = before?.id ?? (row as CreditCard).id
   // Sent only when it changes, so a database without migration 0008 still saves other edits.
-  const patch: Partial<CreditCard> = { ...input, ...(before?.limit_group === limit_group ? {} : { limit_group }) }
+  // A stored bill belongs to the old statement day's cut: a new day drops it (JJ-141).
+  const dropBill = before?.bill_date && before.statement_day !== input.statement_day ? { bill_date: null, bill_total: null, bill_minimum: null, bill_source: null } : {}
+  const patch: Partial<CreditCard> = { ...input, ...dropBill, ...(before?.limit_group === limit_group ? {} : { limit_group }) }
   const oldOthers = cards.filter((c) => others.has(c.id))
   if (!before) useUi.setState({ cardId })
   const applyOthers = (list: CreditCard[]) => list.map((c) => (others.has(c.id) ? { ...c, ...others.get(c.id) } : c))

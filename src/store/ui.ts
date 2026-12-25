@@ -28,8 +28,9 @@ export type Sheet =
   | { kind: 'account' }
   | { kind: 'deleteAccount' }
   | { kind: 'pins' }
-  /** `focus: 'balance'` opens the form on the balance field ("ใส่ยอดบิลล่าสุด"). */
-  | { kind: 'cardForm'; cardId?: string; focus?: 'balance' }
+  | { kind: 'cardForm'; cardId?: string }
+  /** JJ-141: the latest bill's total and minimum. */
+  | { kind: 'billForm'; cardId: string }
   /** JJ-97: the card delete pop-up, and the list of rows linked to the card. */
   | { kind: 'cardDelete'; cardId: string }
   | { kind: 'cardLinked'; cardId: string }
@@ -96,6 +97,8 @@ interface UiState {
   summaryBack: number
   /** 0–100 while a slip is being read. */
   slipProgress: number | null
+  /** JJ-118: which slip of a batch is being read (1-based). */
+  slipBatch: { index: number; total: number } | null
   /** Email of an account just deleted, while the page that says so shows. */
   deletedEmail: string | null
 }
@@ -115,6 +118,7 @@ export const useUi = create<UiState>(() => ({
   today: new Date(),
   summaryBack: 0,
   slipProgress: null,
+  slipBatch: null,
   deletedEmail: null,
 }))
 
