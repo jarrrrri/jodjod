@@ -96,6 +96,8 @@ interface UiState {
   summaryBack: number
   /** 0–100 while a slip is being read. */
   slipProgress: number | null
+  /** JJ-118: which slip of a batch is being read (1-based). */
+  slipBatch: { index: number; total: number } | null
   /** Email of an account just deleted, while the page that says so shows. */
   deletedEmail: string | null
 }
@@ -115,6 +117,7 @@ export const useUi = create<UiState>(() => ({
   today: new Date(),
   summaryBack: 0,
   slipProgress: null,
+  slipBatch: null,
   deletedEmail: null,
 }))
 
