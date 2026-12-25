@@ -32,7 +32,7 @@ mkdirSync(dir, { recursive: true })
 const read = (f) => { try { return readFileSync(f, 'utf8').trim() } catch { return '' } }
 const alive = (pid) => { try { process.kill(pid, 0); return true } catch (e) { return e.code === 'EPERM' } }
 const holder = () => { const pid = Number(read(lockPath)); return pid && alive(pid) ? pid : null }
-const EMPTY = { oks: [], told: [], unreported: [], deploy: null }
+const EMPTY = { oks: [], told: [], unreported: [], pending: [], deploy: null }
 const load = () => { try { return { ...EMPTY, ...JSON.parse(read(statePath)) } } catch { return { ...EMPTY } } }
 const save = (s) => { writeFileSync(`${statePath}.tmp`, JSON.stringify(s)); renameSync(`${statePath}.tmp`, statePath) }
 
@@ -44,6 +44,7 @@ if (cmd === 'stop') {
   process.exit(0)
 }
 
+const without = (list, m) => list.filter((x) => x.number !== m.number)
 const parent = process.ppid
 let signalled = false
 const io = {
@@ -53,7 +54,10 @@ const io = {
   appendBoard: (t) => appendFileSync(boardPath, t),
   load, save,
   // Saved twice: at once, so a killed run still gets reported, then again with what cleanup skipped.
-  onMerged: (m) => { const s = load(); save({ ...s, unreported: [...s.unreported, m] }) },
+  // `pending` holds a merge from just before it is asked for until its result is known.
+  onAttempt: (m) => { const s = load(); save({ ...s, pending: [...without(s.pending, m), m] }) },
+  onRefused: (m) => { const s = load(); save({ ...s, pending: without(s.pending, m) }) },
+  onMerged: (m) => { const s = load(); save({ ...s, pending: without(s.pending, m), unreported: [...s.unreported, m] }) },
   onCleaned: (m) => { const s = load(); save({ ...s, unreported: s.unreported.map((u) => u.number === m.number ? m : u) }) },
   // Also ends when the session that started it is gone: its standing approval ends with it.
   stopped: () => signalled || read(stopPath) === String(process.pid) || process.ppid !== parent,
@@ -113,8 +117,16 @@ let errors = 0
 const finish = (code, why, prs = []) => {
   console.log(`\n== ${why}`)
   console.log(live.length ? `merged: ${live.map((m) => `#${m.number} ${m.title}${m.skipped.length ? ` (cleanup: ${m.skipped.join('; ')})` : ''}`).join('\n        ')}` : 'merged: nothing')
+  const lost = load().pending
+  for (const m of lost) console.log(`UNCONFIRMED: ${unconfirmed(m)}`)
   for (const p of prs) console.log(line(p))
-  process.exit(code)
+  process.exit(lost.length && code !== 2 ? 3 : code)
+}
+const unconfirmed = (m) => `#${m.number} (${m.head}) ${m.title}: GitHub did not say whether it merged; the next start finds out first`
+/** Put merges with an unknown result on the board, before anything slow or failing follows. */
+const tellUnconfirmed = () => {
+  const lost = load().pending
+  if (lost.length) board('blocked', [`Task: merge-queue UNCONFIRMED: ${lost.map(unconfirmed).join(' | ')}`])
 }
 
 const patch = (o) => save({ ...load(), ...o })
@@ -142,14 +154,16 @@ async function close() {
 const badDeploy = (d) => finish(2, `DEPLOY ${d.result}: run ${d.id}, main ${d.sha.slice(0, 10)}. Merge nothing more until the user answers.`)
 
 // Never merge onto a deploy that failed or was never verified, unless the user said so for this main commit.
+// A merge whose result was lost comes first: it may be the one that needs the deploy check.
 try {
+  for (const m of load().pending) await queue.settle(m)
   await close()
   if (load().deploy) {
     const d = await queue.deploy()
     if (d.ok) patch({ deploy: null })
     else if (!opt('deploy-ok') || opt('deploy-ok').length < 7 || !d.sha.startsWith(opt('deploy-ok'))) badDeploy(d)
   }
-} catch (e) { finish(e instanceof Stop ? 0 : 1, e instanceof Stop ? 'stopped' : `failed: ${e.message}`) }
+} catch (e) { tellUnconfirmed(); finish(e instanceof Stop ? 0 : 1, e instanceof Stop ? 'stopped' : `failed: ${e.message}`) }
 
 for (;;) {
   let r
@@ -157,7 +171,9 @@ for (;;) {
     r = await queue.round({ approved })
     errors = 0
   } catch (e) {
+    tellUnconfirmed()
     await close()
+    if (load().pending.length) finish(3, 'a merge is unconfirmed, nothing more is merged until it is settled')
     if (e instanceof Stop) finish(0, 'stopped')
     const msg = String(e.stderr || e.message).trim().split('\n')[0]
     if (cmd === 'run' || ++errors >= 10) finish(1, `failed: ${msg}`)
