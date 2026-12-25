@@ -1,11 +1,7 @@
 import { CalendarDays, MessageSquare, Target, Wallet } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { AttachSheet } from './features/statement-import/AttachSheet'
-import { BankStatementPage } from './features/statement-import/BankStatementPage'
-import { StatementPage } from './features/statement-import/StatementPage'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { ConfirmDialog } from './components/ui/ConfirmDialog'
 import { ConsentSheet } from './features/ai/ConsentSheet'
-import { PrivacyPage } from './features/ai/PrivacyPage'
 import { AccountSheet } from './features/auth/Account'
 import { AccountDeleted, DeleteAccountDialog } from './features/auth/DeleteAccount'
 import { AuthScreens, Logo, NewPassword } from './features/auth/AuthScreens'
@@ -20,7 +16,6 @@ import { InstallmentForm, InstallmentSheet } from './features/cards-and-debt/Ins
 import { PaySheet } from './features/cards-and-debt/PaySheet'
 import { SortSheet } from './features/cards-and-debt/SortSheet'
 import { WalletSortSheet } from './features/wallets/WalletSortSheet'
-import { CategoriesPage } from './features/categories/CategoriesPage'
 import { CategoryForm } from './features/categories/CategoryForm'
 import { ChatTab } from './features/chat-logger/ChatTab'
 import { LeftToSpendSheet } from './features/chat-logger/LeftToSpendSheet'
@@ -30,7 +25,6 @@ import { DaySheet } from './features/monthly-summary/DaySheet'
 import { SummaryTab } from './features/monthly-summary/SummaryTab'
 import { GoalsTab } from './features/goals/GoalsTab'
 import { SubscriptionForm } from './features/subscriptions/SubscriptionForm'
-import { SubscriptionsPage } from './features/subscriptions/SubscriptionsPage'
 import { WalletDeleteSheet } from './features/wallets/WalletDeleteSheet'
 import { WalletDetail } from './features/wallets/WalletDetail'
 import { WalletFlowSheet } from './features/wallets/WalletFlowSheet'
@@ -66,11 +60,26 @@ export default function App() {
   )
 }
 
+const AttachSheet = lazy(() => import('./features/statement-import/AttachSheet').then((m) => ({ default: m.AttachSheet })))
+const BankStatementPage = lazy(() => import('./features/statement-import/BankStatementPage').then((m) => ({ default: m.BankStatementPage })))
+const StatementPage = lazy(() => import('./features/statement-import/StatementPage').then((m) => ({ default: m.StatementPage })))
+const PrivacyPage = lazy(() => import('./features/ai/PrivacyPage').then((m) => ({ default: m.PrivacyPage })))
+const CategoriesPage = lazy(() => import('./features/categories/CategoriesPage').then((m) => ({ default: m.CategoriesPage })))
+const SubscriptionsPage = lazy(() => import('./features/subscriptions/SubscriptionsPage').then((m) => ({ default: m.SubscriptionsPage })))
+
 function Splash() {
   return (
     <div role="status" className="m-auto flex flex-col items-center gap-3 text-sm text-muted">
       <Logo />
       กำลังโหลด…
+    </div>
+  )
+}
+
+function SheetSpinner() {
+  return (
+    <div role="status" aria-label="กำลังโหลด" className="fixed inset-0 z-50 flex items-center justify-center bg-bg/60">
+      <div className="h-8 w-8 animate-spin rounded-full border-2 border-muted border-t-transparent" />
     </div>
   )
 }
@@ -170,7 +179,9 @@ function Main({ user }: { user: AuthUser }) {
       )}
       {sheets.map((sheet, i) => (
         <div key={i} inert={i < sheets.length - 1}>
-          <SheetView sheet={sheet} />
+          <Suspense fallback={<SheetSpinner />}>
+            <SheetView sheet={sheet} />
+          </Suspense>
         </div>
       ))}
     </>

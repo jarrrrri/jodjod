@@ -535,3 +535,10 @@ Setup: demo user with an active debt goal as in GP-1 (card ฿30,000, loan ฿70
 ### Other features
 
 Everything in R1 to R12 has a section above. Add a section here (table: Id, Steps, Expected, Tags) when the spec is written.
+
+### lazy-screens (JJ-123)
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| LZ1 | Open categories, privacy, subscriptions, statement import and attach sheets, each from a fresh load | A short spinner may flash, then the screen renders and works as before | smoke |
+| LZ2 | Open each of those screens once online, go offline, reload and open them again | Screens still open (service worker cached the chunks) | offline |
