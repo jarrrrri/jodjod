@@ -96,7 +96,7 @@
 | JJ-73 | รายการประจำ: เลือกกระเป๋าได้ ทั้งรายจ่ายและรายรับ | เสร็จ (PR #166) ขึ้น prod แล้ว |
 | JJ-74 | บั๊ก: แก้ยอด/วันที่จ่ายบิลหนึ่งรายการ แล้วรายการจ่ายอื่นของบิลเดียวกันไม่จัดงวดใหม่ | เสร็จ (PR #134) ขึ้น prod แล้ว |
 | JJ-75 | บั๊ก: แก้รายการจ่ายเก่าหลังนำเข้า Statement แล้วนับงวดผ่อนซ้ำ | เสร็จ (PR #130) ขึ้น prod แล้ว |
-| JJ-76 | บั๊ก: ย้ายรายการ "ผ่อนเดือนนี้แล้ว" ไปรอบที่ติ๊กแล้ว ได้สองงวดในรอบเดียว | **รอ PO** · ความสำคัญต่ำ · ขนาด S |
+| JJ-76 | บั๊ก: ย้ายรายการ "ผ่อนเดือนนี้แล้ว" ไปรอบที่ติ๊กแล้ว ได้สองงวดในรอบเดียว | **รอ PO** · ความสำคัญต่ำ · ขนาด S · **superseded by JJ-117** (ปุ่มถูกเอาออก) |
 | JJ-77 | บั๊ก: ลบรายการจ่ายบิลหนึ่งรายการ แล้วรายการจ่ายอื่นของบิลเดียวกันไม่จัดงวดใหม่ | เสร็จ (PR #143) ขึ้น prod แล้ว · regression CD-24 ยังไม่มี e2e spec |
 | JJ-78 | หน้าสรุปรายเดือน: ลิงก์ "ดูทั้งหมด" | เสร็จ (PR #144) ขึ้น prod แล้ว · PR เดียวกับ JJ-79 |
 | JJ-79 | หน้ารายการทั้งหมด: เลือกเดือน แถบสรุป รายการตามวัน | เสร็จ (PR #144) ขึ้น prod แล้ว · regression AT-1..10 ยังไม่มี e2e spec |
@@ -129,6 +129,31 @@
 | JJ-101 | จัดลำดับบัญชีในหน้า "บัญชีของฉัน" (ปุ่ม "จัดลำดับ" + sheet ลากเรียง) | เสร็จ (PR #204) |
 | JJ-102 | Design canvas: ไล่เทียบกับแอป แล้วติดป้ายสถานะทุก frame (live / ไม่ใช้แล้ว / ล้าสมัย / ยังไม่สร้าง) | พร้อมทำ · ต่ำ ทำทีหลังได้ · ขนาด S–M · main session + design skill |
 | JJ-103 | ลบหลายรายการที่ผูกบัตรทีเดียว ไม่ติดลิมิต URL (RPC) | รอ enhance · priority ต่ำ · ยังไม่ต้องทำ |
+| JJ-117 | ผ่อนเดินตามรอบบิลเอง ไม่ผูกกับการชำระบิล (เอาปุ่ม "ผ่อนเดือนนี้แล้ว" ออก) | พร้อมทำ · ขนาด L · `feature-dev` opus · migration `paid_as_of` · รอ PR #217 (JJ-01) merge หรือปิดก่อน · แทน JJ-66, JJ-76 |
+| JJ-118 | นำเข้าสลิปหลายใบจากแกลเลอรีทีเดียว (สูงสุด 10) | พร้อมทำ · ทำก่อน · ขนาด M · `feature-dev` |
+| JJ-119 | แยก `src/store/data.ts` เป็นโมดูลตามโดเมน (ไม่เปลี่ยนพฤติกรรม) | พร้อมทำ · เริ่มหลัง JJ-117 และ JJ-118 merge · ขนาด M |
+| JJ-120 | จำกัด AI 50 ครั้งต่อคนต่อวัน | พร้อมทำ · ขนาด S · `feature-dev` opus · migration ใหม่ |
+| JJ-121 | vitest ไม่รัน worktree อื่น + ล็อก Node 22 | พร้อมทำ · สูง · ขนาด S · main session |
+| JJ-122 | refresh เฉพาะข้อมูลที่เปลี่ยน | รอ JJ-27 วัดผลก่อน · ขนาด M–L |
+| JJ-123 | lazy-load หน้าที่ใช้น้อย | พร้อมทำ · ต่ำ · ขนาด S |
+| JJ-124 | แก้ lint warning React Compiler 3 จุด | พร้อมทำ · ต่ำ · ขนาด S |
+| JJ-125 | service worker ไม่ลบไฟล์ build เก่า | พร้อมทำ · ต่ำ · ขนาด S |
+| JJ-126 | design token: ขนาดตัวอักษร มุมโค้ง ความสูงปุ่ม | รอดีไซน์ · ทำทีละหน้า |
+| JJ-127 | คอมโพเนนต์กลาง Button / Card / ListRow | รอดีไซน์ · หลัง JJ-126 |
+| JJ-128 | ตัวอักษรเล็กสุด 12px | รอดีไซน์ · หลัง JJ-126 |
+| JJ-129 | เปลี่ยนสี hex เป็น token | รอดีไซน์ · ต่ำ |
+| JJ-130 | ชีตฝาก/ถอนเงินเก็บ แสดงยอดเงินสดคนละฐานกับ "เหลือใช้ได้" ในแชท | **รอ PO ตอบ** · ต่ำ · ขนาด S |
+| JJ-131 | งบต่อหมวดหมู่ + เตือนเมื่อใกล้ครบ | รอดีไซน์ / รอ PO สั่งเริ่ม · ขนาด M |
+| JJ-132 | วางข้อความ SMS ธนาคารในแชท | รอ PO สั่งเริ่ม · ขนาด M |
+| JJ-133 | คิวบันทึกตอนออฟไลน์ | รอ PO สั่งเริ่ม · ขนาด M–L |
+| JJ-134 | ส่งออกข้อมูลทั้งหมดเป็น CSV | รอ PO สั่งเริ่ม · ขนาด S |
+| JJ-135 | การ์ดสรุปรายสัปดาห์ในแชท | รอดีไซน์ · ขนาด S–M |
+| JJ-136 | ข้อเสนอ: JJ-01 เหลือแค่ 0% และ flat | บันทึกไว้ · PO ยังไม่ตัดสินใจ |
+| JJ-137 | ข้อเสนอ: ตัด JJ-87 การ์ดฉลอง | บันทึกไว้ · PO ยังไม่ตัดสินใจ |
+| JJ-138 | ข้อเสนอ: JJ-86 เป้าเก็บเงินเป็นเป้าบนกระเป๋าเก็บเงิน | บันทึกไว้ · PO ยังไม่ตัดสินใจ |
+| JJ-139 | ข้อเสนอ: พัก ticket เก่า + ไม่เพิ่มตัวอ่าน Statement ธนาคารใหม่ | บันทึกไว้ · PO ยังไม่ตัดสินใจ |
+
+**ลำดับที่แนะนำจาก review 25 ธ.ค.:** JJ-121 → JJ-117 และ JJ-118 → JJ-120 → JJ-119 (หลัง JJ-117, JJ-118) → ข้อเสนอลดขอบเขต JJ-136–139 (PO ตัดสินใจ) → JJ-126/JJ-127 ทีละหน้า → JJ-134 → JJ-131 → JJ-132
 
 **เรื่อง Statement ถึงไหนแล้ว**
 - **เสร็จแล้ว (PR #16):** นำเข้า Statement PDF ของ **ttb และ UOB** อ่านบนเครื่อง เปิดไฟล์ล็อกรหัสได้ ตรวจและแก้รายการก่อนบันทึก ไม่ติ๊กรายการที่น่าจะซ้ำ (รายการประจำ, ผ่อน, ชำระบัตร, เครดิต, เบิกเงินสด, จดไว้แล้ว, นำเข้าไฟล์นี้แล้ว) และปรับยอดรูดบัตรให้ตรงกับใบแจ้งยอด
@@ -588,6 +613,8 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 
 ตอนนี้แถบเมนูล่างในโค้ดมี 3 แท็บ (แชท / สรุปรายเดือน / บัญชีของฉัน) ไม่มีแท็บนี้ ให้คงไว้แบบนี้
 
+> **PO 25 Dec (review):** keep the hidden health tab as it is (`SHOW_HEALTH_TAB` off in `src/features/goals/GoalsTab.tsx`, `src/features/financial-health/README.md`, `profiles.monthly_income`): do not ship, do not delete. Parking it is proposed in JJ-139.
+
 ---
 
 ## เสร็จแล้ว (มีในโค้ดบน `main`)
@@ -794,6 +821,8 @@ a. Restyle the chip to a neutral colour (same text), change the text, or keep it
 - [ ] The chip follows the PO answer; no rose/red left on the screen. `npm test`, lint, build pass.
 
 ### JJ-76 · Moving a "ผ่อนเดือนนี้แล้ว" payment into an already ticked cycle gives the plan two periods there (bug, follow-up of JJ-67)
+
+> **Superseded by JJ-117 (review 25 Dec):** the "ผ่อนเดือนนี้แล้ว" button and per-payment periods are removed, so this cannot happen. Do not start.
 
 | | |
 |---|---|
@@ -1114,6 +1143,681 @@ Scope (flow id → decision):
 
 ---
 
+## App review 25 Dec (JJ-117 to JJ-139)
+
+Source: code + design-system review approved by the PO on 25 Dec. Suggested order: JJ-121 (T5) → JJ-117 (T1) and JJ-118 (F5) → JJ-120 (T7) → JJ-119 (T2, after T1 and F5 merged) → scope proposals (PO decides) → JJ-126/JJ-127 screen by screen → JJ-134 → JJ-131 → JJ-132.
+
+### JJ-117 · Installments advance by billing cycle, not by bill payments (replaces the payment split)
+
+| | |
+|---|---|
+| Status | Ready (PO decided option A, 25 Dec) |
+| Phase / Priority | Phase 1 · high (root of JJ-58, 65, 66, 67, 74, 75, 76, 77) |
+| Size | L |
+| Owner | `feature-dev` **model opus** (money + migration), then `tester` opus |
+| Branch | `feat/installment-by-cycle` |
+| Design | none (UI only loses a button and a row) |
+| Depends on | PR #217 (JJ-01, HOLD) merged or closed first: it rewrites the same functions (`installmentView`, payment split, `billingCycle`). Do not run in parallel with JJ-119 (T2) or anything touching `src/store/data.ts` payment actions |
+| Likely files | `src/lib/calculators.ts`, `src/lib/billingCycle.ts`, `src/lib/statement/installments.ts`, `src/lib/statement/match.ts`, `src/store/data.ts`, `src/features/cards-and-debt/InstallmentSheets.tsx`, `src/features/cards-and-debt/CardsTab.tsx`, `src/types/database.ts`, new migration, tests listed below |
+| Migration | yes: next free number at start (0019 if #217 keeps 0018), adds `installments.paid_as_of` + backfill |
+
+**User story:** As a card user with installment plans I want the paid periods to move on by themselves each billing cycle so that I never have to tick "ผ่อนเดือนนี้แล้ว" or worry about how a bill payment was split.
+
+**Now:**
+- A plan's progress is `paid_months + Σ periods` ticked by bill payments (`installmentView`, calculators.ts ~L83). Each `CARD_BILL_PAYMENT` stores a split in `metadata.payment` (`allocatePayment` ~L301). Every edit or delete re-splits the bill (`reallocatePayment`, `reallocateBills`, `reallocateAfterDelete(s)`, `resplitBills`, `splitAt`). Statement imports fight double counting with `plansToTick`, `statementDay`, `paidAfterStatement`. Overpaid credit needs virtual rows (`creditTicks`, JJ-66).
+- Store: `payInstallmentMonth`, `closeInstallment`, `editPayment`, `deleteTransaction(s)`, `payBillFromSlip`/`splitPayment` (data.ts ~L342-490).
+- UI: `InstallmentSheet` shows "ผ่อนเดือนนี้แล้ว (งวดที่ n)" and an undo row "จ่ายงวดเดือนนี้แล้ว … ยกเลิก" (InstallmentSheets.tsx ~L57-73).
+- Every bug in this area so far came from the split (JJ-58/65/66/67/74/75/77; JJ-76 still open).
+
+**New rule (PO):** a plan's paid periods = periods whose bill (statement date) has passed since the plan entered the app, plus the user's manual correction. Paying a bill never touches periods.
+
+**Findings / suggested model:**
+- New column `installments.paid_as_of date` (anchor). Billed-since count: `billedSince(plan, asOf)` = number of the card's statement dates `S` with `paid_as_of < S ≤ asOf` (statement day clamped to month end, same as `dayInMonth`).
+- `paid(asOf) = min(total_months, paid_months + billedSince + closePeriods)`, where `closePeriods` = periods of `installment_close` rows of that plan (the only payment type that still carries periods).
+- `paid_months` keeps its meaning "periods not billed inside the app" and stays the manual correction: the edit form field "จ่ายแล้ว (งวด)" (InstallmentSheets.tsx:146) saves `paid_months = typed − billedSince(today) − closePeriods`, as the form already does with `item.paid_months + paid − item.paid`. The anchor never moves on edit.
+- Anchor when a plan is created:
+  - hand-typed, `paid_months = 0`: `paid_as_of` = the day before `created_at`, so a plan added on a statement day is on that bill and one added after the cut starts next bill (JJ-56, same as `onBillAt`).
+  - hand-typed, `paid_months = k > 0`: `paid_as_of` = `created_at` day. **BA decision:** the typed k is what the user sees right away (it includes the latest bill); first in-app period on the next statement. This drops the JJ-56 "k>0 is on the current bill" case. PO may override; not blocking.
+  - from a statement import dated `D` printing period `n/N` (JJ-21): new plan saves `paid_months = n − 1`, `paid_as_of = D − 1 day`, so bill D holds period n. Existing plan keeps its anchor; `matchFor` sets `paid_months = n − billedSince(D) − closePeriods`. Re-importing the same file changes nothing.
+- Card money (`cardView`): a billed period becomes a charge on its statement date. `normalSigned = initial_balance + charges + Σ monthly × inAppBilled − Σ (payment − installmentPart)`, with `inAppBilled = min(billedSince(asOf), max(0, total − paid_months − closePeriods))`. New payments carry no split, so `installmentPart` is 0 for them; legacy rows keep theirs (see compat). `instRemain = (total − paid) × monthly`. Total owed is unchanged by paying, and a statement date only moves one period from `instRemain` into the bill.
+- "ยอดผ่อนในบิล" / `billedInstallmentsAt(card, date)` = Σ monthly of plans whose `paid` goes up on that statement date. `cycleView` payments = all payments of the cycle (JJ-58 day rule stays), no `paidToInstallments`.
+- "ปิดยอด" (close early) stays: one `installment_close` payment of `remaining` with `installments: [{ id, periods: left }]`. Its `installmentPart` = amount, so normal spending does not move.
+- Fake example (statement day 25, plan ฿1,000 × 10 added 10 Mar with 0 paid, card starts at ฿0):
+  - 1–20 Mar charges ฿5,000.
+  - 25 Mar bill = 5,000 + 1,000 = ฿6,000, plan shows 1/10.
+  - Pay ฿6,000 on 5 Apr: `normalSigned = 0 + 5,000 + 1,000 − 6,000 = 0`, `instRemain = 9 × 1,000 = 9,000`, owed ฿9,000.
+  - 25 Apr: plan 2/10, bill ฿1,000 + April charges.
+  - If the same plan were added on 26 Mar, its first period would be on the 25 Apr bill.
+
+**Compat / migration (existing rows):**
+- SQL backfill per plan, inside the migration (begin/commit, `if not exists`):
+  1. `P = least(total_months, paid_months + Σ periods)` over its `CARD_BILL_PAYMENT` rows except `installment_close`. Then set `paid_months = P`.
+  2. `L` = the card's latest statement date ≤ migration day.
+  3. `paid_as_of = L` if a payment dated ≥ L already ticked it, or if the plan is not on bill L (`statement_ref` null, `paid_months` = 0, created after L). Otherwise `paid_as_of = L − 1 day`, so the billed-but-unpaid period of L counts once.
+- After the switch, `metadata.payment.installments` of non-close rows is ignored for progress (already folded into `paid_months`), so nothing is counted twice. Their `installment_amount` keeps counting in `installmentPart`, so `normalSigned` of old history does not move.
+- Editing or deleting an old payment keeps its stored split (no re-split). If the edited amount is below its `installment_amount`, the gap becomes credit. Known edge, accepted.
+- Known gap: periods paid only by `creditTicks` (virtual, never stored) are not in the backfill, so such plans may show 1 period less. The user fixes it with the edit form. Rare (big overpayment).
+- `PayType` `installment` stays in the type for old rows (label "ผ่อนรายเดือน" in `PaymentHistory`); nothing new writes it.
+
+**Code to delete:**
+- `allocatePayment`, `reallocatePayment`, `reallocateBills`, `reallocateAfterDelete(s)`, `resplitBills`, `splitAt`, `keepsSplit`, `creditTicks`/`isCreditTick`/`CardView.creditTicks`, `plansToTick`, `paidAfterStatement`, `payInstallmentMonth`.
+- `InstallmentView.paidThisMonth`, `undoTxId`, `cycleUndoTxId`.
+- The split handling in `editPayment`/`deleteTransaction(s)` (`splitPatches`, `sameSplit`, `splitUnsaved`).
+- Keep `statementDay` only if something else still needs it.
+
+**Trap:** `installmentView` now needs the card (statement day); its only caller is `cardView`, but `matchFor` (statement/installments.ts) relies on `inst.paid - inst.paid_months` meaning "periods ticked in app", which becomes `billedSince + closePeriods`.
+
+**Acceptance criteria:**
+- [ ] Migration adds `paid_as_of` and backfills as above; safe to run twice; RLS unchanged (no new table).
+- [ ] Plan progress follows the rule above; a plan added after the cut starts next bill; a statement date passing moves exactly one period per open plan; paying, editing or deleting a bill payment never changes any plan's periods.
+- [ ] Bill amount and "ยอดผ่อนในบิล" stay right: fake example above as a test (bill ฿6,000, after payment owed ฿9,000, next bill has ฿1,000 of installments).
+- [ ] Overpaid credit pays later bills through `normalSigned` alone (old JJ-66 scenarios in `allocatePayment.edge.test.ts` rewritten against the new model: same bill totals, each period counted once).
+- [ ] Statement import (JJ-21): new plan shows the printed `n/N`; existing plan updated to `n/N`; the imported bill equals the statement total; re-import is a no-op.
+- [ ] "จ่ายแล้ว (งวด)" edit shows exactly the typed value afterwards and moves on at the next statement; "ปิดยอด" closes the plan with the remaining amount and leaves normal spending as it was.
+- [ ] `InstallmentSheet`: button "ผ่อนเดือนนี้แล้ว (งวดที่ n)", its helper line and the undo row are gone. The status chip shows "ปิดยอดแล้ว", "งวดนี้เข้าบิลแล้ว" (plan billed on the latest statement; **BA proposed copy, replaces "งวดนี้จ่ายแล้ว" because paying no longer ticks, PO may change**), "เริ่มในบิลรอบหน้า", or none. Same for the chip in `CardsTab.tsx:271`.
+- [ ] Backfill test: a pure TS mirror of the SQL rule (`legacyAnchor`) tested on fake rows: ticked latest bill, unticked latest bill, plan created after cut, statement plan, closed plan.
+- [ ] Tests:
+  - Deleted: `allocatePayment.test.ts`, `reallocatePayment.test.ts`, the split cases in `data.editPayment.test.ts`, `data.deleteTransaction.test.ts`, `payBillFromSlip.test.ts`.
+  - Rewritten: `allocatePayment.edge.test.ts` → `installmentCycle.test.ts`, `calculators.test.ts` installmentView cases, `billingCycle.edge.test.ts`, `billingCycle.jj51.test.ts`, `InstallmentSheetCycle.test.tsx`.
+  - Every figure test whose scenario is "pay the full bill each month" keeps its numbers.
+- [ ] `docs/REGRESSION.md`: card/installment flows that tick "ผ่อนเดือนนี้แล้ว" updated or removed; new flow "statement date passes → period moves on".
+- [ ] `npm test`, `npm run lint`, `npm run build` pass.
+
+**junior can do:** the `legacyAnchor` fake-row tests in the backfill acceptance item.
+
+**Trade-off:**
+- Gain: about 400 lines of split logic and their bug class go away. The paid count no longer depends on how or when the user paid, and slips and imports get simpler.
+- Give up: the app no longer knows whether a period was really paid, only that it was billed. A missed bill shows as card debt (normal spending), not as an unpaid period. One-off migration risk; a few legacy plans may need a manual fix.
+
+**Out of scope (noted):** interest schedules (JJ-01 / PR #217); auto-closing a plan on its last period beyond the count; showing per-period payment history.
+
+**Supersedes:** JJ-66 (code merged in 6de07d8, removed here) and JJ-76 (the button it is about is removed).
+
+---
+
+### JJ-118 · Import several slips from the gallery at once
+
+| | |
+|---|---|
+| Status | Ready (PO approved 25 Dec, do first) |
+| Phase / Priority | Phase 1 · high |
+| Size | M |
+| Owner | `feature-dev` (sonnet; no money math, reuses existing save) |
+| Branch | `feat/multi-slip-import` |
+| Design | none in canvas: reuse the `SlipResult` card style inside the attach sheet; layout spec below. PO may ask for a design pass later |
+| Depends on | none. Not in parallel with another PR editing `AttachSheet.tsx` or `readSlipFile.ts` |
+| Likely files | `src/features/statement-import/AttachSheet.tsx`, `src/features/qr-slip-scanner/readSlipFile.ts`, new `src/features/qr-slip-scanner/SlipBatch.tsx` + `slipBatch.ts` (pure helpers), `src/store/ui.ts` (progress), tests, `docs/REGRESSION.md` |
+| Migration | none |
+
+**User story:** As a user who pays by QR all week I want to pick many slips from my gallery at once so that I can log a week of spending in one go.
+
+**Now:**
+- The "สลิปจากธนาคาร" input in `AttachSheet` takes one file (`e.target.files?.[0]`). `readSlipFile` reads it with `readSlip` (QR via `jsqr` + tesseract OCR on device, 90 s timeout, progress in `useUi.slipProgress`).
+- A clean slip shows `SlipSave` and saves through `saveChatMessage(..., { slip: { ref } })`.
+- A slip that needs the form is replaced by the "เพิ่มจากสลิป" form (`slipNeedsForm`: amount or date missing, unknown card, card bill, or `ref` already saved).
+
+**Findings / suggested fix:**
+- `<input multiple>`; cap **10 slips per batch (PO decided)**. More than 10 picked: the first 10 are read, with a notice (proposed copy "เลือกได้ครั้งละ 10 สลิป อ่าน 10 รูปแรกให้แล้ว").
+- Read one at a time with the existing `readSlip` (tesseract worker and memory on old phones), never in parallel. Progress: "กำลังอ่านสลิป 3/8" plus the per-image percent already in `slipProgress`.
+- Each image gets one of:
+  - `ready`: clean, savable with the `SlipSave` rules (`slipTitle`, `slipCategory`, `slipPayMethod`).
+  - `duplicate`: `ref` matches an existing `metadata.slip.ref` OR an earlier slip in the same batch.
+  - `needsForm`: other `slipNeedsForm` reasons.
+  - `failed`: unreadable image or timeout.
+- One failure never stops the rest.
+- Review list before saving: one row per slip with amount, date, payee/title, category, pay method, and a checkbox (on for `ready`, off and disabled for `duplicate`/`failed`). `needsForm` rows have a button that opens the existing "เพิ่มจากสลิป" form for that slip on top; on return the list is still there and the row shows saved.
+- One save button saves the ticked rows, one chat message each (same as single save, own date each). Then one toast with the count (proposed "บันทึก 5 สลิปแล้ว").
+- A single picked file keeps today's flow exactly (no list).
+- Closing the sheet mid-batch cancels the rest (same `stillOpen` rule as `readSlipFile`); nothing half-saved.
+- Copy in this ticket is BA proposed; the dev uses it unless the PO changes it.
+
+**Acceptance criteria:**
+- [ ] Gallery picker allows multiple images; 1 image = current flow unchanged; over 10 → only the first 10 read + notice.
+- [ ] Images read sequentially with "n/total" progress; a failed or timed-out image is marked and the next one is read.
+- [ ] Duplicate check by `metadata.slip.ref` against saved rows and within the batch; duplicates are shown but cannot be ticked.
+- [ ] Review list before anything is saved; user can untick rows; save writes exactly the ticked rows, each with its `slip.ref`, date and the same title/category/pay rules as a single slip.
+- [ ] `needsForm` slips can each be finished in the existing form without losing the list.
+- [ ] Closing the sheet during reading saves nothing and stops reading.
+- [ ] Unit tests for the pure helper (`slipBatch.ts`: status per slip, in-batch duplicate, cap at 10) with fake slips (made-up refs, payees, amounts); component test for list + save count.
+- [ ] `docs/REGRESSION.md`: new flow SL-x "multi-slip import" (e2e optional; if skipped, note it for a ba follow-up).
+- [ ] `npm test`, `npm run lint`, `npm run build` pass.
+
+**junior can do:** the `slipBatch.ts` unit tests in the second-to-last item.
+
+**Trade-off:**
+- Gain: logging a week of QR payments takes one action instead of ten.
+- Give up: OCR runs on the phone, so 10 slips can take 1–3 minutes on an old phone, and the screen must stay open. A new list UI to maintain without a canvas design.
+
+**Out of scope (noted):** reading in the background after the sheet closes; receipts (JJ-04); uploading images to a server.
+
+---
+
+### JJ-119 · Split `src/store/data.ts` into per-domain modules (no behaviour change)
+
+| | |
+|---|---|
+| Status | Ready · **start only after JJ-117 and JJ-118 are merged**, and when no open PR touches `src/store/data.ts` |
+| Phase / Priority | Tech debt · medium |
+| Size | M |
+| Owner | `feature-dev` (sonnet; pure move, opus not needed unless logic changes) |
+| Branch | `refactor/split-data-store` |
+| Design | none |
+| Depends on | JJ-117, JJ-118 merged; check `gh pr list` for `src/store/data.ts` before starting |
+| Likely files | `src/store/data.ts` → `src/store/data/{core,cards,installments,wallets,accounts,loans,subscriptions,goals,categories,transactions,statements}.ts`, `src/store/data.ts` kept as a re-export barrel |
+| Migration | none |
+
+**User story:** As a developer I want the store split by domain so that two tasks rarely edit the same file and a session reads only the part it needs.
+
+**Now:** `src/store/data.ts` is about 1,700 lines. Almost every feature PR touches it, so PRs conflict and merges queue up (e.g. #211 and #217 both edit it now). Agents have to read large slices to find one action.
+
+**Findings / suggested fix:** move code only. `useData`, `refresh`, `commit`/`updateTxs` and the undo/edit queues stay in `core.ts`; domain actions import them. `src/store/data.ts` re-exports every current public name so no import elsewhere changes. Watch for module-level state (`txEdits`, pending queues): it must stay a single instance in `core.ts`. Do it in one PR on a quiet queue.
+
+**Acceptance criteria:**
+- [ ] No file in `src/store/data/` over ~400 lines; `src/store/data.ts` only re-exports.
+- [ ] Every existing import of `../store/data` still compiles unchanged; no exported name removed or renamed.
+- [ ] No behaviour change: all tests pass without edits other than import paths in `src/store/*.test.ts` that mock internals (list any).
+- [ ] `npm test`, `npm run lint`, `npm run build` pass.
+
+**Trade-off:**
+- Gain: fewer merge conflicts, smaller reads per session (tokens).
+- Give up: one large diff that conflicts with every open PR touching the store, so it must run alone, and blame history is harder to follow.
+
+**Out of scope (noted):** changing store logic or the Zustand shape.
+
+---
+
+### JJ-120 · Per-user daily limit on AI calls (50 a day)
+
+| | |
+|---|---|
+| Status | Ready (PO decided 50 calls per user per day, 25 Dec) |
+| Phase / Priority | Phase 1 · high (one user can use up the shared Gemini quota) |
+| Size | S |
+| Owner | `feature-dev` **model opus** (migration + RLS + edge function) |
+| Branch | `feat/ai-daily-limit` |
+| Design | none |
+| Depends on | none (migration number: next free at start) |
+| Likely files | `supabase/functions/ai-parse/index.ts`, new migration, `src/services/aiService.ts`, `src/features/chat-logger/ChatTab.tsx` |
+| Migration | yes: table `ai_usage` + function |
+
+**User story:** As the app owner I want each user limited to 50 AI calls a day so that one account cannot use up the Gemini quota for everyone.
+
+**Now:** `ai-parse` checks login, size, audio format and consent, then calls Gemini (`MODELS`, fallback model). It has no per-user limit. The client (`askAi`) throws on any non-2xx. In chat, typed text then falls back to keyword parsing; voice fails.
+
+**Findings / suggested fix:**
+- Table `ai_usage (user_id uuid references auth.users on delete cascade, day date, count int, primary key (user_id, day))` with RLS on and **no** insert/update policy for users (a user must not reset their own count). Optional select policy for own rows.
+- `security definer` function `use_ai_quota(max int)` increments the caller's (`auth.uid()`) row for today in `Asia/Bangkok` and returns whether the call is allowed, atomically (`insert … on conflict do update … returning`).
+- `ai-parse` calls it after the consent check, before Gemini. Over the limit → `429 { error: 'limit' }`. Every accepted request counts, even if Gemini then fails (simple, and protects quota).
+- Client: on 429, typed text silently keeps the keyword result (as today on failure); voice shows a toast (proposed copy "ใช้ AI ครบ 50 ครั้งของวันนี้แล้ว พิมพ์แทนได้เลย", PO may change).
+
+**Acceptance criteria:**
+- [ ] Migration per CLAUDE.md (begin/commit, `if not exists`, RLS, `user_id` cascade); a user cannot update or delete their `ai_usage` rows via the REST API.
+- [ ] Call 51 of a Bangkok day returns 429 `limit`; counting restarts after midnight Bangkok time.
+- [ ] Typed text over the limit still saves via keywords; voice over the limit shows the toast.
+- [ ] Limit 50 is one constant in the edge function.
+- [ ] Test: unit test of the client handling of `limit`; edge function logic covered where the repo already tests it (or a documented manual check in the PR).
+- [ ] `npm test`, `npm run lint`, `npm run build` pass.
+
+**Trade-off:**
+- Gain: quota and cost protected; abuse capped.
+- Give up: a heavy honest user hits a wall at 50, and each AI call costs one more DB round trip (~30–80 ms).
+
+**Out of scope (noted):** per-user quota settings or a usage screen; global limits.
+
+---
+
+### JJ-121 · Tests run only this checkout, and pin Node 22
+
+| | |
+|---|---|
+| Status | Ready |
+| Phase / Priority | Tech debt · high (false failures waste every session) |
+| Size | S |
+| Owner | main session (S, 2 files + 1 new) |
+| Branch | `fix/vitest-scope-node22` |
+| Design | none |
+| Likely files | `vite.config.ts`, `package.json`, new `.nvmrc` |
+| Migration | none |
+
+**Now:**
+- `vite.config.ts` excludes only `e2e/**`, so `npm test` from the main checkout also runs every worktree under `.claude/worktrees` (about 800 files, about 71 false failures).
+- On Node 20, `WalletPrimaryHint.test.ts` and `WalletFormModel.test.ts` fail because supabase realtime needs a native `WebSocket`.
+
+**Acceptance criteria:**
+- [ ] `test.exclude` adds `.claude/**`; `npm test` in the main checkout runs only its own `src/` tests.
+- [ ] `.nvmrc` with `22`, and `"engines": { "node": ">=22" }` in `package.json`.
+- [ ] `npm test`, `npm run lint`, `npm run build` pass on Node 22.
+
+**Trade-off:**
+- Gain: honest test results everywhere.
+- Give up: anyone on Node 20 gets an engines warning and must upgrade.
+
+---
+
+### JJ-122 · Incremental refresh instead of refetching every table
+
+| | |
+|---|---|
+| Status | Waiting: after JJ-27 measures where load time goes (รอ PO สั่งเริ่ม JJ-27) |
+| Phase / Priority | Performance · medium |
+| Size | M–L |
+| Owner | `feature-dev` **model opus** (migrations, RLS) |
+| Branch | `feat/incremental-refresh` |
+| Design | none |
+| Depends on | JJ-27 numbers |
+| Likely files | `src/store/data.ts` (`refresh`, ~L120), `src/lib/db.ts`, `src/App.tsx` (~L115-132), new migration |
+| Migration | likely (`updated_at` + trigger per table, tombstones for deletes) |
+
+**Now:** `refresh()` refetches all 9 tables, including every transaction (paged by 1000 in `src/lib/db.ts`), on every tab focus (`App.tsx:117`) and day change (`App.tsx:132`). Cost grows with history.
+
+**Options:**
+- (a) `updated_at` + trigger on each table, plus a `deleted_at` tombstone or a deletes log, and fetch rows changed since the last sync.
+- (b) Supabase realtime subscriptions.
+- (c) Only throttle refresh on focus (e.g. at most once per 5 min). Smallest step; may be enough per JJ-27.
+
+**Acceptance criteria (after JJ-27):**
+- [ ] Option chosen from JJ-27 data and written here.
+- [ ] Focus refresh transfers only changed rows (or is throttled).
+- [ ] Deletes and edits from another device still show.
+- [ ] Measured before/after numbers in the PR.
+
+**Trade-off:**
+- Gain: faster resume, less mobile data.
+- Give up: (a) needs triggers and a tombstone design on every table, (b) is a new always-on connection to handle, (c) means data from another device shows later.
+
+---
+
+### JJ-123 · Lazy-load rarely used screens
+
+| | |
+|---|---|
+| Status | Ready · low |
+| Phase / Priority | Performance · low |
+| Size | S |
+| Owner | main session or `feature-dev` |
+| Branch | `feat/lazy-screens` |
+| Design | none |
+| Likely files | `src/App.tsx` (sheet/page switch), statement import pages, categories, privacy, subscriptions entry points |
+| Migration | none |
+
+**Now:** everything is in one bundle, about 250 KB gzip. The statement import pages (pdf.js itself is already a dynamic import in `src/lib/statement/read.ts`), categories, privacy and subscriptions load on first paint though most sessions never open them.
+
+**Acceptance criteria:**
+- [ ] Those screens use `React.lazy` + `Suspense` with a small spinner fallback.
+- [ ] Main chunk gzip size before/after in the PR (target −15% or explain).
+- [ ] Opening each screen offline after first visit still works (SW caches the chunks).
+- [ ] `npm test`, `npm run lint`, `npm run build` pass.
+
+**Trade-off:**
+- Gain: faster first open.
+- Give up: a short spinner the first time each screen opens, and a chunk that is missing offline if it was never opened online.
+
+---
+
+### JJ-124 · Fix React Compiler memoization lint warnings
+
+| | |
+|---|---|
+| Status | Ready · low |
+| Phase / Priority | Tech debt · low |
+| Size | S |
+| Owner | main session |
+| Branch | `fix/compiler-memo-warnings` |
+| Design | none |
+| Likely files | `src/features/monthly-summary/SummaryTab.tsx` (~L31), `src/features/monthly-summary/AllTransactions.tsx` (~L32), `src/features/statement-import/StatementPage.tsx` (~L436) |
+| Migration | none |
+
+**Now:** `npm run lint` shows `preserve-manual-memoization` warnings in those three places, so the compiler skips optimising those components.
+
+**Acceptance criteria:**
+- [ ] The three warnings are gone (remove the manual `useMemo`/`useCallback` or fix its dependencies) and no new ones appear.
+- [ ] No behaviour change; `npm test`, `npm run lint`, `npm run build` pass.
+
+**Trade-off:** small win in render cost and less lint noise; risk of subtle re-render change, covered by existing tests.
+
+---
+
+### JJ-125 · Service worker never prunes old hashed assets
+
+| | |
+|---|---|
+| Status | Ready · low |
+| Phase / Priority | Tech debt · low |
+| Size | S |
+| Owner | main session |
+| Branch | `fix/sw-prune-cache` |
+| Design | none |
+| Likely files | `public/sw.js` |
+| Migration | none |
+
+**Now:** `public/sw.js` caches every fetched asset in `jodjai-v1` and only deletes other cache names on activate. Hashed files of old builds pile up after every deploy.
+
+**Suggested fix:** version the cache name per build, or on activate delete entries of `jodjai-v1` not referenced by the current `index.html`.
+
+**Acceptance criteria:**
+- [ ] After two deploys the cache holds only the current build's assets plus `./`.
+- [ ] Offline open still works after an update.
+- [ ] Manual check steps written in the PR.
+
+**Trade-off:** less storage on phones; a bug here can break offline open, so test it by hand.
+
+---
+
+### JJ-126 · Design tokens for font size, radius and control height
+
+| | |
+|---|---|
+| Status | รอดีไซน์ (PO picks the scale in the canvas) |
+| Phase / Priority | Design system · medium |
+| Size | M (spread over several S PRs) |
+| Owner | `feature-dev`, one screen per PR |
+| Branch | `feat/ds-tokens` then `feat/ds-tokens-<screen>` |
+| Design | needs a token sheet in the Design canvas |
+| Likely files | `src/index.css` (`@theme`), then screen files one by one |
+| Migration | none |
+
+**Now:**
+- Font sizes are ad hoc: `text-[10/11/13/15/17/22/26/28px]` (`text-[13px]` alone appears 176×).
+- Radii: `rounded-[10/14/18/20px]` mixed with `xl`/`2xl`.
+- Control heights: 46, 50 and 52 px.
+
+**Acceptance criteria:**
+- [ ] Token names and values agreed in the canvas and added to `@theme`.
+- [ ] Migration is incremental: first PR adds the tokens and converts one screen; each following PR converts one screen with no visual change beyond the agreed rounding.
+- [ ] No `text-[Npx]`, `rounded-[Npx]` or `h-[Npx]` left on a converted screen.
+
+**Trade-off:**
+- Gain: consistent look, easier design changes.
+- Give up: many small PRs touching UI files that features also touch (conflicts), and slight visual shifts where values get rounded to the scale.
+
+---
+
+### JJ-127 · Shared `<Button>`, `<Card>`, `<ListRow>` components
+
+| | |
+|---|---|
+| Status | รอดีไซน์ (after JJ-126 tokens) |
+| Phase / Priority | Design system · medium |
+| Size | M (incremental) |
+| Owner | `feature-dev` |
+| Branch | `feat/ds-components` |
+| Design | variants in canvas: primary / secondary / danger / ghost |
+| Depends on | JJ-126 |
+| Likely files | new `src/components/ui/Button.tsx`, `Card.tsx`, `ListRow.tsx`; screens one by one |
+| Migration | none |
+
+**Now:** about 53 inline `bg-indigo-600` buttons, each with its own height, radius and disabled style.
+
+**Acceptance criteria:**
+- [ ] Components with variants + disabled + loading states, unit tested.
+- [ ] Screens converted one per PR; no visual change beyond the agreed design.
+
+**Trade-off:** less duplicated styling and consistent states; a wrapper to learn, and the same conflict risk as JJ-126.
+
+---
+
+### JJ-128 · Minimum text size 12 px
+
+| | |
+|---|---|
+| Status | รอดีไซน์ (PO checks layouts that wrap) |
+| Phase / Priority | Design system / accessibility · medium |
+| Size | S–M |
+| Owner | `feature-dev` |
+| Branch | `feat/min-text-12` |
+| Design | canvas check of dense screens (cards tab, summary, all transactions) |
+| Depends on | JJ-126 (do it as part of the scale) |
+| Likely files | files with `text-[10px]`/`text-[11px]` (97 uses) |
+| Migration | none |
+
+**Now:** 97 places use 10–11 px; Thai tone marks become hard to read on phones.
+
+**Acceptance criteria:**
+- [ ] No text under 12 px; screens at 375 px wide have no overflow or clipped labels (320 px is low priority).
+
+**Trade-off:** easier to read; some rows wrap or need layout tweaks, and dense screens show less at once.
+
+---
+
+### JJ-129 · Replace hard-coded hex colours with tokens
+
+| | |
+|---|---|
+| Status | รอดีไซน์ · low |
+| Phase / Priority | Design system · low |
+| Size | S–M |
+| Owner | `feature-dev` |
+| Branch | `feat/ds-colors` |
+| Depends on | JJ-126 |
+| Likely files | 51 hex colours in `src/` (card/wallet colour lists stay data, not tokens) |
+| Migration | none |
+
+**Acceptance criteria:**
+- [ ] UI hex colours mapped to `@theme` colour tokens; user-chosen card/wallet colours untouched.
+
+**Trade-off:** themeable later (dark mode); little user value now.
+
+---
+
+### JJ-130 · Savings deposit/withdraw sheet shows a different "cash" figure than chat
+
+| | |
+|---|---|
+| Status | **รอ PO ตอบ** (which option) |
+| Phase / Priority | Logic · low |
+| Size | S |
+| Owner | main session or `bug-fixer` |
+| Branch | `fix/transfer-sheet-cash` |
+| Design | none |
+| Related | JJ-61 (another "two numbers that look the same" case) |
+| Likely files | `src/features/accounts/TransferSheet.tsx` (~L27, ~L75), maybe `src/lib/calculators.ts` (`cashSummary`) |
+| Migration | none |
+
+**Now:**
+- `TransferSheet` shows "เงินสดคงเหลือเดือนนี้ X → Y" from `cashSummary` (calculators.ts ~L560): this month's income + income to come − cash out (incl. card bill payments) − net transfers.
+- Chat's "เหลือใช้ได้" (with its explanation in `LeftToSpendSheet.tsx`) is wallets − unpaid card bills − unpaid recurring. Users see two different "money left" numbers.
+
+**Options:**
+- (a) Show "เหลือใช้ได้" on the same basis as the chat, before → after the transfer.
+- (b) Remove the line from the sheet.
+
+**Questions to answer first:**
+1. (a) or (b)? (BA leans (a): one meaning of "money left" across the app.)
+
+**Acceptance criteria (after answer):**
+- [ ] (a) the sheet's figure equals the chat header figure before the transfer and changes by the amount after; label follows the chat wording. Or (b) the line is gone.
+- [ ] Test for the chosen option; `npm test`, lint, build pass.
+
+**Trade-off:** (a) one consistent number, a bit more logic in the sheet. (b) simplest, but loses the "can I afford this deposit" hint.
+
+---
+
+### JJ-131 · Category budgets with a near-limit warning
+
+| | |
+|---|---|
+| Status | รอดีไซน์ / รอ PO สั่งเริ่ม |
+| Phase / Priority | New feature · medium |
+| Size | M |
+| Owner | `feature-dev` **model opus** (new table + RLS) |
+| Branch | `feat/category-budgets` |
+| Design | needed: set a budget, progress per category, warning style (no red per money rule 5) |
+| Likely files | new migration (`category_budgets`), `src/store/data.ts`, summary tab, categories screen, `src/lib/` helper + tests |
+| Migration | yes: new table with RLS, `user_id … on delete cascade` |
+
+**User story:** As a user I want a monthly budget per category and a heads-up near it so that I can slow down before I overspend.
+
+**Acceptance criteria (draft, final after design):**
+- [ ] Set/clear a monthly amount per category; spend uses the same rows as the category pie (`monthSummary`).
+- [ ] Warning at a threshold (PO decides, e.g. 80%) and at 100%, shown where the design says.
+- [ ] Table per CLAUDE.md; tests for the spend-vs-budget helper.
+
+**Trade-off:** a feature people expect from a budgeting app; another table and screen, and card installments/JJ-61 rules make "spent" subtle.
+
+---
+
+### JJ-132 · Paste bank SMS / notification text into chat
+
+| | |
+|---|---|
+| Status | รอ PO สั่งเริ่ม |
+| Phase / Priority | New feature · medium |
+| Size | M |
+| Owner | `feature-dev` |
+| Branch | `feat/paste-bank-sms` |
+| Design | none expected (same chat reply card) |
+| Likely files | `src/lib/multiParser.ts` + tests |
+| Migration | none |
+
+**User story:** As a user who gets bank SMS/push messages I want to paste one into chat so that the amount, payee and time are filled without typing.
+
+**Acceptance criteria (draft):**
+- [ ] Recognises the common Thai bank message shapes (list agreed at start, from sample texts the PO provides, never committed as real data).
+- [ ] Extracts amount, direction, date/time and counterpart; falls back to today's parser when unsure.
+- [ ] Tests use made-up messages in the real format only.
+
+**Trade-off:** fast logging without AI cost; bank text formats change without notice, so it needs upkeep.
+
+---
+
+### JJ-133 · Offline logging queue
+
+| | |
+|---|---|
+| Status | รอ PO สั่งเริ่ม |
+| Phase / Priority | New feature · low–medium |
+| Size | M–L |
+| Owner | `feature-dev` **model opus** (store core) |
+| Branch | `feat/offline-queue` |
+| Design | small: "รอส่ง" state on chat rows |
+| Depends on | JJ-119 (store split) recommended first |
+| Likely files | `src/store/data.ts` (`commit`, ~L141), `src/store/data.undo.test.ts` |
+| Migration | none |
+
+**Now:** a save while offline fails and rolls back. Two known gaps are `it.fails` in `src/store/data.undo.test.ts:361` and `:372` (a lost delete after or between lost edits does not give back the stored row). A persistent queue would fix them.
+
+**Acceptance criteria (draft):**
+- [ ] Adds/edits/deletes made offline are queued (persisted), shown as pending, and sent in order when online.
+- [ ] The two `it.fails` above pass and become plain `it`.
+
+**Trade-off:** reliable logging on bad signal; conflict cases (edited on two devices) and a much more complex store core.
+
+---
+
+### JJ-134 · Export all my data as CSV
+
+| | |
+|---|---|
+| Status | รอ PO สั่งเริ่ม |
+| Phase / Priority | New feature · medium (PDPA data portability) |
+| Size | S |
+| Owner | main session or `feature-dev` |
+| Branch | `feat/export-csv` |
+| Design | none: one row in the account menu (copy from PO) |
+| Likely files | `src/features/auth/Account.tsx`, new `src/lib/exportCsv.ts` + test |
+| Migration | none |
+
+**Acceptance criteria (draft):**
+- [ ] One tap downloads a zip or CSV files: transactions, wallets, cards, installments, loans, recurring, goals, categories, with Thai headers in UTF-8 with BOM (opens right in Excel).
+- [ ] Unit test of the CSV builder with fake rows (commas, quotes, Thai text).
+
+**Trade-off:** user trust, backup and PDPA; little to maintain, but every new column must be added to the export.
+
+---
+
+### JJ-135 · Weekly summary card in chat
+
+| | |
+|---|---|
+| Status | รอดีไซน์ |
+| Phase / Priority | New feature · low |
+| Size | S–M |
+| Owner | `feature-dev` |
+| Branch | `feat/weekly-summary-card` |
+| Design | needed (card in chat, when it shows, dismiss) |
+| Likely files | `src/features/chat-logger/ChatTab.tsx`, `src/lib/` helper + tests |
+| Migration | none |
+
+**Acceptance criteria (draft):** after design: once a week, a card with spend vs last week and top categories, dismissible, shown once per week per user.
+
+**Trade-off:** a reason to come back weekly; more chat clutter, overlaps the monthly summary.
+
+---
+
+### JJ-136 · Proposal: JJ-01 interest types, keep 0% and flat only
+
+| | |
+|---|---|
+| Status | **บันทึกไว้ · PO ยังไม่ตัดสินใจ** |
+| Size | changes JJ-01 L → about M |
+| Related | JJ-01 is already built in PR #217 (HOLD) with 4 types: 0%, flat, reducing (rate ranges + schedule table), manual |
+
+**Proposal:** ship only 0% and flat (plus manual, which is cheap). Drop reducing balance and the schedule table from PR #217 before it merges.
+
+**Trade-off:**
+- Gain: smaller money-code surface, simpler form, and JJ-117 has less to rework.
+- Give up: reducing-balance users (personal-loan style plans) must type the amount by hand; work already done in #217 is thrown away.
+
+**If PO approves:** the JJ-01 owner removes the reducing type and schedule from #217; JJ-01 acceptance criteria updated by ba.
+
+---
+
+### JJ-137 · Proposal: cut JJ-87 (celebration card in chat)
+
+| | |
+|---|---|
+| Status | **บันทึกไว้ · PO ยังไม่ตัดสินใจ** |
+| Related | JJ-87 has PR #211 open (conflicting with main) |
+
+**Proposal:** do not ship G4. Close PR #211 instead of rebasing it.
+
+**Trade-off:**
+- Gain: no rebase work, less chat clutter, fewer celebration edge cases (repeat, reset, undo).
+- Give up: the "reward" moment when a goal is reached; the PR work done so far.
+
+---
+
+### JJ-138 · Proposal: JJ-86 savings goal becomes a target on a "save" wallet
+
+| | |
+|---|---|
+| Status | **บันทึกไว้ · PO ยังไม่ตัดสินใจ** |
+| Related | JJ-86 (S1–S3, M–L); savings wallets already exist |
+
+**Proposal:** keep S1 only: a savings goal is a target amount (and optional date) attached to an existing "save" wallet; progress = that wallet's balance. No separate goal ledger or deposit flow.
+
+**Trade-off:**
+- Gain: no second system that overlaps savings wallets; size M–L → about S–M.
+- Give up: goals not tied to a wallet (e.g. "save for a trip" across accounts), and the S2/S3 screens as designed.
+
+---
+
+### JJ-139 · Proposal: park old ideas and stop adding statement parsers
+
+| | |
+|---|---|
+| Status | **บันทึกไว้ · PO ยังไม่ตัดสินใจ** |
+
+**Proposal:** move these to "parked" (or close):
+- JJ-05 delete chat messages
+- JJ-06 health tab
+- JJ-10 duplicate warning
+- JJ-11 suggestions
+- JJ-12 tutorial
+- JJ-30 CardX issuer
+- JJ-48 reviewer follow-ups
+- JJ-64 loan-by-card double count
+- JJ-69 login chip colour
+- JJ-76 (superseded by JJ-117 anyway)
+
+Also: no new bank statement parsers until users ask for a bank.
+
+**Trade-off:**
+- Gain: a shorter backlog that reflects what will really be built; less parser upkeep.
+- Give up: some small polish items stay undone; users of other banks import by hand.
+
+---
+
 ## บันทึกการเปลี่ยนแปลงจาก PO
 
 | วันที่ | เรื่อง | การเปลี่ยนแปลง |
@@ -1205,3 +1909,4 @@ Scope (flow id → decision):
 | 24 ธ.ค. 69 | JJ-104, JJ-105, JJ-106 | BA tickets from the JJ-45b worker (PR #208), one per `test.fixme`: SL-1 needs tesseract data served locally, AI-2 needs a test-only AI flag in demo mode, AC-2 portfolio value edit appends to the old value (money input, reproduce first). All Ready |
 | 24 ธ.ค. 69 | JJ-107, JJ-108 | BA tickets from the JJ-48 worker (PR #209): the delete toast can name a different next default than the server after P0002 (JJ-107, PO asked), and the e2e spec for WA-6b/WA-6c was skipped (JJ-108). Both wait for PO to start and for PR #209 |
 | 24 ธ.ค. 69 | JJ-109 | PO asked for e2e specs for the delete flows of JJ-97, JJ-100 and JJ-48. SD-1..SD-17 become JJ-109 (SD-11 and SD-16 fixme: demo has no remote); JJ-48 WA-6b/6c already is JJ-108. |
+| 25 ธ.ค. 69 | JJ-117 to JJ-139 | App review approved by the PO. Decided: JJ-117 installments advance by billing cycle (option A; "ผ่อนเดือนนี้แล้ว" removed, users fix periods in the edit form; supersedes JJ-66, JJ-76), JJ-118 multi-slip import max 10 (do first), JJ-120 AI limit 50 per user per day, JJ-119 store split after JJ-117/118. Tech debt JJ-121–125, design system JJ-126–129 (wait for design), JJ-130 transfer-sheet cash figure (PO picks option), features JJ-131–135. Scope-cut proposals JJ-136–139 recorded only, PO has not decided; existing tickets unchanged. JJ-06: keep the health tab hidden. |

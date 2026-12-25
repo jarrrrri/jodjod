@@ -29,3 +29,29 @@ export async function readSlipFile(file: File): Promise<SlipRead> {
     useUi.setState({ slipProgress: null })
   }
 }
+
+/**
+ * JJ-118: reads several slips one after another (never in parallel: tesseract is heavy on old phones). `onRead` gets each
+ * result as soon as it is ready (`null`: unreadable or timed out, the next one is still read). Stops quietly if the sheet closes.
+ * Returns false when it was cancelled.
+ */
+export async function readSlipFiles(files: File[], onRead: (slip: Slip | null, index: number) => void): Promise<boolean> {
+  const sheet = useUi.getState().sheets.at(-1)
+  const stillOpen = () => sheet !== undefined && useUi.getState().sheets.at(-1) === sheet
+  try {
+    for (const [i, file] of files.entries()) {
+      useUi.setState({ slipProgress: 0, slipBatch: { index: i + 1, total: files.length } })
+      let slip: Slip | null = null
+      try {
+        slip = await readSlip(file, (slipProgress) => useUi.setState({ slipProgress }))
+      } catch (err) {
+        console.error('slip failed', err)
+      }
+      if (!stillOpen()) return false
+      onRead(slip, i)
+    }
+    return true
+  } finally {
+    useUi.setState({ slipProgress: null, slipBatch: null })
+  }
+}

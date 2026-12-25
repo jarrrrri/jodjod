@@ -35,7 +35,7 @@ import { WalletDetail } from './features/wallets/WalletDetail'
 import { WalletFlowSheet } from './features/wallets/WalletFlowSheet'
 import { WalletForm } from './features/wallets/WalletForm'
 import { aiConsent } from './lib/consent'
-import { isDemo } from './lib/supabase'
+import { aiAvailable } from './lib/aiAvailable'
 import { onAuthChange, signOut, type AuthUser } from './services/authService'
 import { refresh, startSession, useCardViews, useData } from './store/data'
 import { closeSheet, hideToast, listenToBack, selectTab, useUi, watchToday, type Sheet, type Tab } from './store/ui'
@@ -109,7 +109,7 @@ const TABS: { id: Tab; label: string; icon: typeof Wallet }[] = [
 function Main({ user }: { user: AuthUser }) {
   const status = useData((s) => s.status)
   const { tab, sheets, today, walletDetailId } = useUi()
-  const askConsent = useData((s) => !isDemo && aiConsent(s.profile) === 'ask')
+  const askConsent = useData((s) => aiAvailable && aiConsent(s.profile) === 'ask')
 
   useEffect(() => {
     const stops = [listenToBack(), watchToday()]

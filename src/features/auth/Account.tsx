@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { ErrorNote } from '../../components/ui/controls'
 import { Sheet } from '../../components/ui/Sheet'
 import { cleanName, initialOf, shownName } from '../../lib/displayName'
+import { aiAvailable } from '../../lib/aiAvailable'
 import { isDemo } from '../../lib/supabase'
 import { signOut } from '../../services/authService'
 import { useData } from '../../store/data'
@@ -21,7 +22,7 @@ export function AccountButton() {
 const LINKS: { label: string; sheet: SheetState }[] = [
   { label: 'หมวดหมู่', sheet: { kind: 'categories' } },
   // The AI runs on the server, so there is none in demo mode.
-  ...(isDemo ? [] : [{ label: 'การใช้ AI และความยินยอม', sheet: { kind: 'consent' } as const }]),
+  ...(!aiAvailable ? [] : [{ label: 'การใช้ AI และความยินยอม', sheet: { kind: 'consent' } as const }]),
   { label: 'นโยบายความเป็นส่วนตัว', sheet: { kind: 'privacy' } },
 ]
 

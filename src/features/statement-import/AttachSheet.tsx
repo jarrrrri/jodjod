@@ -5,10 +5,12 @@ import { Sheet } from '../../components/ui/Sheet'
 import { categoryStyle } from '../../lib/categories'
 import { baht, shortDate } from '../../lib/format'
 import { useData } from '../../store/data'
-import { closeSheet, replaceSheet, showToast, useUi } from '../../store/ui'
+import { closeSheet, openSheet, replaceSheet, showToast, useUi } from '../../store/ui'
 import { saveChatMessage } from '../chat-logger/payFrom'
 import type { Slip } from '../qr-slip-scanner/readSlip'
-import { readSlipFile } from '../qr-slip-scanner/readSlipFile'
+import { readSlipFile, readSlipFiles } from '../qr-slip-scanner/readSlipFile'
+import { BatchProgress, SlipBatchList } from '../qr-slip-scanner/SlipBatchList'
+import { capBatch, classifyBatch, MAX_BATCH, type BatchItem } from '../qr-slip-scanner/slipBatch'
 import { SlipResult } from '../qr-slip-scanner/SlipResult'
 import { slipCategory, slipMessage, slipPayMethod, slipTitle } from '../qr-slip-scanner/slipCaption'
 import { ATTACH_FEATURES } from './attachFeatures'
@@ -20,12 +22,30 @@ import { ATTACH_FEATURES } from './attachFeatures'
 export function AttachSheet() {
   const progress = useUi((s) => s.slipProgress)
   const reading = progress !== null
+  const batchActive = useUi((s) => s.slipBatch !== null)
   const [slip, setSlip] = useState<Slip | null>(null)
   const [failed, setFailed] = useState(false)
   const [caption, setCaption] = useState('')
+  const [batch, setBatch] = useState<BatchItem[] | null>(null)
+  const [over, setOver] = useState(false)
+
+  async function pickMany(all: File[]) {
+    const { files, over } = capBatch(all)
+    setFailed(false)
+    setSlip(null)
+    setBatch(null)
+    setOver(over)
+    const slips: (Slip | null)[] = []
+    const done = await readSlipFiles(files, (s) => slips.push(s))
+    if (!done) return
+    const { cards, transactions } = useData.getState()
+    setBatch(classifyBatch(slips, cards, transactions))
+  }
 
   async function pick(file: File) {
     setFailed(false)
+    setBatch(null)
+    setOver(false)
     const read = await readSlipFile(file)
     if (read.kind === 'clean') setSlip(read.slip)
     else if (read.kind === 'error') setFailed(true)
@@ -42,12 +62,14 @@ export function AttachSheet() {
             type="file"
             accept="image/*"
             aria-label="แนบสลิปจากธนาคาร เลือกรูปจากแกลเลอรี"
+            multiple
             disabled={reading}
             className="absolute size-px opacity-0"
             onChange={(e) => {
-              const file = e.target.files?.[0]
+              const files = [...(e.target.files ?? [])]
               e.target.value = ''
-              if (file) void pick(file)
+              if (files.length === 1) void pick(files[0])
+              else if (files.length > 1) void pickMany(files)
             }}
           />
           <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-emerald-50 text-emerald-700">
@@ -85,16 +107,72 @@ export function AttachSheet() {
       ) : (
         <ComingSoonTile icon={Landmark} title="นำเข้า Statement บัญชีธนาคาร" />
       )}
-      {reading ? (
+      {over && <p className="text-xs font-semibold text-amber-700">เลือกได้ครั้งละ {MAX_BATCH} สลิป อ่าน {MAX_BATCH} รูปแรกให้แล้ว</p>}
+      {reading && batchActive ? (
+        <BatchProgress />
+      ) : reading ? (
         <span role="status" className="text-xs font-semibold text-slate-600">
           กำลังอ่านสลิป{progress > 0 && ` ${progress}%`}
         </span>
+      ) : batch ? (
+        <SlipBatchSave items={batch} />
       ) : failed ? (
         <ErrorNote>เปิดรูปนี้ไม่ได้ ลองเลือกรูปอื่น</ErrorNote>
       ) : (
         slip && <SlipSave slip={slip} caption={caption} onCaption={setCaption} />
       )}
     </Sheet>
+  )
+}
+
+/** JJ-118: the review list for several slips; saves the ticked rows, one chat message each, then one toast. */
+function SlipBatchSave({ items }: { items: BatchItem[] }) {
+  const data = {
+    custom: useData((s) => s.categories),
+    cards: useData((s) => s.cards),
+    accounts: useData((s) => s.accounts),
+    payWith: useUi((s) => s.payWith),
+    chatWalletId: useUi((s) => s.chatWalletId),
+  }
+  const saving = useRef(false)
+  const transactions = useData((s) => s.transactions)
+  const [ticked, setTicked] = useState(() => items.map((i) => i.status === 'ready'))
+  const rows = items.map((item, i) => {
+    const ref = item.slip?.ref
+    const saved = (item.status !== 'duplicate' && item.status !== 'failed' && !!ref && transactions.some((t) => t.metadata.slip?.ref === ref))
+    return { item, saved, ticked: ticked[i] }
+  })
+
+  function save() {
+    // The sheet closes on the next popstate; a second tap before then must not save twice.
+    if (saving.current) return
+    saving.current = true
+    const picked = rows.flatMap((r) => (r.ticked && !r.saved && r.item.status === 'ready' ? [{ slip: r.item.slip! }] : []))
+    closeSheet()
+    void (async () => {
+      let n = 0
+      for (const { slip } of picked) {
+        const title = slipTitle('', slip.payee)
+        const pay = slipPayMethod(slip, data.cards, data.payWith, data.chatWalletId, data.accounts)
+        const { saved } = await saveChatMessage(slipMessage(''), [{ title, amount: slip.amount!, ...slipCategory(title, data.custom) }], pay.to, slip.date!, { slip: { ref: slip.ref } })
+        if (saved) n++
+      }
+      if (n > 0) showToast(`บันทึก ${n} สลิปแล้ว`)
+    })()
+  }
+
+  return (
+    <SlipBatchList
+      rows={rows}
+      {...data}
+      onToggle={(i) => setTicked((t) => t.map((v, j) => (j === i ? !v : v)))}
+      onForm={(i) => {
+        const slip = items[i].slip!
+        // Opened over the sheet (not instead of it), so the list is still here after the form closes.
+        openSheet({ kind: 'tx', slip, date: slip.date ?? new Date() })
+      }}
+      onSave={save}
+    />
   )
 }
 

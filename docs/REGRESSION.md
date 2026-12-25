@@ -62,7 +62,7 @@ Locators: `getByRole` / `getByText` with the Thai UI text first. Add `data-testi
 |---|---|---|
 | chat-logger | e2e/specs/chat-logger.spec.ts | covered (R1, R2) |
 | accounts | e2e/specs/accounts.spec.ts | covered (R3, investment side) |
-| ai | e2e/specs/ai.spec.ts | partly (R11: privacy page; consent + mocked ai-parse fixme, demo mode hides it) |
+| ai | e2e/specs/ai.spec.ts | yes (R11: privacy page, consent + mocked ai-parse; AI UI only with the e2e flag) |
 | auth | e2e/specs/auth.spec.ts | covered (R5) |
 | cards-and-debt | e2e/specs/cards-and-debt.spec.ts | covered (R6: CD-31 to CD-33; CD-1 to CD-30 still no spec) |
 | categories | e2e/specs/categories.spec.ts | covered (R4) |
@@ -155,7 +155,7 @@ Tab "บัญชีของฉัน" > "ลงทุน". Wallet transfers ar
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
 | AC-1 | Add a portfolio "พอร์ตทดสอบ" with ฿10,000 | Row shows ฿10,000 | smoke |
-| AC-2 | Open a portfolio, set the value to ฿12,500 | Row shows ฿12,500. **fixme:** the new value is appended to the old one (฿1,000,012,500), reported to ba | fixme |
+| AC-2 | Portfolio ฿10,000. Open it, set the value to ฿12,500 (`fill`: select all, then type) | Row shows exactly ฿12,500, not ฿1,000,012,500 (JJ-106) | |
 | AC-3 | Main ฿5,000, portfolio ฿10,000. "ซื้อเพิ่ม" ฿2,000 | Portfolio ฿12,000; chat balance of main ฿3,000 | smoke |
 
 ### categories (R4)
@@ -338,6 +338,7 @@ Every amount field uses `MoneyField` / `MoneyInput` (`src/components/ui/MoneyFie
 | MI-8 | Wallet "เงินเข้า", tap a quick amount button | Field shows it formatted (e.g. `5,000.00`) | |
 | MI-9 | PaySheet "ระบุเอง" at 375px width, type `9999999.99` | `9,999,999.99` fits the box, not cut off | |
 | MI-10 | Type `1500` in a transaction amount and press Enter while the field still has focus | Saved ฿1,500, same as after leaving the field | |
+| MI-11 | Edit a portfolio (฿10,000) and a savings account's "ยอดเงินตอนนี้": reach the field with Tab (desktop) so the whole text is selected, type `12500`, save (JJ-106) | On focus the field shows `10,000` still all selected; typing replaces it (`12,500`); saved ฿12,500 | |
 | MI-12 | Statement import: edit a row, look at the amount, save without changes; edit it again, type `12345`, leave the field, save | Prefill has commas and 2 decimals, amount unchanged after saving; shows `12,345` while typing, `12,345.00` after leaving; row saved as ฿12,345 | |
 
 ### recurring items · wallet (JJ-72, JJ-73, no spec yet)
@@ -495,13 +496,15 @@ The PDF is built by `e2e/fixtures/pdf.ts` from made-up lines (`e2e/fixtures/card
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
 | SL-1 | Chat "+" > "สลิปจากธนาคาร", pick a fake slip image | Result sheet shows the amount; saves as an expense. **Automated (JJ-104):** tesseract needs a CDN download the route guard blocks, so the OCR text is stubbed with `VITE_E2E_SLIP_TEXT` (set only in `playwright.config.ts`; made-up ฿1,234.56). Image pick, text parsing, result sheet and save run for real; tesseract itself is not exercised | |
+| SL-2 | JJ-118 multi-slip import. Chat "+" > "สลิปจากธนาคาร", pick 3 fake slip images at once (one clean, one the same ref as the clean one, one missing its amount) | Progress "กำลังอ่านสลิป n/3", then a list: row 1 ticked, row 2 "ซ้ำ" and cannot be ticked, row 3 has "กรอกเพิ่ม". "กรอกเพิ่ม" opens the form on top; after saving there the list is still there and the row shows "บันทึกแล้ว". Save button "บันทึก 1 สลิป" saves only the ticked rows (one chat message each) and shows one toast "บันทึก 1 สลิปแล้ว". Picking 1 image keeps the SL-1 flow (no list). Picking 12 reads 10 and shows "เลือกได้ครั้งละ 10 สลิป". Closing the sheet while reading saves nothing. **Manual only** (e2e skipped: ba follow-up) | |
 
 ### ai · R11 (JJ-45b)
 
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
 | AI-1 | Avatar > "นโยบายความเป็นส่วนตัว" | Privacy page opens with its sections incl. "การใช้ AI (เฉพาะเมื่อคุณยินยอม)" | smoke |
-| AI-2 | First time signed in: consent sheet; accept, type an entry (mocked `ai-parse` reply fills the draft); decline keeps manual entry | **Not automated:** demo mode never asks for consent (`!isDemo` in App.tsx, ChatTab, Account). Needs a ticket for a test-only way in | fixme |
+| AI-2 | First open with AI on (e2e build flag `VITE_E2E_AI` + `localStorage e2e:ai`, `aiAvailable` in src/lib/aiAvailable.ts): consent sheet; tick 18+, accept; type "ข้าวสี่สิบ" (mocked `ai-parse`) | Entry "ข้าว" ฿40 logged from the stubbed reply; one request `{text}` sent | @ai |
+| AI-3 | Same start; "ไม่ยอมรับ · ใช้โหมดพิมพ์อย่างเดียว"; type "ข้าว 40" | "โหมดพิมพ์" banner; entry logged manually; no `ai-parse` call | @ai |
 
 ### monthly-summary · R12 (JJ-45b)
 
