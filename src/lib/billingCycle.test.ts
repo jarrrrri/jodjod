@@ -193,15 +193,18 @@ describe('exact', () => {
   const imported = (period: string) =>
     charge('E', 1234.56, at(11, 1), { metadata: { statement: { fp: 'f', line: '1', at: '2026-12-15T10:00:00.000Z', period } } })
 
+  /** What an import stores of the printed bill (JJ-141). */
+  const printed = (bill_date: string, bill_total: number): Partial<CreditCard> => ({ bill_date, bill_total, bill_source: 'statement' })
+
   it('a statement imported for the latest statement date makes the bill exact, from the statement', () => {
-    const v = cycle(E, [imported('2026-12-03'), charge('E', 50, at(11, 2))])
+    const v = cycle({ ...E, ...printed('2026-12-03', 3284.56) }, [imported('2026-12-03'), charge('E', 50, at(11, 2))])
     expect(v).toMatchObject({ exact: true, exactSource: 'statement', importedAt: '2026-12-15T10:00:00.000Z', bill: 3284.56 })
   })
 
   // JJ-57: the card's own record of its last import. TODAY is 20 Dec, E cuts on day 3: latest 3 Dec.
   const chat = [charge('E', 50, at(11, 2))]
   const onCard = (date: string, over: Partial<CreditCard> = {}) =>
-    card({ id: 'E', initial_balance: 2000, last_statement_date: date, last_statement_imported_at: '2026-12-18T09:00:00.000Z', ...over })
+    card({ id: 'E', initial_balance: 2000, last_statement_date: date, last_statement_imported_at: '2026-12-18T09:00:00.000Z', ...printed(date, 2050), ...over })
 
   it('every line already in chat (no imported row): the card record makes the bill exact', () => {
     expect(cycle(onCard('2026-12-03'), chat)).toMatchObject({ exact: true, exactSource: 'statement', importedAt: '2026-12-18T09:00:00.000Z', bill: 2050 })
@@ -236,8 +239,8 @@ describe('exact', () => {
     expect(cycle(feb('2027-01-31'), rows, march)).toMatchObject({ exact: false })
   })
 
-  it('no import on the card: the imported row still makes it exact, from the row', () => {
-    expect(cycle(onCard('2026-11-03'), [imported('2026-12-03'), ...chat])).toMatchObject({ exactSource: 'statement', importedAt: '2026-12-15T10:00:00.000Z' })
+  it('no import on the card: the import time comes from the imported row', () => {
+    expect(cycle(onCard('2026-11-03', printed('2026-12-03', 3284.56)), [imported('2026-12-03'), ...chat])).toMatchObject({ exactSource: 'statement', importedAt: '2026-12-15T10:00:00.000Z' })
   })
 
   it('statementDayGap: days to the nearest statement day, for the import hint (more than 3 shows it)', () => {
@@ -247,6 +250,28 @@ describe('exact', () => {
     expect(statementDayGap(28, '2027-01-02')).toBe(5)
     expect(statementDayGap(31, '2027-02-28')).toBe(0)
     expect(statementDayGap(10, '2026-12-25')).toBe(15)
+  })
+
+  // JJ-141
+  it('an import from before 0019 has no printed total: no badge', () => {
+    const c = onCard('2026-12-03', { bill_date: null, bill_total: null, bill_source: null })
+    expect(cycle(c, chat)).toMatchObject({ exact: false, exactSource: null })
+  })
+
+  it('a bill that differs from the printed total is an estimate, not "from the statement"', () => {
+    expect(cycle(onCard('2026-12-03', { bill_total: 2050.01 }), chat)).toMatchObject({ exact: false, exactSource: null, bill: 2050 })
+    expect(cycle(onCard('2026-12-03', { bill_total: 1999 }), [])).toMatchObject({ exact: false, exactSource: null, bill: 2000 })
+  })
+
+  it('a bill the user typed is "edited"', () => {
+    expect(cycle(onCard('2026-12-03', { bill_source: 'user' }), chat)).toMatchObject({ exact: true, exactSource: 'edited' })
+  })
+
+  it('the stored minimum replaces the 8% estimate for its own bill only, less what is paid', () => {
+    const c = onCard('2026-12-03', { bill_minimum: 321.5 })
+    expect(cycle(c, chat)).toMatchObject({ minimum: 321.5, minimumStored: true })
+    expect(cycle(c, [...chat, pay('E', 300, at(11, 10))])).toMatchObject({ minimum: 21.5, due: 1750 })
+    expect(cycle(c, chat, new Date(2027, 0, 10, 12))).toMatchObject({ minimum: 500, minimumStored: false, exactSource: null })
   })
 
   it('chat rows in the billed cycle and no import: not exact', () => {

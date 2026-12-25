@@ -525,13 +525,17 @@ export function debtParts(cards: Pick<CardView, 'normalSigned' | 'instRemain'>[]
   return { normal, installments, loans, total: round2(normal + installments + loans) }
 }
 
+/** Whether the "used" amount in the bank's app holds installment periods not billed yet: not at ttb (JJ-141). */
+export const usedHoldsFuture = (bank: string) => bank !== 'TTB'
+
 /**
  * The card's normal spending, from the "used" amount a bank app shows, which already holds the
- * installment periods left. Returned as the `initial_balance` to store.
+ * installment periods left. Returned as the `initial_balance` to store. `installmentsInUsed`: how much
+ * of `used` is installments; less than all periods left at banks that show billed ones only (JJ-141).
  */
-export function initialFromUsed(used: number, card?: CardView) {
+export function initialFromUsed(used: number, card?: CardView, installmentsInUsed = card?.instRemain ?? 0) {
   if (!card) return used
-  const normal = round2(used - card.instRemain)
+  const normal = round2(used - installmentsInUsed)
   return normal === card.normalSigned ? card.initial_balance : round2(card.initial_balance + normal - card.normalSigned)
 }
 

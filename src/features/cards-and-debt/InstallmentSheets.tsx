@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { digitsOnly, ErrorNote, Field, FormButtons, ProgressBar, Switch } from '../../components/ui/controls'
 import { MoneyField } from '../../components/ui/MoneyField'
 import { OnCard, Sheet } from '../../components/ui/Sheet'
-import { dayInMonth, onBillAt, round2, type CardView, type InstallmentView } from '../../lib/calculators'
+import { dayInMonth, onBillAt, round2, usedHoldsFuture, type CardView, type InstallmentView } from '../../lib/calculators'
 import { baht, shortDate, toNumber } from '../../lib/format'
 import { addInstallment, closeInstallment, deleteInstallment, deleteTransaction, payInstallmentMonth, updateInstallment } from '../../store/data'
 import { closeSheet, openSheet } from '../../store/ui'
@@ -113,6 +113,7 @@ export function InstallmentForm({ card, item }: { card: CardView; item?: Install
   const [tried, setTried] = useState(false)
   // A new installment is usually one the bank already shows in the card's "used" amount.
   const [inBalance, setInBalance] = useState(true)
+  const allLeft = usedHoldsFuture(card.bank_name)
 
   const amount = toNumber(monthly)
   const paid = Number(paidText || 0)
@@ -134,7 +135,9 @@ export function InstallmentForm({ card, item }: { card: CardView; item?: Install
     }
     closeSheet()
     const left = round2((months - paid) * amount)
-    void (item ? updateInstallment(item.id, row) : addInstallment(row, inBalance ? Math.min(left, Math.max(0, card.normalSigned)) : 0))
+    // JJ-141: ttb's "used" amount holds only the period already billed (a plan with periods paid is on the bill).
+    const inUsed = allLeft ? left : paid > 0 ? Math.min(amount, left) : 0
+    void (item ? updateInstallment(item.id, row) : addInstallment(row, inBalance ? Math.min(inUsed, Math.max(0, card.normalSigned)) : 0))
   }
 
   return (
@@ -158,7 +161,7 @@ export function InstallmentForm({ card, item }: { card: CardView; item?: Install
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="text-sm font-semibold">รวมอยู่ใน “ยอดที่ใช้ไป” ของบัตรแล้ว</span>
               <span className="text-xs leading-normal text-muted">
-                {inBalance ? 'แอปจะย้ายยอดผ่อนที่เหลือออกจากยอดรูดปกติ ไม่นับซ้ำ' : 'ผ่อนใหม่ที่ยังไม่อยู่ในยอดบัตร แอปจะบวกเพิ่ม'}
+                {inBalance ? `แอปจะย้าย${allLeft ? 'ยอดผ่อนที่เหลือ' : 'งวดที่เข้าบิลแล้ว'}ออกจากยอดรูดปกติ ไม่นับซ้ำ` : 'ผ่อนใหม่ที่ยังไม่อยู่ในยอดบัตร แอปจะบวกเพิ่ม'}
               </span>
             </span>
             <Switch on={inBalance} label="รวมอยู่ในยอดที่ใช้ไปของบัตรแล้ว" onClick={() => setInBalance(!inBalance)} />
