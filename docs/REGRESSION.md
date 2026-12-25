@@ -549,3 +549,11 @@ Everything in R1 to R12 has a section above. Add a section here (table: Id, Step
 |---|---|---|---|
 | LZ1 | Open categories, privacy, subscriptions, statement import and attach sheets, each from a fresh load | A short spinner may flash, then the screen renders and works as before | smoke |
 | LZ2 | Open each of those screens once online, go offline, reload and open them again | Screens still open (service worker cached the chunks) | offline |
+
+## JJ-117 · Installments move on by billing cycle
+- Installment sheet: no "ผ่อนเดือนนี้แล้ว (งวดที่ n)" button, helper line or undo row (replaces older flows that tick it). Chip: "ปิดยอดแล้ว", "งวดนี้เข้าบิลแล้ว", "เริ่มในบิลรอบหน้า" or none, also on the card's installment rows.
+- Statement date passes → period moves on: card with statement day D, plan 0 paid added before D → on D the plan shows 1/N, the bill includes one period, chip "งวดนี้เข้าบิลแล้ว". A plan added after D shows "เริ่มในบิลรอบหน้า" and starts on the next bill.
+- Paying, editing or deleting a bill payment changes the bill due, never the plan's periods.
+- Edit "จ่ายแล้ว (งวด)" → the sheet shows exactly the typed value; it moves on at the next statement date.
+- "ปิดยอดทั้งหมด" → plan closed, normal spending unchanged.
+- Statement import: a new plan shows the printed n/N; an existing plan updates to n/N; the bill equals the statement total; importing the same file again changes nothing.

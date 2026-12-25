@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { InstallmentView } from '../calculators'
 import { PAYMENT_CATEGORY, type Transaction } from '../../types/database'
-import { matchFor, matchPlans, movedCount, paidAfterStatement, pairable, planChanges, planChosen, planName, planRows as planRowsWith, plansOf } from './installments'
+import { matchFor as matchForAt, matchPlans as matchPlansAt, movedCount, pairable, planChanges as planChangesAt, planChosen, planName, planRows as planRowsWith, plansOf, type MatchAt } from './installments'
 import type { Statement, StatementBank, StatementLine } from './types'
 
 // Fake lines only.
@@ -11,10 +11,18 @@ const statement = (bank: StatementBank, lines: StatementLine[], statementDate = 
 })
 const view = (over: Partial<InstallmentView> = {}): InstallmentView => ({
   id: 'i1', user_id: 'u', card_id: 'c1', item_name: 'TV', total_amount: 10000, monthly_amount: 1000, total_months: 10, paid_months: 4, created_at: '',
-  statement_ref: null, paid: 4, left: 6, remaining: 6000, closed: false, paidThisMonth: false, undoTxId: null, paidThisCycle: false, cycleUndoTxId: null, ...over,
+  // JJ-117: billed in the app after the statement date of the default statement (10 Dec) only.
+  paid_as_of: '2026-12-10',
+  statement_ref: null, paid: 4, left: 6, remaining: 6000, closed: false, closePeriods: 0, billed: 0, billedThisCycle: false, startsNextBill: false, ...over,
 })
 
-const planRows = (s: Statement, views: Parameters<typeof planRowsWith>[1], transactions: Transaction[] = []) => planRowsWith(s, views, transactions)
+/** Statement day 10, the default statement of 10 Dec, imported on 12 Dec. */
+const AT: MatchAt = { statementDay: 10, statementDate: '2026-12-10', today: new Date(2026, 11, 12, 12) }
+const matchFor = (p: Parameters<typeof matchForAt>[0], i: InstallmentView | null, at: MatchAt = AT) => matchForAt(p, i, at)
+const matchPlans = (p: Parameters<typeof matchPlansAt>[0], i: InstallmentView[], at: MatchAt = AT) => matchPlansAt(p, i, at)
+const planRows = (s: Statement, views: ({ installments: InstallmentView[]; statement_day?: number } | null)[], today = AT.today) =>
+  planRowsWith(s, views.map((v) => v && { statement_day: 10, ...v }), today)
+const planChanges = (rows: Parameters<typeof planChangesAt>[0], ids: (string | null)[], date = '2026-12-10') => planChangesAt(rows, ids, date)
 /** A fake in-app bill payment on local `date` (YYYY-MM-DD) that ticked off one period of each id. */
 const payment = (date: string, ids: string[], hour = 9): Transaction => ({
   id: `t-${date}-${hour}`, user_id: 'u', tx_date: new Date(`${date}T${String(hour).padStart(2, '0')}:00:00`).toISOString(), type: 'CARD_BILL_PAYMENT', category: PAYMENT_CATEGORY, category_id: null,

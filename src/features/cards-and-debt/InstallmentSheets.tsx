@@ -1,12 +1,12 @@
-import { Check, Pencil, Trash2 } from 'lucide-react'
+import { Pencil, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { digitsOnly, ErrorNote, Field, FormButtons, ProgressBar, Switch } from '../../components/ui/controls'
 import { MoneyField } from '../../components/ui/MoneyField'
 import { OnCard, Sheet } from '../../components/ui/Sheet'
-import { dayInMonth, onBillAt, round2, usedHoldsFuture, type CardView, type InstallmentView } from '../../lib/calculators'
+import { billedSince, dayInMonth, installmentChip, round2, usedHoldsFuture, type CardView, type InstallmentView } from '../../lib/calculators'
 import { baht, shortDate, toNumber } from '../../lib/format'
-import { addInstallment, closeInstallment, deleteInstallment, deleteTransaction, payInstallmentMonth, updateInstallment } from '../../store/data'
-import { closeSheet, openSheet } from '../../store/ui'
+import { addInstallment, closeInstallment, deleteInstallment, updateInstallment } from '../../store/data'
+import { closeSheet, openSheet, useUi } from '../../store/ui'
 
 const askDelete = (item: InstallmentView, closes: number) =>
   openSheet({
@@ -19,10 +19,9 @@ const askDelete = (item: InstallmentView, closes: number) =>
   })
 
 export function InstallmentSheet({ card, item }: { card: CardView; item: InstallmentView }) {
-  // Added after the latest statement date (JJ-56): its first period is on the next bill, so it can't be paid yet.
-  const notBilled = !item.closed && !onBillAt(item, card.statementDate)
+  // Added after the latest statement date (JJ-56): its first period is on the next bill.
   const firstBill = dayInMonth(card.statementDate.getFullYear(), card.statementDate.getMonth() + 1, card.statement_day)
-  const done = item.closed || item.paidThisCycle
+  const chip = installmentChip(item)
   return (
     <Sheet title={item.item_name} subtitle={<OnCard label="ผ่อนบนบัตร" card={card} />}>
       <div className="flex flex-col gap-3 rounded-[18px] bg-violet-50 p-4 text-violet-950">
@@ -31,9 +30,7 @@ export function InstallmentSheet({ card, item }: { card: CardView; item: Install
             <span className="text-xs text-violet-800">ยอดคงเหลือ</span>
             <span className="text-[26px] leading-tight font-bold">{baht(item.remaining)}</span>
           </div>
-          <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${done ? 'bg-emerald-100 text-emerald-800' : notBilled ? 'bg-violet-100 text-violet-800' : 'bg-amber-100 text-amber-800'}`}>
-            {item.closed ? 'ปิดยอดแล้ว' : item.paidThisCycle ? 'งวดนี้จ่ายแล้ว' : notBilled ? 'เริ่มในบิลรอบหน้า' : 'รอจ่ายงวดเดือนนี้'}
-          </span>
+          {chip && <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${chip.kind === 'next' ? 'bg-violet-100 text-violet-800' : 'bg-emerald-100 text-emerald-800'}`}>{chip.text}</span>}
         </div>
         <ProgressBar percent={(item.paid / item.total_months) * 100} className="bg-violet-200 text-violet-600" />
         <div className="grid grid-cols-3 gap-2">
@@ -50,28 +47,7 @@ export function InstallmentSheet({ card, item }: { card: CardView; item: Install
         </div>
       </div>
 
-      {notBilled && (
-        <p className="text-center text-xs text-muted">งวดแรกจะอยู่ในบิลวันที่ {shortDate(firstBill)}</p>
-      )}
-      {!done && !notBilled && (
-        <div className="flex flex-col gap-1.5">
-          <button onClick={() => void payInstallmentMonth(card, item)} className="flex h-[52px] items-center justify-center gap-2 rounded-[14px] bg-indigo-600 text-[15px] font-semibold text-white">
-            <Check size={16} strokeWidth={2.6} /> ผ่อนเดือนนี้แล้ว (งวดที่ {item.paid + 1})
-          </button>
-          <p className="text-center text-xs text-muted">จะบันทึกการจ่าย {baht(item.monthly_amount)} จากโอน/เงินสดให้อัตโนมัติ</p>
-        </div>
-      )}
-      {item.paidThisCycle && !item.closed && (
-        <div className="flex min-h-14 items-center gap-2.5 rounded-[14px] bg-emerald-50 py-2.5 pr-2.5 pl-3.5 text-emerald-700">
-          <Check size={16} strokeWidth={2.6} className="shrink-0" />
-          <span className="flex-1 text-sm font-semibold">{item.cycleUndoTxId ? 'จ่ายงวดเดือนนี้แล้ว' : 'จ่ายงวดเดือนนี้แล้ว รวมกับการชำระบิล'}</span>
-          {item.cycleUndoTxId && (
-            <button onClick={() => void deleteTransaction(item.cycleUndoTxId!)} className="h-9 rounded-[10px] border border-emerald-200 bg-white px-3 text-[13px] font-semibold">
-              ยกเลิก
-            </button>
-          )}
-        </div>
-      )}
+      {item.startsNextBill && <p className="text-center text-xs text-muted">งวดแรกจะอยู่ในบิลวันที่ {shortDate(firstBill)}</p>}
       {item.closed ? (
         <div className="rounded-[14px] bg-emerald-50 px-3.5 py-3 text-center text-sm font-semibold text-emerald-700">ปิดยอดรายการนี้แล้ว ไม่นับเป็นภาระผ่อนอีก</div>
       ) : (
@@ -106,6 +82,7 @@ export function InstallmentSheet({ card, item }: { card: CardView; item: Install
 }
 
 export function InstallmentForm({ card, item }: { card: CardView; item?: InstallmentView }) {
+  const today = useUi((s) => s.today)
   const [name, setName] = useState(item?.item_name ?? '')
   const [monthly, setMonthly] = useState(item ? String(item.monthly_amount) : '')
   const [paidText, setPaid] = useState(item ? String(item.paid) : '')
@@ -130,13 +107,15 @@ export function InstallmentForm({ card, item }: { card: CardView; item?: Install
       monthly_amount: amount,
       total_months: months,
       total_amount: round2(amount * months),
-      // Periods already recorded as payments are counted separately.
-      paid_months: item ? item.paid_months + paid - item.paid : paid,
+      // JJ-117: periods billed in the app and closed early are counted apart, and the anchor stays, so
+      // the plan shows exactly what was typed and moves on at the next statement date.
+      paid_months: item ? Math.max(0, paid - billedSince(item, card.statement_day, today) - item.closePeriods) : paid,
     }
     closeSheet()
     const left = round2((months - paid) * amount)
-    // JJ-141: ttb's "used" amount holds only the period already billed (a plan with periods paid is on the bill).
-    const inUsed = allLeft ? left : paid > 0 ? Math.min(amount, left) : 0
+    // JJ-141, JJ-117: a bank whose "used" amount holds every period left moves them out of normal
+    // spending. The period of the latest bill is a charge of that bill, so it stays in normal spending.
+    const inUsed = allLeft ? left : 0
     void (item ? updateInstallment(item.id, row) : addInstallment(row, inBalance ? Math.min(inUsed, Math.max(0, card.normalSigned)) : 0))
   }
 

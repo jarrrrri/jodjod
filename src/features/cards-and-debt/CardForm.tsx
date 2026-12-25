@@ -3,12 +3,11 @@ import { useState, type FormEvent } from 'react'
 import { Chip, digitsOnly, ErrorNote, Field, moneyOnly, Switch } from '../../components/ui/controls'
 import { MoneyField } from '../../components/ui/MoneyField'
 import { BANKS } from '../../lib/banks'
-import { cycleView } from '../../lib/billingCycle'
 import { initialFromUsed, limitPools, round2, usedHoldsFuture, type CardView } from '../../lib/calculators'
 import { baht, toNumber } from '../../lib/format'
 import type { CardDraft } from '../../lib/statement/newCard'
-import { saveCard, useCardViews, useData } from '../../store/data'
-import { closeSheet, useUi } from '../../store/ui'
+import { saveCard, useCardViews } from '../../store/data'
+import { closeSheet } from '../../store/ui'
 import { CardSwatch } from '../../components/ui/Sheet'
 import { PinBadge } from './CardsTab'
 
@@ -24,14 +23,12 @@ const isDay = (n: number) => n >= 1 && n <= 31
  */
 export function CardForm({ card, draft, onDone }: { card?: CardView; draft?: CardDraft; onDone?: (cardId: string | null) => void }) {
   const cards = useCardViews()
-  const transactions = useData((s) => s.transactions)
-  const today = useUi((s) => s.today)
   const instLeft = card?.instRemain ?? 0
   // JJ-141: some banks' "used" amount holds only the periods already billed.
   const [holdsFuture, setHoldsFuture] = useState(!card || usedHoldsFuture(card.bank_name))
-  const cycle = card && cycleView(card, transactions, today)
-  const instBilled = cycle ? Math.min(instLeft, round2(cycle.billedInstallments - cycle.paidToInstallments)) : 0
-  const instInUsed = holdsFuture ? instLeft : instBilled
+  // JJ-117: periods already billed are charges in normal spending; only a bank whose "used" amount
+  // holds every period left has more of them in it.
+  const instInUsed = holdsFuture ? instLeft : 0
   // Until the amount is typed in, the field shows the app's own figure and saving leaves it alone.
   const [balanceTyped, setBalanceTyped] = useState(!card)
   const [f, setF] = useState({
