@@ -165,6 +165,7 @@
 | JJ-148 | ช่องเงินยังต่อท้ายยอดเดิมใน Chromium จริง (ต่อจาก JJ-146) | เสร็จ (PR #255) ขึ้น prod แล้ว |
 | JJ-149 | หน้าบัตร: ปุ่ม "แก้ยอดบิล" ย้ายขึ้นมาบรรทัดเดียวกับหัวข้อ "บิลล่าสุด" | เสร็จ (PR #260) ขึ้น prod แล้ว |
 | JJ-150 | วงเงินร่วมในหน้า "อัปเดตยอดจากแอปธนาคาร" และกล่องวงเงิน | พร้อมทำ · สูง · ขนาด S · ทำใน PR เดียวกับ JJ-152 (หน้าอัปเดตยอด) · หลัง JJ-151 (ยอดที่ใช้ไป) |
+| JJ-153 | แถวสินเชื่อ: ปุ่ม "แก้ยอดที่จ่าย / ยกเลิกการจ่าย" และลูกศร › ที่ทุกแถว | พร้อมทำ · กลาง · ขนาด S |
 
 **ลำดับที่แนะนำจาก review 25 ธ.ค.:** JJ-121 → JJ-117 และ JJ-118 → JJ-120 → JJ-119 (หลัง JJ-117, JJ-118) → ข้อเสนอลดขอบเขต JJ-136–139 (PO ตัดสินใจ) → JJ-126/JJ-127 ทีละหน้า → JJ-134 → JJ-131 → JJ-132
 
@@ -1454,6 +1455,41 @@ PO's example, use as the acceptance test. Cards A and B, same bank, shared limit
 
 ---
 
+### JJ-153 · Loan row: clearer payment buttons and an arrow on every loan
+
+| | |
+|---|---|
+| Status | พร้อมทำ |
+| Phase / Priority | Usability · medium |
+| Size | S |
+| Owner | main session or `feature-dev` |
+| Branch | `fix/loan-row-labels` |
+| Design | none needed; reuse the `ChevronRight` style of `ItemRow` in `CardsTab.tsx` |
+| Depends on | none |
+| Likely files | `src/features/cards-and-debt/CardsTab.tsx` (`LoanRow`, `LoanPaymentLine`), its tests, `docs/REGRESSION.md` |
+| Migration | none |
+
+**Now:** in บัญชี › สินเชื่อ, the PO saw "แก้ไข" / "ยกเลิก" on the first of three loans only and took them for the loan's own edit and delete. They belong to this month's recorded payment (`LoanPaymentLine`), so loans not paid this month do not show them. That logic is correct. Editing or deleting the loan itself works on every row by tapping its name or balance (`LoanForm`), but nothing shows that the row can be tapped.
+
+**Change:**
+1. `LoanPaymentLine`: "แก้ไข" → "แก้ยอดที่จ่าย", "ยกเลิก" → "ยกเลิกการจ่าย", on both the "งวดนี้จ่ายแล้ว" and "โปะเพิ่ม" lines. The actions stay the same.
+2. `LoanRow`: a right arrow (›) at the end of the top line of every loan, inside the existing button that opens "แก้ไขสินเชื่อ".
+
+**Acceptance criteria:**
+- [ ] Three loans, one paid this month: all three rows show the arrow; only the paid one shows "แก้ยอดที่จ่าย" and "ยกเลิกการจ่าย".
+- [ ] Recording a payment on another loan makes both buttons appear on that loan.
+- [ ] An extra payment line ("โปะเพิ่ม") uses the same two labels.
+- [ ] "แก้ยอดที่จ่าย" opens that payment in the transaction form; "ยกเลิกการจ่าย" deletes only that payment. Neither changes or deletes the loan's own settings.
+- [ ] Tapping any loan row, arrow included, opens "แก้ไขสินเชื่อ" for that loan, with its delete button; two loans with the same name each open their own.
+- [ ] A closed loan ("ผ่อนครบแล้ว") also has the arrow, and its payment lines this month use the new labels.
+- [ ] The arrow is `aria-hidden`; the row keeps its accessible name "แก้ไข <loan name>".
+- [ ] At 375 px, a payment line such as "งวดนี้จ่ายแล้ว ฿12,343.11" shows the full amount and both buttons without clipping; the buttons may wrap to a second line.
+- [ ] Tests cover the labels and the arrow row; LN-5 and LN-6 in `docs/REGRESSION.md` use the new labels, plus a flow for tapping the row; `npm test`, `npm run lint`, `npm run build` pass.
+
+**Out of scope:** when the buttons appear, loan calculations, the "จ่ายค่างวด" and "โปะเพิ่ม" sheets, payments typed in chat that are not linked to a loan.
+
+---
+
 ## บันทึกการเปลี่ยนแปลงจาก PO
 
 | วันที่ | เรื่อง | การเปลี่ยนแปลง |
@@ -1565,3 +1601,4 @@ PO's example, use as the acceptance test. Cards A and B, same bank, shared limit
 | 25 ธ.ค. 69 | JJ-150 (new), JJ-151, JJ-152 | PO: used is per card, the limit is one pool, available = limit − used of all cards in the pool, same on every card. JJ-150 specifies the shared limit in the bank-update sheet and card box, built with JJ-152. JJ-151: a spend logged the same day after the update must still count. JJ-152: design frame links added. |
 | 25 ธ.ค. 69 | JJ-150, JJ-151, JJ-152 | PO took the three JJ-150 defaults. Duplicate ids fixed: used-anchor ticket JJ-143 → JJ-151, bank-update sheet JJ-144 → JJ-152 (the linked-rows JJ-143 and e2e JJ-144 keep their ids). |
 | 25 ธ.ค. 69 | JJ-152, JJ-150 | PO approved the CuApp design frames; JJ-152 + JJ-150 go to one worker after JJ-151 merges. |
+| 25 ธ.ค. 69 | JJ-153 (new) | PO read the payment buttons "แก้ไข / ยกเลิก" as the loan's own edit and delete. Not a bug. PO approved: rename to "แก้ยอดที่จ่าย / ยกเลิกการจ่าย" and add an arrow on every loan row. Ticket only, no code yet. |
