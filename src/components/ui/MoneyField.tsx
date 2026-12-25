@@ -12,7 +12,7 @@ export interface MoneyInputProps extends Omit<InputHTMLAttributes<HTMLInputEleme
 }
 
 /** The bare input, for screens that draw their own box around it. */
-export function MoneyInput({ value, onValue, allowMinus = false, onFocus, onBlur, inputMode = 'decimal', ...input }: MoneyInputProps) {
+export function MoneyInput({ value, onValue, allowMinus = false, onFocus, onBlur, onPointerDown, inputMode = 'decimal', ...input }: MoneyInputProps) {
   // What the field shows while it has focus; null = not focused, show the value as when left.
   const [editing, setEditing] = useState<string | null>(null)
   // A value set from outside while focused (not by our own typing) replaces what is shown.
@@ -26,6 +26,8 @@ export function MoneyInput({ value, onValue, allowMinus = false, onFocus, onBlur
   // JJ-146: set when the whole field was selected at focus; the selection is applied again after React has
   // rendered the shorter text, because that render can reset the caret and the next typing would append.
   const reselect = useRef(false)
+  // JJ-148: a pointer press just before focus means a click, which keeps the caret where it was put.
+  const pressed = useRef(false)
   useLayoutEffect(() => {
     const el = ref.current
     if (!reselect.current || !el) return
@@ -46,13 +48,19 @@ export function MoneyInput({ value, onValue, allowMinus = false, onFocus, onBlur
       {...input}
       ref={ref}
       value={shown}
+      onPointerDown={(e) => {
+        pressed.current = true
+        onPointerDown?.(e)
+      }}
       onFocus={(e) => {
-        // JJ-106: focus by Tab (or a select-all before focus, as Playwright's `fill` does) selects the whole
-        // field. Dropping ".00" changes the text, and a browser then puts the caret at the end, so what is typed
-        // next went after the old amount (10,000 + "12500" → 1,000,012,500). Set the text here and select it again.
+        // JJ-106 / JJ-148: focus that does not come from a click (Tab, or Playwright's `fill`) selects the whole
+        // field. Real Chromium resets the selection to 0,0 when focus lands, so it cannot be read here; and
+        // dropping ".00" changes the text, which puts the caret at the end, so typing went after the old amount
+        // (10,000 + "12500" → 1,000,012,500). Set the text here and select all of it.
         const el = e.target
         const text = moneyFocus(value)
-        const all = el.value !== '' && el.selectionStart === 0 && el.selectionEnd === el.value.length
+        const all = !pressed.current && text !== ''
+        pressed.current = false
         if (all) reselect.current = true
         if (el.value !== text) {
           el.value = text
@@ -68,6 +76,7 @@ export function MoneyInput({ value, onValue, allowMinus = false, onFocus, onBlur
         onFocus?.(e)
       }}
       onBlur={(e) => {
+        pressed.current = false
         setEditing(null)
         onBlur?.(e)
       }}
