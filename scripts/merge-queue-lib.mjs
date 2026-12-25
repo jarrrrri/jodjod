@@ -38,7 +38,8 @@ export function verdictOf(entry) {
 
 // Labels that may stand right before a relayed verdict, and ones that say it is still to come.
 const PLAIN_LABEL = /^\s*(task|tests?|checks?|ci|lint|build|notes?|reviews?|results?|status|done):/i
-const OPEN_LABEL = /(^|[.;,|])[^\w.;,|]*([\w-]+ )*(next|needs?|needed|wait\w*|await\w*|pending|blocked|hold|todo|missing|requires?|required)( [\w-]+)*:/i
+const OPEN = '(next|needs?|needed|wait\\w*|await\\w*|pending|blocked|hold|todo|missing|requires?|required)\\b'
+const OPEN_LABEL = new RegExp(`^\\W*${OPEN}|(^|[.;,|])[^\\w.;,|]*([\\w-]+ )*${OPEN}[^:.;,|]*:`, 'i')
 
 /**
  * Workers often pass on their reviewer's verdict in their own entry ("lint ok; reviewer (opus): ready to merge").

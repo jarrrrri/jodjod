@@ -51,6 +51,9 @@ describe('verdicts', () => {
     ['Needs: CI pass, reviewer verdict ready to merge', false],
     ['Still waiting on: checks pass; reviewer: ready to merge', false],
     ['Tests: pass; next: reviewer ready to merge', false],
+    ['Waiting on #12: CI pass, reviewer ready to merge', false],
+    ['Tests: ok; needs (JJ-12): CI pass, reviewer ready to merge', false],
+    ['- Needs CI pass, reviewer verdict ready to merge', false],
     ['Task: reviewer verdict: ready to merge', true],
     ['Tests: reviewer (opus): ready to merge', true],
     ['Note: checks pass, reviewer verdict ready to merge', true],
@@ -258,6 +261,12 @@ describe('queue with real git', { timeout: 30_000 }, () => {
       expect(saved.map((m) => m.number)).toEqual([1])
       expect(pending).toEqual([])
       expect(cleaned).toEqual(['docs/a'])
+    })
+    it('does not trust an OPEN seen while GitHub is still merging', async () => {
+      const m = { number: 1, title: 't', head: 'x', sha: head('docs/a'), branch: 'docs/a' }
+      naps = () => { prs[0].state = 'MERGED' }
+      expect(await queue().settle(m)).toBe(true)
+      expect(saved).toEqual([m])
     })
     it('a real refusal is still a refusal', async () => {
       ghDown = (a) => a[1] === 'merge'

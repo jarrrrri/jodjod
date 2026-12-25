@@ -126,10 +126,13 @@ export function createQueue(io) {
 
   /** Did m really merge? Asks GitHub, then looks for the commit in main, a few times. Throws Unconfirmed if neither tells. */
   async function isMerged(m) {
+    let open = 0
     for (let left = 3; ; left--) {
       try {
         const { state } = view(m.number, 'state')
-        if (state) return state === 'MERGED'
+        if (state === 'MERGED') return true
+        // GitHub may still be finishing the merge: only a second look, after a pause, proves it did not happen.
+        if (state && ++open > 1) return false
       } catch { /* no answer */ }
       // Main only proves a merge; not finding it there proves nothing.
       if (ok('fetch', '-q', 'origin') && ok('merge-base', '--is-ancestor', m.sha, 'origin/main')) return true

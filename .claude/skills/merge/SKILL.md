@@ -38,7 +38,7 @@ When it exits:
 
 - **Hold** (migration, rules): ask the user and start `auto` again right away so the rest goes on. Once they answer, `stop` it and start it with the `-ok` flag.
 - **Problem** (conflicts, failed checks, missing review): see "Conflicts or failed checks" in step 5. The reason is already on the board. Then start `auto` again; it won't wake you twice for the same commit and reason.
-- **`UNCONFIRMED`** (exit 3): GitHub never said whether that merge happened. It may be live, so don't call it not merged. Start `auto` again: it finds out first, then cleans up and checks the deploy. If it stays unconfirmed, tell the user GitHub is not answering.
+- **`UNCONFIRMED`** (exit 3): GitHub never said whether that merge happened. It may be live, so don't call it not merged. Start `auto` again: it finds out first, then cleans up and checks the deploy. If it is unconfirmed a second time, tell the user GitHub is not answering and wait for them.
 - **Failed deploy (exit 2):** tell the user and don't start `auto` again until they answer.
 - **Tool error (exit 1):** read its last line, tell the user if you can't clear it. The next start first verifies any deploy left unchecked.
 - **Done or time up:** start it again unless the user turned auto off.
