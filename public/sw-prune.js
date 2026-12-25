@@ -12,21 +12,41 @@ function referencedAssets(html) {
   return [...names].sort()
 }
 
+/** File name under /assets/ of a cached URL, or null. */
+function assetName(u) {
+  const p = new URL(u, 'http://x').pathname
+  const i = p.lastIndexOf('/assets/')
+  return i >= 0 ? p.slice(i + 8) : null
+}
+
 /**
  * Decide what to delete when a fresh index.html arrives.
- * cachedUrls: URLs currently in the cache. prevRefs: refs of the previous
- * build (null if unknown). Nothing is deleted when the build did not change,
- * so lazy chunks of the current build survive. Returns { refs, del }.
+ * cachedUrls: URLs in the cache. prevRefs: refs of the previous build (null
+ * if unknown). texts: asset name -> file text (JS/CSS) for the referenced
+ * files, used to keep lazy chunks that the current build still uses (their
+ * hashed names are unchanged between deploys but index.html never lists them).
+ * Nothing is deleted when the build did not change. Returns { refs, del }.
  */
-function planPrune(cachedUrls, html, prevRefs) {
+function planPrune(cachedUrls, html, prevRefs, texts) {
   const refs = referencedAssets(html)
   if (!refs.length) return { refs: prevRefs || [], del: [] } // not a real index.html
   if (prevRefs && prevRefs.join('|') === refs.join('|')) return { refs, del: [] }
+  const cachedNames = cachedUrls.map(assetName).filter(Boolean)
   const keep = new Set(refs)
+  const queue = [...refs]
+  while (queue.length) {
+    const text = (texts || {})[queue.pop()]
+    if (!text) continue
+    for (const n of cachedNames) {
+      if (!keep.has(n) && text.includes(n)) {
+        keep.add(n)
+        queue.push(n)
+      }
+    }
+  }
   const del = cachedUrls.filter((u) => {
-    const p = new URL(u, 'http://x').pathname
-    const i = p.lastIndexOf('/assets/')
-    return i >= 0 && !keep.has(p.slice(i + 8))
+    const n = assetName(u)
+    return n !== null && !keep.has(n)
   })
   return { refs, del }
 }

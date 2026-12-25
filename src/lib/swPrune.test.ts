@@ -9,6 +9,7 @@ const planPrune = mod.exports.planPrune as (
   c: string[],
   h: string,
   p: string[] | null,
+  t?: Record<string, string>,
 ) => { refs: string[]; del: string[] }
 
 const html = (js: string, css: string) =>
@@ -23,6 +24,12 @@ describe('swPrune', () => {
     const cached = [U('index-old.js'), U('index-a1.js'), U('chunk-old.js'), 'https://x.io/app/', 'https://fonts.gstatic.com/f.woff2']
     const r = planPrune(cached, html('index-a1.js', 'index-b2.css'), ['index-old.js', 'index-b2.css'])
     expect(r.del).toEqual([U('index-old.js'), U('chunk-old.js')])
+  })
+  it('keeps lazy chunks the current entry still references (directly or via another chunk)', () => {
+    const cached = [U('index-a1.js'), U('pdf-9.js'), U('worker-7.js'), U('old-3.js')]
+    const texts = { 'index-a1.js': 'import("./pdf-9.js")', 'pdf-9.js': 'new Worker("worker-7.js")', 'old-3.js': 'x' }
+    const r = planPrune(cached, html('index-a1.js', 'i.css'), ['index-old.js'], texts)
+    expect(r.del).toEqual([U('old-3.js')])
   })
   it('deletes nothing when build is unchanged', () => {
     const refs = ['index-a1.js', 'index-b2.css']

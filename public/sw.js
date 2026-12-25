@@ -13,11 +13,21 @@ async function prune(res) {
     const prevRes = await cache.match(MANIFEST)
     const prev = prevRes ? await prevRes.json() : null
     const keys = await cache.keys()
-    const { refs, del } = planPrune(
-      keys.map((k) => k.url),
-      html,
-      prev,
-    )
+    const urls = keys.map((k) => k.url)
+    // Read the text of every cached asset (fetch the referenced ones that are
+    // not cached yet) so chunks still used by the new build are kept. Any
+    // failure aborts the prune: never delete on partial information.
+    const texts = {}
+    for (const n of referencedAssets(html)) {
+      const u = new URL('./assets/' + n, self.registration.scope).href
+      const hit = await cache.match(u)
+      texts[n] = await (hit ?? (await fetch(u))).text()
+    }
+    for (const u of urls) {
+      const n = u.includes('/assets/') ? u.slice(u.lastIndexOf('/assets/') + 8) : null
+      if (n && !(n in texts) && /\.(js|css)$/.test(n)) texts[n] = await (await cache.match(u)).text()
+    }
+    const { refs, del } = planPrune(urls, html, prev, texts)
     await Promise.all(del.map((u) => cache.delete(u)))
     await cache.put(MANIFEST, new Response(JSON.stringify(refs)))
   } catch {
