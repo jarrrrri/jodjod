@@ -29,8 +29,8 @@ export type Sheet =
   | { kind: 'deleteAccount' }
   | { kind: 'pins' }
   | { kind: 'cardForm'; cardId?: string }
-  /** JJ-141: the latest bill's total and minimum. */
-  | { kind: 'billForm'; cardId: string }
+  /** JJ-152: "อัปเดตยอดจากแอปธนาคาร": limit, used, latest bill and minimum. `isNew`: right after adding the card. */
+  | { kind: 'bankUpdate'; cardId: string; isNew?: boolean }
   /** JJ-97: the card delete pop-up, and the list of rows linked to the card. */
   | { kind: 'cardDelete'; cardId: string }
   | { kind: 'cardLinked'; cardId: string; view?: boolean }

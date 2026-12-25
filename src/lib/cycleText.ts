@@ -62,31 +62,49 @@ export function nextDueLabel(nextDue: Date | null, today: Date) {
 }
 
 /**
- * The card detail's limit line and bar, all from the same figures as `freeLimit` (each card's
- * `limitUsed`), so the bar and "วงเงินว่าง" always agree. `pool` missing: the card alone.
+ * The card detail's limit box like a bank app (JJ-152): วงเงิน / ใช้ไป / วงเงินคงเหลือ, all from the
+ * same figures as `freeLimit` (each card's `limitUsed`), so the bar and "วงเงินคงเหลือ" always agree.
+ * `parts` is the card's `limitParts` (JJ-151), never recomputed here. `pool` missing: the card alone.
  */
 export function limitBar(card: CardView, pool: LimitPool | undefined, cycleViews: CycleView[]) {
   const own: LimitPool = pool ?? { limit: card.credit_limit, owed: card.owed, cards: [card] }
-  const { limit, free } = freeLimit(own, cycleViews)
+  const { limit, used, free } = freeLimit(own, cycleViews)
   const shared = own.cards.length > 1
+  const view = cycleViews.find((v) => v.card.id === card.id)
   // The limit side of the card (JJ-151): typed "used" when there is one, never the bill alone.
   const normal = Math.max(0, card.usedNormal)
   const installments = card.instRemain
+  const ownUsed = view?.limitUsed ?? round2(normal + installments)
+  const parts = view?.limitParts ?? { bill: 0, spending: normal, installments }
   const ids = new Set(own.cards.map((c) => c.id))
   const others = cycleViews.filter((v) => v.card.id !== card.id && ids.has(v.card.id))
   const othersUsed = round2(others.reduce((n, v) => n + v.limitUsed, 0))
   const pct = (n: number) => (limit > 0 ? (n / limit) * 100 : 0)
-  const barNormal = Math.min(limit, normal)
-  const barInst = Math.min(Math.max(0, limit - barNormal), installments)
-  const barOthers = Math.min(Math.max(0, limit - barNormal - barInst), othersUsed)
+  // Each piece is cut at what is left of the limit and of this card's own used, so a conflict or an
+  // over-limit card never draws past the end.
+  let left = Math.min(limit, ownUsed)
+  const take = (n: number) => {
+    const t = Math.min(Math.max(0, left), Math.max(0, n))
+    left -= t
+    return t
+  }
+  const barBill = take(parts.bill)
+  const barSpending = take(parts.spending)
+  const barInst = take(parts.installments)
+  left = Math.max(0, limit - barBill - barSpending - barInst)
+  const barOthers = take(othersUsed)
   return {
     limit,
     shared,
+    count: own.cards.length,
     normal,
     installments,
+    ownUsed,
+    parts,
     others: others.map((v) => ({ id: v.card.id, name: v.card.card_name, used: v.limitUsed })),
     othersUsed,
+    used,
     free,
-    bar: { normal: pct(barNormal), installments: pct(barInst), others: pct(barOthers) },
+    bar: { bill: pct(barBill), spending: pct(barSpending), installments: pct(barInst), others: pct(barOthers), normal: pct(barBill + barSpending) },
   }
 }

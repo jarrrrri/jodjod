@@ -6,7 +6,7 @@ import { AccountSheet } from './features/auth/Account'
 import { AccountDeleted, DeleteAccountDialog } from './features/auth/DeleteAccount'
 import { AuthScreens, Logo, NewPassword } from './features/auth/AuthScreens'
 import { CardDeleteDialog, CardLinkedPage } from './features/cards-and-debt/CardDeleteSheets'
-import { BillForm } from './features/cards-and-debt/BillForm'
+import { BankUpdateSheet } from './features/cards-and-debt/BankUpdateSheet'
 import { CardForm } from './features/cards-and-debt/CardForm'
 import { AccountForm } from './features/accounts/AccountForm'
 import { TransferSheet } from './features/accounts/TransferSheet'
@@ -223,8 +223,8 @@ function SheetView({ sheet }: { sheet: Sheet }) {
       return <PinSheet />
     case 'cardForm':
       return <CardForm card={card} />
-    case 'billForm':
-      return card && <BillForm card={card} />
+    case 'bankUpdate':
+      return card && <BankUpdateSheet card={card} isNew={sheet.isNew} />
     case 'cardDelete':
       return card && <CardDeleteDialog card={card} />
     case 'cardLinked':

@@ -71,7 +71,13 @@ const text = (html: string) => html.replace(/<[^>]+>/g, '')
 const carouselCard = (html: string, name: string) => html.match(new RegExp(`aria-label="ดูรายละเอียดบัตร ${name}".*?</button>`))?.[0] ?? ''
 const section = (html: string, label: string) => text(html.match(new RegExp(`<section aria-label="${label}".*?</section>`))?.[0] ?? '')
 const box = (html: string) => text(html.match(/<div role="region" aria-label="บิลที่ยังต้องจ่าย".*?<\/div>/)?.[0] ?? '')
-const freeText = (html: string) => text(html).match(/(วงเงิน|วงเงินร่วม) ฿[\d,]+ · (วงเงินว่าง|เกินวงเงิน) ฿[\d,]+/)?.[0]
+/** The limit box (JJ-152) as one line: "วงเงิน ฿X · วงเงินคงเหลือ฿Y". */
+const freeText = (html: string) => {
+  const t = section(html, 'วงเงิน')
+  const head = t.match(/^(วงเงิน|วงเงินร่วม \(\d+ ใบ\)) ฿[\d,]+/)?.[0]
+  const free = t.match(/(วงเงินคงเหลือ|เกินวงเงิน)฿[\d,]+/)?.[0]
+  return head && free ? `${head} · ${free}` : undefined
+}
 
 beforeEach(() => {
   seq = 0
@@ -193,11 +199,11 @@ describe('deleting cards', () => {
     const A2 = { ...A, limit_group: 'g' }
     const D = card({ id: 'D', card_name: 'บัตรดี', limit_group: 'g', sort_order: 3 })
     setup('A', { cards: [A2, B, C, D], transactions: [...example(), charge('D', 2000, at(11, 10))] })
-    expect(freeText(render())).toBe('วงเงินร่วม ฿80,000 · วงเงินว่าง ฿66,200')
+    expect(freeText(render())).toBe('วงเงินร่วม (2 ใบ) ฿80,000 · วงเงินคงเหลือ฿66,200')
     await deleteCard('D')
     useUi.setState({ cardId: 'A' })
     const html = render()
-    expect(freeText(html)).toBe('วงเงิน ฿80,000 · วงเงินว่าง ฿68,200')
+    expect(freeText(html)).toBe('วงเงิน ฿80,000 · วงเงินคงเหลือ฿68,200')
     expect(text(html)).not.toContain('บัตรดี')
   })
 })
@@ -215,7 +221,8 @@ describe('words (money rules 1 and 5)', () => {
     ['statement', 'S', { cards: [S], loans: [], transactions: [imported] }],
   ]
   it.each(states)('%s: no banned words, "ว่าง" only inside "วงเงินว่าง"', (_, id, over) => {
-    const page = text(show(id, over))
+    // "วงเงินคงเหลือ" is the bank app's word for the limit left (JJ-152 design).
+    const page = text(show(id, over)).replaceAll('วงเงินคงเหลือ', '')
     for (const word of banned) expect(page).not.toContain(word)
     expect(page.replaceAll('วงเงินว่าง', '')).not.toContain('ว่าง')
   })
@@ -294,8 +301,8 @@ describe('pay ahead', () => {
     expect(section(html, 'ยอดรูดรอบนี้')).toContain('~฿0')
     expect(section(html, 'บิลล่าสุด')).toContain('จ่ายล่วงหน้า ฿400 หักจากบิลรอบหน้า')
     expect(section(html, 'บิลล่าสุด')).not.toContain('ชำระบิล')
-    expect(before).toBe('วงเงิน ฿20,000 · วงเงินว่าง ฿19,600')
-    expect(freeText(html)).toBe('วงเงิน ฿20,000 · วงเงินว่าง ฿20,000')
+    expect(before).toBe('วงเงิน ฿20,000 · วงเงินคงเหลือ฿19,600')
+    expect(freeText(html)).toBe('วงเงิน ฿20,000 · วงเงินคงเหลือ฿20,000')
     // The next bill (10 Jan) nets the payment once: ฿400 charged − ฿400 paid ahead.
     const jan = new Date(2027, 0, 11, 12)
     expect(cycle(C, rows, jan)).toMatchObject({ bill: 0, due: 0, cycleSpend: 0 })

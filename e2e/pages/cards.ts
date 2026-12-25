@@ -24,12 +24,28 @@ export class Cards {
     await form.getByLabel('ชื่อบัตร / รุ่นบัตร').fill(card.name)
     await form.getByLabel('เลข 4 หลักท้าย').fill(card.last4)
     await form.getByLabel('วงเงิน (บาท)').fill(String(card.limit))
-    if (card.balance !== undefined) await form.getByLabel('ยอดที่ใช้ไป').fill(String(card.balance))
     await form.getByLabel('วันสรุปยอด').fill(String(card.statementDay))
     await form.getByLabel('วันครบกำหนด').fill(String(card.dueDay))
     await form.getByRole('button', { name: 'บันทึกบัตร' }).click()
     await expect(form).toBeHidden()
+    // JJ-152: the bank-update sheet opens next; type "used" there or skip it.
+    const sheet = this.bankSheet()
+    await expect(sheet).toContainText('บันทึกบัตรแล้ว · กรอกยอดตอนนี้จากแอปธนาคาร')
+    if (card.balance !== undefined) {
+      await sheet.getByLabel('ใช้ไป (Credit used)').fill(String(card.balance))
+      await sheet.getByRole('button', { name: 'บันทึกยอด', exact: true }).click()
+    } else {
+      await sheet.getByRole('button', { name: 'ข้ามไปก่อน กรอกทีหลังได้' }).click()
+    }
+    await expect(sheet).toBeHidden()
   }
+
+  /** JJ-152: "อัปเดตยอดจากแอปธนาคาร". */
+  bankSheet() {
+    return this.page.getByRole('dialog', { name: 'อัปเดตยอดจากแอปธนาคาร' })
+  }
+
+  private limitBox = () => this.page.getByRole('region', { name: 'วงเงิน', exact: true })
 
   /** Select a card in the carousel by its name (the "ดูรายละเอียดบัตร X" button). */
   async select(name: string) {
@@ -40,10 +56,12 @@ export class Cards {
     await expect(this.page.getByText(`บัตรเครดิต ${n} ใบ`, { exact: true })).toBeVisible()
   }
 
-  /** The limit line of the selected card, e.g. `expectLimit('วงเงิน', 50000, 44000)` or `('วงเงินร่วม', 80000, 68000)`. */
+  /** The limit box of the selected card (JJ-152), e.g. `expectLimit('วงเงิน', 50000, 44000)` or `('วงเงินร่วม', 80000, 68000)`. */
   async expectLimit(word: 'วงเงิน' | 'วงเงินร่วม', limit: string, free: string) {
-    const text = `${word} ${limit} · วงเงินว่าง ${free}`
-    await expect(this.page.getByRole('button', { name: new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*ดูรายละเอียด$`) })).toBeVisible()
+    const box = this.limitBox()
+    await expect(box).toContainText(word === 'วงเงินร่วม' ? /วงเงินร่วม \(\d+ ใบ\)/ : word)
+    await expect(box).toContainText(limit)
+    await expect(box).toContainText(new RegExp(`วงเงินคงเหลือ\\s*${free.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))
   }
 
   // Pay the bill (PaySheet) ---------------------------------------------------
@@ -66,16 +84,21 @@ export class Cards {
     await expect(this.page.getByRole('region', { name: 'บิลล่าสุด' })).toContainText(text)
   }
 
-  // Edit the latest bill (BillForm, JJ-141) ---------------------------------------
+  // Bank-update sheet (JJ-152) -----------------------------------------------------
 
-  /** "แก้ยอดบิล" on 🧾: type the total (and the minimum if given) and save. */
+  /** "แก้ไขยอด" on the limit box: type the bill total (and the minimum if given) and save. */
   async editBill(total: number, minimum?: number) {
-    await this.page.getByRole('button', { name: 'แก้ยอดบิล', exact: true }).click()
-    const sheet = this.page.getByRole('dialog', { name: 'แก้ยอดบิลล่าสุด' })
+    await this.openBankSheet()
+    const sheet = this.bankSheet()
     await sheet.getByLabel('ยอดบิลเต็มจำนวน').fill(String(total))
     if (minimum !== undefined) await sheet.getByLabel('ขั้นต่ำ (ไม่บังคับ)').fill(String(minimum))
-    await sheet.getByRole('button', { name: 'บันทึกยอดบิล' }).click()
+    await sheet.getByRole('button', { name: 'บันทึกยอด', exact: true }).click()
     await expect(sheet).toBeHidden()
+  }
+
+  async openBankSheet() {
+    await this.limitBox().getByRole('button', { name: 'แก้ไขยอด' }).click()
+    await expect(this.bankSheet()).toBeVisible()
   }
 
   async expectToast(text: string) {
@@ -88,11 +111,11 @@ export class Cards {
     await this.open()
   }
 
-  /** The "วงเงิน ... · วงเงินว่าง ..." line of the selected card as text, to compare before and after. */
+  /** The limit box of the selected card as text, to compare before and after. */
   async limitLine() {
-    const line = this.page.getByRole('button', { name: /^(วงเงิน|วงเงินร่วม) .*วงเงินว่าง .*ดูรายละเอียด$/ })
-    await expect(line).toBeVisible()
-    return (await line.innerText()).replace(/\s+/g, ' ').trim()
+    const box = this.limitBox()
+    await expect(box).toBeVisible()
+    return (await box.innerText()).replace(/\s+/g, ' ').trim()
   }
 
   // Edit the card (CardForm) ------------------------------------------------------
@@ -102,13 +125,18 @@ export class Cards {
     await expect(this.cardForm()).toBeVisible()
   }
 
-  /** The switch "ยอดนี้รวมงวดผ่อนที่ยังไม่ถึงกำหนด" in the edit form. */
+  /** The switch "ยอดใช้ไปนี้รวมงวดผ่อนที่ยังไม่ถึงกำหนด" in the bank-update sheet (JJ-152). */
   holdsFutureSwitch() {
-    return this.cardForm().getByRole('switch', { name: 'ยอดนี้รวมงวดผ่อนที่ยังไม่ถึงกำหนด' })
+    return this.bankSheet().getByRole('switch', { name: 'ยอดใช้ไปนี้รวมงวดผ่อนที่ยังไม่ถึงกำหนด' })
   }
 
   usedField() {
-    return this.cardForm().getByLabel('ยอดที่ใช้ไป')
+    return this.bankSheet().getByLabel('ใช้ไป (Credit used)')
+  }
+
+  async saveBankSheet() {
+    await this.bankSheet().getByRole('button', { name: 'บันทึกยอด', exact: true }).click()
+    await expect(this.bankSheet()).toBeHidden()
   }
 
   async saveCardForm() {
@@ -192,12 +220,12 @@ export class Cards {
 
   /** Open the limit line's details (CD-15). */
   async openLimitDetails() {
-    await this.page.getByRole('button', { name: /^(วงเงิน|วงเงินร่วม) .*ดูรายละเอียด$/ }).click()
-    await expect(this.page.getByRole('list', { name: 'วงเงินแบ่งเป็น' })).toBeVisible()
+    await this.limitBox().getByRole('button', { name: 'ดูว่าใช้ไปกับอะไร' }).click()
+    await expect(this.limitParts()).toBeVisible()
   }
 
   limitParts() {
-    return this.page.getByRole('list', { name: 'วงเงินแบ่งเป็น' })
+    return this.page.getByRole('list', { name: 'ใช้ไปแบ่งเป็น' })
   }
 
   /** "ลบบัตร" > "ยืนยัน ลบบัตร" for the selected card. */

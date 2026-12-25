@@ -78,11 +78,12 @@ function input(page: string, label: string) {
 const value = (tag: string) => tag.match(/value="([^"]*)"/)?.[1]
 
 describe('money inputs open a saved amount formatted', () => {
-  it('CardForm: limit and used amount; the interest rate stays as typed', () => {
+  it('CardForm: the limit only on a new card; used is typed in the bank-update sheet (JJ-152); the interest rate stays as typed', () => {
     const page = html(<CardForm card={cardView(card, [], [], [], date)} />)
-    expect(value(input(page, 'วงเงิน (บาท)'))).toBe('100,000.00')
-    expect(value(input(page, 'ยอดที่ใช้ไป'))).toBe('2,500.50')
-    expect(input(page, 'ยอดที่ใช้ไป')).toContain('inputMode="decimal"')
+    expect(page).not.toContain('วงเงิน (บาท)')
+    expect(page).not.toContain('ยอดที่ใช้ไป')
+    expect(page).toContain('อัปเดตยอดจากแอปธนาคาร')
+    expect(html(<CardForm />)).toContain('วงเงิน (บาท)')
     expect(value(input(page, 'ดอกเบี้ย (%/ปี)'))).toBe('16')
     expect(value(input(page, 'เลข 4 หลักท้าย'))).toBe('0000')
   })
