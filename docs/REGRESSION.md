@@ -387,6 +387,9 @@ Soft delete: a deleted card (`deleted_at`) or investment account (`archived_at`)
 | SD-15 | "ลบ 2 รายการ" → "ลบเลย" | Select mode ends; exactly those 2 rows gone from the list, chat, day sheet and month total; header count, sum and the pop-up count drop by 2; card balance updated | smoke |
 | SD-16 | Same as SD-15 while offline | Toast "บันทึกไม่สำเร็จ...", both rows come back, nothing deleted after reload | |
 | SD-17 | In select mode tap back (or "ยกเลิก" on the row), then reopen the list | Select mode is off and nothing is ticked | |
+| SD-18 | Open a card page that has linked rows | Row "รายการที่ใช้บัตรนี้" under this cycle with "{n} รายการ · รวม {sum}"; hidden when the card has no rows | smoke |
+| SD-19 | Tap the row | Linked rows page in view mode: note "แตะรายการเพื่อแก้ไขหรือลบ", no "ไม่ลบบัตร / ลบบัตรนี้" bar; back returns to the card page | |
+| SD-20 | In view mode edit a row, delete a row, and use "ลบหลายรายการ" | Works as in SD-13 to SD-15; after back, the count and sum on the card page row are updated; the delete pop-up flow (SD-7 to SD-17) is unchanged | |
 
 ### เป้าหมาย data (JJ-83, no UI yet, no spec yet)
 
@@ -511,6 +514,9 @@ The PDF is built by `e2e/fixtures/pdf.ts` from made-up lines (`e2e/fixtures/card
 | AI-1 | Avatar > "นโยบายความเป็นส่วนตัว" | Privacy page opens with its sections incl. "การใช้ AI (เฉพาะเมื่อคุณยินยอม)" | smoke |
 | AI-2 | First open with AI on (e2e build flag `VITE_E2E_AI` + `localStorage e2e:ai`, `aiAvailable` in src/lib/aiAvailable.ts): consent sheet; tick 18+, accept; type "ข้าวสี่สิบ" (mocked `ai-parse`) | Entry "ข้าว" ฿40 logged from the stubbed reply; one request `{text}` sent | @ai |
 | AI-3 | Same start; "ไม่ยอมรับ · ใช้โหมดพิมพ์อย่างเดียว"; type "ข้าว 40" | "โหมดพิมพ์" banner; entry logged manually; no `ai-parse` call | @ai |
+| AI-4 | AI-2 start; mocked `ai-parse` answers 429 `{ error: "limit" }` (JJ-120). Type text the keywords can read but are unsure of (sent to AI), e.g. "ข้าว 40 บาท ร้านป้า" | Entry saved from the keyword result; no "AI ไม่ว่าง" toast, no other toast | @ai |
+| AI-5 | Same 429 stub; hold the mic and record a voice clip | Toast "ใช้ AI ครบ 50 ครั้งของวันนี้แล้ว พิมพ์แทนได้เลย"; nothing saved | @ai |
+| AI-6 | Real backend (manual, not e2e): call `ai-parse` 51 times in one Bangkok day as one user; then after 00:00 Asia/Bangkok once more. Also try `update`/`delete`/`insert` on `ai_usage` via the REST API with the user token | Calls 1–50 answer normally (even when Gemini fails they count); call 51 → 429 `limit`; after midnight → 200 again. REST writes on `ai_usage` are refused (no grant / no policy); `select` shows only own rows | manual |
 
 ### monthly-summary · R12 (JJ-45b)
 

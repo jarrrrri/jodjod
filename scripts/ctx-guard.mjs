@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Claude Code hook. `ctx-guard.mjs pre` (PreToolUse) and `ctx-guard.mjs prompt` (UserPromptSubmit).
-// Blocks whole-file reads over 300 lines, warns at 120k context, blocks new work at 150k.
+// Blocks whole-file reads over 300 lines, warns at 170k context, blocks new work at 200k.
 // Works the same on every model, unlike CLAUDE_AUTOCOMPACT_PCT_OVERRIDE (a % of the model's window).
 // Off switch: CTX_GUARD_OFF=1 in .claude/settings.local.json "env". See docs/TOKENS.md.
 import { closeSync, existsSync, fstatSync, openSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs'

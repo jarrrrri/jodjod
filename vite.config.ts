@@ -8,5 +8,5 @@ export default defineConfig({
   base: './',
   plugins: [react(), tailwindcss()],
   // e2e/ is Playwright (npm run e2e), not vitest.
-  test: { exclude: [...configDefaults.exclude, 'e2e/**'] },
+  test: { exclude: [...configDefaults.exclude, 'e2e/**', '.claude/**'] },
 })

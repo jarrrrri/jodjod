@@ -198,7 +198,7 @@ function SheetView({ sheet }: { sheet: Sheet }) {
     case 'cardDelete':
       return card && <CardDeleteDialog card={card} />
     case 'cardLinked':
-      return card && <CardLinkedPage card={card} />
+      return card && <CardLinkedPage card={card} view={sheet.view} />
     case 'sortCards':
       return <SortSheet />
     case 'sortWallets':

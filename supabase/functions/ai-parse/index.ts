@@ -7,6 +7,7 @@ import { buildRequest, isAppWav, readAnswer, type UserCategory } from './parse.t
 const CONSENT_VERSION = 1 // same as in src/lib/consent.ts
 const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] // the second is tried when the first is busy or out of quota
 const MAX_TEXT = 1000
+const DAILY_LIMIT = 50 // AI calls per user per Bangkok day (JJ-120); the chat toast says 50 too
 const MAX_AUDIO = 1_500_000 // base64 of about 35 s of 16 kHz mono WAV
 const GEMINI = Deno.env.get('GEMINI_URL') ?? 'https://generativelanguage.googleapis.com'
 
@@ -44,6 +45,11 @@ Deno.serve(async (req) => {
   ])
   if (profile.error || own.error) return reply(502, { error: 'database' })
   if (!profile.data?.ai_consent || profile.data.ai_consent_version !== CONSENT_VERSION) return reply(403, { error: 'consent' })
+
+  // Every accepted call counts, even if Gemini then fails: protects the shared quota.
+  const quota = await supabase.rpc('use_ai_quota', { p_max: DAILY_LIMIT })
+  if (quota.error) return reply(502, { error: 'database' })
+  if (quota.data !== true) return reply(429, { error: 'limit' })
 
   const categories = own.data as UserCategory[]
   const request = JSON.stringify(buildRequest(input, categories))

@@ -23,11 +23,11 @@
 
 ---
 
-## สถานะรวม (ณ 23 ธ.ค. 69)
+## สถานะรวม (ณ 25 ธ.ค. 69)
 
 | Ticket | เรื่อง | สถานะ |
 |---|---|---|
-| JJ-01 | ดอกเบี้ยรายการผ่อนในบัตร | พร้อมทำ · ยังไม่มีใครเริ่ม |
+| JJ-01 | ดอกเบี้ยรายการผ่อนในบัตร | พักไว้ (HOLD) · PO สั่งพัก · PR #217 เปิดค้างไว้ ไม่ deploy · รอ PO ทบทวน (ดู JJ-136) |
 | JJ-02 | ช่องใบเสร็จ "เร็วๆ นี้" | เสร็จ (PR #22) |
 | JJ-03 | รวมสินเชื่อในลำดับปิดหนี้ | เสร็จ (PR #59) ขึ้น prod แล้ว |
 | JJ-04 | อ่านยอดจากรูปใบเสร็จ | เฟส 2 · รอดีไซน์ |
@@ -110,8 +110,8 @@
 | JJ-87 | Lab เป้าหมาย: การ์ดฉลองในแชท G4 | เสร็จ (PR #211) ขึ้น prod แล้ว |
 | JJ-88 | เป้าเก็บเงิน: ไม่ขึ้น "ช้ากว่าแผน" ในวันแรก | เสร็จ (PR #165) ขึ้น prod แล้ว |
 | JJ-104 | e2e: ให้ SL-1 (อ่านสลิป OCR) รันได้ โดยเสิร์ฟข้อมูล tesseract ในเครื่อง | เสร็จ (PR #213) ขึ้น prod แล้ว |
-| JJ-105 | e2e: เปิด AI ใน demo mode เฉพาะตอนเทส เพื่อให้ AI-2 รันได้ | พร้อมทำ · ขนาด S · `feature-dev` (รอ PR #208) |
-| JJ-106 | แก้มูลค่าพอร์ตลงทุนแล้วค่าใหม่ต่อท้ายค่าเก่า (AC-2) | พร้อมทำ · ขนาด S · `bug-fixer` opus (ต้องทำซ้ำให้เห็นก่อน) |
+| JJ-105 | e2e: เปิด AI ใน demo mode เฉพาะตอนเทส เพื่อให้ AI-2 รันได้ | เสร็จ (PR #214) |
+| JJ-106 | แก้มูลค่าพอร์ตลงทุนแล้วค่าใหม่ต่อท้ายค่าเก่า (AC-2) | เสร็จ (PR #215) |
 | JJ-107 | ชื่อบัญชีหลักใหม่ใน toast หลังลบ ไม่ตรงกับเซิร์ฟเวอร์ (P0002 บนบัญชีหลัก) | **เปิดไว้ · รอ PO สั่งเริ่ม** · ขนาด S · `bug-fixer` · รอ PR #209 (JJ-48) |
 | JJ-108 | e2e spec ของ REGRESSION flow WA-6b และ WA-6c | **เปิดไว้ · รอ PO สั่งเริ่ม** · ขนาด S · `tester` · รอ PR #209 |
 | JJ-89 | เป้าหมาย G1: "หนี้ 0 ก้อน" ทั้งที่ยอดรวม > 0 (นับก้อนกับยอดรวมใช้กฎต่างกัน) | เสร็จ (PR #170) ขึ้น prod แล้ว |
@@ -130,9 +130,9 @@
 | JJ-102 | Design canvas: ไล่เทียบกับแอป แล้วติดป้ายสถานะทุก frame (live / ไม่ใช้แล้ว / ล้าสมัย / ยังไม่สร้าง) | พร้อมทำ · ต่ำ ทำทีหลังได้ · ขนาด S–M · main session + design skill |
 | JJ-103 | ลบหลายรายการที่ผูกบัตรทีเดียว ไม่ติดลิมิต URL (RPC) | รอ enhance · priority ต่ำ · ยังไม่ต้องทำ |
 | JJ-117 | ผ่อนเดินตามรอบบิลเอง ไม่ผูกกับการชำระบิล (เอาปุ่ม "ผ่อนเดือนนี้แล้ว" ออก) | พร้อมทำ · ขนาด L · `feature-dev` opus · migration `paid_as_of` · รอ PR #217 (JJ-01) merge หรือปิดก่อน · แทน JJ-66, JJ-76 |
-| JJ-118 | นำเข้าสลิปหลายใบจากแกลเลอรีทีเดียว (สูงสุด 10) | พร้อมทำ · ทำก่อน · ขนาด M · `feature-dev` |
+| JJ-118 | นำเข้าสลิปหลายใบจากแกลเลอรีทีเดียว (สูงสุด 10) | เสร็จ (PR #228) |
 | JJ-119 | แยก `src/store/data.ts` เป็นโมดูลตามโดเมน (ไม่เปลี่ยนพฤติกรรม) | พร้อมทำ · เริ่มหลัง JJ-117 และ JJ-118 merge · ขนาด M |
-| JJ-120 | จำกัด AI 50 ครั้งต่อคนต่อวัน | พร้อมทำ · ขนาด S · `feature-dev` opus · migration ใหม่ |
+| JJ-120 | จำกัด AI 50 ครั้งต่อคนต่อวัน | เปิด PR แล้ว (#230) · migration 0020 รันแล้ว · รอ deploy ai-parse ก่อน merge |
 | JJ-121 | vitest ไม่รัน worktree อื่น + ล็อก Node 22 | พร้อมทำ · สูง · ขนาด S · main session |
 | JJ-122 | refresh เฉพาะข้อมูลที่เปลี่ยน | รอ JJ-27 วัดผลก่อน · ขนาด M–L |
 | JJ-123 | lazy-load หน้าที่ใช้น้อย | พร้อมทำ · ต่ำ · ขนาด S |
@@ -152,7 +152,10 @@
 | JJ-137 | ข้อเสนอ: ตัด JJ-87 การ์ดฉลอง | บันทึกไว้ · PO ยังไม่ตัดสินใจ |
 | JJ-138 | ข้อเสนอ: JJ-86 เป้าเก็บเงินเป็นเป้าบนกระเป๋าเก็บเงิน | บันทึกไว้ · PO ยังไม่ตัดสินใจ |
 | JJ-139 | ข้อเสนอ: พัก ticket เก่า + ไม่เพิ่มตัวอ่าน Statement ธนาคารใหม่ | บันทึกไว้ · PO ยังไม่ตัดสินใจ |
+| JJ-141 | แก้ยอดบิลล่าสุดของบัตร + ป้าย "จาก Statement" ให้ตรงจริง | merge แล้ว (PR #231) · รอ `/merge` ปิด |
 | JJ-142 | จ่ายค่างวดสินเชื่อ: ระบุยอด เลือกกระเป๋า และโปะเพิ่มได้ + จัดแนวปุ่ม | พร้อมทำ · สูง · ขนาด M · `feature-dev` opus · หลัง JJ-141 และ PR #228 |
+| JJ-143 | แถว "รายการที่ใช้บัตรนี้" ในหน้าบัตร เปิดหน้ารายการที่ผูกบัตร | พร้อมทำ · กลาง · ขนาด S · `feature-dev` sonnet · เฟรมดีไซน์รอเผยแพร่ |
+| JJ-144 | e2e spec ของ CD-34 และ CD-35 (แก้ยอดบิล, สวิตช์งวดผ่อน) | พร้อมทำ · ต่ำ · ขนาด S · `tester` |
 
 **ลำดับที่แนะนำจาก review 25 ธ.ค.:** JJ-121 → JJ-117 และ JJ-118 → JJ-120 → JJ-119 (หลัง JJ-117, JJ-118) → ข้อเสนอลดขอบเขต JJ-136–139 (PO ตัดสินใจ) → JJ-126/JJ-127 ทีละหน้า → JJ-134 → JJ-131 → JJ-132
 
@@ -989,62 +992,6 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 
 ## E2E follow-ups from JJ-45b (PR #208, three `test.fixme`)
 
-### JJ-105 · e2e: test-only way to enable AI in demo mode so AI-2 can run
-
-| | |
-|---|---|
-| Status | Ready |
-| Phase / Priority | Regression tooling · Low |
-| Size | S |
-| Owner | `feature-dev` |
-| Branch | `test/e2e-ai-consent` |
-| Design | none |
-| Depends on | PR #208 |
-| Likely files | `src/App.tsx` (line ~110 `askConsent`), `src/features/auth/Account.tsx`, `src/features/chat/ChatTab.tsx`, `src/lib/supabase.ts`, `playwright.config.ts`, `e2e/specs/ai.spec.ts`, `docs/REGRESSION.md` |
-
-**User story:** As the PO running `/regression` I want the AI consent and AI entry flow (R11) covered, so that a break in consent -> ai-parse -> filled entry is caught.
-
-**Now:** Demo mode (`isDemo`, empty Supabase keys, forced by `webServer.env`) hides all AI UI: `App.tsx` `askConsent = !isDemo && aiConsent(profile) === 'ask'`, ChatTab hides "เปิดใช้ AI", Account hides the consent row. So the consent sheet, the `ai-parse` call and the decline path can't be reached. AI-2 is `test.fixme` in `e2e/specs/ai.spec.ts`.
-
-**Findings / suggested fix:** Add one build-time flag, e.g. `VITE_E2E_AI=1` in `webServer.env`, read in one helper (`aiAvailable = !isDemo || import.meta.env.VITE_E2E_AI === '1'`) used by the three places above. With the flag, demo profile starts with `ai_consent = null` (or the seed can set it). Production builds never set the flag, so behaviour is unchanged. The call to `ai-parse` goes through `supabase.functions.invoke` (check how it behaves with empty keys); the spec uses `page.route('**/functions/v1/ai-parse', fake JSON)`. If invoking with no client is impossible in demo mode, the flag path must supply a fetch to that URL; note it in the PR.
-
-**Acceptance criteria:**
-- [ ] With the flag: first open shows the consent sheet; accept -> a text entry is filled from the mocked `ai-parse` response; decline -> manual entry still works.
-- [ ] Without the flag, demo mode shows no AI UI, same as today (unit test on the helper or on `App`).
-- [ ] `test.fixme` removed from AI-2, comment updated; `docs/REGRESSION.md` R11 updated.
-- [ ] No outside network is used; `npm test`, `npm run lint`, `npm run build` pass.
-
-**Out of scope (noted):** testing the real `ai-parse` edge function.
-
----
-
-### JJ-106 · Editing an investment portfolio value appends to the old value (AC-2)
-
-| | |
-|---|---|
-| Status | Ready (reproduce first, see Findings) |
-| Phase / Priority | Bug · Medium (money input) |
-| Size | S |
-| Owner | `bug-fixer` (opus: money input) |
-| Branch | `fix/account-value-edit` |
-| Design | none |
-| Depends on | PR #208 (for the e2e test; the fix itself does not need it) |
-| Likely files | `src/components/ui/MoneyField.tsx`, `src/lib/moneyFormat.ts`, `src/features/accounts/AccountForm.tsx`, their tests, `e2e/specs/accounts.spec.ts` |
-
-**User story:** As a user I want to change a portfolio's value in "แก้ไขพอร์ต / มูลค่า" and get exactly the value I typed, so that my balance is right.
-
-**Now:** Reported by the JJ-45b worker: opening a portfolio with value 10,000 and entering 12,500 in "มูลค่าพอร์ต (บาท)" saves ฿1,000,012,500, i.e. "10000" + "12500". AC-2 in `e2e/specs/accounts.spec.ts` is `test.fixme` for this. Code read so far: `AccountForm` prefills `valueText` with `String(accountBalance(...))` and passes it to `MoneyField` (JJ-46, commit 96660c6). `MoneyInput` keeps its own `editing` text while focused and its `onChange` runs `moneyTyping(shown, el.value, ...)`. `AccountForm.save` just `toNumber(valueText)` and calls `updateAccount`, so the append happens in the input (or in `updateAccount`, not yet checked).
-
-**Findings / suggested fix:** Not yet known whether real users hit it. Playwright `fill` focuses (select-all is lost if `onFocus` re-renders `editing` after selection) then sets the whole value in one `input` event. First step: reproduce in a component test (RTL `userEvent.clear` + `type`, and a single `fireEvent.change` with a full replacement, on an input prefilled with `10000`) and also check `updateAccount` for adding `value` to the old base. Fix the real cause; if it only shows with `fill` and not with real typing/select-all, change the e2e page object (`setValue`: `click`, select all, `type`) and say so in the PR, and do not touch the app. Compare with the other `MoneyField` edit forms (wallet edit works in AC/WA specs, find why this one differs: maybe `item` kind or the `invest` label path).
-
-**Acceptance criteria:**
-- [ ] Root cause stated in the PR (input, `updateAccount`, or test-only).
-- [ ] Editing a portfolio from 10,000 to 12,500 saves exactly 12,500 (test at the level where the bug was: `MoneyField`/`moneyTyping` or `AccountForm` + store).
-- [ ] Same check for the "ยอดเงินตอนนี้" field of a savings account edit.
-- [ ] `test.fixme` removed from AC-2 and it passes when the owner runs `/regression`; `npm test`, `npm run lint` pass.
-
-**Out of scope (noted):** buy more / sell flows (AC-3 passes).
-
 ### JJ-107 · Delete toast names the wrong next default after a remote delete (P0002)
 
 | | |
@@ -1233,63 +1180,6 @@ Source: code + design-system review approved by the PO on 25 Dec. Suggested orde
 **Out of scope (noted):** interest schedules (JJ-01 / PR #217); auto-closing a plan on its last period beyond the count; showing per-period payment history.
 
 **Supersedes:** JJ-66 (code merged in 6de07d8, removed here) and JJ-76 (the button it is about is removed).
-
----
-
-### JJ-118 · Import several slips from the gallery at once
-
-| | |
-|---|---|
-| Status | Ready (PO approved 25 Dec, do first) |
-| Phase / Priority | Phase 1 · high |
-| Size | M |
-| Owner | `feature-dev` (sonnet; no money math, reuses existing save) |
-| Branch | `feat/multi-slip-import` |
-| Design | none in canvas: reuse the `SlipResult` card style inside the attach sheet; layout spec below. PO may ask for a design pass later |
-| Depends on | none. Not in parallel with another PR editing `AttachSheet.tsx` or `readSlipFile.ts` |
-| Likely files | `src/features/statement-import/AttachSheet.tsx`, `src/features/qr-slip-scanner/readSlipFile.ts`, new `src/features/qr-slip-scanner/SlipBatch.tsx` + `slipBatch.ts` (pure helpers), `src/store/ui.ts` (progress), tests, `docs/REGRESSION.md` |
-| Migration | none |
-
-**User story:** As a user who pays by QR all week I want to pick many slips from my gallery at once so that I can log a week of spending in one go.
-
-**Now:**
-- The "สลิปจากธนาคาร" input in `AttachSheet` takes one file (`e.target.files?.[0]`). `readSlipFile` reads it with `readSlip` (QR via `jsqr` + tesseract OCR on device, 90 s timeout, progress in `useUi.slipProgress`).
-- A clean slip shows `SlipSave` and saves through `saveChatMessage(..., { slip: { ref } })`.
-- A slip that needs the form is replaced by the "เพิ่มจากสลิป" form (`slipNeedsForm`: amount or date missing, unknown card, card bill, or `ref` already saved).
-
-**Findings / suggested fix:**
-- `<input multiple>`; cap **10 slips per batch (PO decided)**. More than 10 picked: the first 10 are read, with a notice (proposed copy "เลือกได้ครั้งละ 10 สลิป อ่าน 10 รูปแรกให้แล้ว").
-- Read one at a time with the existing `readSlip` (tesseract worker and memory on old phones), never in parallel. Progress: "กำลังอ่านสลิป 3/8" plus the per-image percent already in `slipProgress`.
-- Each image gets one of:
-  - `ready`: clean, savable with the `SlipSave` rules (`slipTitle`, `slipCategory`, `slipPayMethod`).
-  - `duplicate`: `ref` matches an existing `metadata.slip.ref` OR an earlier slip in the same batch.
-  - `needsForm`: other `slipNeedsForm` reasons.
-  - `failed`: unreadable image or timeout.
-- One failure never stops the rest.
-- Review list before saving: one row per slip with amount, date, payee/title, category, pay method, and a checkbox (on for `ready`, off and disabled for `duplicate`/`failed`). `needsForm` rows have a button that opens the existing "เพิ่มจากสลิป" form for that slip on top; on return the list is still there and the row shows saved.
-- One save button saves the ticked rows, one chat message each (same as single save, own date each). Then one toast with the count (proposed "บันทึก 5 สลิปแล้ว").
-- A single picked file keeps today's flow exactly (no list).
-- Closing the sheet mid-batch cancels the rest (same `stillOpen` rule as `readSlipFile`); nothing half-saved.
-- Copy in this ticket is BA proposed; the dev uses it unless the PO changes it.
-
-**Acceptance criteria:**
-- [ ] Gallery picker allows multiple images; 1 image = current flow unchanged; over 10 → only the first 10 read + notice.
-- [ ] Images read sequentially with "n/total" progress; a failed or timed-out image is marked and the next one is read.
-- [ ] Duplicate check by `metadata.slip.ref` against saved rows and within the batch; duplicates are shown but cannot be ticked.
-- [ ] Review list before anything is saved; user can untick rows; save writes exactly the ticked rows, each with its `slip.ref`, date and the same title/category/pay rules as a single slip.
-- [ ] `needsForm` slips can each be finished in the existing form without losing the list.
-- [ ] Closing the sheet during reading saves nothing and stops reading.
-- [ ] Unit tests for the pure helper (`slipBatch.ts`: status per slip, in-batch duplicate, cap at 10) with fake slips (made-up refs, payees, amounts); component test for list + save count.
-- [ ] `docs/REGRESSION.md`: new flow SL-x "multi-slip import" (e2e optional; if skipped, note it for a ba follow-up).
-- [ ] `npm test`, `npm run lint`, `npm run build` pass.
-
-**junior can do:** the `slipBatch.ts` unit tests in the second-to-last item.
-
-**Trade-off:**
-- Gain: logging a week of QR payments takes one action instead of ten.
-- Give up: OCR runs on the phone, so 10 slips can take 1–3 minutes on an old phone, and the screen must stay open. A new list UI to maintain without a canvas design.
-
-**Out of scope (noted):** reading in the background after the sheet closes; receipts (JJ-04); uploading images to a server.
 
 ---
 
@@ -1879,6 +1769,92 @@ Also: no new bank statement parsers until users ask for a bank.
 
 ---
 
+### JJ-141 · Edit the latest card bill + honest "จาก Statement" badge
+
+| | |
+|---|---|
+| Status | Merged (PR #231, 25 Dec); `/merge` moves it to `BACKLOG-DONE.md` |
+| Phase / Priority | Phase 1 · high |
+| Size | M |
+| Owner | `feature-dev` opus (money) |
+| Branch | `feat/editable-bill` |
+| Design | none (extends 🧾 บิลล่าสุด and `CardForm`) |
+| Likely files | `src/lib/billingCycle.ts`, `src/store/data.ts` (`importStatement`), `src/features/cards-and-debt/CardsTab.tsx`, `CardForm`, `src/types/database.ts` |
+| Migration | `0019_card_bill.sql` (must run before deploy): `credit_cards` gets `bill_date`, `bill_total`, `bill_minimum`, `bill_source` (`'statement'` or `'user'`) |
+
+**User story:** As a card owner I want to correct the latest bill to the printed total and minimum, so that debt, limit and due date follow the real bill and "จาก Statement" is only shown when it is true.
+
+**Design of the fix:** saving a bill total T shifts `initial_balance` until `cycleView.bill` = T (the same way the statement import does), so debt, limit and due all follow.
+
+**Acceptance criteria (all done in PR #231):**
+- [x] "แก้ยอดบิล" on 🧾 บิลล่าสุด (also from the no-bill state): total plus optional minimum as printed. Payments from the statement date on come off the bill; later charges go to the next bill.
+- [x] The printed minimum replaces the 8% estimate while `bill_date` is the latest bill.
+- [x] Import stores the printed total and minimum; an older file never overwrites a newer bill.
+- [x] `exactSource` is `'statement'` only when bill = printed total; an edited bill is `'edited'` (chip "แก้ยอดเอง"). Imports from before 0019 have no stored total, so no badge until the next import.
+- [x] `CardForm` "ยอดที่ใช้ไป": switch "ยอดนี้รวมงวดผ่อนที่ยังไม่ถึงกำหนด" (ttb off, others on); off = only the unpaid billed periods come out. An untouched amount never changes `initial_balance`.
+- [x] Zero-bill credit handled in `initialForBill` / `signedBill`.
+- [x] Regression flows CD-34, CD-35 in `docs/REGRESSION.md`.
+
+**Out of scope (noted):** a plan typed at n/N gets n+1 on the bill: left to JJ-117 (JJ-56 decision, needs an anchor date); editing the bill corrects the total meanwhile. The e2e spec for CD-34/CD-35 is JJ-144.
+
+---
+
+### JJ-143 · Card page: row "รายการที่ใช้บัตรนี้" opens the linked-transactions page
+
+| | |
+|---|---|
+| Status | Ready (PO approved 25 Dec); design frames pending (not yet published) |
+| Phase / Priority | Phase 1 · medium (follow-up of JJ-97 / JJ-100) |
+| Size | S |
+| Owner | `feature-dev` sonnet |
+| Branch | `feat/card-linked-row` |
+| Design | canvas frames `CardLinkedRow` (card page with the row) and `CardLinkedView` (list in view mode): https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-CardLinkedRow and `#artboard-CardLinkedView` (frames pending: may not be published yet) |
+| Depends on | JJ-141 merged (PR #231). PR #217 (HOLD) also edits `CardsTab.tsx`: rebase if it lands first |
+| Likely files | `src/features/cards-and-debt/CardsTab.tsx` (`CardDetail`, between `ThisCycle` and the Fold "รายการผ่อนชำระ"), `CardDeleteSheets.tsx` (`CardLinkedPage` view mode; share `net`), `src/store/ui.ts` (the `cardLinked` sheet gets a view flag), `src/App.tsx`, tests, `docs/REGRESSION.md` |
+| Migration | none |
+
+**User story:** As a card owner I want to see and edit the transactions charged to a card from its page, so that I do not have to start deleting the card to reach that list.
+
+**Now:** the linked-transactions page exists only inside the delete-card flow (JJ-97, JJ-100); the card page has no entry to it.
+
+**Acceptance criteria:**
+- [ ] New row "รายการที่ใช้บัตรนี้" in `CardDetail`: same look as the Fold with a `ChevronRight`, sub text "{n} รายการ · รวม {sum}", using the same `linkedRows` and `net` as the page. Hidden when n = 0. Tap opens the page; back returns to the card page.
+- [ ] View mode of the page: note "แตะรายการเพื่อแก้ไขหรือลบ", no "ไม่ลบบัตร / ลบบัตรนี้" bar, neutral empty text (no "ลบบัตรได้เลย"). Row edit and "ลบหลายรายการ" with its select bar still work. Title unchanged.
+- [ ] The delete pop-up flow is unchanged (SD-7 to SD-17).
+- [ ] Count and sum on the row update after an edit or delete.
+- [ ] `docs/REGRESSION.md`: new flows from SD-18.
+- [ ] Tests for the row (shown, hidden at 0, text) and the view mode; `npm test`, `npm run lint`, `npm run build` pass.
+
+**junior can do:** the component tests for the row once it is built.
+
+**Out of scope (noted):** changing the delete flow; showing the list inline on the card page.
+
+---
+
+### JJ-144 · e2e spec for CD-34 and CD-35 (edit bill, installment switch)
+
+| | |
+|---|---|
+| Status | Ready |
+| Phase / Priority | Phase 1 · low |
+| Size | S |
+| Owner | `tester` sonnet |
+| Branch | `test/card-bill-e2e` |
+| Design | none |
+| Depends on | JJ-141 merged (PR #231) |
+| Likely files | `e2e/specs/cards-and-debt.spec.ts`, `docs/REGRESSION.md` |
+| Migration | none |
+
+**User story:** As the PO I want CD-34 and CD-35 covered by the e2e run, so that the bill edit does not break unnoticed.
+
+**Acceptance criteria:**
+- [ ] CD-34: "แก้ยอดบิล" with total and minimum, "บันทึกยอดบิล", toast "แก้ยอดบิลแล้ว", the bill, minimum and chip "แก้ยอดเอง" show the new values.
+- [ ] CD-35: ttb card with a plan, "แก้ไขบัตร": switch "ยอดนี้รวมงวดผ่อนที่ยังไม่ถึงกำหนด" is off (on for other banks); saving without touching the amount keeps the debt.
+- [ ] Use made-up data only. A case that demo mode cannot reach becomes `test.fixme` with a reason.
+- [ ] The coverage row for `cards-and-debt` in `docs/REGRESSION.md` lists CD-34 and CD-35 as covered.
+
+---
+
 ## บันทึกการเปลี่ยนแปลงจาก PO
 
 | วันที่ | เรื่อง | การเปลี่ยนแปลง |
@@ -1972,3 +1948,7 @@ Also: no new bank statement parsers until users ask for a bank.
 | 24 ธ.ค. 69 | JJ-109 | PO asked for e2e specs for the delete flows of JJ-97, JJ-100 and JJ-48. SD-1..SD-17 become JJ-109 (SD-11 and SD-16 fixme: demo has no remote); JJ-48 WA-6b/6c already is JJ-108. |
 | 25 ธ.ค. 69 | JJ-117 to JJ-139 | App review approved by the PO. Decided: JJ-117 installments advance by billing cycle (option A; "ผ่อนเดือนนี้แล้ว" removed, users fix periods in the edit form; supersedes JJ-66, JJ-76), JJ-118 multi-slip import max 10 (do first), JJ-120 AI limit 50 per user per day, JJ-119 store split after JJ-117/118. Tech debt JJ-121–125, design system JJ-126–129 (wait for design), JJ-130 transfer-sheet cash figure (PO picks option), features JJ-131–135. Scope-cut proposals JJ-136–139 recorded only, PO has not decided; existing tickets unchanged. JJ-06: keep the health tab hidden. |
 | 25 ธ.ค. 69 | JJ-142 | PO: the loan row can only record the fixed monthly amount. Needs a pay sheet like the credit card (amount, wallet), extra payments (โปะ) and aligned buttons. BA proposed: an extra payment does not count as a period. |
+| 25 ธ.ค. 69 | Status sync | Overview synced with git: JJ-01 HOLD (PO paused, PR #217 not deployed); JJ-105 (#214), JJ-106 (#215), JJ-118 (#228) done, sections moved to BACKLOG-DONE; JJ-120 PR #230 open |
+| 25 ธ.ค. 69 | JJ-141 | Merged in PR #231 (migration 0019). Ticket text recorded here; follow-up e2e spec is JJ-144. |
+| 25 ธ.ค. 69 | JJ-143 | PO approved a row "รายการที่ใช้บัตรนี้" on the card page that opens the linked-transactions page in a view mode (no delete-card bar). Frames pending. |
+| 25 ธ.ค. 69 | JJ-144 | BA follow-up: e2e spec for CD-34 and CD-35 (skipped in PR #231). |
