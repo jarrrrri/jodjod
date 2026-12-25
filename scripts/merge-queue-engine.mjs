@@ -25,9 +25,14 @@ export function createQueue(io) {
     const [, p1, p2, more] = git('rev-list', '--parents', '-n1', sha).trim().split(' ')
     if (more) return [UNKNOWN]
     let tree
-    try { tree = git('merge-tree', '--write-tree', p1, p2).split('\n')[0] } catch (e) { tree = String(e.stdout ?? '').split('\n')[0] }
+    let conflicts = []
+    // Exit 1 lists the conflicted files. Those always count: git's tree may already hold one side of them.
+    try { tree = git('merge-tree', '--write-tree', p1, p2).split('\n')[0] } catch {
+      try { git('merge-tree', '--write-tree', '--name-only', '--no-messages', p1, p2) } catch (e) { [tree, ...conflicts] = rows(String(e.stdout ?? '')) }
+      if (!conflicts.length) return [UNKNOWN]
+    }
     if (!/^[0-9a-f]{40}$/.test(tree)) return [UNKNOWN]
-    return rows(git('diff', '--name-only', '--no-renames', tree, sha))
+    return [...new Set([...conflicts, ...rows(git('diff', '--name-only', '--no-renames', tree, sha))])]
   }
 
   function commitsOf(head) {
@@ -116,11 +121,12 @@ export function createQueue(io) {
     })
   }
 
-  function merge(p) {
+  function merge(p, onMerged) {
     checkStop()
     try { gh('pr', 'merge', String(p.number), '--merge', '--match-head-commit', p.headRefOid) } catch (e) {
       if (view(p.number, 'state').state !== 'MERGED') throw new PrProblem(`merge refused: ${String(e.stderr ?? e.message).trim().split('\n')[0]}`)
     }
+    onMerged() // saved before anything else can fail
     io.log(`#${p.number}: merged at ${short(p.headRefOid)}`)
     let out = ''
     try { out = io.sh('scripts/cleanup-merged.sh', [p.headRefName]) } catch (e) { out = String(e.stdout ?? '') || 'SKIP cleanup failed' }
@@ -130,10 +136,13 @@ export function createQueue(io) {
   /** Deploy result for the newest commit on main. A newer push cancels older runs, so follow main. */
   async function deploy() {
     const end = io.now() + 30 * MIN
+    let sha = '', run = null
     for (;;) {
-      git('fetch', '-q', 'origin')
-      const sha = git('rev-parse', 'origin/main').trim()
-      const run = JSON.parse(gh('run', 'list', '--workflow', 'deploy.yml', '--branch', 'main', '--limit', '10', '--json', 'databaseId,headSha,status,conclusion')).find((r) => r.headSha === sha)
+      try {
+        git('fetch', '-q', 'origin')
+        sha = git('rev-parse', 'origin/main').trim()
+        run = JSON.parse(gh('run', 'list', '--workflow', 'deploy.yml', '--branch', 'main', '--limit', '10', '--json', 'databaseId,headSha,status,conclusion')).find((r) => r.headSha === sha)
+      } catch { run = null } // network trouble: try again until the time is up
       if (run?.status === 'completed') return { ok: run.conclusion === 'success', id: run.databaseId, sha, result: run.conclusion }
       if (io.now() >= end) return { ok: false, id: run?.databaseId ?? null, sha, result: 'timed out' }
       await pause(20_000)
@@ -146,15 +155,21 @@ export function createQueue(io) {
    */
   async function round({ approved = null } = {}) {
     const merged = [], failed = new Map()
-    let sticky = null, prs = [], updates = new Map(), codeMerged = false
+    let computing = 0
+    let sticky = null, prs = [], updates = new Map()
     const allowed = (p) => !approved || approved.some((a) => a.n === p.number && covers(a.sha, p.headRefOid))
-    const result = () => ({ merged, prs: prs.map((p) => failed.has(p.number) ? { ...p, state: 'problem', reasons: [failed.get(p.number)] } : p), codeMerged })
+    const result = () => ({ merged, prs: prs.map((p) => failed.has(p.number) ? { ...p, state: 'problem', reasons: [failed.get(p.number)] } : p) })
     try {
       for (;;) {
         checkStop()
         prs = gather()
         const p = pickNext(prs.filter((x) => x.state === 'ready' && !failed.has(x.number) && allowed(x)), sticky)
-        if (!p) return result()
+        if (!p) {
+          // Right after a merge GitHub recomputes the others; give it a moment.
+          if (prs.some((x) => x.state === 'wait' && x.reasons.length === 1 && /computing/.test(x.reasons[0]) && allowed(x)) && computing++ < 8) { await pause(5_000); continue }
+          return result()
+        }
+        computing = 0
         sticky = p.number
         try {
           if (!p.docsOnly && !ok('merge-base', '--is-ancestor', 'origin/main', p.headRefOid)) {
@@ -164,9 +179,9 @@ export function createQueue(io) {
             await update(p)
             continue
           }
-          const skipped = merge(p)
-          merged.push({ number: p.number, title: p.title, head: short(p.headRefOid), docsOnly: p.docsOnly, skipped })
-          if (!p.docsOnly) codeMerged = true
+          const m = { number: p.number, title: p.title, head: short(p.headRefOid), docsOnly: p.docsOnly }
+          m.skipped = merge(p, () => io.onMerged?.(m))
+          merged.push(m)
         } catch (e) {
           if (!(e instanceof PrProblem)) throw e
           failed.set(p.number, e.message)

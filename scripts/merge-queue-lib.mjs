@@ -6,7 +6,7 @@ const MIGRATION = /^supabase\/migrations\/(\d+)[^/]*\.sql$/
 
 export const isRules = (f) => RULES.test(f)
 export const isCode = (f) => CODE.test(f)
-export const isDocsOnly = (files) => files.length > 0 && files.every((f) => f.endsWith('.md') && !CODE.test(f) && !f.startsWith('.github/'))
+export const isDocsOnly = (files) => files.length > 0 && files.every((f) => f.endsWith('.md') && !CODE.test(f) && !RULES.test(f))
 export const migrationNo = (f) => { const m = f.match(MIGRATION); return m ? Number(m[1]) : null }
 
 /** Board text -> entries in file order. `at` is ms, or null when the heading has no time. */
@@ -24,24 +24,32 @@ export function parseBoard(text) {
   })
 }
 
-/** 'ready' only for an unconditional verdict; anything else a reviewer wrote as a verdict is 'other'. */
+const CONDITION = /\b(after|once|if|when|but|only|pending|provided|except|until|unless|not)\b/i
+const openMustFix = (t) => /must[- ]?fix/i.test(t.replace(/\b(no|zero|0) must[- ]?fix\w*/gi, '').replace(/must[- ]?fix\w*( items?)?:?\s*(none|no\b|0\b)/gi, ''))
+
+/** 'ready' only for an unconditional verdict with no open must-fix; any other verdict is 'other'; null = none written. */
 export function verdictOf(entry) {
   const v = entry.body.match(/\bverdict:\s*(.*)/i)?.[1]
   if (v == null) return null
-  const m = v.match(/^[*"'\s]*ready to merge\b([^.;\n]*)/i)
-  return m && !CONDITION.test(m[1]) ? 'ready' : 'other'
+  const m = v.match(/^[*"'\s]*ready to merge\b([^.\n]*)/i)
+  const mustFix = openMustFix(v) || entry.body.split('\n').some((l) => /^\W*must[- ]?fix\w*:/i.test(l) && openMustFix(l))
+  return m && !CONDITION.test(m[1]) && !mustFix ? 'ready' : 'other'
 }
 
-const CONDITION = /\b(after|once|if|when|but|only|pending|provided|except|until|unless|not)\b/i
-
 /**
- * Workers often pass on their reviewer's verdict in their own entry ("reviewer (opus): ready to merge").
- * Accept it only when it is unconditional and the line mentions no fix made after the review.
+ * Workers often pass on their reviewer's verdict in their own entry ("lint ok; reviewer (opus): ready to merge").
+ * Accept it only as a plain statement: nothing but a label or ticket before it in its clause (so not
+ * "needs reviewer: ready to merge"), no condition, and no fix made after the review.
  */
 export function relayedVerdict(entry) {
+  if (/\bafter (the )?review|\b(must|should)[- ]?fix\w*\b.*\b(fixed|applied|done|addressed)\b|\bminors?\b.*\bfixed\b/i.test(entry.body)) return false
   return entry.body.split('\n').some((l) => {
-    const m = l.match(/\breviewer(?: \([\w .-]+\)| opus| sonnet)?(?: verdict)?:? ["']?ready to merge\b([^.;\n]*)/i)
-    return m && !CONDITION.test(m[1]) && !/\b(fix(ed|es)?|applied|addressed|must-fix(es)? (done|fixed)|should-fix)\b/i.test(l.slice(m.index))
+    if (/^\W*next\b/i.test(l)) return false
+    const m = l.match(/\breviewer(?: \([\w .-]+\)| opus| sonnet)?(?: verdict)?:? ready to merge\b([^.;\n]*)/i)
+    if (!m) return false
+    const before = l.slice(0, m.index).split(/[.;,|]/).pop().replace(/^\s*\w+:/, '')
+    return /^(\s|JJ-\d+|#\d+|PR|CI|checks?|pass(es)?|and|worker|[+&·])*$/i.test(before)
+      && !CONDITION.test(m[1]) && !/\b(fix(ed|es)?|applied|addressed|must-fix|should-fix)\b/i.test(l.slice(m.index))
   })
 }
 
@@ -54,12 +62,13 @@ export function reviewState(entries, branch, commits) {
   const last = commits.findIndex((c) => c.code)
   if (last < 0) return { ok: true }
   const own = entries.filter((e) => e.branch === branch)
-  const byReviewer = own.filter((e) => e.author.toLowerCase().startsWith('reviewer') && verdictOf(e)).pop()
+  const byReviewer = own.filter((e) => e.author.toLowerCase().startsWith('reviewer') && e.status !== 'started').pop()
   const e = byReviewer ?? own.filter(relayedVerdict).pop()
   const at = commits[last].sha.slice(0, 7)
+  const newest = Math.max(...commits.filter((c) => c.code).map((c) => c.at)) // a merged side branch may hold a newer one
   if (!e) return { ok: false, why: `no reviewer verdict for code commit ${at}` }
   if (byReviewer && verdictOf(e) !== 'ready') return { ok: false, why: 'latest reviewer verdict is not an unconditional "ready to merge"' }
-  if (e.at == null || e.at + 59_999 < commits[last].at) return { ok: false, why: `reviewer verdict is older than code commit ${at}` }
+  if (e.at == null || e.at + 59_999 < newest) return { ok: false, why: `reviewer verdict is older than code commit ${at}` }
   const named = (e.body.match(/\b[0-9a-f]{7,40}\b/g) ?? []).map((h) => commits.findIndex((c) => c.sha.startsWith(h))).filter((i) => i >= 0)
   if (named.length && Math.min(...named) > last) return { ok: false, why: `reviewer verdict names a commit before ${at}` }
   return { ok: true }

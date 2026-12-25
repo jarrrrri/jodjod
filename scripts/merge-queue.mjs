@@ -8,6 +8,7 @@
 //   node scripts/merge-queue.mjs stop                                 end a running queue
 // The user's answers to holds, remembered for that commit: --migration-ok 12:<sha> (it ran on Supabase),
 // --rules-ok 12:<sha> (.claude, CLAUDE.md, .github, merge scripts), --verdict-ok 12:<sha> (review waived).
+// --deploy-ok <main sha>: the user said to go on after a failed deploy, e.g. to merge the fix.
 // Exit: 0 done or stopped · 1 usage or tool error · 2 deploy failed · 3 someone must look.
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
@@ -31,7 +32,8 @@ mkdirSync(dir, { recursive: true })
 const read = (f) => { try { return readFileSync(f, 'utf8').trim() } catch { return '' } }
 const alive = (pid) => { try { process.kill(pid, 0); return true } catch (e) { return e.code === 'EPERM' } }
 const holder = () => { const pid = Number(read(lockPath)); return pid && alive(pid) ? pid : null }
-const load = () => { try { return { oks: [], told: [], ...JSON.parse(read(statePath)) } } catch { return { oks: [], told: [] } } }
+const EMPTY = { oks: [], told: [], unreported: [], deploy: null }
+const load = () => { try { return { ...EMPTY, ...JSON.parse(read(statePath)) } } catch { return { ...EMPTY } } }
 const save = (s) => { writeFileSync(`${statePath}.tmp`, JSON.stringify(s)); renameSync(`${statePath}.tmp`, statePath) }
 
 if (cmd === 'stop') {
@@ -43,14 +45,16 @@ if (cmd === 'stop') {
 }
 
 const parent = process.ppid
+let signalled = false
 const io = {
   sh: (c, a) => execFileSync(c.startsWith('scripts/') ? join(repo, c) : c, a, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120_000, maxBuffer: 64e6 }),
   sleep, now: Date.now, log: (l) => console.log(`${stamp().slice(11)} ${l}`),
   readBoard: () => readFileSync(boardPath, 'utf8'),
   appendBoard: (t) => appendFileSync(boardPath, t),
   load, save,
+  onMerged: (m) => { const s = load(); save({ ...s, unreported: [...s.unreported, m] }) },
   // Also ends when the session that started it is gone: its standing approval ends with it.
-  stopped: () => read(stopPath) === String(process.pid) || process.ppid !== parent,
+  stopped: () => signalled || read(stopPath) === String(process.pid) || process.ppid !== parent,
 }
 function stamp() {
   const d = new Date(), p = (n) => String(n).padStart(2, '0')
@@ -91,7 +95,7 @@ rmSync(lockPath, { force: true })
 try { writeFileSync(lockPath, String(process.pid), { flag: 'wx' }) } catch { die('another queue just started') }
 rmSync(stopPath, { force: true })
 process.on('exit', () => { if (read(lockPath) === String(process.pid)) rmSync(lockPath, { force: true }) })
-for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(0))
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { signalled = true }) // stop like `stop` does, so merges get reported
 
 const last = parseBoard(io.readBoard()).filter((e) => e.author === 'merge').pop()
 if (last?.status === 'started' && last.at && Date.now() - last.at < 3600e3) die('the board shows a merge by hand in progress (latest merge entry is "started", under an hour old)')
@@ -111,22 +115,39 @@ const finish = (code, why, prs = []) => {
   process.exit(code)
 }
 
-/** Deploy check and board entry for what a round merged. */
-async function close(r) {
-  live.push(...r.merged)
-  if (!r.merged.length) return
-  const list = r.merged.map((m) => `#${m.number} (${m.head}${m.docsOnly ? ', docs' : ''})`).join(', ')
-  let d = null, err = ''
-  if (r.codeMerged) try { d = await queue.deploy() } catch (e) { err = e instanceof Stop ? 'not checked, queue stopped' : 'not checked, gh failed' }
-  const skipped = r.merged.flatMap((m) => m.skipped)
-  board(d && !d.ok ? 'blocked' : 'done', [
+const patch = (o) => save({ ...load(), ...o })
+
+/** Deploy check and board entry for what was merged; also picks up what a killed run left unreported. */
+async function close() {
+  const merged = load().unreported
+  if (!merged.length) return
+  live.push(...merged)
+  const list = merged.map((m) => `#${m.number} (${m.head}${m.docsOnly ? ', docs' : ''})`).join(', ')
+  const code = merged.some((m) => !m.docsOnly)
+  if (code) patch({ deploy: 'unverified' })
+  let d = null
+  if (code) try { d = await queue.deploy() } catch (e) { if (!(e instanceof Stop)) throw e }
+  const skipped = merged.flatMap((m) => m.skipped ?? [])
+  board(code && !d?.ok ? 'blocked' : 'done', [
     `Task: merge-queue merged ${list}. Sessions on an updated branch: git pull first.`,
-    `Deploy: ${d ? `${d.id} ${d.result} (${d.sha.slice(0, 7)})` : err || 'docs only, not checked'}`,
+    `Deploy: ${d ? `${d.id} ${d.result} (${d.sha.slice(0, 7)})` : code ? 'NOT VERIFIED, queue stopped; the next start checks it first' : 'docs only, not checked'}`,
     ...(skipped.length ? [`Cleanup skipped: ${skipped.join('; ')}`] : []),
   ])
-  if (d && !d.ok) finish(2, `DEPLOY ${d.result}: run ${d.id}, main ${d.sha.slice(0, 7)}. Merge nothing more until the user answers.`)
-  if (err) finish(1, `deploy ${err}`)
+  patch({ unreported: [], ...(d?.ok ? { deploy: null } : {}) })
+  if (d && !d.ok) badDeploy(d)
+  if (code && !d) finish(0, 'stopped, last deploy not verified')
 }
+const badDeploy = (d) => finish(2, `DEPLOY ${d.result}: run ${d.id}, main ${d.sha.slice(0, 10)}. Merge nothing more until the user answers.`)
+
+// Never merge onto a deploy that failed or was never verified, unless the user said so for this main commit.
+try {
+  await close()
+  if (load().deploy) {
+    const d = await queue.deploy()
+    if (d.ok) patch({ deploy: null })
+    else if (!opt('deploy-ok') || opt('deploy-ok').length < 7 || !d.sha.startsWith(opt('deploy-ok'))) badDeploy(d)
+  }
+} catch (e) { finish(e instanceof Stop ? 0 : 1, e instanceof Stop ? 'stopped' : `failed: ${e.message}`) }
 
 for (;;) {
   let r
@@ -134,18 +155,18 @@ for (;;) {
     r = await queue.round({ approved })
     errors = 0
   } catch (e) {
-    if (e.partial?.merged.length) await close(e.partial)
+    await close()
     if (e instanceof Stop) finish(0, 'stopped')
     const msg = String(e.stderr || e.message).trim().split('\n')[0]
     if (cmd === 'run' || ++errors >= 10) finish(1, `failed: ${msg}`)
     io.log(`error ${errors}/10, will retry: ${msg}`)
   }
   if (r) {
-    await close(r)
+    await close()
     const s = load()
     const open = new Set(r.prs.map((p) => p.number))
     s.oks = s.oks.filter((o) => open.has(o.n))
-    const key = (p) => `${p.number}:${p.headRefOid}:${p.reasons.join(';')}`
+    const key = (p) => `${p.number}:${p.headRefOid}:${p.state}:${p.reasons.join(';')}`
     const fresh = r.prs.filter((p) => p.reasons.length && !s.told.includes(key(p)))
     const look = fresh.filter((p) => p.state === 'hold' || p.state === 'problem')
     // Tell the board once per commit and reason; waiting for running checks is not news.

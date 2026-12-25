@@ -21,9 +21,12 @@ Run `run` and `auto` with Bash `run_in_background: true` from the main checkout,
 
 - `--migration-ok <n>:<sha>`: the user said the migration ran on Supabase.
 - `--rules-ok <n>:<sha>`: the user approved a change to `.claude/`, `CLAUDE.md`, `.github/` or the merge scripts.
+- `--deploy-ok <main sha>`: after a failed deploy, the user said to go on, e.g. to merge the fix. Without it the script won't merge until a deploy of main succeeds.
 - `--verdict-ok <n>:<sha>`: the user waived the review, or the board does hold a reviewer's "ready to merge" for this code that the script couldn't read (read that entry yourself; fixes made after a review need a new review).
 
-**Without auto:** `plan`, then step 4, then `run`.
+**Without auto:** `plan`, then step 4, then `run` with every approved PR, docs-only and backlog close PRs included. `plan` doesn't list unmerged branches without a PR.
+
+The script has its own lock and writes its own board entries: don't add a `started` entry (step 1) before using it, or it refuses to start for an hour.
 
 ## Auto mode (merge desk)
 
@@ -36,7 +39,7 @@ When it exits:
 - **Hold** (migration, rules): ask the user and start `auto` again right away so the rest goes on. Once they answer, `stop` it and start it with the `-ok` flag.
 - **Problem** (conflicts, failed checks, missing review): see "Conflicts or failed checks" in step 5. The reason is already on the board. Then start `auto` again; it won't wake you twice for the same commit and reason.
 - **Failed deploy (exit 2):** tell the user and don't start `auto` again until they answer.
-- **Tool error (exit 1):** read its last line, tell the user if you can't clear it.
+- **Tool error (exit 1):** read its last line, tell the user if you can't clear it. The next start first verifies any deploy left unchecked.
 - **Done or time up:** start it again unless the user turned auto off.
 - Do step 6 if a backlog close is due.
 - Report in 1 to 3 lines: what went live since the last report, what is held and what the user must do.

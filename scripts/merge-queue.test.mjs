@@ -28,6 +28,10 @@ describe('verdicts', () => {
     ['Verdict: ready to merge once committed.', 'other'],
     ['Verdict: not ready to merge', 'other'],
     ['Verdict: must fix first', 'other'],
+    ['Verdict: ready to merge; once the rounding is fixed', 'other'],
+    ['Verdict: ready to merge. Must fix first: x', 'other'],
+    ['Verdict: ready to merge\nMust fix: src/a.ts', 'other'],
+    ['Verdict: ready to merge\nMust fix: none', 'ready'],
     ['Files: read-only', null],
   ])('%s -> %s', (body, want) => expect(verdictOf({ body })).toBe(want))
   it.each([
@@ -35,6 +39,12 @@ describe('verdicts', () => {
     ['reviewer (opus) ready to merge, minors 1+3 fixed', false],
     ['reviewer: ready to merge after the fix', false],
     ['reviewer: not ready to merge', false],
+    ['CI pass, JJ-148 reviewer: ready to merge', true],
+    ['Next: needs reviewer verdict "ready to merge" before merge', false],
+    ['No reviewer verdict ready to merge yet', false],
+    ['Task: waiting for reviewer: ready to merge', false],
+    ['Next: reviewer: ready to merge', false],
+    ['reviewer: ready to merge\nTask: should-fix 1 applied', false],
   ])('relayed: %s -> %s', (body, want) => expect(relayedVerdict({ body })).toBe(want))
 
   const code = [{ sha: B, at: at('10:30'), code: false }, { sha: A, at: at('10:00'), code: true }]
@@ -47,6 +57,10 @@ describe('verdicts', () => {
     expect(reviewState(parseBoard(VERDICT.replace(' 10:05', '')), 'feat/x', code).ok).toBe(false)
     const newer = [{ sha: B, at: at('10:01'), code: true }, { sha: A, at: at('10:00'), code: true }]
     expect(reviewState(parseBoard(VERDICT + `at ${A.slice(0, 7)}\n`), 'feat/x', newer).ok).toBe(false)
+  })
+  it('refuses when a side branch holds newer code, or the reviewer wrote no readable verdict last', () => {
+    expect(reviewState(parseBoard(VERDICT), 'feat/x', [...code, { sha: 'c'.repeat(40), at: at('10:20'), code: true }]).ok).toBe(false)
+    expect(reviewState(parseBoard(VERDICT + entry('10:07', 'reviewer', 'feat/x', 'Found a bug in x')), 'feat/x', code).ok).toBe(false)
   })
   it("never lets a relayed verdict overrule the reviewer's own", () => {
     const b = entry('10:05', 'reviewer', 'feat/x', 'Verdict: must fix first') + entry('10:20', 'dispatch', 'feat/x', 'Tests: ok; reviewer: ready to merge')
@@ -93,6 +107,7 @@ it('small helpers', () => {
   expect(isDocsOnly(['docs/a.md'])).toBe(true)
   expect(isDocsOnly(['docs/a.md', 'src/b.md'])).toBe(false)
   expect(isDocsOnly([])).toBe(false)
+  expect(isDocsOnly(['CLAUDE.md'])).toBe(false)
   expect(checksState([{ name: 'checks', status: 'COMPLETED', conclusion: 'SKIPPED' }])).toBe('none')
   expect(dependsOn([], pr({ body: '**Depends on:** #3, #4 and fixes #5' }))).toEqual([3, 4])
   expect(parseApprovals('12:abc1234')).toEqual([{ n: 12, sha: 'abc1234' }])
@@ -112,7 +127,7 @@ it('pickNext: migration, then smaller of two sharing a file, docs last', () => {
 
 // A real git "GitHub" and clone in a temp folder; only gh is faked.
 describe('queue with real git', { timeout: 30_000 }, () => {
-  let root, origin, work, prs, stopped, oks, board, deployed, onMerge
+  let root, origin, work, prs, stopped, oks, board, deployed, onMerge, naps, saved
   const git = (cwd, ...a) => execFileSync(GIT, ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
   const head = (b) => git(origin, 'rev-parse', b).trim()
   const push = (b, file, text) => {
@@ -144,12 +159,12 @@ describe('queue with real git', { timeout: 30_000 }, () => {
   }
   const queue = () => createQueue({
     sh: (c, a) => c === 'git' ? git(work, ...a) : c === 'gh' ? gh(a) : 'deleted remote x\n',
-    sleep: async () => {}, now: Date.now, log: () => {}, readBoard: () => board, load: () => ({ oks }), stopped: () => stopped,
+    sleep: async () => naps(), onMerged: (m) => saved.push(m), now: Date.now, log: () => {}, readBoard: () => board, load: () => ({ oks }), stopped: () => stopped,
   })
 
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'mq-')); origin = join(root, 'o.git'); work = join(root, 'w')
-    prs = []; oks = []; board = ''; stopped = false; deployed = 'success'; onMerge = () => {}
+    prs = []; oks = []; board = ''; stopped = false; deployed = 'success'; onMerge = () => {}; naps = () => {}; saved = []
     git(root, 'init', '-q', '--bare', '-b', 'main', origin); git(root, 'init', '-q', '-b', 'main', work)
     git(work, 'remote', 'add', 'origin', origin)
     writeFileSync(join(work, 'README.md'), 'x'); git(work, 'add', '-A'); git(work, 'commit', '-qm', 'init')
@@ -164,7 +179,6 @@ describe('queue with real git', { timeout: 30_000 }, () => {
     const r = await queue().round()
     expect(r.merged.map((m) => m.number)).toEqual([1, 2, 3])
     expect(head('feat/b')).not.toBe(before)
-    expect(r.codeMerged).toBe(true)
     expect(await queue().deploy()).toMatchObject({ ok: true, id: 7 })
   })
   it('merges only approved PRs, and not when new commits came after the approval', async () => {
@@ -184,6 +198,21 @@ describe('queue with real git', { timeout: 30_000 }, () => {
     expect(queue().covers(sha, head('feat/a'))).toBe(true)
     writeFileSync(join(work, 'src/a.ts'), 'sneaky'); git(work, 'commit', '-qa', '--amend', '--no-edit')
     expect(queue().covers(sha, git(work, 'rev-parse', 'HEAD').trim())).toBe(false)
+  })
+  it('a hand-resolved modify/delete conflict is not a clean merge', () => {
+    push('main', 'src/f.ts', '1'); push('feat/a', 'src/f.ts', '2')
+    const sha = head('feat/a')
+    git(work, 'checkout', '-q', '--detach', 'origin/main'); git(work, 'rm', '-q', 'src/f.ts'); git(work, 'commit', '-qm', 'rm'); git(work, 'push', '-q', 'origin', 'HEAD:refs/heads/main'); git(work, 'fetch', '-q')
+    git(work, 'checkout', '-q', '--detach', sha)
+    try { git(work, 'merge', '-q', 'origin/main') } catch { /* conflict */ }
+    git(work, 'add', '-A'); git(work, 'commit', '-qm', 'keep ours')
+    expect(queue().covers(sha, git(work, 'rev-parse', 'HEAD').trim())).toBe(false)
+  })
+  it('waits for GitHub to recompute, and saves each merge at once', async () => {
+    push('docs/a', 'docs/a.md', '1'); open(1, 'docs/a'); prs[0].over = { mergeable: 'UNKNOWN' }
+    naps = () => { prs[0].over = {} }
+    expect((await queue().round()).merged).toHaveLength(1)
+    expect(saved.map((m) => m.number)).toEqual([1])
   })
   it('a hold is released only for the commit the user answered about', async () => {
     push('feat/a', 'supabase/migrations/0001_a.sql', '1'); open(1, 'feat/a'); verdict('feat/a')
