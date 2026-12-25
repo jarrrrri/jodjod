@@ -31,6 +31,7 @@ const { LoanForm } = await import('../../features/loans/LoanSheets')
 const { AccountForm } = await import('../../features/accounts/AccountForm')
 const { TransferSheet } = await import('../../features/accounts/TransferSheet')
 const { SubscriptionForm } = await import('../../features/subscriptions/SubscriptionForm')
+const { LeftToSpendSheet } = await import('../../features/chat-logger/LeftToSpendSheet')
 const { TransactionForm } = await import('../../features/chat-logger/TransactionForm')
 const { WalletFlowSheet } = await import('../../features/wallets/WalletFlowSheet')
 const { WalletForm } = await import('../../features/wallets/WalletForm')
@@ -109,6 +110,14 @@ describe('money inputs open a saved amount formatted', () => {
     const tag = input(html(<TransferSheet account={fund} direction="deposit" />), 'จำนวนเงิน (บาท)')
     expect(value(tag)).toBe('')
     expect(tag).toContain('placeholder="0"')
+  })
+
+  it('TransferSheet (JJ-130): shows เหลือใช้ได้ as the chat does, before → after', () => {
+    const chat = html(<LeftToSpendSheet />).match(/เหลือใช้ได้ (~−?฿[\d,]+)/)?.[1]
+    expect(chat).toBeTruthy()
+    const page = html(<TransferSheet account={fund} direction="deposit" />)
+    expect(page).not.toContain('เงินสดคงเหลือเดือนนี้')
+    expect(page).toMatch(new RegExp(`เหลือใช้ได้</span><span>${chat} → <b[^>]*>${chat}</b>`))
   })
 
   it('SubscriptionForm: amount per month; the day stays as it is', () => {

@@ -157,6 +157,7 @@ Tab "บัญชีของฉัน" > "ลงทุน". Wallet transfers ar
 | AC-1 | Add a portfolio "พอร์ตทดสอบ" with ฿10,000 | Row shows ฿10,000 | smoke |
 | AC-2 | Portfolio ฿10,000. Open it, set the value to ฿12,500 (`fill`: select all, then type) | Row shows exactly ฿12,500, not ฿1,000,012,500 (JJ-106, JJ-146) | |
 | AC-3 | Main ฿5,000, portfolio ฿10,000. "ซื้อเพิ่ม" ฿2,000 | Portfolio ฿12,000; chat balance of main ฿3,000 | smoke |
+| AC-4 | Note the chat header "เหลือใช้ได้". Open a portfolio's "ซื้อเพิ่ม", type ฿2,000; then "ขาย/ถอน", type ฿1,000 | Sheet line "เหลือใช้ได้" (no "เงินสดคงเหลือเดือนนี้") starts at the chat figure and goes to −฿2,000 / +฿1,000 of it; empty field shows the same figure on both sides, no ฿NaN (JJ-130) | |
 
 ### categories (R4)
 

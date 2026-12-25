@@ -10,6 +10,7 @@ import {
   walletGroups,
   walletMonthFlow,
   walletOf,
+  transferEffect,
   walletsTotal,
   WALLET_COLORS,
   WALLET_DEFAULTS,
@@ -478,5 +479,30 @@ describe('accountBalance of a savings wallet, edges', () => {
     const list = [income(10), deposit(3, 'save')]
     expect(accountBalance(main, list)).toBe(walletBalance(main, list))
     expect(accountBalance(cash, list)).toBe(walletBalance(cash, list))
+  })
+})
+
+describe('transferEffect (JJ-130: TransferSheet "เหลือใช้ได้" before → after)', () => {
+  const accounts = [main, savings, ewallet, cash, fund]
+  const before = [income(10000, { account_id: 'main' }), deposit(2000, 'save')]
+  const after = (row: Transaction) => walletsTotal(accounts, [...before, row])
+
+  it('a deposit into an investment takes the amount off the wallets total', () => {
+    expect(transferEffect(accounts, fund, 'deposit', 3000)).toBe(-3000)
+    expect(after(deposit(3000, 'fund'))).toBe(round2(walletsTotal(accounts, before) - 3000))
+  })
+
+  it('a withdrawal from an investment adds the amount back', () => {
+    expect(transferEffect(accounts, fund, 'withdraw', 1500.25)).toBe(1500.25)
+    expect(after(withdraw(1500.25, 'fund'))).toBe(round2(walletsTotal(accounts, before) + 1500.25))
+  })
+
+  it('moving money between two wallets changes nothing', () => {
+    expect(transferEffect(accounts, savings, 'deposit', 500)).toBe(0)
+    expect(after(deposit(500, 'save'))).toBe(walletsTotal(accounts, before))
+  })
+
+  it('no amount, no change', () => {
+    expect(transferEffect(accounts, fund, 'deposit', 0)).toBe(0)
   })
 })
