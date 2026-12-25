@@ -147,6 +147,7 @@ Tab "บัญชีของฉัน" > "กระเป๋าเงิน". R
 | WA-9 | Edit the default wallet | "ตั้งเป็นบัญชีหลัก" is ticked and disabled, with the "เป็นบัญชีหลักอยู่" hint (JJ-39) | |
 | WA-11 | Main + wallets A, B (spending) + one savings. Tap "จัดลำดับ" on "กระเป๋าใช้จ่าย" (hidden with 1 wallet) | Sheet "จัดลำดับบัญชี": rows under both groups, main has a lock and no handle; drag B above A (or ArrowUp on its ☰) saves at once; list, chat "จ่ายจาก" chips and pickers show B first, also after reload; preset "ชื่อ ก–ฮ / A–Z" reorders each group, main stays first (JJ-101); the tapped preset gets a purple border and tint, dragging a row to a new place clears it (same in "จัดลำดับบัตร") | |
 | WA-10 | Add a wallet with "ตั้งเป็นบัญชีหลัก" ticked | Toast "เพิ่ม “…” และตั้งเป็นบัญชีหลักแล้ว"; it is first in its group with the badge, also in its details (JJ-39) | |
+| WA-12 | After WA-4 (main moved ฿300 to cash). Open details of cash, then of main; tap each filter | Cash: "เงินเข้า" and "โอน" list "รับโอนจาก บัญชีหลัก" +฿300, "เงินออก" does not; box "เงินเข้าเดือนนี้" stays ฿0 with "รับโอนอีก ฿300 ไม่นับรวม". Main: "เงินออก" and "โอน" list "โอนไป …" −฿300; "เงินออกเดือนนี้" leaves it out with "โอนออกอีก ฿300 ไม่นับรวม". The same two notes show in each opened row of the wallet list. Monthly summary unchanged | |
 
 ### accounts (R3, investments)
 
