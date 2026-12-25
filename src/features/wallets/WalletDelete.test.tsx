@@ -321,6 +321,28 @@ describe('deleteWallet', () => {
     expect(useUi.getState().toast).toBe('ลบ “บัญชีหลัก” แล้ว · “ใบบี” เป็นบัญชีหลักแทน')
   })
 
+  it('JJ-107: after a remote delete (P0002) the toast names the default the server picked', async () => {
+    vi.mocked(accountService.archiveWallet).mockResolvedValueOnce(null)
+    vi.mocked(accountService.listAccounts).mockResolvedValueOnce([
+      { ...main, archived_at: '2026-12-20T00:00:00Z', is_default: false }, b, { ...c, is_default: true },
+    ])
+    expect(await deleteWallet('main')).toBe(true)
+    expect(useUi.getState().toast).toBe('ลบ “บัญชีหลัก” แล้ว · “ใบซี” เป็นบัญชีหลักแทน')
+  })
+
+  it('JJ-107: deleting a wallet that is not the default names no default', async () => {
+    vi.mocked(accountService.archiveWallet).mockResolvedValueOnce('main')
+    expect(await deleteWallet('b')).toBe(true)
+    expect(useUi.getState().toast).toBe('ลบ “ใบบี” แล้ว')
+  })
+
+  it('JJ-107: no default found after the reload: the toast omits the new default', async () => {
+    vi.mocked(accountService.archiveWallet).mockResolvedValueOnce(null)
+    vi.mocked(accountService.listAccounts).mockResolvedValueOnce([{ ...main, archived_at: '2026-12-20T00:00:00Z', is_default: false }, b, c])
+    expect(await deleteWallet('main')).toBe(true)
+    expect(useUi.getState().toast).toBe('ลบ “บัญชีหลัก” แล้ว')
+  })
+
   it('refuses an investment and one that is gone', async () => {
     set(useData, { accounts: [main, b, wallet({ id: 'fund', kind: 'invest', type: 'หุ้น' })] })
     for (const id of ['fund', 'gone']) {
