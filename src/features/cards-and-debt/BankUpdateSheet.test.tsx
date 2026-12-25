@@ -109,6 +109,17 @@ describe('BankUpdateSheet', () => {
     expect(shownUsed()).toBe('฿12,000')
   })
 
+  it('a card just added: the typed used is also its debt when no bill is typed', async () => {
+    const fresh: CreditCard = { ...base, initial_balance: 0, bill_date: null, bill_total: null, bill_minimum: null, bill_source: null }
+    setup([fresh])
+    const v = viewOf('c1')
+    const start = bankFormStart(v.card, v, undefined)
+    expect(await saveBankUpdate('c1', bankUpdate(v.card, v, start, { ...start, used: '12000' }), true)).toBe(true)
+    expect(useData.getState().cards[0]).toMatchObject({ used_anchor: 12000, initial_balance: 12000 })
+    expect(viewOf('c1').card.owed).toBe(12000)
+    expect(shownUsed()).toBe('฿12,000')
+  })
+
   it('nothing changed: nothing is written', async () => {
     setup([anchored])
     await typeAndSave('c1', {})

@@ -42,7 +42,7 @@ export function BankUpdateSheet({ card, isNew = false }: { card: CardView; isNew
     e.preventDefault()
     if (u.error) return setTried(true)
     closeSheet()
-    void saveBankUpdate(card.id, u).then((ok) => ok && showToast('บันทึกยอดแล้ว'))
+    void saveBankUpdate(card.id, u, isNew).then((ok) => ok && showToast('บันทึกยอดแล้ว'))
   }
 
   return (
