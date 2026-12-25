@@ -589,3 +589,6 @@ Everything in R1 to R12 has a section above. Add a section here (table: Id, Step
 - Unzip (macOS Finder / Windows Explorer): 9 CSVs with Thai names. `รายการ.csv` has Thai header row, 3 data rows, no uuid anywhere, time (Bangkok, Gregorian year) matches the app list. `โปรไฟล์.csv` shows display name and income. The deleted card and archived wallet appear with their deletion/archive dates. Opens in Excel with Thai text intact.
 - New empty account: zip holds header-only files, and `โปรไฟล์.csv` still has its row; no error.
 - Row is disabled until data has loaded; works in demo mode.
+
+## JJ-119 · Data store split by domain (no behaviour change)
+- Smoke only, nothing should look different: log a chat expense, edit and delete it (undo toast works), pay a card bill, add/edit/delete a loan, a wallet switch (set default, archive), add a goal, add a subscription. Each saves, survives a reload and rolls back on offline failure exactly as before.
