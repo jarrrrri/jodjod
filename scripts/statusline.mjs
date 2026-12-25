@@ -37,8 +37,8 @@ if (tokens == null) {
   process.stdout.write(`${model} · ctx –`)
 } else {
   const k = Math.round(tokens / 1000)
-  const color = k >= 150 ? '\x1b[31m' : k >= 100 ? '\x1b[33m' : '\x1b[32m'
-  const hint = k >= 150 ? ' · finish task, then /clear' : ''
+  const color = k >= 200 ? '\x1b[31m' : k >= 150 ? '\x1b[33m' : '\x1b[32m'
+  const hint = k >= 200 ? ' · finish task, then /clear' : ''
   const pct = typeof cw.used_percentage === 'number' ? ` (${Math.round(cw.used_percentage)}%)` : ''
   process.stdout.write(`${model} · ${color}ctx ${k}k${pct}${hint}\x1b[0m`)
 }

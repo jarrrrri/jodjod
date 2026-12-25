@@ -51,14 +51,14 @@ describe('ctxDecision', () => {
     expect(ctxDecision(100_000, 'Read', {})).toBeNull()
     expect(ctxDecision(null, 'Read', {})).toBeNull()
   })
-  it('warns from 120k', () => {
-    expect(ctxDecision(130_000, 'Read', {})).toMatchObject({ block: false })
+  it('warns from 170k', () => {
+    expect(ctxDecision(180_000, 'Read', {})).toMatchObject({ block: false })
   })
-  it('blocks new work from 150k but lets wrap-up through', () => {
-    expect(ctxDecision(160_000, 'Agent', {})).toMatchObject({ block: true })
-    expect(ctxDecision(160_000, 'Edit', {})).toMatchObject({ block: true })
-    expect(ctxDecision(160_000, 'Bash', { command: 'sed -n 1,50p src/x.ts' })).toMatchObject({ block: true })
-    expect(ctxDecision(160_000, 'Bash', { command: 'git push' })).toBeNull()
+  it('blocks new work from 200k but lets wrap-up through', () => {
+    expect(ctxDecision(210_000, 'Agent', {})).toMatchObject({ block: true })
+    expect(ctxDecision(210_000, 'Edit', {})).toMatchObject({ block: true })
+    expect(ctxDecision(210_000, 'Bash', { command: 'sed -n 1,50p src/x.ts' })).toMatchObject({ block: true })
+    expect(ctxDecision(210_000, 'Bash', { command: 'git push' })).toBeNull()
   })
   it('honours custom limits', () => {
     expect(ctxDecision(160_000, 'Edit', {}, { warn: 200_000, block: 300_000 })).toBeNull()
@@ -103,8 +103,8 @@ describe('readDecision', () => {
 
 describe('promptDecision', () => {
   it('reminds only when big and a ticket is named', () => {
-    expect(promptDecision(120_000, 'Do JJ-44 next')).toMatch(/dispatch\.sh/)
+    expect(promptDecision(160_000, 'Do JJ-44 next')).toMatch(/dispatch\.sh/)
     expect(promptDecision(80_000, 'Do JJ-44 next')).toBeNull()
-    expect(promptDecision(120_000, 'what next?')).toBeNull()
+    expect(promptDecision(160_000, 'what next?')).toBeNull()
   })
 })
