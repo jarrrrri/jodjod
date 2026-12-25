@@ -156,7 +156,7 @@
 | JJ-142 | จ่ายค่างวดสินเชื่อ: ระบุยอด เลือกกระเป๋า และโปะเพิ่มได้ + จัดแนวปุ่ม | พร้อมทำ · สูง · ขนาด M · `feature-dev` opus · หลัง JJ-141 และ PR #228 |
 | JJ-143 | แถว "รายการที่ใช้บัตรนี้" ในหน้าบัตร เปิดหน้ารายการที่ผูกบัตร | พร้อมทำ · กลาง · ขนาด S · `feature-dev` sonnet · เฟรมดีไซน์รอเผยแพร่ |
 | JJ-144 | e2e spec ของ CD-34 และ CD-35 (แก้ยอดบิล, สวิตช์งวดผ่อน) | พร้อมทำ · ต่ำ · ขนาด S · `tester` |
-| JJ-145 | หน้าบัตร: แถว "รายการผ่อนชำระ" และ "รายจ่ายประจำที่ผูกกับบัตรนี้" เปิดหน้าของตัวเอง | พร้อมทำ · กลาง · ขนาด S · `feature-dev` sonnet |
+| JJ-145 | หน้าบัตร: แถวผ่อนชำระและรายจ่ายประจำเปิดหน้าของตัวเอง แถวที่ยังว่าง (ทั้ง 3 แถว) มีปุ่ม "เพิ่ม" | พร้อมทำ (หลัง JJ-117) · กลาง · ขนาด M · `feature-dev` sonnet |
 
 **ลำดับที่แนะนำจาก review 25 ธ.ค.:** JJ-121 → JJ-117 และ JJ-118 → JJ-120 → JJ-119 (หลัง JJ-117, JJ-118) → ข้อเสนอลดขอบเขต JJ-136–139 (PO ตัดสินใจ) → JJ-126/JJ-127 ทีละหน้า → JJ-134 → JJ-131 → JJ-132
 
@@ -1870,47 +1870,58 @@ Also: no new bank statement parsers until users ask for a bank.
 
 ---
 
-### JJ-145 · Card page: installment and recurring rows open their own pages
+### JJ-145 · Card page: rows open their own pages; empty rows show "เพิ่ม"
 
 | | |
 |---|---|
-| Status | Ready (PO decided 25 Dec) |
+| Status | Ready (PO decided 25 Dec) · start after PR #245 (JJ-117) merges |
 | Phase / Priority | Phase 1 · medium (follow-up of JJ-143) |
-| Size | S |
+| Size | M |
 | Owner | `feature-dev` sonnet |
 | Branch | `feat/card-row-pages` |
-| Design | canvas frames `CardRowsV2` (card page), `CardInstPage`, `CardSubsPage`: https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-CardRowsV2 , `#artboard-CardInstPage` , `#artboard-CardSubsPage` (rendering checked 25 Dec 2026). No frame for the empty state: the empty-state acceptance item below is the spec |
-| Depends on | nothing blocking (JJ-142 / PR #237 and JJ-143 / PR #238 are merged). Open PR #240 (JJ-123) also edits `src/App.tsx` (imports, lazy loading, `Suspense` around `SheetView`): if it merges first, rebase and keep the new pages eagerly imported, like `CardLinkedPage`. PRs #240 / #241 also edit `docs/REGRESSION.md`. PR #217 (HOLD) edits `CardsTab.tsx`: rebase if it lands first |
-| Likely files | `src/features/cards-and-debt/CardsTab.tsx` (`Fold`, `LinkedRow`, `CardDetail`), a new file for the two pages (suggested), `src/store/ui.ts` (`Sheet`), `src/App.tsx` (`SheetView`), tests, `docs/REGRESSION.md` |
+| Design | canvas frames `CardRowsV2` (card page), `CardInstPage`, `CardSubsPage`: https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-CardRowsV2 , `#artboard-CardInstPage` , `#artboard-CardSubsPage` (rendering checked 25 Dec 2026). Rows with 0 items: frame `CardRowsEmpty`, `#artboard-CardRowsEmpty` (rendering and its 3 buttons checked 25 Dec 2026). No frame for an empty page: the empty-page acceptance item below is the spec |
+| Depends on | JJ-117 (PR #245, draft): it edits the installment item cards in `CardsTab.tsx` (adds `InstallmentChip`), which this ticket moves, and `docs/REGRESSION.md`. Start after it merges and move the cards with the chip. JJ-123 (#240, `src/App.tsx`), JJ-142 (#237) and JJ-143 (#238) are merged: keep the new pages eagerly imported, like `CardLinkedPage`. PR #241 also edits `docs/REGRESSION.md` |
+| Likely files | `src/features/cards-and-debt/CardsTab.tsx` (`Fold`, `LinkedRow`, `CardDetail`), a new file for the two pages (suggested), `src/store/ui.ts` (`Sheet`), `src/App.tsx` (`SheetView`), `src/features/chat-logger/TransactionForm.tsx` (initial payment method only), `src/features/cards-and-debt/CardLinkedView.test.tsx`, other tests, `docs/REGRESSION.md` |
 | Migration | none |
 
-**User story:** As a card owner I want the installment and recurring-charge rows on the card page to open their own pages, like "รายการที่ใช้บัตรนี้", so that the card page stays short and the three rows behave the same.
+**User story:** As a card owner I want the installment and recurring-charge rows on the card page to open their own pages, like "รายการที่ใช้บัตรนี้", so that the card page stays short and the three rows behave the same. When a row has nothing yet, I want to add the first item straight from it.
 
-**Now** (lines at `079d725`):
+**PO decision (25 Dec):** on the card page, a row with 0 items shows a small "เพิ่ม" button instead of ">"; a row with 1+ items shows ">". All three rows: "รายการที่ใช้บัตรนี้", "รายการผ่อนชำระ", "รายจ่ายประจำที่ผูกกับบัตรนี้". The button style, labels, sub text and tap behaviour below are design-session proposals, drawn in `CardRowsEmpty`, not PO words.
+
+**Now** (lines at `75971e0`):
 - `CardDetail` (`CardsTab.tsx:258`) puts "รายการผ่อนชำระ" (`:279-302`) and "รายจ่ายประจำที่ผูกกับบัตรนี้" (`:304-329`) in `Fold` (`:201`), which expands in place (chevron down). Only those two use `Fold`.
 - `LinkedRow` (`:239`), the row to match, has a `ChevronRight` and opens `{ kind: 'cardLinked', view: true }` (`store/ui.ts:36`, `App.tsx:200`), rendered by `CardLinkedPage` (`CardDeleteSheets.tsx:71`).
+- `LinkedRow` returns `null` at 0 rows (JJ-143), and `CardLinkedView.test.tsx:27` expects `''` there. The two `Fold`s show at 0 with "ไม่มีรายการผ่อน · แตะเพื่อเพิ่ม" / "ยังไม่มี · แตะเพื่อเพิ่ม".
+- Sheet `tx` (`store/ui.ts:38`) has no card. `TransactionForm.tsx:62` picks the first payment method with `startMethod(tx, payerCard?.id)`, and `:66` passes the same id to `resolveMethod` (`payMethod.ts`).
 
 **Suggested fix:**
-- Reuse the installment detail sheet and the existing add/edit forms unchanged. The add-installment sheet on the canvas shows JJ-01 interest types (PR #217, HOLD): not part of this ticket.
+- Reuse the installment detail sheet and the existing installment and recurring forms unchanged.
+- "เพิ่ม" button: the classes of the one at `monthly-summary/DaySheet.tsx:27` (`h-10 shrink-0 rounded-xl bg-indigo-50 px-3 text-[13px] font-semibold text-indigo-700`, `Plus` size 15 + "เพิ่ม"). It opens: transactions `{ kind: 'tx', cardId, date: today }` (`today` from `useUi`), installments `{ kind: 'installmentForm', cardId }`, recurring `{ kind: 'subscriptionForm', cardId }`.
+- Add an optional `cardId` to Sheet `tx`, pass it through `SheetView` to `TransactionForm`, and use it only as the initial card of a new row, in both calls (`payerCard?.id ?? cardId`). `startMethod` already ignores it when editing. No other caller changes.
+- A new row in that form has no date field (`canPickDay`), so it is saved on today. The date can be changed by editing the row.
 - Two new `Sheet` kinds with `cardId` (`SheetView` already resolves `card` from it), each a full page with the `CardLinkedPage` shell and header (`role="dialog"`, `z-20`, "กลับ" calls `closeSheet()`).
 - Move the item cards, `Empty` and `AddButton` from the two `Fold`s into the pages, then delete `Fold`.
-- The forms are sheets stacked above the page, so their `closeSheet()` and the confirm pop-up's `closes: 1` already land back on it. No extra navigation code needed.
-- Trap: `card.installments.length` includes closed plans, `card.installmentMonthly` (`calculators.ts:274`) sums only unclosed ones. Keep both as they are. The recurring sum is `monthlyCost(card.subscriptions)` (`subscriptions.ts:82`), an average, shown with "เฉลี่ย".
+- The forms are sheets stacked above the page or the card page, so their `closeSheet()` and the confirm pop-up's `closes: 1` already land back where they were opened; the selected card stays in `useUi.cardId`. No extra navigation code needed.
+- Trap: a row left at 0 after saving is correct when the user changed the payment method in the form (another card, a wallet, or an income category, which hides the cards).
+- Trap: `card.installments.length` includes closed plans (so a card with only closed plans shows ">"), `card.installmentMonthly` (`calculators.ts`) sums only unclosed ones. Keep both as they are. The recurring sum is `monthlyCost(card.subscriptions)` (`subscriptions.ts:82`), an average, shown with "เฉลี่ย".
 
 **Acceptance criteria:**
-- [ ] Both rows on the card page look like `LinkedRow` (same classes, round `ChevronRight`, no `aria-expanded`, nothing expands in place). Title and sub text are unchanged, including "ไม่มีรายการผ่อน · แตะเพื่อเพิ่ม" and "ยังไม่มี · แตะเพื่อเพิ่ม". Both show at 0 items (unlike `LinkedRow`). Order stays: "รายการที่ใช้บัตรนี้", installments, recurring.
-- [ ] Tapping a row opens its full page. Back arrow and the phone's back gesture return to the card page with the same card selected.
-- [ ] Page title is "รายการผ่อนชำระ {card_name}" / "รายจ่ายประจำ {card_name}". Under it, the count and monthly sum, same values as the row: "{n} รายการ · {sum} / เดือน" / "{n} รายการ · เฉลี่ย {sum} / เดือน". At 0 items the same pattern with 0 (as `CardLinkedPage` does), not the row's "แตะเพื่อเพิ่ม" text.
+- [ ] Rows with 1+ items (all three) look like `LinkedRow` today: whole row tappable, same classes, round `ChevronRight`, no "เพิ่ม", no `aria-expanded`, nothing expands in place. Title and sub text unchanged. Order stays: "รายการที่ใช้บัตรนี้", installments, recurring.
+- [ ] Rows with 0 items (all three, "รายการที่ใช้บัตรนี้" is no longer hidden): same title, sub text "ยังไม่มีรายการ", a "เพิ่ม" button instead of ">". The row is not a button and tapping it does nothing; only "เพิ่ม" does. Each button has its own `aria-label`: "เพิ่มรายการที่ใช้บัตรนี้", "เพิ่มรายการผ่อนชำระ", "เพิ่มรายจ่ายประจำที่ผูกกับบัตรนี้".
+- [ ] Each "เพิ่ม" opens the existing add form with this card preset: a new transaction dated today with the card picked in "จ่ายด้วย", a new installment, a new recurring charge. After saving, the user is on the card page with the same card, and the row shows its count/sum and ">".
+- [ ] Sheet `tx` without `cardId` behaves as before (new row: default wallet, or the slip's card; editing: what the row was paid with). The slip's card wins over `cardId`.
+- [ ] Tapping a row with 1+ items opens its full page. Back arrow and the phone's back gesture return to the card page with the same card selected.
+- [ ] Page title is "รายการผ่อนชำระ {card_name}" / "รายจ่ายประจำ {card_name}". Under it, the count and monthly sum, same values as the row: "{n} รายการ · {sum} / เดือน" / "{n} รายการ · เฉลี่ย {sum} / เดือน". At 0 items the same pattern with 0 (as `CardLinkedPage` does), not "ยังไม่มีรายการ".
 - [ ] The pages show the item cards now inside each `Fold` (same content, order and tap target) and the button "เพิ่มรายการผ่อน" / "เพิ่มรายจ่ายประจำ", with this card preset in the form.
-- [ ] Empty state (no frame, this item is the spec): with 0 items the page shows "ไม่มีรายการผ่อนชำระในบัตรนี้" / "ยังไม่มีรายจ่ายประจำที่ผูกกับบัตรนี้" and the add button.
+- [ ] Empty page (no frame, this item is the spec; reachable only by deleting or moving the last item while on the page): it stays open with "ไม่มีรายการผ่อนชำระในบัตรนี้" / "ยังไม่มีรายจ่ายประจำที่ผูกกับบัตรนี้" and the add button. After back, the card page row shows "เพิ่ม". The linked-transactions page keeps its current empty text (it has no add button) and its row also shows "เพิ่ม" after back.
 - [ ] After closing, saving or deleting in the installment sheet, installment form or recurring form, the user is on the same page and the list, count and sum are updated (a recurring item moved to another card or wallet leaves the list). The card page row shows the same values after back.
 - [ ] No change to calculations, `src/store/data.ts` or the forms' save logic.
-- [ ] `docs/REGRESSION.md`: add the flows (next free `CD-*` ids) and update the steps of any existing flow that expands these sections.
-- [ ] Tests for both rows (0 and >0 items) and both pages (header, list, empty state, add button); `npm test`, `npm run lint`, `npm run build` pass. e2e spec optional.
+- [ ] `docs/REGRESSION.md`: add the flows (next free `CD-*` ids), including each "เพิ่ม" at 0 items and delete-last-item then back; update SD-18 ("hidden when the card has no rows" is no longer true) and any flow that expands these sections.
+- [ ] Tests: all three rows at 0 (sub text, button label, no ">", row not a button) and at 1+ (">", no "เพิ่ม"); both new pages (header, list, empty state, add button); the tx form with `cardId` picks that card and without it is unchanged. Change `CardLinkedView.test.tsx` "is hidden with no linked rows". `npm test`, `npm run lint`, `npm run build` pass. e2e spec optional.
 
 **junior can do:** the component tests for the rows and pages once built.
 
-**Out of scope (noted):** multi-select delete on the new pages; changing the item cards, the installment detail sheet or the add/edit forms; JJ-01 interest types shown on the canvas add-installment sheet (PR #217, HOLD); `CardLinkedPage` and the delete-card flow; `SubscriptionsPage`.
+**Out of scope (noted):** multi-select delete on the new pages; an add button on `CardLinkedPage`; changing the item cards, the installment detail sheet or the add/edit forms (apart from the initial card in `TransactionForm`); JJ-01; the delete-card flow; `SubscriptionsPage`.
 
 ---
 
@@ -2013,3 +2024,4 @@ Also: no new bank statement parsers until users ask for a bank.
 | 25 ธ.ค. 69 | JJ-144 | BA follow-up: e2e spec for CD-34 and CD-35 (skipped in PR #231). |
 | 25 ธ.ค. 69 | JJ-145 | PO: on the card page, "รายการผ่อนชำระ" and "รายจ่ายประจำที่ผูกกับบัตรนี้" use ">" like "รายการที่ใช้บัตรนี้" and each opens its own full page; no in-place expand. |
 | 25 ธ.ค. 69 | JJ-01, JJ-136, JJ-117 | PO closed PR #217 (4 interest types, migration 0018): too complex, risk of amounts not matching the bank. JJ-01 rewritten as an S form helper (optional "ดอกเบี้ย % ต่อเดือน" fills "ยอดต่องวด", rate not stored, no migration), starts after JJ-117 merges. JJ-136 superseded. JJ-117 unblocked, migration 0021 |
+| 25 ธ.ค. 69 | JJ-145 | PO: on the card page, a row with 0 items shows a small "เพิ่ม" button instead of ">"; a row with 1+ items shows ">". Applies to "รายการที่ใช้บัตรนี้" (no longer hidden at 0), "รายการผ่อนชำระ" and "รายจ่ายประจำที่ผูกกับบัตรนี้". Frame `CardRowsEmpty`. Size S to M. |
