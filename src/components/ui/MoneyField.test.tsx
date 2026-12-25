@@ -38,6 +38,12 @@ function change(el: Input, value: string, caret = value.length, inputType = 'ins
   return target
 }
 
+/** A focus event on a field showing `value`, with `start`–`end` selected (default: caret at the start). */
+function focusEvent(value = '', start = 0, end = start) {
+  const target = { value, selectionStart: start, selectionEnd: end, setSelectionRange: vi.fn() }
+  return { target }
+}
+
 beforeEach(() => {
   hooks.slots = []
 })
@@ -63,7 +69,7 @@ describe('MoneyInput', () => {
     const props = { value: '1000', onValue }
     let el = render(props)
     expect(el.props.value).toBe('1,000.00')
-    el.props.onFocus!({} as never)
+    el.props.onFocus!(focusEvent() as never)
     el = render(props)
     expect(el.props.value).toBe('1,000')
     el.props.onBlur!({} as never)
@@ -73,7 +79,7 @@ describe('MoneyInput', () => {
 
   it('keeps real satang on focus', () => {
     const props = { value: '1000.5', onValue: () => {} }
-    render(props).props.onFocus!({} as never)
+    render(props).props.onFocus!(focusEvent() as never)
     expect(render(props).props.value).toBe('1,000.50')
   })
 
@@ -81,7 +87,7 @@ describe('MoneyInput', () => {
     const onValue = vi.fn()
     let props: Props = { value: '', onValue }
     let el = render(props)
-    el.props.onFocus!({} as never)
+    el.props.onFocus!(focusEvent() as never)
     el = render(props)
     for (const [typed, shown] of [['2', '2'], ['22', '22'], ['220', '220'], ['2200', '2,200']]) {
       const target = change(el, typed)
@@ -100,7 +106,7 @@ describe('MoneyInput', () => {
   it('does not tell the form about a key that changes nothing', () => {
     const onValue = vi.fn()
     const props = { value: '1.50', onValue }
-    render(props).props.onFocus!({} as never)
+    render(props).props.onFocus!(focusEvent() as never)
     const target = change(render(props), '1.509')
     expect(target.value).toBe('1.50')
     expect(onValue).not.toHaveBeenCalled()
@@ -109,11 +115,11 @@ describe('MoneyInput', () => {
   it('takes the digit before a comma on Backspace, and the one after on Delete', () => {
     const onValue = vi.fn()
     const props = { value: '2200', onValue }
-    render(props).props.onFocus!({} as never)
+    render(props).props.onFocus!(focusEvent() as never)
     // "2,|200": Backspace took the comma, so the browser shows "2200" with the caret after the 2.
     expect(change(render(props), '2200', 1, 'deleteContentBackward').value).toBe('200')
     hooks.slots = []
-    render(props).props.onFocus!({} as never)
+    render(props).props.onFocus!(focusEvent() as never)
     expect(change(render(props), '2200', 1, 'deleteContentForward').value).toBe('200')
   })
 
@@ -126,15 +132,50 @@ describe('MoneyInput', () => {
     expect(onValue).toHaveBeenLastCalledWith('-')
     hooks.slots = []
     const props = { value: '-500', onValue }
-    render(props).props.onFocus!({} as never)
+    render(props).props.onFocus!(focusEvent() as never)
     change(render(props), '-5000')
     expect(onValue).toHaveBeenLastCalledWith('-5,000')
   })
 
   it('shows a value the form sets while the field has focus (quick amount, shared limit)', () => {
     const onValue = vi.fn()
-    render({ value: '12', onValue }).props.onFocus!({} as never)
+    render({ value: '12', onValue }).props.onFocus!(focusEvent() as never)
     expect(render({ value: '5000', onValue }).props.value).toBe('5,000')
     expect(onValue).not.toHaveBeenCalled()
+  })
+
+  // JJ-106: Tab focus (or select-all then focus, as Playwright's `fill` does) selects the whole field.
+  // Dropping ".00" must keep it selected, or what is typed next lands after the old amount.
+  it('keeps a whole-field selection when focus drops .00, so typing replaces the amount', () => {
+    const onValue = vi.fn()
+    const props = { value: '10000', onValue }
+    let el = render(props)
+    expect(el.props.value).toBe('10,000.00')
+    const ev = focusEvent('10,000.00', 0, 9)
+    el.props.onFocus!(ev as never)
+    expect(ev.target.value).toBe('10,000')
+    expect(ev.target.setSelectionRange).toHaveBeenCalledWith(0, 6)
+    el = render(props)
+    expect(el.props.value).toBe('10,000')
+    // The browser replaced the selection with the typed text in one input event.
+    const target = change(el, '12500')
+    expect(target.value).toBe('12,500')
+    expect(onValue).toHaveBeenLastCalledWith('12,500')
+  })
+
+  it('does not select anything on focus when only a caret was placed', () => {
+    const props = { value: '10000', onValue: () => {} }
+    const ev = focusEvent('10,000.00', 3)
+    render(props).props.onFocus!(ev as never)
+    expect(ev.target.value).toBe('10,000')
+    expect(ev.target.setSelectionRange).not.toHaveBeenCalled()
+  })
+
+  it('leaves the field alone on focus when nothing changes', () => {
+    const props = { value: '1000.5', onValue: () => {} }
+    const ev = focusEvent('1,000.50', 0, 8)
+    render(props).props.onFocus!(ev as never)
+    expect(ev.target.value).toBe('1,000.50')
+    expect(ev.target.setSelectionRange).not.toHaveBeenCalled()
   })
 })
