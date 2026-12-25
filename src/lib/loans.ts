@@ -89,19 +89,30 @@ export function loanView(loan: Loan, transactions: Transaction[], today: Date): 
 /**
  * The `base_balance` and `paid_months` that show `balance` and `paid`, keeping the payments made in the app.
  * Extra payments are not periods. With interest, each payment's interest follows the base, so the base is
- * corrected a few times until the balance shown is the one typed.
+ * found by secant steps, then nudged by a satang to the closest balance (rounded interest can skip one).
  */
 export function loanBaseFor(balance: number, paid: number, loan: Loan | null, transactions: Transaction[]) {
   if (!loan) return { base_balance: balance, paid_months: paid }
   const regular = paymentsOf(loan, transactions).filter((t) => !isLoanExtra(t))
   const now = new Date()
-  let base = loan.base_balance
-  for (let i = 0; i < 6; i++) {
-    const shown = loanView({ ...loan, base_balance: base }, transactions, now).balance
-    if (shown === balance) break
-    base = round2(base + balance - shown)
+  const shown = (base: number) => loanView({ ...loan, base_balance: base }, transactions, now).balance
+  let [b0, f0] = [loan.base_balance, shown(loan.base_balance)]
+  let [b1, f1] = [round2(b0 + balance - f0), 0]
+  for (let i = 0; i < 30; i++) {
+    f1 = shown(b1)
+    if (f1 === balance || b1 === b0) break
+    // A paid-off stretch is flat: step 1:1 there.
+    const slope = (f1 - f0) / (b1 - b0) > 0 ? (f1 - f0) / (b1 - b0) : 1
+    ;[b0, f0] = [b1, f1]
+    b1 = round2(b1 + (balance - f1) / slope)
   }
-  return { base_balance: base, paid_months: Math.max(0, paid - regular.length) }
+  const gap = (b: number) => Math.abs(shown(b) - balance)
+  for (let i = 0; i < 100 && gap(b1) > 0; i++) {
+    const step = shown(b1) < balance ? 0.01 : -0.01
+    if (gap(round2(b1 + step)) >= gap(b1)) break
+    b1 = round2(b1 + step)
+  }
+  return { base_balance: b1, paid_months: Math.max(0, paid - regular.length) }
 }
 
 export const loanPaymentTitle = (loan: Pick<Loan, 'name'>) => `ค่างวด ${loan.name}`

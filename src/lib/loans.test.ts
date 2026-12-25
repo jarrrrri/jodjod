@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CreditCard, Loan, Transaction } from '../types/database'
-import { cardView, limitPools, monthSummary } from './calculators'
+import { cardView, limitPools, monthSummary, round2 } from './calculators'
 import { isLoanPayment, loanBaseFor, loanView } from './loans'
 
 const today = new Date(2026, 11, 20, 12)
@@ -156,6 +156,20 @@ describe('loanBaseFor with extra payments (JJ-142)', () => {
     for (const typed of [100000, 87654.32, 3000]) {
       const v = loanView({ ...l, ...loanBaseFor(typed, 20, l, t) }, t, today)
       expect([v.balance, v.paid]).toEqual([typed, 20])
+    }
+  })
+
+  it('shows the balance typed after many payments at a high rate', () => {
+    const l = loan({ type: 'personal', base_balance: 200000, monthly_amount: 5000, interest_rate: 18, total_months: 60, paid_months: 0 })
+    const t = Array.from({ length: 12 }, (_, m) => pay(5000, new Date(2025, 11 + m, 5)))
+    for (const typed of [100000, 170918, 250000, 0]) {
+      const v = loanView({ ...l, ...loanBaseFor(typed, 12, l, t) }, t, today)
+      expect(v.balance).toBe(typed)
+    }
+    // Rounded interest can skip a satang: never more than that away.
+    for (let typed = 170000; typed < 171000; typed += 13.37) {
+      const v = loanView({ ...l, ...loanBaseFor(round2(typed), 12, l, t) }, t, today)
+      expect(Math.abs(v.balance - round2(typed))).toBeLessThanOrEqual(0.011)
     }
   })
 })
