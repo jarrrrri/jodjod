@@ -18,7 +18,7 @@ React (Vite) + TypeScript + Tailwind + Zustand + Supabase · `npm test` · `npm 
 - Before editing, check you are in your own worktree (`git worktree list`, `git branch --show-current`). If you are in the main checkout on main, create a new worktree first. Never edit files in the main checkout.
 - Never `git switch` or `git checkout` another branch in a worktree that isn't yours.
 - Branch names: `fix/...` bug fixes, `feat/...` new features, `test/...` tests only, `docs/...` requirements and backlog.
-- `docs/BACKLOG.md` and `docs/BACKLOG-DONE.md`: code PRs never edit them. `/merge` records finished tickets; `ba` adds and changes tickets, with at most one open PR touching these files at a time.
+- `docs/BACKLOG.md` and `docs/BACKLOG-DONE.md`: code PRs never edit them. `/merge` records finished tickets; `ba` adds and changes tickets (`tester` opens bug tickets it finds itself), with at most one open PR touching these files at a time.
 - Don't edit a file that another unmerged task is editing. If you must, tell the user first.
 
 ## Migrations (supabase/migrations)
@@ -63,7 +63,7 @@ When opening a PR, summarize that branch's board entries in the PR description.
 
 ## Agent team (.claude/agents)
 
-- `ba` writes requirements and tickets in `docs/BACKLOG.md`, no code · `bug-fixer` fixes bugs · `feature-dev` new features · `tester` writes and runs tests · `reviewer` reviews, read-only
+- `ba` writes requirements and tickets in `docs/BACKLOG.md`, no code · `bug-fixer` fixes bugs · `feature-dev` new features · `tester` writes and runs tests and opens tickets for bugs it finds · `reviewer` reviews, read-only
 - Screen and flow designs: type `/design` (skill in `.claude/skills/design`, main session, builds claude.ai designs from the code and the จดจ่าย Design System artifact)
 - Status of all work: type `/pm` (skill in `.claude/skills/pm`, runs in the main session, can ping sessions that haven't updated the board, read-only)
 - Normal flow: (ba if there is no ticket or it's unclear) → `scripts/dispatch.sh` worker, or bug-fixer / feature-dev → reviewer once → open PR (ticket number in the title) → `PR #<n> ready` board line → `/merge`. A separate tester only for L tasks or money/calculation code; otherwise the dev runs and extends the tests itself.
