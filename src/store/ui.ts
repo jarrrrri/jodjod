@@ -34,8 +34,12 @@ export type Sheet =
   /** JJ-97: the card delete pop-up, and the list of rows linked to the card. */
   | { kind: 'cardDelete'; cardId: string }
   | { kind: 'cardLinked'; cardId: string; view?: boolean }
+  /** JJ-145: full pages of one card's installments and recurring charges. */
+  | { kind: 'installments'; cardId: string }
+  | { kind: 'cardSubs'; cardId: string }
   | { kind: 'day'; date: Date }
-  | { kind: 'tx'; tx?: Transaction; slip?: Slip; date: Date }
+  /** JJ-145: `cardId` is the card picked at first for a new row only. */
+  | { kind: 'tx'; tx?: Transaction; slip?: Slip; date: Date; cardId?: string }
   | { kind: 'sortCards' }
   | { kind: 'sortWallets' }
   | { kind: 'pay'; cardId: string }
