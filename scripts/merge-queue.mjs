@@ -52,7 +52,9 @@ const io = {
   readBoard: () => readFileSync(boardPath, 'utf8'),
   appendBoard: (t) => appendFileSync(boardPath, t),
   load, save,
+  // Saved twice: at once, so a killed run still gets reported, then again with what cleanup skipped.
   onMerged: (m) => { const s = load(); save({ ...s, unreported: [...s.unreported, m] }) },
+  onCleaned: (m) => { const s = load(); save({ ...s, unreported: s.unreported.map((u) => u.number === m.number ? m : u) }) },
   // Also ends when the session that started it is gone: its standing approval ends with it.
   stopped: () => signalled || read(stopPath) === String(process.pid) || process.ppid !== parent,
 }
@@ -121,7 +123,7 @@ const patch = (o) => save({ ...load(), ...o })
 async function close() {
   const merged = load().unreported
   if (!merged.length) return
-  live.push(...merged)
+  live.push(...merged.map((m) => ({ ...m, skipped: m.skipped ?? [] }))) // none if killed before cleanup
   const list = merged.map((m) => `#${m.number} (${m.head}${m.docsOnly ? ', docs' : ''})`).join(', ')
   const code = merged.some((m) => !m.docsOnly)
   if (code) patch({ deploy: 'unverified' })

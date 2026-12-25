@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { delimiter, dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createQueue, Stop } from './merge-queue-engine.mjs'
 import { checksState, dependsOn, evaluate, isDocsOnly, parseApprovals, parseBoard, pickNext, relayedVerdict, reviewState, verdictOf } from './merge-queue-lib.mjs'
@@ -232,5 +232,55 @@ describe('queue with real git', { timeout: 30_000 }, () => {
     expect(e).toBeInstanceOf(Stop)
     expect(e.partial.merged.map((m) => m.number)).toEqual([1])
     expect(prs[1].state).toBe('OPEN')
+  })
+})
+
+// The real command in a throwaway repo, with a fake `gh` first on PATH.
+describe('command line', { timeout: 30_000 }, () => {
+  let root, work, sha
+  const git = (cwd, ...a) => execFileSync(GIT, ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  const file = (path, text, mode) => { mkdirSync(dirname(join(root, path)), { recursive: true }); writeFileSync(join(root, path), text, { mode }) }
+  const statePath = () => join(work, '.git/merge-queue/state.json')
+  const board = () => readFileSync(join(work, '.claude/team-board.md'), 'utf8')
+  const run = (...a) => execFileSync(process.execPath, [resolve('scripts/merge-queue.mjs'), ...a], { cwd: work, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, PATH: [join(root, 'bin'), dirname(GIT), process.env.PATH].join(delimiter) } })
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'mq-cli-')); work = join(root, 'w')
+    git(root, 'init', '-q', '--bare', '-b', 'main', join(root, 'o.git')); git(root, 'init', '-q', '-b', 'main', work)
+    git(work, 'remote', 'add', 'origin', join(root, 'o.git'))
+    file('w/scripts/cleanup-merged.sh', '#!/bin/sh\necho "SKIP $1: worktree in use"\n', 0o755)
+    git(work, 'add', '-A'); git(work, 'commit', '-qm', 'init'); git(work, 'push', '-q', 'origin', 'main')
+    git(work, 'checkout', '-q', '--detach')
+    file('w/src/a.ts', '1'); git(work, 'add', '-A'); git(work, 'commit', '-qm', 'a')
+    sha = git(work, 'rev-parse', 'HEAD').trim()
+    git(work, 'push', '-q', 'origin', 'HEAD:refs/heads/feat/a'); git(work, 'fetch', '-q')
+    file('w/.claude/team-board.md', '## 2099-01-01 00:00 · reviewer · feat/a\nStatus: done\nVerdict: ready to merge.\n')
+    file('prs.json', JSON.stringify([pr({ headRefName: 'feat/a', headRefOid: sha, changes: undefined, commits: undefined })]))
+    file('runs.json', JSON.stringify([{ databaseId: 7, headSha: sha, status: 'completed', conclusion: 'success' }]))
+    file('bin/gh', `#!/bin/sh
+cd '${root}' || exit 1
+case "$1 $2" in
+  'pr list') cat prs.json ;;
+  'pr merge') git -C o.git update-ref refs/heads/main '${sha}' && echo '[]' > prs.json ;;
+  'run list') cat runs.json ;;
+  *) echo "unexpected gh $*" >&2; exit 1 ;;
+esac
+`, 0o755)
+  })
+  afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+  it('merges, checks the deploy and reports what cleanup skipped', () => {
+    const out = run('run', '--approve', `1:${sha}`)
+    expect(out).toContain('all approved PRs merged')
+    expect(out).toContain('merged: #1 t (cleanup: SKIP feat/a: worktree in use)')
+    expect(board()).toContain('Deploy: 7 success')
+    expect(board()).toContain('Cleanup skipped: SKIP feat/a: worktree in use')
+    expect(JSON.parse(readFileSync(statePath(), 'utf8'))).toMatchObject({ unreported: [], deploy: null })
+  })
+  it('reports a merge left by a run that was killed before cleanup', () => {
+    git(join(root, 'o.git'), 'update-ref', 'refs/heads/main', sha); file('prs.json', '[]')
+    file('w/.git/merge-queue/state.json', JSON.stringify({ unreported: [{ number: 1, title: 't', head: sha.slice(0, 7), docsOnly: false }] }))
+    expect(run('run', '--approve', `1:${sha}`)).toMatch(/merged: #1 t$/m)
+    expect(board()).toContain('merge-queue merged #1')
   })
 })

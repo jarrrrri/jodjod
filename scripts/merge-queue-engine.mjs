@@ -181,6 +181,7 @@ export function createQueue(io) {
           }
           const m = { number: p.number, title: p.title, head: short(p.headRefOid), docsOnly: p.docsOnly }
           m.skipped = merge(p, () => io.onMerged?.(m))
+          io.onCleaned?.(m)
           merged.push(m)
         } catch (e) {
           if (!(e instanceof PrProblem)) throw e
