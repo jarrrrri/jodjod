@@ -2,7 +2,7 @@ import { Info } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { OnCard, Sheet } from '../../components/ui/Sheet'
 import { cycleView } from '../../lib/billingCycle'
-import { round2, type CardView } from '../../lib/calculators'
+import type { CardView } from '../../lib/calculators'
 import { baht, shortDate, toNumber } from '../../lib/format'
 import { checkSpend, findWallet } from '../../lib/wallets'
 import { payBill, useData } from '../../store/data'
@@ -10,33 +10,33 @@ import { closeSheet, showToast, useUi } from '../../store/ui'
 import { pickedWalletId } from '../chat-logger/payMethod'
 import { PayFromChips } from '../wallets/PayFromChips'
 import { PayOptions, type PayOption } from './PayOptions'
+import { payMax, payNote } from './payNote'
 
-type Type = 'min' | 'custom' | 'full'
+/** "ahead" (JJ-63) is all of "ยอดรูดรอบนี้" when there is no bill left to pay; it saves as "custom". */
+type Type = 'min' | 'custom' | 'full' | 'ahead'
 
 export function PaySheet({ card }: { card: CardView }) {
-  const [type, setType] = useState<Type>('full')
   const [custom, setCustom] = useState('')
   const accounts = useData((s) => s.accounts)
   const transactions = useData((s) => s.transactions)
   const today = useUi((s) => s.today)
   // JJ-51: "เต็มบิล" is what is left of the latest bill, "ขั้นต่ำ" that bill's minimum (JJ-50).
-  const { due, minimum, minimumStored, dueDate } = useMemo(() => cycleView(card, transactions, today), [card, transactions, today])
+  const cycle = useMemo(() => cycleView(card, transactions, today), [card, transactions, today])
+  const { due, minimum, minimumStored, dueDate, cycleSpend, nextStatementDate } = cycle
+  // JJ-63: up to "ยอดรูดรอบนี้" may be paid ahead; the part above `due` comes off the next bill.
+  const max = payMax(cycle)
+  const hasBill = due > 0
+  const [picked, setType] = useState<Type>(hasBill ? 'full' : 'ahead')
+  // The bill may be paid off from another device while the sheet is open, or come due.
+  const type: Type = hasBill ? (picked === 'ahead' ? 'full' : picked) : picked === 'custom' ? 'custom' : 'ahead'
   const [pickedWallet, setPickedWallet] = useState<string | null>(null)
   // The default wallet until one is picked, and again if the one picked is deleted from another device.
   const walletId = pickedWalletId({ cardId: null, walletId: pickedWallet }, undefined, accounts)
   const wallet = findWallet(accounts, walletId)
   const typed = toNumber(custom)
-  const amount = type === 'full' ? due : type === 'min' ? minimum : typed > 0 ? typed : 0
-  const tooMuch = amount > due
-  const valid = amount > 0 && !tooMuch
-
-  const warning = tooMuch
-    ? `ยอดที่ระบุเกินยอดที่ต้องชำระ (${baht(due)})`
-    : type === 'custom' && amount > 0 && amount < minimum
-      ? `ต่ำกว่ายอดขั้นต่ำ ${baht(minimum)} อาจมีค่าปรับและดอกเบี้ยผิดนัดชำระ`
-      : amount > 0 && amount < due
-        ? `ส่วนที่เหลือ ${baht(round2(due - amount))} อาจถูกคิดดอกเบี้ย ${card.interest_rate}% ต่อปี`
-        : ''
+  const amount = type === 'full' ? due : type === 'min' ? minimum : type === 'ahead' ? cycleSpend : typed > 0 ? typed : 0
+  const note = payNote(amount, { due, max, minimum, custom: type === 'custom', interestRate: card.interest_rate })
+  const valid = amount > 0 && note?.tone !== 'rose'
 
   // Only a warning, as in the chat: the balance in the app may be behind the real one.
   const spend = wallet && valid ? checkSpend(wallet, amount, transactions) : undefined
@@ -45,12 +45,13 @@ export function PaySheet({ card }: { card: CardView }) {
     e.preventDefault()
     if (!valid) return
     closeSheet()
-    void payBill(card, amount, type, walletId).then((saved) => {
+    void payBill(card, amount, type === 'ahead' ? 'custom' : type, walletId).then((saved) => {
       if (saved) showToast(`บันทึกการชำระ ${baht(amount)} แล้ว`)
     })
   }
 
-  const options: PayOption<Type>[] = [
+  const customOption: PayOption<Type> = { type: 'custom', label: 'ระบุเอง', sub: type === 'custom' ? 'พิมพ์ยอดในช่องทางขวา' : 'ใส่ยอดที่ต้องการชำระ', amount: typed > 0 ? baht(typed) : '฿—' }
+  const options: PayOption<Type>[] = hasBill ? [
     {
       type: 'min',
       label: 'ขั้นต่ำ',
@@ -58,17 +59,21 @@ export function PaySheet({ card }: { card: CardView }) {
       amount: baht(minimum),
       disabled: minimum <= 0,
     },
-    { type: 'custom', label: 'ระบุเอง', sub: type === 'custom' ? 'พิมพ์ยอดในช่องทางขวา' : 'ใส่ยอดที่ต้องการชำระ', amount: typed > 0 ? baht(typed) : '฿—' },
+    customOption,
     { type: 'full', label: 'ตามยอด (เต็มจำนวน)', sub: 'ไม่เสียดอกเบี้ย', amount: baht(due) },
+  ] : [
+    { type: 'ahead', label: 'ยอดรูดรอบนี้ทั้งหมด', sub: 'จ่ายล่วงหน้า หักจากบิลรอบหน้า', amount: baht(cycleSpend), disabled: cycleSpend <= 0 },
+    customOption,
   ]
+  const tone = { rose: 'bg-rose-50 text-rose-700', amber: 'bg-amber-50 text-amber-800', neutral: 'bg-slate-50 text-slate-700' }
 
   return (
-    <Sheet title="ชำระบิลบัตร" subtitle={<span className="flex flex-wrap gap-x-1.5"><OnCard label="" card={card} />· ครบกำหนด {shortDate(dueDate)}</span>}>
+    <Sheet title="ชำระบิลบัตร" subtitle={<span className="flex flex-wrap gap-x-1.5"><OnCard label="" card={card} />· {hasBill ? `ครบกำหนด ${shortDate(dueDate)}` : `ตัดยอด ${shortDate(nextStatementDate)}`}</span>}>
       <form noValidate onSubmit={confirm} className="flex flex-col gap-3.5">
         <PayOptions options={options} value={type} onPick={setType} customType="custom" custom={custom} onCustom={setCustom} />
-        {warning && (
-          <div role="alert" className={`rounded-xl px-3 py-2.5 text-[13px] leading-relaxed ${tooMuch ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-800'}`}>
-            {warning}
+        {note && (
+          <div role={note.tone === 'neutral' ? 'status' : 'alert'} className={`rounded-xl px-3 py-2.5 text-[13px] leading-relaxed ${tone[note.tone]}`}>
+            {note.text}
           </div>
         )}
         <PayFromChips accounts={accounts} walletId={walletId} onPick={setPickedWallet} />
