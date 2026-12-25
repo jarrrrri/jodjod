@@ -81,9 +81,9 @@
 | JJ-58 | รอบบิลจริง ต่อเนื่อง (บั๊ก): `allocatePayment` แบ่งยอดตามเดือนปฏิทิน ไม่ใช่รอบบิล | เสร็จ (PR #107) ขึ้น prod แล้ว · PO ตัดสิน: จ่ายวันตัดรอบ = จ่ายบิลที่ออกวันนั้น · follow-up อยู่ใน JJ-65–JJ-69 |
 | JJ-59 | ลบ `limitUse`/`LimitUse` ที่ไม่ได้ใช้จาก `calculators.ts` | เสร็จ (PR #113) ขึ้น prod แล้ว |
 | JJ-60 | e2e specs + page objects: CD-7..16, MS-1..8, AS-1..10 + แก้คำใน CL-2/3/5–8 | **เขียนเตรียมไว้ ยังไม่ทำ · รอ PO สั่งเริ่ม** · หลัง JJ-51–54 · ขนาด M–L · `tester` |
-| JJ-61 | ยอดรวมวงกลมหมวดหมู่ไม่เท่า "ใช้ไป" เมื่อมีผ่อนบัตร | **รอ PO** · PO บอกไว้ก่อน · ขนาด S · ความสำคัญต่ำ |
-| JJ-62 | หนี้ & แผน และรายการสินเชื่อยังใช้ "คงเหลือ" และยอดตามเดือนปฏิทิน | **รอ PO/ดีไซน์ (R14)** · ขนาด M |
-| JJ-63 | จ่ายยอดรูดล่วงหน้าจากแท็บบัตรไม่ได้แล้ว | **รอ PO ตอบคำถาม** · ขนาด S–M |
+| JJ-61 | ยอดรวมวงกลมหมวดหมู่ไม่เท่า "ใช้ไป" เมื่อมีผ่อนบัตร | พร้อมทำ · PO 25 ธ.ค. เลือก c (โน้ตใต้วงกลม "ไม่รวมงวดผ่อนในบิล ฿X") · ขนาด S · ความสำคัญต่ำ |
+| JJ-62 | หนี้ & แผน และรายการสินเชื่อยังใช้ "คงเหลือ" และยอดตามเดือนปฏิทิน | **พักไว้** · PO 25 ธ.ค.: ยังไม่ต้องทำ · ขนาด M |
+| JJ-63 | จ่ายยอดรูดล่วงหน้าจากแท็บบัตรไม่ได้แล้ว | **รอ PO ตัดสินใจ** · อธิบายสาเหตุให้ PO แล้ว 25 ธ.ค. · ขนาด S–M |
 | JJ-64 | กันเหตุจ่ายสินเชื่อด้วยบัตรถูกนับซ้ำในสรุปรายเดือน | **เขียนเตรียมไว้** · ทำเมื่อเส้นทางนี้เปิด · ขนาด S · ความสำคัญต่ำ |
 | JJ-65 | บั๊ก: `cycleView` ปิดแผนผ่อน A แล้วติ๊กงวดของแผน B ด้วย | เสร็จ (PR #114) ขึ้น prod แล้ว |
 | JJ-66 | บั๊ก: เครดิตจ่ายเกินที่ครอบคลุมทั้งบิลไม่ถูกใช้หมดในงวดถัดไป | เสร็จ (PR #207) ขึ้น prod แล้ว |
@@ -96,7 +96,7 @@
 | JJ-73 | รายการประจำ: เลือกกระเป๋าได้ ทั้งรายจ่ายและรายรับ | เสร็จ (PR #166) ขึ้น prod แล้ว |
 | JJ-74 | บั๊ก: แก้ยอด/วันที่จ่ายบิลหนึ่งรายการ แล้วรายการจ่ายอื่นของบิลเดียวกันไม่จัดงวดใหม่ | เสร็จ (PR #134) ขึ้น prod แล้ว |
 | JJ-75 | บั๊ก: แก้รายการจ่ายเก่าหลังนำเข้า Statement แล้วนับงวดผ่อนซ้ำ | เสร็จ (PR #130) ขึ้น prod แล้ว |
-| JJ-76 | บั๊ก: ย้ายรายการ "ผ่อนเดือนนี้แล้ว" ไปรอบที่ติ๊กแล้ว ได้สองงวดในรอบเดียว | **รอ PO** · ความสำคัญต่ำ · ขนาด S · **superseded by JJ-117** (ปุ่มถูกเอาออก) |
+| JJ-76 | บั๊ก: ย้ายรายการ "ผ่อนเดือนนี้แล้ว" ไปรอบที่ติ๊กแล้ว ได้สองงวดในรอบเดียว | **ปิด ไม่ต้องทำ** · superseded by JJ-117 (ปุ่มถูกเอาออก) |
 | JJ-77 | บั๊ก: ลบรายการจ่ายบิลหนึ่งรายการ แล้วรายการจ่ายอื่นของบิลเดียวกันไม่จัดงวดใหม่ | เสร็จ (PR #143) ขึ้น prod แล้ว · regression CD-24 ยังไม่มี e2e spec |
 | JJ-78 | หน้าสรุปรายเดือน: ลิงก์ "ดูทั้งหมด" | เสร็จ (PR #144) ขึ้น prod แล้ว · PR เดียวกับ JJ-79 |
 | JJ-79 | หน้ารายการทั้งหมด: เลือกเดือน แถบสรุป รายการตามวัน | เสร็จ (PR #144) ขึ้น prod แล้ว · regression AT-1..10 ยังไม่มี e2e spec |
@@ -142,7 +142,7 @@
 | JJ-127 | คอมโพเนนต์กลาง Button / Card / ListRow | รอดีไซน์ · หลัง JJ-126 |
 | JJ-128 | ตัวอักษรเล็กสุด 12px | รอดีไซน์ · หลัง JJ-126 |
 | JJ-129 | เปลี่ยนสี hex เป็น token | รอดีไซน์ · ต่ำ |
-| JJ-130 | ชีตฝาก/ถอนเงินเก็บ แสดงยอดเงินสดคนละฐานกับ "เหลือใช้ได้" ในแชท | **รอ PO ตอบ** · ต่ำ · ขนาด S |
+| JJ-130 | ชีตฝาก/ถอนเงินเก็บ แสดงยอดเงินสดคนละฐานกับ "เหลือใช้ได้" ในแชท | พร้อมทำ · PO 25 ธ.ค. เลือก (a) แสดง "เหลือใช้ได้" ฐานเดียวกับแชท · ต่ำ · ขนาด S |
 | JJ-131 | งบต่อหมวดหมู่ + เตือนเมื่อใกล้ครบ | รอดีไซน์ / รอ PO สั่งเริ่ม · ขนาด M |
 | JJ-132 | วางข้อความ SMS ธนาคารในแชท | รอ PO สั่งเริ่ม · ขนาด M |
 | JJ-133 | คิวบันทึกตอนออฟไลน์ | รอ PO สั่งเริ่ม · ขนาด M–L |
@@ -740,7 +740,7 @@ Expected:
 
 | | |
 |---|---|
-| Status | **Waiting on PO** · PO 23 Dec: leave for now |
+| Status | Ready · PO 25 Dec picked **c** |
 | Phase / Priority | Phase 1 · low |
 | Size | S |
 | Owner | `feature-dev` (after PO picks) |
@@ -756,11 +756,19 @@ Expected:
 - b. Add the installment periods to the pie as their own slice (e.g. "ผ่อนบัตร") so "รวม" = "ใช้ไป".
 - c. Keep the pie, add a note under it "ไม่รวมงวดผ่อนในบิล ฿X".
 
+**PO 25 Dec: c.** Pie and its "รวม" stay as they are.
+
+**Acceptance criteria:**
+- [ ] When the month has installment periods billed (the part of `monthSpendSplit` that the pie leaves out) > 0, a small muted line under the pie reads "ไม่รวมงวดผ่อนในบิล ฿X" with X = that amount, so pie "รวม" + X = "ใช้ไป".
+- [ ] X = 0: no line.
+- [ ] Test for X computed from the same source as "ใช้ไป"; `npm test`, lint, build pass.
+- [ ] `docs/REGRESSION.md` monthly-summary flow mentions the note.
+
 ### JJ-62 · หนี้ & แผน and loan list still use "คงเหลือ" and the calendar-month due (waiting for PO/design)
 
 | | |
 |---|---|
-| Status | **Waiting on PO** · needs design (R14) |
+| Status | **Parked** · PO 25 Dec: not now, do not start |
 | Phase / Priority | Phase 1 · medium |
 | Size | M |
 | Owner | `feature-dev` sonnet |
@@ -797,6 +805,8 @@ Expected:
 **Questions to answer first:**
 - a. Should paying ahead be possible? If yes: (1) show "ชำระบิล" in noBill/paid states, and (2) allow amounts above `due` up to the cycle spending, recorded as an overpayment that reduces the next bill (JJ-51 already shows "จ่ายเกิน ฿X หักจากบิลรอบหน้า")?
 - b. If no, nothing to build; close the ticket.
+
+**Why it happened (explained to PO 25 Dec):** not a PO decision, a side effect of JJ-51 (`acd57fc`). JJ-51 put "ชำระบิล" inside the 🧾 latest bill box, shown only when `v.due > 0` (`CardsTab.tsx` ~L465), and PaySheet now checks against the cycle `due` (`tooMuch = amount > due`, `PaySheet.tsx` L30) instead of the old `card.remaining`. With no bill yet, or the bill already paid, `due` is 0, so there is no button and any amount is "too much". PO is deciding a/b.
 
 ### JJ-64 · Loan payment by credit card would be counted twice in the monthly summary (guard, low)
 
@@ -845,7 +855,7 @@ a. Restyle the chip to a neutral colour (same text), change the text, or keep it
 
 | | |
 |---|---|
-| Status | **รอ PO** (behaviour and copy) |
+| Status | **Closed, not doing** · superseded by JJ-117 (25 Dec) |
 | Phase / Priority | Phase 1 · low (no figure changes today, the two ticks are only in the wrong cycle) |
 | Size | S |
 | Owner | `bug-fixer` **model opus** (money) then `tester` |
@@ -1509,7 +1519,7 @@ Source: code + design-system review approved by the PO on 25 Dec. Suggested orde
 
 | | |
 |---|---|
-| Status | **รอ PO ตอบ** (which option) |
+| Status | Ready · PO 25 Dec picked **(a)** |
 | Phase / Priority | Logic · low |
 | Size | S |
 | Owner | main session or `bug-fixer` |
@@ -1528,7 +1538,7 @@ Source: code + design-system review approved by the PO on 25 Dec. Suggested orde
 - (b) Remove the line from the sheet.
 
 **Questions to answer first:**
-1. (a) or (b)? (BA leans (a): one meaning of "money left" across the app.)
+1. (a) or (b)? (BA leans (a): one meaning of "money left" across the app.) **PO 25 Dec: (a).**
 
 **Acceptance criteria (after answer):**
 - [ ] (a) the sheet's figure equals the chat header figure before the transfer and changes by the amount after; label follows the chat wording. Or (b) the line is gone.
@@ -2139,3 +2149,4 @@ Also: no new bank statement parsers until users ask for a bank.
 | 25 ธ.ค. 69 | JJ-145 | PO: on the card page, a row with 0 items shows a small "เพิ่ม" button instead of ">"; a row with 1+ items shows ">". Applies to "รายการที่ใช้บัตรนี้" (no longer hidden at 0), "รายการผ่อนชำระ" and "รายจ่ายประจำที่ผูกกับบัตรนี้". Frame `CardRowsEmpty`. Size S to M. |
 | 25 ธ.ค. 69 | JJ-146, JJ-147 | BA: two bugs from the 25 Dec regression run (commit 9424d40): money input appends to the old amount (reopen of JJ-106); slip result sheet not shown (`useEffect` returns a Promise in `AttachSheet.tsx`). |
 | 25 ธ.ค. 69 | JJ-134 | BA: spec finalized: one CSV per entity (8 files, no zip lib), built from `useData`, Thai headers, BOM, Bangkok time, names not ids, no migration; 3 defaults for PO to confirm. Design in the Design canvas. |
+| 25 ธ.ค. 69 | JJ-61, JJ-62, JJ-63, JJ-76, JJ-130 | PO answers: JJ-61 option c (note under the pie, criteria added, ready); JJ-62 parked; JJ-63 cause recorded (side effect of JJ-51: button needs `due > 0`, PaySheet caps at `due`), PO deciding; JJ-76 closed (superseded by JJ-117); JJ-130 option (a), ready |
