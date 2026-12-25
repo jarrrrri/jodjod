@@ -1,6 +1,6 @@
 {
   "env": {
-    "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "35"
+    "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "52"
   },
   "statusLine": {
     "type": "command",

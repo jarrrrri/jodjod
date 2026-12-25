@@ -1,7 +1,7 @@
 // Pure logic for scripts/ctx-guard.mjs (hooks). See docs/TOKENS.md "ctx-guard".
 import { isAbsolute, resolve } from 'node:path'
 
-export const LIMITS = { warn: 120_000, block: 150_000, ticket: 100_000, lines: 300 }
+export const LIMITS = { warn: 170_000, block: 200_000, ticket: 150_000, lines: 300 }
 
 /** Context size of the last assistant turn in a transcript tail (JSONL text), or null. */
 export function ctxFromTranscript(text) {

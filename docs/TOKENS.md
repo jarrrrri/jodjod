@@ -19,7 +19,7 @@ Baseline, 2026-12-21 to 2026-12-24: 565M tokens.
 
 | Finding (baseline) | Rule |
 |---|---|
-| Every turn re-reads the context, and 80% of main-session input came from turns over 100k. Desk sessions ran to 360k. | One task per session, `/clear` after the PR. The status line turns red at 150k. Auto-compact is set to 35% of the window (about 140k of 400k). |
+| Every turn re-reads the context, and 80% of main-session input came from turns over 100k. Desk sessions ran to 360k. | One task per session, `/clear` after the PR. The status line turns red at 200k. Auto-compact is set to 52% of the window (about 208k of 400k). |
 | A fresh headless worker cost 1.3–4.4M per ticket; similar work in a long main session cost 10–33M. | Ready tickets run through `scripts/dispatch.sh`. |
 | Messages from other sessions caused 466 turns, 18% of main-session input: each one woke a session with a 200k+ context to answer a few lines. | Progress and ready PRs go on the board as `PR #<n> ready` lines. The merge desk waits on `scripts/pr-watch.sh`, which uses no tokens while it waits. `/pm` asks at most 3 sessions. |
 | Whole-file Reads averaged 20k tokens and then stayed in context for every later turn. Browser screenshots added about 1M. | `grep -n`, then read ranges. Pipe test, lint and build output through `tail`. Do multi-step browser checks in a subagent. |
@@ -32,8 +32,8 @@ Baseline, 2026-12-21 to 2026-12-24: 565M tokens.
 - `scripts/pr-watch.sh [poll s] [max h]`: exits when open PRs change or a `PR #<n> ready` line is added to the board.
 - `scripts/ctx-guard.mjs` (hooks in `.claude/settings.json`) enforces the session rules on every model. `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` is a percent of the model's context window, so it fires later on models with a bigger window; on 2026-12-24 an opus-5-6 session reached 295k without compacting. The guard reads the context size from the transcript instead.
   - PreToolUse: blocks `Read` without `limit` (or with `limit` over 300) on a file over 300 lines, `cat` of files that add up to over 300 lines, and `sed -n A,Bp` spans over 300 lines. Piped output and heredocs pass.
-  - PreToolUse: from 120k context, one warning per session to wrap up. From 150k, every tool call is blocked except git, gh, `npm test/lint/build` and board appends: write the board, then `/clear`.
-  - UserPromptSubmit: past 100k, a prompt naming `JJ-xx` gets a reminder to dispatch it to a fresh worker.
+  - PreToolUse: from 170k context, one warning per session to wrap up. From 200k, every tool call is blocked except git, gh, `npm test/lint/build` and board appends: write the board, then `/clear`.
+  - UserPromptSubmit: past 150k, a prompt naming `JJ-xx` gets a reminder to dispatch it to a fresh worker.
   - Tune with `CTX_GUARD_WARN` / `CTX_GUARD_BLOCK` (tokens), switch off with `CTX_GUARD_OFF=1`, both in `.claude/settings.local.json` `env`.
 
 ## What a model switch does
