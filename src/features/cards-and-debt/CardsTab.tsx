@@ -9,8 +9,9 @@ import { cycleLabel, monthlyCost, nextBilling, perCycle } from '../../lib/subscr
 import { baht, dayMonth, monthShort, shortDate } from '../../lib/format'
 import { accountBalance } from '../../lib/accounts'
 import { loanLabel, loanStyle, type LoanView } from '../../lib/loans'
+import type { Transaction } from '../../types/database'
 import { isArchived, walletsTotal } from '../../lib/wallets'
-import { changeStrategy, deleteTransaction, payLoan, useCardViews, useCycleViews, useData, useLoanViews } from '../../store/data'
+import { changeStrategy, deleteTransaction, useCardViews, useCycleViews, useData, useLoanViews } from '../../store/data'
 import { openDebtPlan, openSheet, useUi, type AccountTab, type DebtTab, type Sheet } from '../../store/ui'
 import { AccountList } from '../accounts/AccountList'
 import { WalletList } from '../wallets/WalletList'
@@ -701,27 +702,52 @@ function LoanRow({ loan: l, first }: { loan: LoanView; first: boolean }) {
           </span>
         </div>
       )}
+      {/* This month's payments stay listed once the loan is closed, so a wrong pay-off can be undone. */}
+      {l.paidTx && <LoanPaymentLine tx={l.paidTx} label="งวดนี้จ่ายแล้ว" />}
+      {l.extraTxs.map((t) => (
+        <LoanPaymentLine key={t.id} tx={t} label="โปะเพิ่ม" />
+      ))}
       {l.closed ? (
         <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
           <Check size={14} strokeWidth={2.6} /> ผ่อนครบแล้ว
         </span>
       ) : l.paidTx ? (
         <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
-            <Check size={14} strokeWidth={2.6} /> งวดนี้จ่ายแล้ว {baht(l.paidTx.amount)}
-          </span>
-          <button onClick={() => l.paidTx && void deleteTransaction(l.paidTx.id)} className="-my-2 h-10 px-2 text-xs font-semibold text-slate-600 underline">
-            ยกเลิก
+          <button onClick={() => openSheet({ kind: 'loanPay', id: l.id, extra: true })} className="flex h-10 items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50 px-3.5 text-[13px] font-semibold text-orange-800">
+            <Plus size={15} /> โปะเพิ่ม
           </button>
         </div>
       ) : (
         <div className="flex items-center justify-between gap-2">
-          <button onClick={() => void payLoan(l)} className="flex h-10 items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50 px-3.5 text-[13px] font-semibold text-orange-800">
-            <Check size={15} /> จ่ายงวดนี้แล้ว {baht(l.monthly_amount)}
+          <button onClick={() => openSheet({ kind: 'loanPay', id: l.id })} className="flex h-10 items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50 px-3.5 text-[13px] font-semibold text-orange-800">
+            <Check size={15} /> จ่ายค่างวด {baht(l.due)}
           </button>
           <span className={`text-xs ${overdue ? 'font-semibold text-amber-700' : 'text-muted'}`}>{dueText}</span>
         </div>
       )}
+    </div>
+  )
+}
+
+/** One of this month's loan payments: "แก้ไข" opens it in the transaction form, "ยกเลิก" deletes only it. */
+function LoanPaymentLine({ tx, label }: { tx: Transaction; label: string }) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-emerald-700">
+        <Check size={14} strokeWidth={2.6} className="shrink-0" />
+        <span className="truncate">
+          {label} {baht(tx.amount)}
+        </span>
+      </span>
+      {/* No side padding on the last button: its text lines up with the balance above. */}
+      <span className="-my-2 flex shrink-0 items-center gap-4">
+        <button onClick={() => openSheet({ kind: 'tx', tx, date: new Date(tx.tx_date) })} className="h-10 text-xs font-semibold text-slate-600 underline">
+          แก้ไข
+        </button>
+        <button onClick={() => void deleteTransaction(tx.id)} className="h-10 text-xs font-semibold text-slate-600 underline">
+          ยกเลิก
+        </button>
+      </span>
     </div>
   )
 }

@@ -17,7 +17,7 @@ const card = (id: string, interest_rate: number, initial_balance: number) => {
 const loan = (id: string, interest_rate: number | null, balance: number, type: LoanView['type'] = 'personal'): LoanView => ({
   id, user_id: 'u', type, name: `Loan ${id}`, lender: null, base_balance: balance, monthly_amount: 1000, due_day: 5, interest_rate,
   total_months: null, paid_months: 0, sort_order: 0, created_at: '',
-  balance, paid: 0, left: 1, closed: balance <= 0, paidTx: null, due: 0, dueDate: today, dueIn: 0, endMonth: null,
+  balance, paid: 0, left: 1, closed: balance <= 0, paidTx: null, extraTxs: [], payoff: balance, due: 0, dueDate: today, dueIn: 0, endMonth: null,
 })
 
 const ids = (cards: ReturnType<typeof card>[], loans: LoanView[], s: 'AVALANCHE' | 'SNOWBALL') => payoffOrder(cards, loans, s).map((d) => d.id)

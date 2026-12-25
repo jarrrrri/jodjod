@@ -476,6 +476,10 @@ Fake data: as DG-12 (goal set 24 Dec 2569, "กำหนดเอง" 6 months, 
 |---|---|---|---|
 | LN-1 | บัตร & สินเชื่อ > สินเชื่อ tab > add a loan (name, ฿24,000, ฿2,000/month, day 5). Then open เป้าหมาย | Loan row with ฿24,000; "ลำดับการปิดหนี้ที่แนะนำ" lists it as 1 | smoke |
 | LN-2 | One card (฿3,000, 16%/year) and one loan (฿20,000, 5%). Open เป้าหมาย | Payoff order: 1 the card, 2 the loan (highest interest first) | |
+| LN-3 | Loan ฿120,000, 6%, ฿2,000/month, 72 periods (10 paid); wallets บัญชีหลัก (default) and เงินสด. Tap "จ่ายค่างวด ฿2,000" (JJ-142) | Sheet "จ่ายค่างวด": "ค่างวดนี้" ฿2,000 picked, "ระบุเอง", "ปิดยอดทั้งหมด" ฿120,600; บัญชีหลัก picked. "ระบุเอง" ฿5,200 + เงินสด, save → row "งวดนี้จ่ายแล้ว ฿5,200", งวด 11/72, balance ฿115,400, เงินสด −฿5,200. Empty or 0 cannot be saved; ฿1,000 warns "ต่ำกว่าค่างวด", above ฿120,600 warns "เกินยอดปิดทั้งหมด", both still save | smoke |
+| LN-4 | After LN-3: "โปะเพิ่ม" > "ระบุเอง" ฿3,000 > save | No "ค่างวดนี้" in the sheet; new line "โปะเพิ่ม ฿3,000"; balance −฿3,000 in full; งวด still 11/72, no due date again; "จ่ายหนี้ + เก็บ" +฿3,000, ใช้ไป unchanged; debt goal progress +฿3,000. Edit the loan (แก้ไข): balance and periods typed show exactly | |
+| LN-5 | Loan as LN-3, nothing paid this month: "ปิดยอดทั้งหมด" ฿120,600 > save. Then again with a regular payment first and "โปะเพิ่ม" > "ปิดยอดทั้งหมด" | Balance ฿0, "ผ่อนครบแล้ว", no pay buttons; this month's payment lines still listed with "แก้ไข" / "ยกเลิก". Second case: extra pay-off is the balance only (no interest) and ends at ฿0 too | |
+| LN-6 | After LN-4: "ยกเลิก" on the "โปะเพิ่ม" line, then "แก้ไข" on "งวดนี้จ่ายแล้ว" > pick another wallet > save. Open "แก้ไข" on an old loan payment and save untouched | Only the extra row is gone (balance back up ฿3,000, period kept); edit moves the money to the new wallet, still a period of the same loan; the old row keeps its wallet. Right-hand "ยกเลิก" text is flush with the balance above at 375 and 430 px, buttons ≥ 40 px high | |
 
 ### subscriptions · R8 (JJ-45b)
 
