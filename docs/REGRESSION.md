@@ -107,6 +107,26 @@ All flows start from a seeded store; main wallet "บัญชีหลัก" u
 
 R2 asks "undo works". The app has no user-facing undo button, so R2 is covered by delete (CL-6) and the direction switch (CL-7). `src/store/data.undo.test.ts` covers the internal rollback of a failed save, which cannot be reached from the UI in demo mode.
 
+### chat-logger · ลบข้อความ (JJ-05, no spec yet)
+
+A message = one chat group (rows sharing a message_id). Deleting it deletes all its rows in one save. Unit tests: `src/features/chat-logger/messageSelect.test.ts`, `MessageRow.test.tsx`.
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| CM-1 | Main ฿1,000. Send "ข้าว 40, กาแฟ 65". Drag the message right ~60px and let go | Message stays moved 72px; outlined red trash button "ลบข้อความนี้" on its left. Drag <40px and let go: it closes. It never moves past 96px | smoke |
+| CM-2 | CD-1 open, tap "ลบข้อความนี้", then "ยกเลิก"; again, then "ลบเลย" | Confirm "ลบ 1 ข้อความ?" says 2 รายการ and that summaries, card, wallet and loan balances are recalculated, cannot be undone. Cancel keeps it; "ลบเลย": message gone, toast "ลบ 1 ข้อความแล้ว", header back to ฿1,000 | smoke |
+| CM-3 | Two messages: swipe one open, then swipe the other; then tap the open one | Only one open at a time; tapping the open one closes it and does not open the edit sheet. Scrolling the feed up/down over messages still scrolls | |
+| CM-4 | Right after a swipe or a long press, lift the finger on an item | Edit sheet does not open. A normal tap on an item (nothing open, not selecting) still opens it | |
+| CM-5 | Long press a message ~0.5s without moving | Select mode, that message checked; header "ยกเลิก · เลือกแล้ว 1 ข้อความ · ลบ"; composer hidden. Moving the finger during the press cancels it | smoke |
+| CM-6 | Tap "เลือก" beside "แชทจดบันทึก" (also by keyboard: Tab + Enter) | Select mode with none checked: "แตะข้อความที่จะลบ", "ลบ" disabled. Tapping anywhere on a message toggles its round check (indigo when on); its −จ่าย/+รับ and item buttons do nothing; no swipe | smoke |
+| CM-7 | Select 3 messages, "ลบ", "ยกเลิก"; then "ลบ", "ลบเลย" | Cancel keeps the 3 selected. Confirm: "ลบ 3 ข้อความ?", all gone in one save, toast, select mode ends | |
+| CM-8 | Delete a loan payment message | Loan back to unpaid this month, principal left recalculated, wallet back | |
+| CM-9 | Delete a card bill payment message (bill part-paid by another payment too) | Bill due again by that amount, other payments re-split (JJ-77), wallet back; bill ask row may return | |
+| CM-10 | Delete a wallet-to-wallet transfer, a recurring item row and a statement import card | Both wallets back; recurring item itself stays (only this month's row goes); every row of the import goes | |
+| CM-11 | Type "สวัสดี" (no amount), delete it by swipe | Gone from the chat, nothing saved; confirm says it only leaves the chat | |
+| CM-12 | While "AI กำลังแยกรายการ…" shows, enter select mode | Waiting bubble and bill ask row have no check and cannot be swiped | |
+| CM-13 | Go offline (or make the save fail), delete 2 messages | Messages come back, toast "บันทึกไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่", still in select mode with both checked | |
+
 ### wallets (R3)
 
 Tab "บัญชีของฉัน" > "กระเป๋าเงิน". Rows WA-8 to WA-10 cover the default wallet (JJ-39); the others do not assert how it behaves, and the last-wallet flow seeds a single wallet so it holds either way.
@@ -488,6 +508,21 @@ The PDF is built by `e2e/fixtures/pdf.ts` from made-up lines (`e2e/fixtures/card
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
 | MS-1 | Income ฿30,000, expense ฿40 (อาหาร), automatic ฿199 item on day 5, card owing ฿3,000. Open สรุปรายเดือน | "เงินเข้า" ฿30,000; "ใช้ไป" ฿239; "บิลที่ยังต้องจ่าย ฿3,000"; the อาหาร row ฿40 | smoke |
+
+### การ์ดฉลองในแชท (JJ-87, no spec yet)
+
+Setup: demo user with an active debt goal as in GP-1 (card ฿30,000, loan ฿70,000, nothing paid). The card is computed on the device, never stored; "shown" ids sit in local storage (`jodjai:goal-card-shown`, `jodjai:goal-milestones`).
+
+| ID | Steps | Expected | Tag |
+|---|---|---|---|
+| GC-1 | In chat record a card payment ฿10,000 | Under the reply: one card "เป้าปลดหนี้ · จุดหมายใหม่" with "ถึงจุดหมาย 10% แล้ว", "ปิดได้แล้ว 0 จาก 2 ก้อน · ปลดไปแล้ว 10%", "ก้อนต่อไป: <card> เหลือ ฿20,000"; no "ปิดหนี้ …" line | smoke |
+| GC-2 | GC-1, pay the card's ฿20,000 from the pay sheet | One card: "ปิดหนี้ <card> ได้แล้ว", "ถึงจุดหมาย 25% แล้ว", "ปิดได้แล้ว 1 จาก 2 ก้อน · ปลดไปแล้ว 30%", "ก้อนต่อไป: <loan> เหลือ ฿70,000" | |
+| GC-3 | Record a payment that crosses nothing (e.g. ฿100 more); also any payment with no active goal | No card | |
+| GC-4 | GC-2, reload the page | No card under either payment | |
+| GC-5 | GC-2, edit the ฿20,000 payment down to ฿5,000 (card open again), then back to ฿20,000, or record a new payment that closes it | No new card (milestone celebrated already) | |
+| GC-6 | Import a card statement whose payment closes a card | No card | |
+| GC-7 | Delete a card of the goal | No card | |
+| GC-8 | Pay off the last item (loan payment from the loan page) | Card with "ปลดหนี้หมดแล้ว!", "ปิดครบทุกก้อนตามที่ตั้งใจไว้ เก่งมาก", 100%, no "ก้อนต่อไป" | |
 
 ### Other features
 
