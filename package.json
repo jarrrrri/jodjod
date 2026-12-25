@@ -11,6 +11,8 @@
     "test": "vitest run",
     "preview": "vite preview",
     "junior": "node scripts/junior.mjs",
+    "junior:check": "node scripts/junior-brief.mjs check",
+    "junior:score": "node scripts/junior-brief.mjs score",
     "tokens": "node scripts/tokens.mjs",
     "e2e": "playwright test",
     "e2e:coverage": "node e2e/coverage.mjs",

@@ -3,7 +3,7 @@ Do ticket __TICKET__ on branch __BR__. The ticket section from docs/BACKLOG.md i
 Rules: follow CLAUDE.md. You run unattended: nobody answers questions, so make the sensible choice, note it in the PR description and go on. You are already in your own worktree on your own branch: never switch branches, never touch the main checkout, never edit docs/BACKLOG*.md. Never start /regression or Playwright. Never merge.
 
 Work lean (CLAUDE.md "Token saving"):
-- Do the code and tests yourself in this session; do not spawn feature-dev, bug-fixer or tester. Use junior-dev for long mechanical test code as CLAUDE.md says.
+- Do the code and tests yourself in this session; do not spawn feature-dev, bug-fixer or tester. Before coding, list the sub-tasks that fit the `junior` haiku agent (CLAUDE.md, docs/JUNIOR.md) and send those to it. The board note must have a `Junior:` line: sent and passed counts, or why none fit.
 - Before the PR, run one `reviewer` agent (model: __REVIEW_MODEL__) on the branch diff, fix what it must-fixes, and do not run it again unless you changed logic.
 - Find code with `grep -n` and read ranges with `sed -n` or Read offset/limit; never read a file over 300 lines whole.
 - Run `npm test 2>&1 | tail -30`, `npm run lint 2>&1 | tail -20`, `npm run build 2>&1 | tail -20`; widen only to read a failure.
