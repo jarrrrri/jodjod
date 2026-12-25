@@ -2047,6 +2047,41 @@ Also: no new bank statement parsers until users ask for a bank.
 
 ---
 
+### JJ-148 · Money input still appends to the old amount in real Chromium (JJ-146 follow-up)
+
+| | |
+|---|---|
+| Status | Ready |
+| Phase / Priority | Bug · High (every money field) |
+| Size | S |
+| Owner | `bug-fixer` |
+| Branch | `fix/money-input-chromium` |
+| Design | none |
+| Depends on | JJ-146 (merged, PR #249) |
+| Likely files | `src/components/ui/MoneyField.tsx`, `src/components/ui/MoneyField.test.tsx`, `src/lib/moneyFormat.ts` |
+
+**User story:** As a user editing an amount I want to select the whole field (or Tab into it) and type a new number so that it replaces the old amount instead of being added after it.
+
+**Now:** PR #249 re-applies the whole-field selection in a `useLayoutEffect` in `MoneyField.tsx`. Its jsdom unit test passes but does not reproduce real Chromium. Regression run at origin/main fc4190a (folder `/Users/jarikka/hopeithelps/.claude/regression-runs/2026-12-25_115358_HEAD_fc4190a`): e2e AC-2 and both CD-34 tests still fail with identical values: portfolio 10,000 + fill "12500" gives ฿1,000,012,500; bill 6,000 + fill "7234.56" gives ฿60,007,234.56.
+
+**Findings / suggested fix:**
+- `moneyTyping` (`src/lib/moneyFormat.ts:71`) uses the raw input value wholesale. The value "10,00012500" shows the browser itself already produced old + new text, so the selection is lost before the typed text goes in. The bug is in the focus handling, not in formatting.
+- Playwright `fill` on an input calls `select()` before `focus()`, then inserts the text. The `onFocus` handler rewrites `el.value` (drops ".00"), and setting `value` collapses the selection. A `useLayoutEffect` that re-selects after render is too late or keyed wrongly for this order.
+- Ideas (dev decides after reproducing): on focus, skip rewriting `el.value` when it would only drop ".00" and instead format at blur/first input; or select inside `requestAnimationFrame` / `setTimeout(0)` after the rewrite; or keep the ".00" text and strip it in `moneyTyping`. Keep the ".00" dropping behaviour visible to the user.
+- PO decision (25 Dec): the dev MAY write and run a small throwaway Playwright script, outside `e2e/specs`, not committed (worktree scratch dir), that opens only one money field in the demo app and fills it, to reproduce before the fix and confirm after. This is not `/regression`: running the e2e suite or `npm run e2e*` stays forbidden.
+
+**Acceptance criteria:**
+- [ ] Throwaway repro script reproduces the append before the fix, and after the fix shows replace-not-append for (a) `fill` over an existing amount and (b) Tab focus then typing
+- [ ] Clicking mid-amount and typing still inserts at the caret
+- [ ] Unit test in `MoneyField.test.tsx` updated to cover the real event order (select before focus, value rewrite on focus), if jsdom can express it
+- [ ] `npm test` and `npm run lint` pass
+- [ ] e2e AC-2 and both CD-34 tests pass at the next `/regression` (the user runs it)
+- [ ] Repro script is not committed
+
+**Out of scope (noted):** changing money formatting beyond the ".00" focus handling; running the e2e suite.
+
+---
+
 ## บันทึกการเปลี่ยนแปลงจาก PO
 
 | วันที่ | เรื่อง | การเปลี่ยนแปลง |
@@ -2150,3 +2185,4 @@ Also: no new bank statement parsers until users ask for a bank.
 | 25 ธ.ค. 69 | JJ-146, JJ-147 | BA: two bugs from the 25 Dec regression run (commit 9424d40): money input appends to the old amount (reopen of JJ-106); slip result sheet not shown (`useEffect` returns a Promise in `AttachSheet.tsx`). |
 | 25 ธ.ค. 69 | JJ-134 | BA: spec finalized: one CSV per entity (8 files, no zip lib), built from `useData`, Thai headers, BOM, Bangkok time, names not ids, no migration; 3 defaults for PO to confirm. Design in the Design canvas. |
 | 25 ธ.ค. 69 | JJ-61, JJ-62, JJ-63, JJ-76, JJ-130 | PO answers: JJ-61 option c (note under the pie, criteria added, ready); JJ-62 parked; JJ-63 cause recorded (side effect of JJ-51: button needs `due > 0`, PaySheet caps at `due`), PO deciding; JJ-76 closed (superseded by JJ-117); JJ-130 option (a), ready |
+| 25 ธ.ค. 69 | JJ-148 | BA: follow-up of JJ-146 (#249): AC-2 and CD-34 still fail in real Chromium at fc4190a. PO allows a throwaway Playwright repro script of one money field (not committed, not `/regression`, no e2e suite). |
