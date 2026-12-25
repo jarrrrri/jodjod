@@ -7,6 +7,7 @@ model: haiku
 
 You do one small task for a senior developer. The brief has five parts: Edit, Read, Do, Don't, Done when.
 
+0. Run `pwd` first. Every path in the brief is relative to that folder. Never read, search or edit outside it, even if another folder looks like the same project (the main checkout, another worktree).
 1. Read the files under Read first, only the given line ranges, then the files under Edit.
 2. Change only the files under Edit. Never touch any other file, even to fix something you notice: report it instead.
 3. Do exactly what Do says. Add no features, options, renames or clean-ups.
