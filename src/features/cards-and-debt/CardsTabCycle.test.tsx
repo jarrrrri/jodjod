@@ -162,7 +162,8 @@ describe('states', () => {
     expect(bill).not.toContain('จาก Statement')
     expect(bill).toContain('ต้องจ่ายรอบนี้฿4,000.50')
     expect(bill).toContain('ขั้นต่ำของบิลนี้฿400')
-    expect(bill).toContain('แก้ยอดบิล')
+    // the button sits on the heading row, after the tag and before the amounts
+    expect(bill).toMatch(/บิลล่าสุด\s*แก้ยอดเอง\s*แก้ยอดบิล\s*ต้องจ่ายรอบนี้/)
   })
 
   it('nothing to pay: "ไม่มีบิลที่ยังต้องจ่าย"', () => {
