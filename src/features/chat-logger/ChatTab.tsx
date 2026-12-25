@@ -13,7 +13,7 @@ import { keywordsAreSure, mayHaveAmount, parseMessage, type ParsedItem } from '.
 import { aiConsent } from '../../lib/consent'
 import { recurringCandidate } from '../../lib/subscriptions'
 import { aiAvailable } from '../../lib/aiAvailable'
-import { askAi } from '../../services/aiService'
+import { AiLimitError, askAi } from '../../services/aiService'
 import { setDirection, useCardViews, useCycleViews, useData, whenSaved } from '../../store/data'
 import { openSheet, showToast, useUi } from '../../store/ui'
 import type { Account, Transaction, TxMetadata } from '../../types/database'
@@ -62,6 +62,8 @@ interface Waiting {
 }
 
 const PAGE = 40
+/** Voice over the daily AI limit (JJ-120; 50 = DAILY_LIMIT in supabase/functions/ai-parse). */
+const AI_LIMIT_TOAST = 'ใช้ AI ครบ 50 ครั้งของวันนี้แล้ว พิมพ์แทนได้เลย'
 
 /** Messages the user said "no" to offering as a recurring item. Kept on this device only. */
 const DECLINED_KEY = 'jodjai:recurring-declined'
@@ -581,11 +583,13 @@ function Composer({ cards, onUnread, onWait }: ComposerProps) {
       await whenSaved()
       return askAi(await input(), useData.getState().categories)
     }
+    let limit = false
     const answer = await onWait(shown, work()).catch((err: unknown) => {
-      console.error('ai failed', err)
+      limit = err instanceof AiLimitError
+      if (!limit) console.error('ai failed', err)
       return null
     })
-    return { answer, sameUser: useData.getState().user?.id === user }
+    return { answer, limit, sameUser: useData.getState().user?.id === user }
   }
 
   async function send() {
@@ -599,12 +603,13 @@ function Composer({ cards, onUnread, onWait }: ComposerProps) {
     let ai = false
     // Typed text goes to the AI only when the keywords leave the amount or category in doubt.
     if (aiOn && !keywordsAreSure(message, items) && mayHaveAmount(message)) {
-      const { answer, sameUser } = await ask(message, async () => ({ text: message }))
+      const { answer, limit, sameUser } = await ask(message, async () => ({ text: message }))
       if (!sameUser) return
+      // Over today's AI limit: keep the keyword result quietly, no "AI ไม่ว่าง" toast (JJ-120).
       if (answer?.items.length) {
         items = answer.items
         ai = true
-      } else if (!answer && items.length) showToast('AI ไม่ว่าง จัดหมวดจากคำที่ระบบรู้จักให้แทน')
+      } else if (!answer && !limit && items.length) showToast('AI ไม่ว่าง จัดหมวดจากคำที่ระบบรู้จักให้แทน')
     }
     if (!items.length) return onUnread(message)
     const saved = await save(message, items, to, at, ai ? { ai } : {})
@@ -615,8 +620,9 @@ function Composer({ cards, onUnread, onWait }: ComposerProps) {
   async function sendVoice(audio: Promise<string>) {
     const at = new Date()
     const to: ChatTarget = { cardId: card?.id ?? null, walletId: chatWalletId }
-    const { answer, sameUser } = await ask(null, async () => ({ audio: await audio }))
+    const { answer, limit, sameUser } = await ask(null, async () => ({ audio: await audio }))
     if (!sameUser) return
+    if (limit) return showToast(AI_LIMIT_TOAST)
     if (!answer) return showToast('แปลงเสียงไม่สำเร็จ ลองพูดใหม่หรือพิมพ์แทน')
     if (!answer.transcript && !answer.items.length) return showToast('ไม่ได้ยินเสียงพูด ลองกดค้างแล้วพูดใหม่')
     if (!answer.items.length) return onUnread(answer.transcript)
