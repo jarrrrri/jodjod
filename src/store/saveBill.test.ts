@@ -154,6 +154,21 @@ describe('importStatement stores the printed bill', () => {
     expect(cycle()).toMatchObject({ bill: 6500, billedInstallments: 1000, exactSource: 'edited' })
   })
 
+  it.each([0, -200])('stored bill 0 (signed %s): an older file adds no phantom credit', async (initial_balance) => {
+    set({ card: { initial_balance, bill_date: '2026-12-10', bill_total: 0, bill_source: 'user' }, transactions: [tx({ amount: 1000, tx_date: at(11, 15) })] })
+    const before = { normal: view().normalSigned, spend: cycle().cycleSpend }
+    const s = statement('2026-11-10', 2000, 200)
+    const row = { id: '0-0', card: 0, on: true, date: '2026-11-05', title: 'สมมติ', amount: 500, category: { category: 'อาหาร' } }
+    await importStatement({
+      fingerprint: s.fingerprint, statementDate: s.statementDate, cardIds: ['c1'], bills: new Map(),
+      rows: [row, { ...row, id: '0-1', amount: 3000, payment: true }] as never,
+      normals: new Map([['c1', normalFromStatement(s, 0, view(), useData.getState().transactions)]]),
+    })
+    expect(useData.getState().transactions).toHaveLength(3)
+    expect(view().normalSigned).toBe(before.normal)
+    expect(cycle()).toMatchObject({ bill: 0, cycleSpend: before.spend })
+  })
+
   it('a new statement day drops the stored bill, so its statement imports normally', async () => {
     await saveBill('c1', 6500, 650)
     const { bank_name, card_name, last_four_digits, card_color, credit_limit, initial_balance, interest_rate, due_day, is_pinned } = saved()

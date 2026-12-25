@@ -261,18 +261,21 @@ export function cycleView(card: CardView, transactions: Transaction[], today: Da
   }
 }
 
+/** The bill before it stops at 0: negative when an earlier overpayment is still a credit. */
+export const signedBill = ({ breakdown: b }: CycleView) => round2(b.typed + b.carried + b.spending + b.subscriptions + b.installments - b.payments)
+
 /**
  * JJ-141: the `initial_balance` that makes the latest bill exactly `total`, so the debt, the limit and
  * what is left to pay all follow. Moving the balance can add or drop credit ticks (JJ-66), which move
- * the bill again, so it is worked out in steps; null if it does not settle.
+ * the bill again, so it is worked out in steps; null if it does not settle. `signed`: `total` is a
+ * `signedBill`, so a credit is hit exactly too, not only "nothing to pay".
  */
-export function initialForBill(card: CreditCard, total: number, installments: Installment[], transactions: Transaction[], today: Date): number | null {
+export function initialForBill(card: CreditCard, total: number, installments: Installment[], transactions: Transaction[], today: Date, signed = false): number | null {
   let initial = card.initial_balance
   for (let i = 0; i < 24; i++) {
     const v = cycleView(cardView({ ...card, initial_balance: initial }, installments, [], transactions, today), transactions, today)
-    if (v.bill === round2(total)) return initial
-    const b = v.breakdown
-    const raw = b.typed + b.carried + b.spending + b.subscriptions + b.installments - b.payments
+    const raw = signedBill(v)
+    if ((signed ? raw : v.bill) === round2(total)) return initial
     initial = round2(initial + total - raw)
   }
   return null

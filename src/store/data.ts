@@ -5,7 +5,7 @@ import type { ImportRow } from '../lib/statement/match'
 import { buildBankRows, walletMatch, type BankRow } from '../lib/bankStatement/match'
 import { startsAtOpening } from '../lib/bankStatement/review'
 import type { BankStatement } from '../lib/bankStatement/types'
-import { cycleView, initialForBill, latestStatementDate, sameCut, type CycleView } from '../lib/billingCycle'
+import { cycleView, initialForBill, latestStatementDate, sameCut, signedBill, type CycleView } from '../lib/billingCycle'
 import { allocatePayment, cardView, monthIncome, onBillAt, plansToTick, reallocateAfterDelete, reallocateAfterDeletes, reallocateBills, round2, type CardView, type InstallmentView } from '../lib/calculators'
 import { switchDirection } from '../lib/direction'
 import { cleanName } from '../lib/displayName'
@@ -585,9 +585,9 @@ export function importStatement(input: StatementImport) {
     if (!card?.bill_date || card.bill_date <= input.statementDate || sameCut(card.bill_date, input.statementDate)) continue
     const { installments, transactions } = useData.getState()
     const { today } = useUi.getState()
-    const { bill } = cycleView(cardView(card, installments, [], transactions, today), transactions, today)
+    const bill = signedBill(cycleView(cardView(card, installments, [], transactions, today), transactions, today))
     const plans = [...installments.map((i) => ({ ...i, ...instPatches.get(i.id) })), ...newInst.map((i) => ({ ...i, ...serverFields() }))]
-    const initial = initialForBill(card, bill, plans, [...transactions, ...rows], today)
+    const initial = initialForBill(card, bill, plans, [...transactions, ...rows], today, true)
     if (initial !== null) patches.set(id, { ...patches.get(id), initial_balance: initial })
   }
   const before = cards.filter((c) => patches.has(c.id))
