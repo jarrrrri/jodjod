@@ -2187,7 +2187,7 @@ Also: no new bank statement parsers until users ask for a bank.
 
 | | |
 |---|---|
-| Status | Ready after JJ-151 and the design (design in progress in the Design canvas, copy of the old card page with a new section; the old frame is not overwritten) |
+| Status | Ready after JJ-151 (PO approved the CuApp design frames 25 Dec) |
 | Phase / Priority | Phase 1 · high |
 | Size | M |
 | Owner | `feature-dev` (opus if the worker also touches calculation code) |
@@ -2424,3 +2424,4 @@ PO's example, use as the acceptance test. Cards A and B, same bank, shared limit
 | 25 ธ.ค. 69 | JJ-151, JJ-152 | PO: editing the bill moves "used" and leaves an unexplained gap. Decided: used and bill are separate anchors, one combined sheet "อัปเดตยอดจากแอปธนาคาร", warn on conflict but still save, installment hold unchanged, bank-style limit/used/available view. JJ-151 = data and calculation (migration, opus), JJ-152 = UI (waits for design). |
 | 25 ธ.ค. 69 | JJ-150 (new), JJ-151, JJ-152 | PO: used is per card, the limit is one pool, available = limit − used of all cards in the pool, same on every card. JJ-150 specifies the shared limit in the bank-update sheet and card box, built with JJ-152. JJ-151: a spend logged the same day after the update must still count. JJ-152: design frame links added. |
 | 25 ธ.ค. 69 | JJ-150, JJ-151, JJ-152 | PO took the three JJ-150 defaults. Duplicate ids fixed: used-anchor ticket JJ-143 → JJ-151, bank-update sheet JJ-144 → JJ-152 (the linked-rows JJ-143 and e2e JJ-144 keep their ids). |
+| 25 ธ.ค. 69 | JJ-152, JJ-150 | PO approved the CuApp design frames; JJ-152 + JJ-150 go to one worker after JJ-151 merges. |
