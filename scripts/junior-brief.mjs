@@ -82,7 +82,9 @@ function dirty() {
 }
 
 function hook() {
-  const { tool_input: t = {}, cwd } = JSON.parse(readFileSync(0, 'utf8'))
+  let input
+  try { input = JSON.parse(readFileSync(0, 'utf8')) } catch { return }
+  const { tool_input: t = {}, cwd } = input
   if (t.subagent_type !== 'junior') return
   if (cwd) process.chdir(cwd)
   process.chdir(git('rev-parse', '--show-toplevel').trim())
