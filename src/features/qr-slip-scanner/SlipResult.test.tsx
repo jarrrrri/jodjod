@@ -11,6 +11,10 @@ const props = {
   onCaption: () => {},
   category: { label: 'ช้อปปิ้ง', fg: '#BE185D', bg: '#FCE7F3' },
   pay: { label: 'บัญชีหลัก', color: '#2563EB' },
+  categoryPicked: false,
+  categories: [{ id: 'ช้อปปิ้ง', label: 'ช้อปปิ้ง', active: true, onPick: () => {} }, { id: 'c1', label: 'สัตว์เลี้ยง', active: false, onPick: () => {} }],
+  onNewCategory: () => {},
+  payChoices: [{ id: 'main', label: 'บัญชีหลัก', active: true, onPick: () => {} }, { id: 'k1', label: 'บัตรเอ', active: false, onPick: () => {} }],
   onSave: () => {},
 }
 const html = renderToStaticMarkup(<SlipResult {...props} />)
@@ -27,7 +31,7 @@ describe('SlipResult', () => {
 
   it('saves with a full-width submit button inside the form', () => {
     expect(html).toMatch(/^<form/)
-    const button = html.match(/<button([^>]*)>([^<]*)<\/button>/)!
+    const button = html.match(/<button([^>]*type="submit"[^>]*)>([^<]*)<\/button>/)!
     expect(button[1]).toContain('type="submit"')
     expect(button[1]).toMatch(/\bw-full\b/)
     expect(button[1]).toContain('bg-emerald-700')
@@ -44,13 +48,21 @@ describe('SlipResult', () => {
     expect(noPayee).toContain('เวลา')
   })
 
-  it('shows the category and the payment as chips you cannot press', () => {
+  it('shows the category and the payment as closed rows that open the choices', () => {
     expect(html).toContain('หมวดที่ตรวจพบ')
     expect(html).toContain('color:#BE185D;background:#FCE7F3')
     expect(html).toContain('>ช้อปปิ้ง<')
     expect(html).toContain('จ่ายด้วย')
     expect(html).toContain('background:#2563EB')
     expect(html).toContain('>บัญชีหลัก<')
-    expect(html.match(/<button/g)).toHaveLength(1)
+    expect(html.match(/<button type="button" aria-expanded="false"/g)).toHaveLength(2)
+    expect(html).not.toContain('สัตว์เลี้ยง')
+    expect(html).not.toContain('บัตรเอ')
+  })
+
+  it('no longer says "found" once the category was picked by hand', () => {
+    const picked = renderToStaticMarkup(<SlipResult {...props} categoryPicked />)
+    expect(picked).toContain('>หมวด<')
+    expect(picked).not.toContain('หมวดที่ตรวจพบ')
   })
 })

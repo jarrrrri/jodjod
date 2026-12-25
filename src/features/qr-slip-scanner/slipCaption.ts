@@ -1,9 +1,9 @@
 // Saving a slip from the attach sheet: the item's name and category from what the user typed, where it was paid from,
 // and whether the slip has to go through the full form instead.
-import { matchCustom, type CategoryRef } from '../../lib/categories'
+import { customRef, matchCustom, type CategoryRef } from '../../lib/categories'
 import { detectExpenseCategory } from '../../lib/multiParser'
-import { walletColor } from '../../lib/wallets'
-import type { Account, CreditCard, CustomCategory, Transaction } from '../../types/database'
+import { activeWallets, walletColor } from '../../lib/wallets'
+import { EXPENSE_CATEGORIES, type Account, type CreditCard, type CustomCategory, type Transaction } from '../../types/database'
 import { chatWallet, type ChatTarget } from '../chat-logger/payFrom'
 import type { Slip } from './readSlip'
 
@@ -22,6 +22,18 @@ export const slipMessage = (caption: string) => caption.trim() || 'สลิป�
 export function slipCategory(title: string, custom: CustomCategory[]): CategoryRef {
   return matchCustom(title, custom, 'out') ?? { category: detectExpenseCategory(title), category_id: null }
 }
+
+/** The categories a slip can be moved to: money out only, the built-in ones first. */
+export const slipCategoryChoices = (custom: CustomCategory[]): CategoryRef[] => [
+  ...EXPENSE_CATEGORIES.map((category) => ({ category, category_id: null })),
+  ...custom.filter((c) => c.kind === 'out').map(customRef),
+]
+
+export const sameCategory = (a: CategoryRef, b: CategoryRef) => a.category === b.category && a.category_id === b.category_id
+
+/** The category picked by hand, unless it was deleted since: then the one found in `title`. */
+export const pickedCategory = (picked: CategoryRef | null, title: string, custom: CustomCategory[]): CategoryRef =>
+  (picked && slipCategoryChoices(custom).find((c) => sameCategory(c, picked))) ?? slipCategory(title, custom)
 
 const byLastFour = <C extends Pick<CreditCard, 'last_four_digits'>>(cards: C[], digits?: string) =>
   digits ? cards.find((c) => c.last_four_digits?.trim() === digits) : undefined
@@ -62,4 +74,22 @@ export function slipPayMethod(
   const wallet = chatWallet(accounts, chatWalletId)
   const to = { cardId: null, walletId: chatWalletId }
   return wallet ? { to, label: wallet.name, color: walletColor(wallet).fg } : { to, label: 'โอน/เงินสด', color: CASH_COLOR }
+}
+
+/** What the user picked on the sheet instead: one card or one wallet. */
+export type SlipPick = { cardId: string } | { walletId: string }
+
+/** The card or wallet picked by hand, unless it was deleted since: then undefined. Any wallet in use, also one hidden from the chat. */
+export function pickedPayMethod(
+  pick: SlipPick | null,
+  cards: Pick<CreditCard, 'id' | 'card_name' | 'card_color'>[],
+  accounts: Account[],
+): SlipPayMethod | undefined {
+  if (!pick) return undefined
+  if ('cardId' in pick) {
+    const card = cards.find((c) => c.id === pick.cardId)
+    return card && { to: { cardId: card.id, walletId: null }, label: card.card_name, color: card.card_color }
+  }
+  const wallet = activeWallets(accounts).find((w) => w.id === pick.walletId)
+  return wallet && { to: { cardId: null, walletId: wallet.id, exact: true }, label: wallet.name, color: walletColor(wallet).fg }
 }
