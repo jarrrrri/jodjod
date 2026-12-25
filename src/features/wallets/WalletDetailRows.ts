@@ -17,17 +17,20 @@ export const WALLET_FILTERS: { id: WalletFilter; label: string }[] = [
   { id: 'xfer', label: 'โอน' },
 ]
 
-/** In: income. Out: spending and card bills. Transfers: every kind of TRANSFER. */
-export function matchesFilter(t: Pick<Transaction, 'type'>, filter: WalletFilter) {
+/**
+ * In and out go by what the row did to this wallet, so money moved from another wallet is listed
+ * under "เงินเข้า" here and "เงินออก" there. Transfers: every kind of TRANSFER, both ways.
+ */
+export function matchesFilter(row: Pick<WalletRow, 'kind' | 'amount'>, filter: WalletFilter) {
   switch (filter) {
     case 'all':
       return true
     case 'in':
-      return t.type === 'INCOME'
+      return row.amount > 0
     case 'out':
-      return t.type === 'EXPENSE' || t.type === 'CARD_BILL_PAYMENT'
+      return row.amount < 0
     case 'xfer':
-      return t.type === 'TRANSFER'
+      return row.kind === 'xfer'
   }
 }
 
@@ -95,9 +98,8 @@ export function walletRows(wallet: Account, transactions: Transaction[], account
   const main = accounts.find((a) => a.is_default)
   const rows: { row: WalletRow; time: number }[] = []
   for (const t of transactions) {
-    if (!matchesFilter(t, filter)) continue
     const row = walletRow(wallet, t, accounts, categories, main)
-    if (row) rows.push({ row, time: new Date(t.tx_date).getTime() })
+    if (row && matchesFilter(row, filter)) rows.push({ row, time: new Date(t.tx_date).getTime() })
   }
   rows.sort((a, b) => b.time - a.time || b.row.tx.created_at.localeCompare(a.row.tx.created_at))
   return rows.map((r) => r.row)

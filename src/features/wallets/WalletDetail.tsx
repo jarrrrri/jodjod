@@ -5,7 +5,7 @@ import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import { Segmented } from '../../components/ui/controls'
 import { hasStatements } from '../../lib/bankStatement/review'
 import { baht, signed } from '../../lib/format'
-import { findWallet, isArchived, isLastWallet, walletBalance, walletColor, walletMonthFlow, WALLET_KIND_LABEL } from '../../lib/wallets'
+import { findWallet, isArchived, isLastWallet, walletBalance, walletColor, walletMonthFlow, walletMonthTransfers, WALLET_KIND_LABEL } from '../../lib/wallets'
 import { useData } from '../../store/data'
 import { closeWalletDetail, openSheet, useUi } from '../../store/ui'
 import type { WalletKind } from '../../types/database'
@@ -43,7 +43,7 @@ function Details({ walletId, initialFilter = 'all' }: Props) {
   }, [deleted])
   const rows = useMemo(() => (wallet ? walletRows(wallet, transactions, accounts, categories, filter) : []), [wallet, transactions, accounts, categories, filter])
   const totals = useMemo(
-    () => (wallet ? { balance: walletBalance(wallet, transactions), flow: walletMonthFlow(wallet, transactions, today) } : null),
+    () => (wallet ? { balance: walletBalance(wallet, transactions), flow: walletMonthFlow(wallet, transactions, today), moved: walletMonthTransfers(wallet, transactions, today) } : null),
     [wallet, transactions, today],
   )
 
@@ -98,7 +98,7 @@ function Details({ walletId, initialFilter = 'all' }: Props) {
   const kind = wallet.kind as WalletKind
   const Icon = WALLET_ICON[kind]
   const color = walletColor(wallet)
-  const { balance, flow } = totals
+  const { balance, flow, moved } = totals
   const days = groupByDay(rows.slice(0, shown), today)
   const more = rows.length - shown
   const opening = more > 0 ? null : openingRow(wallet, filter)
@@ -129,10 +129,12 @@ function Details({ walletId, initialFilter = 'all' }: Props) {
             <div className="flex flex-col rounded-[14px] bg-emerald-50 px-3 py-2.5">
               <span className="text-xs text-emerald-700">เงินเข้าเดือนนี้</span>
               <span className="text-lg font-bold text-emerald-800">{baht(flow.in)}</span>
+              {moved.in > 0 && <span className="text-[11px] text-emerald-700">รับโอนอีก {baht(moved.in)} ไม่นับรวม</span>}
             </div>
             <div className="flex flex-col rounded-[14px] bg-rose-50 px-3 py-2.5">
               <span className="text-xs text-rose-700">เงินออกเดือนนี้</span>
               <span className="text-lg font-bold text-rose-800">{baht(flow.out)}</span>
+              {moved.out > 0 && <span className="text-[11px] text-rose-700">โอนออกอีก {baht(moved.out)} ไม่นับรวม</span>}
             </div>
           </div>
           <div className="grid grid-cols-3 gap-2">
