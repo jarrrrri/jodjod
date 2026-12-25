@@ -1,5 +1,5 @@
 import { CalendarDays, MessageSquare, Target, Wallet } from 'lucide-react'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { ConfirmDialog } from './components/ui/ConfirmDialog'
 import { ConsentSheet } from './features/ai/ConsentSheet'
 import { AccountSheet } from './features/auth/Account'
@@ -33,7 +33,7 @@ import { aiConsent } from './lib/consent'
 import { aiAvailable } from './lib/aiAvailable'
 import { onAuthChange, signOut, type AuthUser } from './services/authService'
 import { refresh, startSession, useCardViews, useData } from './store/data'
-import { closeSheet, hideToast, listenToBack, selectTab, useUi, watchToday, type Sheet, type Tab } from './store/ui'
+import { closeSheet, hideToast, showToast, listenToBack, selectTab, useUi, watchToday, type Sheet, type Tab } from './store/ui'
 
 export default function App() {
   // undefined while the saved login is being restored.
@@ -76,9 +76,25 @@ function Splash() {
   )
 }
 
+// A lazy chunk that fails to load (offline before first visit, or stale after a deploy)
+// closes its sheet with a toast instead of blanking the app.
+class ChunkGuard extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  componentDidCatch() {
+    closeSheet()
+    showToast('โหลดหน้านี้ไม่ได้ ลองใหม่เมื่อออนไลน์')
+  }
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
+
 function SheetSpinner() {
   return (
-    <div role="status" aria-label="กำลังโหลด" className="fixed inset-0 z-50 flex items-center justify-center bg-bg/60">
+    <div role="status" aria-label="กำลังโหลด" className="fixed inset-0 z-50 flex items-center justify-center bg-page/60">
       <div className="h-8 w-8 animate-spin rounded-full border-2 border-muted border-t-transparent" />
     </div>
   )
@@ -179,9 +195,11 @@ function Main({ user }: { user: AuthUser }) {
       )}
       {sheets.map((sheet, i) => (
         <div key={i} inert={i < sheets.length - 1}>
-          <Suspense fallback={<SheetSpinner />}>
-            <SheetView sheet={sheet} />
-          </Suspense>
+          <ChunkGuard>
+            <Suspense fallback={<SheetSpinner />}>
+              <SheetView sheet={sheet} />
+            </Suspense>
+          </ChunkGuard>
         </div>
       ))}
     </>
