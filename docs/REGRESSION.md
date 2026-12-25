@@ -504,6 +504,9 @@ The PDF is built by `e2e/fixtures/pdf.ts` from made-up lines (`e2e/fixtures/card
 | AI-1 | Avatar > "นโยบายความเป็นส่วนตัว" | Privacy page opens with its sections incl. "การใช้ AI (เฉพาะเมื่อคุณยินยอม)" | smoke |
 | AI-2 | First open with AI on (e2e build flag `VITE_E2E_AI` + `localStorage e2e:ai`, `aiAvailable` in src/lib/aiAvailable.ts): consent sheet; tick 18+, accept; type "ข้าวสี่สิบ" (mocked `ai-parse`) | Entry "ข้าว" ฿40 logged from the stubbed reply; one request `{text}` sent | @ai |
 | AI-3 | Same start; "ไม่ยอมรับ · ใช้โหมดพิมพ์อย่างเดียว"; type "ข้าว 40" | "โหมดพิมพ์" banner; entry logged manually; no `ai-parse` call | @ai |
+| AI-4 | AI-2 start; mocked `ai-parse` answers 429 `{ error: "limit" }` (JJ-120). Type text the keywords can read but are unsure of (sent to AI), e.g. "ข้าว 40 บาท ร้านป้า" | Entry saved from the keyword result; no "AI ไม่ว่าง" toast, no other toast | @ai |
+| AI-5 | Same 429 stub; hold the mic and record a voice clip | Toast "ใช้ AI ครบ 50 ครั้งของวันนี้แล้ว พิมพ์แทนได้เลย"; nothing saved | @ai |
+| AI-6 | Real backend (manual, not e2e): call `ai-parse` 51 times in one Bangkok day as one user; then after 00:00 Asia/Bangkok once more. Also try `update`/`delete`/`insert` on `ai_usage` via the REST API with the user token | Calls 1–50 answer normally (even when Gemini fails they count); call 51 → 429 `limit`; after midnight → 200 again. REST writes on `ai_usage` are refused (no grant / no policy); `select` shows only own rows | manual |
 
 ### monthly-summary · R12 (JJ-45b)
 
