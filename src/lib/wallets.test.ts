@@ -9,6 +9,7 @@ import {
   walletColor,
   walletGroups,
   walletMonthFlow,
+  walletMonthTransfers,
   walletOf,
   transferEffect,
   walletsTotal,
@@ -309,6 +310,18 @@ describe('amounts', () => {
     const list = [move(10.05, 'main', 'ew')]
     expect(walletBalance(main, list) + walletBalance(ewallet, list)).toBe(0)
     expect(walletBalance(ewallet, list)).toBe(10.05)
+  })
+})
+
+describe('walletMonthTransfers', () => {
+  it('adds up what transfers moved each way, and nothing else', () => {
+    const rows = [income(100), spend(50), move(300, 'main', 'ew'), deposit(900, 'save'), withdraw(700, 'save')]
+    expect(walletMonthTransfers(main, rows, today)).toEqual({ in: 700, out: 1200 })
+    expect(walletMonthTransfers(ewallet, rows, today)).toEqual({ in: 300, out: 0 })
+  })
+
+  it('counts only the month of today', () => {
+    expect(walletMonthTransfers(main, [move(300, 'main', 'ew')], new Date(2020, 0, 1))).toEqual({ in: 0, out: 0 })
   })
 })
 

@@ -3,15 +3,17 @@ import { AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { categoryStyle } from '../../lib/categories'
 import { baht, shortDate } from '../../lib/format'
 import { useUi } from '../../store/ui'
-import type { CustomCategory, Account, CreditCard } from '../../types/database'
 import type { BatchItem } from './slipBatch'
-import { slipCategory, slipPayMethod, slipTitle } from './slipCaption'
+import { slipTarget, slipTitle, type SlipData, type SlipPicked } from './slipCaption'
+import { SlipPicks } from './SlipPicks'
 
 export interface BatchRowState {
   item: BatchItem
   /** Already in the chat: saved from the list or finished in the form. */
   saved: boolean
   ticked: boolean
+  /** Category and payment changed by hand. */
+  picked: SlipPicked
 }
 
 const NOTE = { duplicate: 'บันทึกไปแล้ว หรือซ้ำกับสลิปก่อนหน้า', failed: 'อ่านรูปนี้ไม่ได้', needsForm: 'ข้อมูลไม่ครบ ต้องตรวจในฟอร์ม' } as const
@@ -19,22 +21,16 @@ const NOTE = { duplicate: 'บันทึกไปแล้ว หรือซ�
 /** The rows and the save button. Pure: the sheet owns the state. */
 export function SlipBatchList({
   rows,
-  custom,
-  cards,
-  accounts,
-  payWith,
-  chatWalletId,
+  data,
   onToggle,
+  onPick,
   onForm,
   onSave,
 }: {
   rows: BatchRowState[]
-  custom: CustomCategory[]
-  cards: CreditCard[]
-  accounts: Account[]
-  payWith: string | null
-  chatWalletId: string | null
+  data: SlipData
   onToggle: (index: number) => void
+  onPick: (index: number, change: SlipPicked) => void
   onForm: (index: number) => void
   onSave: () => void
 }) {
@@ -42,12 +38,13 @@ export function SlipBatchList({
   return (
     <div className="flex flex-col gap-2.5">
       <ul className="flex flex-col gap-2">
-        {rows.map(({ item, saved, ticked }, i) => {
+        {rows.map(({ item, saved, ticked, picked }, i) => {
           const { slip, status } = item
           const can = status === 'ready' && !saved
           const title = slip ? slipTitle('', slip.payee) : ''
-          const cat = slip ? categoryStyle(slipCategory(title, custom), custom) : null
-          const pay = slip ? slipPayMethod(slip, cards, payWith, chatWalletId, accounts) : null
+          const target = slip && slipTarget(slip, title, picked, data)
+          const cat = target && categoryStyle(target.category, data.custom)
+          const pay = target?.pay
           return (
             <li key={i} className="flex items-start gap-2.5 rounded-2xl border border-slate-200 bg-white p-3">
               <input
@@ -66,11 +63,17 @@ export function SlipBatchList({
                       {slip.amount !== undefined && <span className="shrink-0">{baht(slip.amount)}</span>}
                     </span>
                     <span className="text-[11px] text-muted">{slip.date ? shortDate(slip.date) : 'ไม่พบวันที่'}</span>
-                    {cat && pay && status !== 'duplicate' && (
-                      <span className="flex gap-2 text-[11px]">
-                        <span style={{ color: cat.fg }}>{cat.label}</span>
-                        <span style={{ color: pay.color }}>{pay.label}</span>
-                      </span>
+                    {can ? (
+                      <div role="group" aria-label={`หมวดและบัญชีของสลิปที่ ${i + 1}`} className="mt-1">
+                        <SlipPicks slip={slip} title={title} picked={picked} data={data} onPick={(change) => onPick(i, change)} />
+                      </div>
+                    ) : (
+                      cat && pay && status !== 'duplicate' && (
+                        <span className="flex gap-2 text-[11px]">
+                          <span style={{ color: cat.fg }}>{cat.label}</span>
+                          <span style={{ color: pay.color }}>{pay.label}</span>
+                        </span>
+                      )
                     )}
                   </>
                 ) : (

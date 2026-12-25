@@ -102,14 +102,26 @@ describe('WalletDetail', () => {
 
   it('shows only the rows of the filter, and no opening balance', () => {
     const html = render('main', 'out')
-    expect(count(html, /data-row="/g)).toBe(1)
+    expect(count(html, /data-row="/g)).toBe(2)
     expect(html).toContain('−฿61')
+    expect(html).toContain('โอนไป วอลเล็ต')
+    expect(html).not.toContain('เงินเดือน')
     expect(html).not.toContain('ยอดยกมา')
     expect(html).toContain('aria-checked="true"')
     expect(html).toMatch(/aria-checked="true"[^>]*>เงินออก</)
   })
 
+  it('lists money moved in under "เงินเข้า", and says the month total leaves it out', () => {
+    const html = render('ew', 'in')
+    expect(html).toContain('รับโอนจาก บัญชีหลัก')
+    expect(html).toMatch(/เงินเข้าเดือนนี้<\/span><span[^>]*>฿0(\.00)?<\/span>/)
+    expect(html).toContain('รับโอนอีก ฿500 ไม่นับรวม')
+    expect(html).not.toContain('โอนออกอีก')
+    expect(render('main')).toContain('โอนออกอีก ฿500 ไม่นับรวม')
+  })
+
   it('says so when there is nothing', () => {
+    set(useData, { transactions: [] })
     const html = render('ew', 'in')
     expect(html).toContain('ยังไม่มีรายการในหมวดนี้')
     expect(html).toContain('กด “เงินเข้า” หรือ “จ่ายออก” ด้านบนเพื่อบันทึก')

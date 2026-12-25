@@ -49,7 +49,13 @@ export function checkChatSpend(wallet: Account, items: Pick<ParsedItem, 'amount'
 export interface ChatTarget {
   cardId: string | null
   walletId: string | null
+  /** `walletId` was picked for this one save: used even when that wallet is set to not show in the chat. */
+  exact?: boolean
 }
+
+/** The wallet `to` pays from. An exact one that is no longer in use falls back like the chat's own. */
+export const targetWallet = (accounts: Account[], to: ChatTarget): Account | undefined =>
+  (to.exact ? activeWallets(accounts).find((w) => w.id === to.walletId) : undefined) ?? chatWallet(accounts, to.walletId)
 
 /**
  * Saves a chat message into the card, or into the wallet, with `check` warning when the wallet
@@ -57,7 +63,7 @@ export interface ChatTarget {
  */
 export async function saveChatMessage(said: string, items: ParsedItem[], to: ChatTarget, at: Date, source: Pick<TxMetadata, 'ai' | 'voice' | 'slip'>) {
   const { accounts, transactions } = useData.getState()
-  const wallet = to.cardId ? undefined : chatWallet(accounts, to.walletId)
+  const wallet = to.cardId ? undefined : targetWallet(accounts, to)
   const check: ChatSpendCheck = wallet ? checkChatSpend(wallet, items, transactions) : { status: 'ok' }
   return { saved: await logMessage(said, items, to.cardId, at, source, wallet?.id ?? null), check }
 }

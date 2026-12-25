@@ -1,9 +1,6 @@
 import { CircleCheck } from 'lucide-react'
-import type { FormEvent } from 'react'
-import { CardSwatch } from '../../components/ui/Sheet'
-import type { CategoryStyle } from '../../lib/categories'
+import type { FormEvent, ReactNode } from 'react'
 import { baht, shortDate, timeOf } from '../../lib/format'
-import type { SlipPayMethod } from './slipCaption'
 
 interface Props {
   amount: number
@@ -11,13 +8,13 @@ interface Props {
   payee?: string
   caption: string
   onCaption: (caption: string) => void
-  category: Pick<CategoryStyle, 'label' | 'fg' | 'bg'>
-  pay: Pick<SlipPayMethod, 'label' | 'color'>
+  /** The category and payment rows (`SlipPicks`). */
+  picks: ReactNode
   onSave: () => void
 }
 
-/** What was read from a clean slip, a caption to say what it was for, and the button that saves it into the chat. Display only: nothing is edited here. */
-export function SlipResult({ amount, date, payee, caption, onCaption, category, pay, onSave }: Props) {
+/** What was read from a clean slip, a caption to say what it was for, the category and what it was paid with (both can be changed), and the button that saves it into the chat. */
+export function SlipResult({ amount, date, payee, caption, onCaption, picks, onSave }: Props) {
   function submit(e: FormEvent) {
     e.preventDefault()
     onSave()
@@ -66,21 +63,7 @@ export function SlipResult({ amount, date, payee, caption, onCaption, category, 
           className="h-11 rounded-xl border border-slate-200 px-3 text-[15px]"
         />
       </div>
-      <div className="flex flex-col gap-2 text-[13px]">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-muted">หมวดที่ตรวจพบ</span>
-          <span className="truncate rounded-full px-2.5 py-1 font-semibold" style={{ color: category.fg, background: category.bg }}>
-            {category.label}
-          </span>
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-muted">จ่ายด้วย</span>
-          <span className="flex min-w-0 items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">
-            <CardSwatch color={pay.color} className="size-2 rounded-full" />
-            <span className="truncate">{pay.label}</span>
-          </span>
-        </div>
-      </div>
+      {picks}
       <button type="submit" className="h-12 w-full rounded-2xl bg-emerald-700 text-[15px] font-bold text-white">
         บันทึกสลิปเข้าแชท
       </button>

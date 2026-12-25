@@ -34,21 +34,27 @@ const ids = (rows: { tx: Transaction }[]) => rows.map((r) => r.tx.id)
 
 describe('filters', () => {
   it('sorts rows into in, out and transfers', () => {
-    expect(matchesFilter(income, 'in')).toBe(true)
-    expect(matchesFilter(spend, 'out')).toBe(true)
-    expect(matchesFilter(bill, 'out')).toBe(true)
-    expect(matchesFilter(bill, 'in')).toBe(false)
-    expect(matchesFilter(deposit, 'xfer')).toBe(true)
-    expect(matchesFilter(toEw, 'out')).toBe(false)
-    expect(matchesFilter(spend, 'all')).toBe(true)
+    const filters = (row: Parameters<typeof matchesFilter>[0]) => (['all', 'in', 'out', 'xfer'] as const).filter((f) => matchesFilter(row, f))
+    expect(filters({ kind: 'in', amount: 5 })).toEqual(['all', 'in'])
+    expect(filters({ kind: 'out', amount: -5 })).toEqual(['all', 'out'])
+    expect(filters({ kind: 'xfer', amount: 5 })).toEqual(['all', 'in', 'xfer'])
+    expect(filters({ kind: 'xfer', amount: -5 })).toEqual(['all', 'out', 'xfer'])
   })
 
   it('shows only the rows of the wallet, newest first, under each filter', () => {
     expect(ids(walletRows(main, all, accounts, [], 'all'))).toEqual(['inc', 'x1', 'exp', 'bill', 'wd', 'dep'])
-    expect(ids(walletRows(main, all, accounts, [], 'in'))).toEqual(['inc'])
-    expect(ids(walletRows(main, all, accounts, [], 'out'))).toEqual(['exp', 'bill'])
+    expect(ids(walletRows(main, all, accounts, [], 'in'))).toEqual(['inc', 'wd'])
+    expect(ids(walletRows(main, all, accounts, [], 'out'))).toEqual(['x1', 'exp', 'bill', 'dep'])
     expect(ids(walletRows(main, all, accounts, [], 'xfer'))).toEqual(['x1', 'wd', 'dep'])
     expect(ids(walletRows(ew, all, accounts, [], 'all'))).toEqual(['ewx', 'x1'])
+  })
+
+  it('lists a move between wallets as in on one side and out on the other', () => {
+    expect(ids(walletRows(ew, [toEw], accounts, [], 'in'))).toEqual(['x1'])
+    expect(walletRows(ew, [toEw], accounts, [], 'out')).toEqual([])
+    expect(ids(walletRows(main, [toEw], accounts, [], 'out'))).toEqual(['x1'])
+    expect(walletRows(main, [toEw], accounts, [], 'in')).toEqual([])
+    expect(ids(walletRows(saved, [deposit, withdraw], accounts, [], 'in'))).toEqual(['dep'])
   })
 
   it('leaves out card spending and other wallets', () => {
