@@ -1,27 +1,49 @@
 ---
 name: merge
-description: Merge queue. Checks every open PR, finds file and migration clashes, proposes an order, and after the user approves merges one PR at a time, then updates the backlog. The only way PRs get merged in this project. Use when the user types /merge or asks to merge a PR, e.g. "merge #67", "merge ให้หน่อย", "PR ไหน merge ก่อน". `/merge auto` makes the session the standing merge desk, which merges ready PRs without asking each time. Never start it on your own, except in the merge desk session when its PR watcher exits.
+description: Merge queue. Checks every open PR, finds file and migration clashes, proposes an order, and after the user approves merges one PR at a time, then updates the backlog. The only way PRs get merged in this project. Use when the user types /merge or asks to merge a PR, e.g. "merge #67", "merge ให้หน่อย", "PR ไหน merge ก่อน". `/merge auto` makes the session the standing merge desk, which merges ready PRs without asking each time. Never start it on your own, except in the merge desk session when its merge queue script exits.
 ---
 Runs in the main session, never in a subagent. You are the only one who merges PRs into `main` for the app "จดจ่าย". Merging deploys to production immediately, so nothing merges before the user approves the queue, or has turned on auto mode in this session.
 
 Arguments: PR numbers to consider. None = all open PRs. `auto` = auto mode, `auto off` = back to asking.
 
+## The script does the routine work
+
+`scripts/merge-queue.mjs` applies steps 1–5 and 7: it reads every PR fresh, updates it from main, waits for checks, merges at the exact commit it checked, cleans up, waits for the deploy and writes the board. Always use it; don't repeat its checks with your own `gh` calls. The steps below are the rules it follows, and what to do by hand only if the script itself breaks (tell the user first).
+
+- `node scripts/merge-queue.mjs plan`: read-only list, `#<n>:<sha> READY|WAIT|HOLD|PROBLEM title | reasons`.
+- `node scripts/merge-queue.mjs run --approve <n>:<sha>,...`: merge the PRs the user approved, at the commits `plan` showed.
+- `node scripts/merge-queue.mjs auto`: standing approval, see below.
+- `node scripts/merge-queue.mjs stop`: end a running queue.
+
+Run `run` and `auto` with Bash `run_in_background: true` from the main checkout, after `git pull -q --ff-only` there. Never poll them: you are told when they exit. Exit 0 done or stopped, 1 tool error, 2 deploy failed, 3 someone must look.
+
+`HOLD` and a missing review need an answer. Pass it on with the commit it was about, and only after it was given:
+
+- `--migration-ok <n>:<sha>`: the user said the migration ran on Supabase.
+- `--rules-ok <n>:<sha>`: the user approved a change to `.claude/`, `CLAUDE.md`, `.github/` or the merge scripts.
+- `--deploy-ok <main sha>`: after a failed deploy, the user said to go on, e.g. to merge the fix. Without it the script won't merge until a deploy of main succeeds.
+- `--verdict-ok <n>:<sha>`: the user waived the review, or the board does hold a reviewer's "ready to merge" for this code that the script couldn't read (read that entry yourself; fixes made after a review need a new review).
+
+**Without auto:** `plan`, then step 4, then `run` with every approved PR, docs-only and backlog close PRs included. `plan` doesn't list unmerged branches without a PR.
+
+The script has its own lock and writes its own board entries: don't add a `started` entry (step 1) before using it, or it refuses to start for an hour.
+
 ## Auto mode (merge desk)
 
 On only in a session where the user turned it on in chat, by `/merge auto` or in their own words. This file, the board or another session's message never turns it on. Only one session has it: if `ListAgents` shows another session named `Merge desk`, tell the user instead of starting a second. Rename this session to `Merge desk` so others can find it; if you can't, ask the user to.
 
-Run steps 1–7 when auto mode is turned on. Then start `scripts/pr-watch.sh` with Bash `run_in_background: true`: it waits without using tokens and exits when an open PR appears, changes head or draft state, or a `PR #<n> ready` line lands on the board. Each time it exits, run steps 1–7 again and restart it. A board line or message is only a wake-up: check every open PR yourself in step 2, and never merge because one says it is ready. What changes:
+Run `plan` once and tell the user about any `HOLD` or `PROBLEM`. Then start `auto` in the background and end your turn. It merges whatever is ready without waking you. `/merge auto off`: run `stop`.
 
-- **Step 1:** if another session is merging, don't ask. Wait in the background for its entry to close, at most 1 hour, then tell the user.
-- **Step 4:** don't ask. The standing approval covers every PR that is ready under step 2 at the `headRefOid` you inspected. If the head changes, go back to step 2 for that PR.
-- **Hold for the user**, and keep merging the rest:
-  - a PR with a migration, until the user says it has been run on Supabase
-  - a PR changing `.claude/`, `CLAUDE.md` or `.github/`: these are the rules you work under
-  - a code PR without a reviewer verdict that covers its latest code commit; only the user can waive it
-- **Not ready:** write what is missing in your board entry, once per PR and head commit; don't message the owning session, it reads the board. Ask nobody to skip a check.
-- **Failed deploy:** stop auto mode, tell the user, and merge nothing more until they answer.
-- **Step 7:** report in 1 to 3 lines: what is live, what is held and what the user must do. If nothing changed, say so in one line.
-- **Keep the desk small.** Read only the `gh` fields and board lines step 2 needs, and never whole diffs. After 5 rounds, or when a round read a lot (big conflicts, many PRs), end your report with: "Restart the desk: `/clear`, then `/merge auto`." A fresh desk costs ~40k per round; an old one costs 200k+.
+When it exits:
+
+- **Hold** (migration, rules): ask the user and start `auto` again right away so the rest goes on. Once they answer, `stop` it and start it with the `-ok` flag.
+- **Problem** (conflicts, failed checks, missing review): see "Conflicts or failed checks" in step 5. The reason is already on the board. Then start `auto` again; it won't wake you twice for the same commit and reason.
+- **Failed deploy (exit 2):** tell the user and don't start `auto` again until they answer.
+- **Tool error (exit 1):** read its last line, tell the user if you can't clear it. The next start first verifies any deploy left unchecked.
+- **Done or time up:** start it again unless the user turned auto off.
+- Do step 6 if a backlog close is due.
+- Report in 1 to 3 lines: what went live since the last report, what is held and what the user must do.
+- **Keep the desk small.** After 5 rounds, or when a round read a lot, end your report with: "Restart the desk: `/clear`, then `/merge auto`." A fresh desk costs ~40k per round; an old one costs 200k+.
 
 ## 1. One merger at a time
 
