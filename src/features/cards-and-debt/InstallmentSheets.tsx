@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { digitsOnly, ErrorNote, Field, FormButtons, ProgressBar, Switch } from '../../components/ui/controls'
 import { MoneyField } from '../../components/ui/MoneyField'
 import { OnCard, Sheet } from '../../components/ui/Sheet'
-import { billedSince, dayInMonth, installmentChip, round2, usedHoldsFuture, type CardView, type InstallmentView } from '../../lib/calculators'
+import { billedSince, dayInMonth, flatPeriodAmount, installmentChip, round2, usedHoldsFuture, type CardView, type InstallmentView } from '../../lib/calculators'
 import { baht, shortDate, toNumber } from '../../lib/format'
 import { addInstallment, closeInstallment, deleteInstallment, updateInstallment } from '../../store/data'
 import { closeSheet, openSheet, useUi } from '../../store/ui'
@@ -87,6 +87,8 @@ export function InstallmentForm({ card, item }: { card: CardView; item?: Install
   const [monthly, setMonthly] = useState(item ? String(item.monthly_amount) : '')
   const [paidText, setPaid] = useState(item ? String(item.paid) : '')
   const [totalText, setTotal] = useState(item ? String(item.total_months) : '')
+  const [priceText, setPrice] = useState('')
+  const [rateText, setRate] = useState('')
   const [tried, setTried] = useState(false)
   // A new installment is usually one the bank already shows in the card's "used" amount.
   const [inBalance, setInBalance] = useState(true)
@@ -97,6 +99,12 @@ export function InstallmentForm({ card, item }: { card: CardView; item?: Install
   const months = Number(totalText)
   const periodsOk = months >= 1 && paid <= months
   const valid = name.trim() !== '' && amount > 0 && periodsOk
+
+  // JJ-01: helper only. Rate and price are never saved; a typed "ยอดต่องวด" stays until one of them changes.
+  function helper(price: string, rate: string, monthsText: string) {
+    const v = flatPeriodAmount(toNumber(price), Number(monthsText), Number(rate))
+    if (rate.trim() !== '' && v > 0) setMonthly(String(v))
+  }
 
   function save(e: FormEvent) {
     e.preventDefault()
@@ -126,7 +134,11 @@ export function InstallmentForm({ card, item }: { card: CardView; item?: Install
         <div className="grid grid-cols-3 gap-2.5">
           <MoneyField label="ยอดต่องวด" placeholder="0" value={monthly} onValue={setMonthly} />
           <Field label="จ่ายแล้ว (งวด)" inputMode="numeric" placeholder="0" value={paidText} onValue={(v) => setPaid(digitsOnly(v, 3))} />
-          <Field label="ทั้งหมด (งวด)" inputMode="numeric" placeholder="10" value={totalText} onValue={(v) => setTotal(digitsOnly(v, 3))} />
+          <Field label="ทั้งหมด (งวด)" inputMode="numeric" placeholder="10" value={totalText} onValue={(v) => { const t = digitsOnly(v, 3); setTotal(t); helper(priceText, rateText, t) }} />
+        </div>
+        <div className="grid grid-cols-2 gap-2.5">
+          <MoneyField label="ยอดผ่อนทั้งหมด (ไม่บังคับ)" placeholder="0" value={priceText} onValue={(v) => { setPrice(v); helper(v, rateText, totalText) }} />
+          <Field label="ดอกเบี้ย % ต่อเดือน" inputMode="decimal" placeholder="0.74" value={rateText} onValue={(v) => { const r = v.replace(/[^\d.]/g, '').slice(0, 5); setRate(r); helper(priceText, r, totalText) }} />
         </div>
         <div className="flex flex-col gap-2 rounded-[14px] bg-violet-50 p-3 text-xs text-violet-800">
           <ProgressBar percent={periodsOk ? (paid / months) * 100 : 0} className="h-1.5 bg-violet-200 text-violet-600" />
