@@ -16,6 +16,7 @@ import { AccountList } from '../accounts/AccountList'
 import { WalletList } from '../wallets/WalletList'
 import { AccountButton } from '../auth/Account'
 import { CardCarousel } from './CardCarousel'
+import { linkedRows, net } from '../../lib/deletedLabel'
 import { PaymentHistory } from './PaymentHistory'
 
 const ACCOUNT_TABS: { id: AccountTab; label: string; add: string }[] = [
@@ -233,6 +234,26 @@ function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
   )
 }
 
+/** JJ-143: opens the rows charged to this card; hidden when there are none. */
+export function LinkedRow({ card }: { card: CardView }) {
+  const transactions = useData((s) => s.transactions)
+  const rows = linkedRows(transactions, card.id)
+  if (rows.length === 0) return null
+  return (
+    <button onClick={() => openSheet({ kind: 'cardLinked', cardId: card.id, view: true })} className="flex min-h-11 w-full items-center gap-2.5 text-left">
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-sm font-bold">รายการที่ใช้บัตรนี้</span>
+        <span className="truncate text-xs text-muted">
+          {rows.length} รายการ · รวม {baht(net(rows))}
+        </span>
+      </span>
+      <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-600">
+        <ChevronRight size={16} strokeWidth={2.4} />
+      </span>
+    </button>
+  )
+}
+
 function CardDetail({ card, cycle, cycles, pool }: { card: CardView; cycle: CycleView; cycles: CycleView[]; pool?: LimitPool }) {
   const today = useUi((s) => s.today)
   const subsMonthly = monthlyCost(card.subscriptions)
@@ -252,6 +273,7 @@ function CardDetail({ card, cycle, cycles, pool }: { card: CardView; cycle: Cycl
       <CardLimit card={card} cycles={cycles} pool={pool} />
       <LatestBill card={card} cycle={cycle} />
       <ThisCycle cycle={cycle} />
+      <LinkedRow card={card} />
 
       <Fold
         title="รายการผ่อนชำระ"
