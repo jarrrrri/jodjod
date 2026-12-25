@@ -1,5 +1,6 @@
 // Side-effecting half of scripts/merge-queue.mjs. `io` holds every outside call so tests can fake them:
 //   sh(cmd, args) -> stdout, throws on failure · sleep(ms) · now() · log(line)
+//   onAttempt(m) · onRefused(m) · onMerged(m) · onCleaned(m): what to remember about a merge
 //   readBoard() · appendBoard(text) · load() / save(state) · stopped() -> boolean
 import { evaluate, isCode, parseBoard, pickNext } from './merge-queue-lib.mjs'
 
@@ -11,6 +12,8 @@ const short = (sha) => sha.slice(0, 7)
 export class Stop extends Error {}
 /** Something that ends work on one PR; the rest of the queue goes on. */
 export class PrProblem extends Error {}
+/** GitHub never said whether a merge happened. Nothing may be merged until settle() knows. */
+export class Unconfirmed extends Error {}
 
 export function createQueue(io) {
   const git = (...a) => io.sh('git', a)
@@ -121,16 +124,48 @@ export function createQueue(io) {
     })
   }
 
-  function merge(p, onMerged) {
-    checkStop()
-    try { gh('pr', 'merge', String(p.number), '--merge', '--match-head-commit', p.headRefOid) } catch (e) {
-      if (view(p.number, 'state').state !== 'MERGED') throw new PrProblem(`merge refused: ${String(e.stderr ?? e.message).trim().split('\n')[0]}`)
+  /** Did m really merge? Asks GitHub, then looks for the commit in main, a few times. Throws Unconfirmed if neither tells. */
+  async function isMerged(m) {
+    let open = 0
+    for (let left = 3; ; left--) {
+      try {
+        const { state } = view(m.number, 'state')
+        if (state === 'MERGED') return true
+        // GitHub may still be finishing the merge: only a second look, after a pause, proves it did not happen.
+        if (state && ++open > 1) return false
+      } catch { /* no answer */ }
+      // Main only proves a merge; not finding it there proves nothing.
+      if (ok('fetch', '-q', 'origin') && ok('merge-base', '--is-ancestor', m.sha, 'origin/main')) return true
+      if (!left) throw new Unconfirmed(`#${m.number}: no answer from GitHub, merge unconfirmed`)
+      await pause(10_000)
     }
-    onMerged() // saved before anything else can fail
-    io.log(`#${p.number}: merged at ${short(p.headRefOid)}`)
+  }
+
+  function landed(m) {
+    io.onMerged?.(m) // saved before anything else can fail
+    io.log(`#${m.number}: merged at ${m.head}`)
     let out = ''
-    try { out = io.sh('scripts/cleanup-merged.sh', [p.headRefName]) } catch (e) { out = String(e.stdout ?? '') || 'SKIP cleanup failed' }
-    return rows(out).filter((l) => l.startsWith('SKIP'))
+    try { out = io.sh('scripts/cleanup-merged.sh', [m.branch]) } catch (e) { out = String(e.stdout ?? '') || 'SKIP cleanup failed' }
+    m.skipped = rows(out).filter((l) => l.startsWith('SKIP'))
+    io.onCleaned?.(m)
+  }
+
+  /** Finish a merge whose result is not known: record it as merged, or forget it. Returns whether it merged. */
+  async function settle(m) {
+    const yes = await isMerged(m)
+    if (yes) landed(m)
+    else io.onRefused?.(m)
+    return yes
+  }
+
+  async function merge(m) {
+    checkStop()
+    io.onAttempt?.(m) // so a lost reply or a killed run can't hide a merge
+    try { gh('pr', 'merge', String(m.number), '--merge', '--match-head-commit', m.sha) } catch (e) {
+      if (!await settle(m)) throw new PrProblem(`merge refused: ${String(e.stderr ?? e.message).trim().split('\n')[0]}`)
+      return
+    }
+    landed(m)
   }
 
   /** Deploy result for the newest commit on main. A newer push cancels older runs, so follow main. */
@@ -179,9 +214,8 @@ export function createQueue(io) {
             await update(p)
             continue
           }
-          const m = { number: p.number, title: p.title, head: short(p.headRefOid), docsOnly: p.docsOnly }
-          m.skipped = merge(p, () => io.onMerged?.(m))
-          io.onCleaned?.(m)
+          const m = { number: p.number, title: p.title, head: short(p.headRefOid), sha: p.headRefOid, branch: p.headRefName, docsOnly: p.docsOnly }
+          await merge(m)
           merged.push(m)
         } catch (e) {
           if (!(e instanceof PrProblem)) throw e
@@ -196,5 +230,5 @@ export function createQueue(io) {
     }
   }
 
-  return { gather, round, deploy, covers }
+  return { gather, round, deploy, covers, settle }
 }

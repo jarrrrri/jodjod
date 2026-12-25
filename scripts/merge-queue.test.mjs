@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createQueue, Stop } from './merge-queue-engine.mjs'
+import { createQueue, Stop, Unconfirmed } from './merge-queue-engine.mjs'
 import { checksState, dependsOn, evaluate, isDocsOnly, parseApprovals, parseBoard, pickNext, relayedVerdict, reviewState, verdictOf } from './merge-queue-lib.mjs'
 
 // The real binary: macOS's /usr/bin/git is a slow launcher, and these tests start git hundreds of times.
@@ -45,6 +45,20 @@ describe('verdicts', () => {
     ['Task: waiting for reviewer: ready to merge', false],
     ['Next: reviewer: ready to merge', false],
     ['reviewer: ready to merge\nTask: should-fix 1 applied', false],
+    ['Needs: reviewer verdict ready to merge', false],
+    ['Waiting: reviewer verdict ready to merge', false],
+    ['Blocked: reviewer ready to merge', false],
+    ['Needs: CI pass, reviewer verdict ready to merge', false],
+    ['Still waiting on: checks pass; reviewer: ready to merge', false],
+    ['Tests: pass; next: reviewer ready to merge', false],
+    ['Waiting on #12: CI pass, reviewer ready to merge', false],
+    ['Tests: ok; needs (JJ-12): CI pass, reviewer ready to merge', false],
+    ['- Needs CI pass, reviewer verdict ready to merge', false],
+    ['Task: reviewer verdict: ready to merge', true],
+    ['Tests: reviewer (opus): ready to merge', true],
+    ['Note: checks pass, reviewer verdict ready to merge', true],
+    ['Lint: ok; reviewer: ready to merge', true],
+    ['Reviewer verdict: ready to merge', true],
   ])('relayed: %s -> %s', (body, want) => expect(relayedVerdict({ body })).toBe(want))
 
   const code = [{ sha: B, at: at('10:30'), code: false }, { sha: A, at: at('10:00'), code: true }]
@@ -127,7 +141,7 @@ it('pickNext: migration, then smaller of two sharing a file, docs last', () => {
 
 // A real git "GitHub" and clone in a temp folder; only gh is faked.
 describe('queue with real git', { timeout: 30_000 }, () => {
-  let root, origin, work, prs, stopped, oks, board, deployed, onMerge, naps, saved
+  let root, origin, work, prs, stopped, oks, board, deployed, onMerge, naps, saved, pending, ghDown, cleaned
   const git = (cwd, ...a) => execFileSync(GIT, ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
   const head = (b) => git(origin, 'rev-parse', b).trim()
   const push = (b, file, text) => {
@@ -145,6 +159,7 @@ describe('queue with real git', { timeout: 30_000 }, () => {
   const open = (number, branch) => prs.push({ number, branch, state: 'OPEN' })
   const verdict = (b) => { board += `## 2099-01-01 00:00 · reviewer · ${b}\nStatus: done\nVerdict: ready to merge.\n` }
   const gh = (a) => {
+    if (ghDown(a)) throw new Error('connection lost')
     const p = prs.find((x) => String(x.number) === a[2])
     const info = (x) => ({ ...pr({ changes: undefined, commits: undefined }), number: x.number, headRefName: x.branch, headRefOid: head(x.branch), state: x.state, ...x.over })
     if (a[1] === 'list' && a[0] === 'pr') return JSON.stringify(prs.filter((x) => x.state === 'OPEN').map(info))
@@ -153,18 +168,20 @@ describe('queue with real git', { timeout: 30_000 }, () => {
     if (a[1] === 'update-branch') { mergeInto(p.branch, 'origin/main'); return '' }
     if (a[1] === 'merge') {
       expect(a.slice(3)).toEqual(['--merge', '--match-head-commit', head(p.branch)])
-      mergeInto('main', head(p.branch)); p.state = 'MERGED'; onMerge(p); return ''
+      mergeInto('main', head(p.branch)); p.state = 'MERGED'; onMerge(p)
+      if (ghDown(['pr', 'merge reply'])) throw new Error('connection lost')
+      return ''
     }
     throw new Error(`unexpected gh ${a.join(' ')}`)
   }
   const queue = () => createQueue({
-    sh: (c, a) => c === 'git' ? git(work, ...a) : c === 'gh' ? gh(a) : 'deleted remote x\n',
-    sleep: async () => naps(), onMerged: (m) => saved.push(m), now: Date.now, log: () => {}, readBoard: () => board, load: () => ({ oks }), stopped: () => stopped,
+    sh: (c, a) => c === 'git' ? git(work, ...a) : c === 'gh' ? gh(a) : (cleaned.push(...a), 'deleted remote x\n'),
+    sleep: async () => naps(), onAttempt: (m) => pending.push(m), onRefused: () => pending.pop(), onMerged: (m) => { pending.pop(); saved.push(m) }, now: Date.now, log: () => {}, readBoard: () => board, load: () => ({ oks }), stopped: () => stopped,
   })
 
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'mq-')); origin = join(root, 'o.git'); work = join(root, 'w')
-    prs = []; oks = []; board = ''; stopped = false; deployed = 'success'; onMerge = () => {}; naps = () => {}; saved = []
+    prs = []; oks = []; board = ''; stopped = false; deployed = 'success'; onMerge = () => {}; naps = () => {}; saved = []; pending = []; cleaned = []; ghDown = () => false
     git(root, 'init', '-q', '--bare', '-b', 'main', origin); git(root, 'init', '-q', '-b', 'main', work)
     git(work, 'remote', 'add', 'origin', origin)
     writeFileSync(join(work, 'README.md'), 'x'); git(work, 'add', '-A'); git(work, 'commit', '-qm', 'init')
@@ -213,6 +230,51 @@ describe('queue with real git', { timeout: 30_000 }, () => {
     naps = () => { prs[0].over = {} }
     expect((await queue().round()).merged).toHaveLength(1)
     expect(saved.map((m) => m.number)).toEqual([1])
+  })
+  describe('when the reply to a merge is lost', () => {
+    let lost
+    beforeEach(() => {
+      push('docs/a', 'docs/a.md', '1'); push('docs/b', 'docs/b.md', '1'); open(1, 'docs/a'); open(2, 'docs/b')
+      lost = false
+      onMerge = (p) => { lost = p.number === 1 }
+      ghDown = (a) => lost && ['merge reply', 'view'].includes(a[1])
+    })
+    it('asks again until GitHub answers', async () => {
+      onMerge = (p) => { lost = p.number === 1; if (lost) git(work, 'remote', 'set-url', 'origin', join(root, 'gone')) }
+      naps = () => { lost = false; git(work, 'remote', 'set-url', 'origin', origin) }
+      expect((await queue().round()).merged.map((m) => m.number)).toEqual([1, 2])
+    })
+    it('finds the merge in main when only gh is down', async () => {
+      expect((await queue().round()).merged.map((m) => m.number)).toEqual([1, 2])
+      expect(saved.map((m) => m.number)).toEqual([1, 2])
+      expect(cleaned).toEqual(['docs/a', 'docs/b'])
+    })
+    it('stops as unconfirmed when nothing answers, and settles it later', async () => {
+      onMerge = () => { lost = true; git(work, 'remote', 'set-url', 'origin', join(root, 'gone')) }
+      const e = await queue().round().catch((x) => x)
+      expect(e).toBeInstanceOf(Unconfirmed)
+      expect(e.partial.merged).toEqual([])
+      expect(pending.map((m) => m.number)).toEqual([1])
+      expect(prs[1].state).toBe('OPEN')
+      lost = false
+      await queue().settle(pending[0])
+      expect(saved.map((m) => m.number)).toEqual([1])
+      expect(pending).toEqual([])
+      expect(cleaned).toEqual(['docs/a'])
+    })
+    it('does not trust an OPEN seen while GitHub is still merging', async () => {
+      const m = { number: 1, title: 't', head: 'x', sha: head('docs/a'), branch: 'docs/a' }
+      naps = () => { prs[0].state = 'MERGED' }
+      expect(await queue().settle(m)).toBe(true)
+      expect(saved).toEqual([m])
+    })
+    it('a real refusal is still a refusal', async () => {
+      ghDown = (a) => a[1] === 'merge'
+      const r = await queue().round()
+      expect(r.merged).toEqual([])
+      expect(r.prs.map((p) => p.reasons[0])).toEqual(['merge refused: connection lost', 'merge refused: connection lost'])
+      expect(pending).toEqual([])
+    })
   })
   it('a hold is released only for the commit the user answered about', async () => {
     push('feat/a', 'supabase/migrations/0001_a.sql', '1'); open(1, 'feat/a'); verdict('feat/a')
@@ -282,5 +344,21 @@ esac
     file('w/.git/merge-queue/state.json', JSON.stringify({ unreported: [{ number: 1, title: 't', head: sha.slice(0, 7), docsOnly: false }] }))
     expect(run('run', '--approve', `1:${sha}`)).toMatch(/merged: #1 t$/m)
     expect(board()).toContain('merge-queue merged #1')
+  })
+  it('reports an unconfirmed merge, and the next start finds out and reports it as merged', () => {
+    const gh = readFileSync(join(root, 'bin/gh'), 'utf8')
+    // The merge happens, but its reply is lost, nothing answers any more, and the queue is told to stop.
+    file('bin/gh', gh.replace("&& echo '[]' > prs.json ;;", "&& echo '[]' > prs.json; mv o.git gone.git; cp w/.git/merge-queue/lock w/.git/merge-queue/stop; exit 1 ;;"), 0o755)
+    let e
+    try { run('run', '--approve', `1:${sha}`) } catch (x) { e = x }
+    expect(e?.status).toBe(3)
+    expect(e.stdout).toContain('UNCONFIRMED: #1')
+    expect(board()).toMatch(/Status: blocked\nTask: merge-queue UNCONFIRMED: #1/)
+    expect(board()).not.toContain('not merged')
+    renameSync(join(root, 'gone.git'), join(root, 'o.git'))
+    expect(run('run', '--approve', `1:${sha}`)).toMatch(/merged: #1 t \(cleanup/)
+    expect(board()).toContain('merge-queue merged #1')
+    expect(board()).toContain('Deploy: 7 success')
+    expect(JSON.parse(readFileSync(statePath(), 'utf8'))).toMatchObject({ pending: [], unreported: [], deploy: null })
   })
 })

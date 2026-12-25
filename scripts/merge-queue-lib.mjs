@@ -36,18 +36,23 @@ export function verdictOf(entry) {
   return m && !CONDITION.test(m[1]) && !mustFix ? 'ready' : 'other'
 }
 
+// Labels that may stand right before a relayed verdict, and ones that say it is still to come.
+const PLAIN_LABEL = /^\s*(task|tests?|checks?|ci|lint|build|notes?|reviews?|results?|status|done):/i
+const OPEN = '(next|needs?|needed|wait\\w*|await\\w*|pending|blocked|hold|todo|missing|requires?|required)\\b'
+const OPEN_LABEL = new RegExp(`^\\W*${OPEN}|(^|[.;,|])[^\\w.;,|]*([\\w-]+ )*${OPEN}[^:.;,|]*:`, 'i')
+
 /**
  * Workers often pass on their reviewer's verdict in their own entry ("lint ok; reviewer (opus): ready to merge").
- * Accept it only as a plain statement: nothing but a label or ticket before it in its clause (so not
- * "needs reviewer: ready to merge"), no condition, and no fix made after the review.
+ * Accept it only as a plain statement: nothing but a plain label or ticket before it in its clause (so not
+ * "needs reviewer: ready to merge"), no "Needs:" or "Waiting:" label earlier in the line, no condition, and no fix made after the review.
  */
 export function relayedVerdict(entry) {
   if (/\bafter (the )?review|\b(must|should)[- ]?fix\w*\b.*\b(fixed|applied|done|addressed)\b|\bminors?\b.*\bfixed\b/i.test(entry.body)) return false
   return entry.body.split('\n').some((l) => {
     if (/^\W*next\b/i.test(l)) return false
     const m = l.match(/\breviewer(?: \([\w .-]+\)| opus| sonnet)?(?: verdict)?:? ready to merge\b([^.;\n]*)/i)
-    if (!m) return false
-    const before = l.slice(0, m.index).split(/[.;,|]/).pop().replace(/^\s*\w+:/, '')
+    if (!m || OPEN_LABEL.test(l.slice(0, m.index))) return false
+    const before = l.slice(0, m.index).split(/[.;,|]/).pop().replace(PLAIN_LABEL, '')
     return /^(\s|JJ-\d+|#\d+|PR|CI|checks?|pass(es)?|and|worker|[+&·])*$/i.test(before)
       && !CONDITION.test(m[1]) && !/\b(fix(ed|es)?|applied|addressed|must-fix|should-fix)\b/i.test(l.slice(m.index))
   })
