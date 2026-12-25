@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CreditCard, Installment, PayType, Transaction } from '../types/database'
-import { cardView, cashSummary, debtParts, initialFromUsed, lastDate, monthSummary, nextDate, payoffOrder } from './calculators'
+import { cardView, flatPeriodAmount, cashSummary, debtParts, initialFromUsed, lastDate, monthSummary, nextDate, payoffOrder } from './calculators'
 
 const today = new Date(2026, 11, 20, 12)
 const nextMonth = new Date(2027, 0, 5, 12)
@@ -176,5 +176,22 @@ describe('initialFromUsed', () => {
     expect(initialFromUsed(27699, v)).toBe(6000)
     expect(initialFromUsed(30000, v)).toBe(8301)
     expect(initialFromUsed(5000)).toBe(5000)
+  })
+})
+
+describe('flatPeriodAmount (JJ-01)', () => {
+  it('adds the flat monthly interest to each period', () => {
+    expect(flatPeriodAmount(24000, 10, 0.74)).toBe(2577.6)
+  })
+  it('0% is total / months', () => {
+    expect(flatPeriodAmount(24000, 10, 0)).toBe(2400)
+  })
+  it('rounds to 2 decimals', () => {
+    expect(flatPeriodAmount(10000, 3, 0)).toBe(3333.33)
+  })
+  it('does not crash on months 0 or empty total', () => {
+    expect(flatPeriodAmount(24000, 0, 0.74)).toBe(0)
+    expect(flatPeriodAmount(0, 10, 0.74)).toBe(0)
+    expect(flatPeriodAmount(NaN, NaN, NaN)).toBe(0)
   })
 })
