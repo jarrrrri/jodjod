@@ -93,3 +93,24 @@ export function pickedPayMethod(
   const wallet = activeWallets(accounts).find((w) => w.id === pick.walletId)
   return wallet && { to: { cardId: null, walletId: wallet.id, exact: true }, label: wallet.name, color: walletColor(wallet).fg }
 }
+
+/** What the user changed by hand on one slip. */
+export interface SlipPicked {
+  category?: CategoryRef
+  pay?: SlipPick
+}
+
+/** The user's own lists and what is picked in the chat. */
+export interface SlipData {
+  custom: CustomCategory[]
+  cards: CreditCard[]
+  accounts: Account[]
+  payWith: string | null
+  chatWalletId: string | null
+}
+
+/** Where one slip is saved: what was picked by hand, else what was found. The row shown and the save both use this. */
+export const slipTarget = (slip: Slip, title: string, picked: SlipPicked, { custom, cards, accounts, payWith, chatWalletId }: SlipData) => ({
+  category: pickedCategory(picked.category ?? null, title, custom),
+  pay: pickedPayMethod(picked.pay ?? null, cards, accounts) ?? slipPayMethod(slip, cards, payWith, chatWalletId, accounts),
+})
