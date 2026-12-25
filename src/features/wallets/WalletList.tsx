@@ -1,7 +1,7 @@
 import { ArrowDownLeft, ArrowDownUp, ArrowLeftRight, ArrowUpRight, ChevronDown, ChevronRight, Plus } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { baht } from '../../lib/format'
-import { activeWallets, monthFlowAll, WALLET_KIND_LABEL, walletBalance, walletColor, walletGroups, walletMonthFlow, walletsTotal } from '../../lib/wallets'
+import { activeWallets, monthFlowAll, WALLET_KIND_LABEL, walletBalance, walletColor, walletGroups, walletMonthFlow, walletMonthTransfers, walletsTotal } from '../../lib/wallets'
 import { useData } from '../../store/data'
 import { openSheet, openWalletDetail, useUi } from '../../store/ui'
 import type { Account, WalletKind } from '../../types/database'
@@ -63,6 +63,7 @@ export function WalletList() {
               open={openId === w.id}
               balance={walletBalance(w, transactions)}
               flow={walletMonthFlow(w, transactions, today)}
+              moved={walletMonthTransfers(w, transactions, today)}
               onToggle={() => setOpenId(toggleRow(openId, w.id))}
             />
           ))}
@@ -90,11 +91,12 @@ export function WalletList() {
   )
 }
 
-function FlowBox({ label, value, tone }: { label: string; value: string; tone: string }) {
+function FlowBox({ label, value, tone, note }: { label: string; value: string; tone: string; note?: string | false }) {
   return (
     <div className="flex min-w-0 flex-col rounded-xl bg-slate-50 px-3 py-2">
       <span className="text-[11px] text-muted">{label}</span>
       <span className={`text-[15px] font-bold break-words ${tone}`}>{value}</span>
+      {note && <span className="text-[11px] text-muted">{note}</span>}
     </div>
   )
 }
@@ -105,10 +107,12 @@ interface RowProps {
   open: boolean
   balance: number
   flow: { in: number; out: number }
+  /** Transfers of the month, which `flow` leaves out. */
+  moved: { in: number; out: number }
   onToggle: () => void
 }
 
-function WalletRow({ wallet: w, first, open, balance, flow, onToggle }: RowProps) {
+function WalletRow({ wallet: w, first, open, balance, flow, moved, onToggle }: RowProps) {
   const kind = w.kind as WalletKind
   const Icon = WALLET_ICON[kind]
   const color = walletColor(w)
@@ -133,8 +137,8 @@ function WalletRow({ wallet: w, first, open, balance, flow, onToggle }: RowProps
       {open && (
         <div id={panel} className="flex flex-col gap-2.5 pb-3">
           <div className="grid grid-cols-2 gap-2">
-            <FlowBox label="เงินเข้าเดือนนี้" value={plus(flow.in)} tone="text-emerald-700" />
-            <FlowBox label="เงินออกเดือนนี้" value={minus(flow.out)} tone="text-rose-700" />
+            <FlowBox label="เงินเข้าเดือนนี้" value={plus(flow.in)} tone="text-emerald-700" note={moved.in > 0 && `รับโอนอีก ${baht(moved.in)} ไม่นับรวม`} />
+            <FlowBox label="เงินออกเดือนนี้" value={minus(flow.out)} tone="text-rose-700" note={moved.out > 0 && `โอนออกอีก ${baht(moved.out)} ไม่นับรวม`} />
           </div>
           <div className="flex gap-2">
             <FlowButton onClick={() => openSheet({ kind: 'walletFlow', walletId: w.id, mode: 'in' })}>
