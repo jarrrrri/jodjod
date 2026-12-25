@@ -48,4 +48,24 @@ export class Accounts {
   async expectValue(name: string, value: string) {
     await expect(this.portfolio(name)).toContainText(value)
   }
+
+  /** Edit form > "ลบ": the confirm names the account and says how many rows stay. */
+  async openDelete(name: string) {
+    await this.portfolio(name).click()
+    await this.page.getByRole('dialog', { name: 'แก้ไขพอร์ต / มูลค่า' }).getByRole('button', { name: 'ลบ', exact: true }).click()
+    await expect(this.deleteConfirm(name)).toBeVisible()
+  }
+
+  deleteConfirm(name: string) {
+    return this.page.getByRole('alertdialog', { name: `ลบ “${name}”?` })
+  }
+
+  async confirmDelete(name: string) {
+    await this.deleteConfirm(name).getByRole('button', { name: 'ลบเลย' }).click()
+    await expect(this.deleteConfirm(name)).toBeHidden()
+  }
+
+  async expectNoPortfolio(name: string) {
+    await expect(this.portfolio(name)).toHaveCount(0)
+  }
 }

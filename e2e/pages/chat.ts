@@ -147,4 +147,19 @@ export class Chat {
   async switchTo(direction: '− จ่าย' | '+ รับ') {
     await this.page.getByRole('group', { name: 'ประเภทรายการ' }).getByRole('button', { name: direction }).click()
   }
+
+  /** A chip of the "จ่ายด้วย" row in the open edit sheet, e.g. "บัตรลบทดสอบ (ลบแล้ว)". */
+  editPayChip(label: string): Locator {
+    return this.sheet().getByRole('group', { name: 'จ่ายด้วย' }).getByRole('button', { name: label })
+  }
+
+  async saveEdit() {
+    await this.sheet().getByRole('button', { name: 'บันทึกการแก้ไข' }).click()
+    await expect(this.sheet()).toBeHidden()
+  }
+
+  /** Any text in the chat feed, e.g. the "(ลบแล้ว)" note of a deleted card or account. */
+  async expectFeedText(text: string | RegExp) {
+    await expect(this.page.getByText(text).first()).toBeVisible()
+  }
 }

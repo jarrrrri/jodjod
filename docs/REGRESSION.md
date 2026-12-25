@@ -64,7 +64,7 @@ Locators: `getByRole` / `getByText` with the Thai UI text first. Add `data-testi
 | accounts | e2e/specs/accounts.spec.ts | covered (R3, investment side) |
 | ai | e2e/specs/ai.spec.ts | yes (R11: privacy page, consent + mocked ai-parse; AI UI only with the e2e flag) |
 | auth | e2e/specs/auth.spec.ts | covered (R5) |
-| cards-and-debt | e2e/specs/cards-and-debt.spec.ts | covered (R6: CD-7 to CD-16 and CD-31 to CD-35; CD-1 to CD-6 and CD-17 to CD-30 still no spec) |
+| cards-and-debt | e2e/specs/cards-and-debt.spec.ts | covered (R6: CD-7 to CD-16 and CD-31 to CD-35; CD-1 to CD-6 and CD-17 to CD-30 still no spec); e2e/specs/card-delete.spec.ts covers SD-1 to SD-17 (SD-11 and SD-16 are `test.fixme`, manual only; SD-18 to SD-20 still no spec) |
 | categories | e2e/specs/categories.spec.ts | covered (R4) |
 | loans | e2e/specs/loans.spec.ts | covered (R7) |
 | monthly-summary | e2e/specs/monthly-summary.spec.ts | covered (R12: MS-1; JJ-53 MS-1 to MS-8; JJ-54 AS-1 to AS-10) |
@@ -379,7 +379,7 @@ A recurring item with no card uses the wallet picked in its form (money out and 
 | RW-13 | Wallet with a very long name, 375px width | Name truncates in the chips, badge and long-cycle line; nothing overflows | |
 | RW-14 | Before migration 0017 is applied | List loads; card items add and edit; adding an item on a wallet shows "บันทึกไม่สำเร็จ" and rolls back | |
 
-### ลบบัตร/บัญชีแล้วรายการยังอยู่ (JJ-82, no spec yet)
+### ลบบัตร/บัญชีแล้วรายการยังอยู่ (JJ-82, spec: e2e/specs/card-delete.spec.ts)
 
 Soft delete: a deleted card (`deleted_at`) or investment account (`archived_at`) is hidden but its transactions keep the link.
 
@@ -395,12 +395,12 @@ Soft delete: a deleted card (`deleted_at`) or investment account (`archived_at`)
 | SD-8 | In the list tap a row, delete it (or move it to another card) | Row leaves the list; count and sum update; with none left: "ไม่มีรายการที่ผูกกับบัตรนี้แล้ว" | |
 | SD-9 | List: back arrow and "ลบบัตรนี้" return to the pop-up with the new count; "ไม่ลบบัตร" returns to the card page, no pop-up. Backdrop, Escape and "ยกเลิก ไม่ลบ" close the pop-up | Nothing changed | |
 | SD-10 | Savings account and an investment account, each with a deposit: delete each (savings from its details, investment from its form) | Confirm says "มี 1 รายการผูกกับบัญชีนี้ รายการจะยังอยู่"; account gone from the list and the invested total; deposit still in chat as "<name> (ลบแล้ว)"; cash left unchanged | |
-| SD-11 | Delete while offline | Toast, card with its installments and recurring items comes back; rows unchanged | |
+| SD-11 | Delete while offline | Toast, card with its installments and recurring items comes back; rows unchanged | fixme: manual (demo store has no remote, save cannot fail) |
 | SD-12 | JJ-100: list with 3+ rows, tap "ลบหลายรายการ" | Button becomes "ยกเลิก", left shows "เลือกแล้ว (0) รายการ"; rows show empty checkboxes instead of chevrons; note "ติ๊กรายการที่ต้องการลบ เลือกได้หลายรายการ"; bottom bar "เลือกทั้งหมด" and grey disabled "ลบรายการ". Empty list: no "ลบหลายรายการ" button | |
 | SD-13 | Tick 2 rows (tapping opens no form), then "เลือกทั้งหมด", then "ไม่เลือกเลย" | Count, note "เลือกแล้ว {k} รายการ · รวม {sum}" and "ลบ {k} รายการ" follow each tap; label toggles เลือกทั้งหมด / ไม่เลือกเลย | |
 | SD-14 | Tick 2, "ลบ 2 รายการ", then "ยกเลิก" in the confirm | Confirm "ลบ 2 รายการ?" with "รวม {sum} · รายการจะหายจากประวัติและสรุปรายเดือน กู้คืนไม่ได้"; after ยกเลิก nothing deleted, still 2 ticked | |
 | SD-15 | "ลบ 2 รายการ" → "ลบเลย" | Select mode ends; exactly those 2 rows gone from the list, chat, day sheet and month total; header count, sum and the pop-up count drop by 2; card balance updated | smoke |
-| SD-16 | Same as SD-15 while offline | Toast "บันทึกไม่สำเร็จ...", both rows come back, nothing deleted after reload | |
+| SD-16 | Same as SD-15 while offline | Toast "บันทึกไม่สำเร็จ...", both rows come back, nothing deleted after reload | fixme: manual (demo store has no remote, save cannot fail) |
 | SD-17 | In select mode tap back (or "ยกเลิก" on the row), then reopen the list | Select mode is off and nothing is ticked | |
 | SD-18 | Open a card page that has linked rows | Row "รายการที่ใช้บัตรนี้" under this cycle with "{n} รายการ · รวม {sum}"; with no rows the row says "ยังไม่มีรายการ" and shows "เพิ่ม" instead of ">" (JJ-145) | smoke |
 | SD-19 | Tap the row | Linked rows page in view mode: note "แตะรายการเพื่อแก้ไขหรือลบ", no "ไม่ลบบัตร / ลบบัตรนี้" bar; back returns to the card page | |
