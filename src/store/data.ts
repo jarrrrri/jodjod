@@ -704,6 +704,44 @@ export async function saveBill(id: string, total: number, minimum: number | null
   })
 }
 
+/**
+ * JJ-152: saves the "อัปเดตยอดจากแอปธนาคาร" sheet in one action. `limit` goes on every card of the
+ * pool (JJ-150); `usedAnchor` (dated now) and `bill` only on this card. null: keep the stored value.
+ */
+export async function saveBankUpdate(id: string, change: { limit: number | null; usedAnchor: number | null; bill: { total: number; minimum: number | null } | null }, isNew = false) {
+  const { cards, installments, transactions } = useData.getState()
+  const { today } = useUi.getState()
+  const card = find(cards, id)
+  if (!card) return false
+  const patch: Partial<CreditCard> = {}
+  if (change.bill) {
+    const initial = initialForBill(card, change.bill.total, installments, transactions, today)
+    if (initial == null) return false
+    if (initial !== card.initial_balance) patch.initial_balance = initial
+    Object.assign(patch, { bill_date: dateInput(latestStatementDate(card, today)), bill_total: change.bill.total, bill_minimum: change.bill.minimum, bill_source: 'user' })
+  }
+  if (change.usedAnchor !== null) Object.assign(patch, { used_anchor: change.usedAnchor, used_anchor_at: new Date().toISOString() })
+  // A card just added has nothing logged yet: with no bill typed its debt is the typed "used", as the
+  // old card form did, so the debt tab and the payoff plan count it.
+  if (isNew && !change.bill && change.usedAnchor !== null) patch.initial_balance = change.usedAnchor
+  const pool = cards.filter((c) => c.id === id || (!!card.limit_group && c.limit_group === card.limit_group))
+  const patches = new Map<string, Partial<CreditCard>>()
+  for (const c of pool) {
+    const p: Partial<CreditCard> = c.id === id ? { ...patch } : {}
+    if (change.limit !== null && c.credit_limit !== change.limit) p.credit_limit = change.limit
+    if (Object.keys(p).length) patches.set(c.id, p)
+  }
+  if (!patches.size) return true
+  const befores = pool.filter((c) => patches.has(c.id))
+  return commit(
+    (d) => ({ cards: d.cards.map((c) => (patches.has(c.id) ? { ...c, ...patches.get(c.id) } : c)) }),
+    (d) => ({ cards: befores.reduce((list, c) => patched(list, c.id, undo(c, patches.get(c.id)!)), d.cards) }),
+    async () => {
+      await Promise.all([...patches].map(([cardId, p]) => cardService.updateCard(cardId, p)))
+    },
+  )
+}
+
 export type CardInput = Omit<NewCard, 'id' | 'sort_order' | 'limit_group'>
 
 /**

@@ -89,14 +89,14 @@ describe('cards tab (worked example)', () => {
     const cycle = section(html, 'ยอดรูดรอบนี้')
     expect(cycle).toContain('~฿1,800')
     expect(cycle).toContain('ตัดยอด 3 ม.ค. 70 · ครบกำหนด 23 ม.ค. 70')
-    expect(text(html)).toContain('วงเงินว่าง ฿68,200')
+    expect(section(html, 'วงเงิน')).toContain('วงเงินคงเหลือ฿68,200')
   })
 
   it('card C: no bill yet, first bill 10 ม.ค. 70, ~฿400 this cycle', () => {
     const html = show('C')
     const bill = section(html, 'บิลล่าสุด')
     expect(bill).toContain('ยังไม่มีบิล บิลแรกจะออกวันที่ 10 ม.ค. 70')
-    expect(bill).toContain('ใส่ยอดบิลล่าสุด')
+    expect(bill).toContain('มีบิลที่ยังไม่ได้จ่ายอยู่? แก้ไขยอดตามแอปธนาคาร')
     // JJ-63: "ยอดรูดรอบนี้" can be paid ahead.
     expect(bill).toContain('ชำระบิล')
     expect(section(html, 'ยอดรูดรอบนี้')).toContain('~฿400')
@@ -112,7 +112,7 @@ describe('cards tab (worked example)', () => {
   it('never uses the old words', () => {
     for (const id of ['A', 'B', 'C']) {
       const page = text(show(id))
-      for (const word of ['ยอดที่ยังต้องชำระ', 'คงเหลือ', 'วันสรุปยอด', 'ว่าง ฿']) expect(page.replaceAll('วงเงินว่าง ฿', '')).not.toContain(word)
+      for (const word of ['ยอดที่ยังต้องชำระ', 'คงเหลือ', 'วันสรุปยอด', 'ว่าง ฿']) expect(page.replaceAll('วงเงินว่าง ฿', '').replaceAll('วงเงินคงเหลือ', '')).not.toContain(word)
     }
   })
 })
@@ -156,15 +156,15 @@ describe('states', () => {
     expect(carouselCard(html, 'บัตรเอส')).toContain('จ่าย ฿700.25')
   })
 
-  it('edited bill: "แก้ยอดเอง" with the bank minimum, and "แก้ยอดบิล" on the bill (JJ-141)', () => {
+  it('edited bill: "แก้ยอดเอง" with the bank minimum; the bill is edited in the bank-update sheet (JJ-152)', () => {
     const S = card({ id: 'S', card_name: 'บัตรเอส', initial_balance: 4000.5, bill_date: '2026-12-03', bill_total: 4000.5, bill_minimum: 400, bill_source: 'user' })
     const bill = section(show('S', { cards: [S], loans: [], transactions: [] }), 'บิลล่าสุด')
     expect(bill).toContain('แก้ยอดเอง')
     expect(bill).not.toContain('จาก Statement')
     expect(bill).toContain('ต้องจ่ายรอบนี้฿4,000.50')
     expect(bill).toContain('ขั้นต่ำของบิลนี้฿400')
-    // the button sits on the heading row, after the tag and before the amounts
-    expect(bill).toMatch(/บิลล่าสุด\s*แก้ยอดเอง\s*แก้ยอดบิล\s*ต้องจ่ายรอบนี้/)
+    expect(bill).toMatch(/บิลล่าสุด\s*แก้ยอดเอง\s*ต้องจ่ายรอบนี้/)
+    expect(bill).not.toContain('แก้ยอดบิล')
   })
 
   it('nothing to pay: "ไม่มีบิลที่ยังต้องจ่าย"', () => {
@@ -175,9 +175,9 @@ describe('states', () => {
     const A2 = { ...A, limit_group: 'g' }
     const D = card({ id: 'D', card_name: 'บัตรดี', limit_group: 'g', sort_order: 3 })
     const rows = [...example, charge('D', 2000, at(11, 10))]
-    const free = (id: string) => text(show(id, { cards: [A2, B, C, D], transactions: rows })).match(/วงเงินว่าง ฿[\d,]+/)?.[0]
-    expect(free('A')).toBe('วงเงินว่าง ฿66,200')
-    expect(free('D')).toBe('วงเงินว่าง ฿66,200')
+    const free = (id: string) => text(show(id, { cards: [A2, B, C, D], transactions: rows })).match(/วงเงินคงเหลือ฿[\d,]+/)?.[0]
+    expect(free('A')).toBe('วงเงินคงเหลือ฿66,200')
+    expect(free('D')).toBe('วงเงินคงเหลือ฿66,200')
   })
 })
 

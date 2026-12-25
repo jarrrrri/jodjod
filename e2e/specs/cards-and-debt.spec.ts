@@ -49,12 +49,12 @@ test.describe('cards-and-debt', () => {
 
     await cards.editBill(7234.56, 723)
 
-    await cards.expectToast('แก้ยอดบิลแล้ว')
+    await cards.expectToast('บันทึกยอดแล้ว')
     await cards.expectBillText('฿7,234.56')
     await cards.expectBillText('แก้ยอดเอง')
     await cards.expectBillText('฿723')
-    // Debt and free limit move by the same difference (7,234.56 - 6,000).
-    await cards.expectLimit('วงเงิน', baht(50000), baht(42765.44))
+    // JJ-152: a bill edit never moves "ใช้ไป", so the limit left stays.
+    await cards.expectLimit('วงเงิน', baht(50000), baht(44000))
 
     // The minimum is the stored one in the pay sheet.
     await cards.openPay()
@@ -72,7 +72,7 @@ test.describe('cards-and-debt', () => {
 
     await cards.expectBillText('฿7,234.56')
     await cards.expectBillText('แก้ยอดเอง')
-    await cards.expectLimit('วงเงิน', baht(50000), baht(42765.44))
+    await cards.expectLimit('วงเงิน', baht(50000), baht(44000))
   })
 
   test('CD-35 ttb card with a plan: the switch is off, other banks on, saving untouched keeps the debt (JJ-141) @cards-and-debt', async ({ app, cards }) => {
@@ -82,15 +82,15 @@ test.describe('cards-and-debt', () => {
     await cards.open()
     const before = await cards.limitLine()
 
-    await cards.openEditCard()
+    await cards.openBankSheet()
     await expect(cards.holdsFutureSwitch()).toHaveAttribute('aria-checked', 'false')
     const shownOff = await cards.usedField().inputValue()
     await cards.holdsFutureSwitch().click()
     await expect(cards.holdsFutureSwitch()).toHaveAttribute('aria-checked', 'true')
     expect(await cards.usedField().inputValue()).not.toBe(shownOff)
-    // Back to the default and save without typing in "ยอดที่ใช้ไป".
+    // Back to the default and save without typing in "ใช้ไป".
     await cards.holdsFutureSwitch().click()
-    await cards.saveCardForm()
+    await cards.saveBankSheet()
 
     expect(await cards.limitLine()).toBe(before)
   })
@@ -102,9 +102,9 @@ test.describe('cards-and-debt', () => {
     await cards.open()
     const before = await cards.limitLine()
 
-    await cards.openEditCard()
+    await cards.openBankSheet()
     await expect(cards.holdsFutureSwitch()).toHaveAttribute('aria-checked', 'true')
-    await cards.saveCardForm()
+    await cards.saveBankSheet()
 
     expect(await cards.limitLine()).toBe(before)
   })
@@ -248,8 +248,8 @@ test.describe('cards-and-debt', () => {
       await cards.expectLimit('วงเงินร่วม', baht(80000), baht(68000))
       // The details panel stays open when another card is picked, so open it last.
       await cards.openLimitDetails()
-      await expect(cards.limitParts()).toContainText('ใช้โดย บัตรเอทดสอบ')
-      await expect(cards.limitParts()).toContainText('วงเงินว่าง')
+      await expect(cards.limitParts()).toContainText('บัตรเอทดสอบ ใช้ไป')
+      await expect(cards.limitParts()).toContainText('รวมใช้ไป')
     })
 
     test('CD-16 nothing to pay; deleting the card shown goes back to the first card @cards-and-debt', async ({ app, cards }) => {
