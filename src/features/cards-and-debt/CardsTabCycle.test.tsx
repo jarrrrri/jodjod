@@ -139,10 +139,10 @@ describe('states', () => {
     expect(bill).not.toMatch(/rose|red-/)
   })
 
-  it('overpaid: "จ่ายเกิน ฿X หักจากบิลรอบหน้า"', () => {
+  it('overpaid: "จ่ายล่วงหน้า ฿X หักจากบิลรอบหน้า"', () => {
     const bill = section(show('A', { transactions: [...example, pay('A', 12000, at(11, 20))] }), 'บิลล่าสุด')
     expect(bill).toContain('จ่ายครบแล้ว ฿12,000')
-    expect(bill).toContain('จ่ายเกิน ฿2,000 หักจากบิลรอบหน้า')
+    expect(bill).toContain('จ่ายล่วงหน้า ฿2,000 หักจากบิลรอบหน้า')
   })
 
   it('from statement: satang, no ~, tag and import date', () => {

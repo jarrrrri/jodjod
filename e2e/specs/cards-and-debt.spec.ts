@@ -157,7 +157,7 @@ test.describe('cards-and-debt', () => {
       await cards.select('บัตรซีทดสอบ')
 
       await cards.expectBill('ยังไม่มีบิล บิลแรกจะออกวันที่ 10 ม.ค. 70')
-      await expect(cards.payButton()).toHaveCount(0)
+      await expect(cards.payButton()).toBeVisible()
       await cards.expectThisCycle('~฿400')
       const form = await cards.openBillFormFromNoBill()
       await expect(form.getByLabel('ยอดบิลเต็มจำนวน')).toHaveValue('')
@@ -178,24 +178,24 @@ test.describe('cards-and-debt', () => {
       await cards.expectToPay(baht(12200))
     })
 
-    test('CD-12 paid card: no minimum, no pay button; an overpayment is carried to the next bill @cards-and-debt', async ({ app, cards }) => {
+    test('CD-12 paid card: no minimum; the pay button stays to pay this cycle ahead (JJ-63) @cards-and-debt', async ({ app, cards }) => {
       await open(app, cards)
 
       await cards.select('บัตรบีทดสอบ')
 
       await cards.expectBill('จ่ายครบแล้ว ฿3,000')
       await cards.expectNoBillText('ขั้นต่ำ')
-      await expect(cards.payButton()).toHaveCount(0)
+      await expect(cards.payButton()).toBeVisible()
       await cards.expectThisCycle('~฿2,500', 'ตัดยอด 24 ธ.ค. 69', 'ครบกำหนด 10 ม.ค. 70')
     })
 
-    test('CD-12 a payment above the bill shows "จ่ายเกิน" (seeded: the pay sheet itself caps at the bill) @cards-and-debt', async ({ app, cards }) => {
+    test('CD-12 a payment above the bill shows "จ่ายล่วงหน้า" (seeded) @cards-and-debt', async ({ app, cards }) => {
       const store = seed.billingExample({ extra: [seed.cardPayment('card-A', 12000, at(12, 10))] }).store
       await open(app, cards, store)
 
       await cards.select('บัตรเอทดสอบ')
 
-      await cards.expectBill('จ่ายครบแล้ว ฿12,000', 'จ่ายเกิน ฿2,000 หักจากบิลรอบหน้า')
+      await cards.expectBill('จ่ายครบแล้ว ฿12,000', 'จ่ายล่วงหน้า ฿2,000 หักจากบิลรอบหน้า')
     })
 
     test('CD-13 past the due date the line is grey and the top box says "ครบกำหนด" @cards-and-debt', async ({ app, cards, page }) => {

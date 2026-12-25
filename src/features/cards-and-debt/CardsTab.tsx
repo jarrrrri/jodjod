@@ -411,7 +411,7 @@ function LatestBill({ card, cycle: v }: { card: CardView; cycle: CycleView }) {
               <span className="flex items-center gap-1.5 text-[15px] font-bold text-emerald-700">
                 <Check size={16} strokeWidth={2.6} /> จ่ายครบแล้ว {baht(v.paid)}
               </span>
-              {v.overpaid > 0 && <span className="text-xs text-muted">จ่ายเกิน {baht(v.overpaid)} หักจากบิลรอบหน้า</span>}
+              {v.overpaid > 0 && <span className="text-xs text-muted">จ่ายล่วงหน้า {baht(v.overpaid)} หักจากบิลรอบหน้า</span>}
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-2.5">

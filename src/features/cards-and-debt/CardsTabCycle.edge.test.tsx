@@ -292,7 +292,7 @@ describe('pay ahead', () => {
     expect(walletBalance(wallet as never, rows)).toBe(walletBalance(wallet as never, example()) - 400)
     const html = render()
     expect(section(html, 'ยอดรูดรอบนี้')).toContain('~฿0')
-    expect(section(html, 'บิลล่าสุด')).toContain('จ่ายเกิน ฿400 หักจากบิลรอบหน้า')
+    expect(section(html, 'บิลล่าสุด')).toContain('จ่ายล่วงหน้า ฿400 หักจากบิลรอบหน้า')
     expect(section(html, 'บิลล่าสุด')).not.toContain('ชำระบิล')
     expect(before).toBe('วงเงิน ฿20,000 · วงเงินว่าง ฿19,600')
     expect(freeText(html)).toBe('วงเงิน ฿20,000 · วงเงินว่าง ฿20,000')
@@ -339,8 +339,8 @@ describe('pay ahead', () => {
   })
 
   it('notes: neutral overpayment up to max, rose above it, amber below the bill', () => {
-    expect(note(7800, 6000, 1800)).toEqual({ tone: 'neutral', text: 'จ่ายเกินบิล ฿1,800 จะหักจากบิลรอบหน้า' })
-    expect(note(6500, 6000, 1800)).toEqual({ tone: 'neutral', text: 'จ่ายเกินบิล ฿500 จะหักจากบิลรอบหน้า' })
+    expect(note(7800, 6000, 1800)).toEqual({ tone: 'neutral', text: 'จ่ายล่วงหน้า ฿1,800 จะหักจากบิลรอบหน้า' })
+    expect(note(6500, 6000, 1800)).toEqual({ tone: 'neutral', text: 'จ่ายล่วงหน้า ฿500 จะหักจากบิลรอบหน้า' })
     expect(note(7800.01, 6000, 1800)).toEqual({ tone: 'rose', text: 'ยอดที่ระบุเกินยอดที่จ่ายได้ (฿7,800)' })
     expect(note(6000, 6000, 1800)).toBeNull()
     expect(note(5000, 6000, 1800)?.tone).toBe('amber')
