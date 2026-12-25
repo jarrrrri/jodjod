@@ -383,12 +383,17 @@ function LatestBill({ card, cycle: v }: { card: CardView; cycle: CycleView }) {
 
   return (
     <section aria-label="บิลล่าสุด" className="flex flex-col gap-3 border-t border-slate-100 pt-3.5">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center gap-2">
         <h3 className="text-[15px] font-bold">
           <span aria-hidden="true">🧾 </span>บิลล่าสุด
         </h3>
         {v.exactSource === 'statement' && <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">จาก Statement</span>}
         {v.exactSource === 'edited' && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">แก้ยอดเอง</span>}
+        {v.state !== 'noBill' && (
+          <button onClick={() => openSheet({ kind: 'billForm', cardId: card.id })} className="-my-2.5 ml-auto flex min-h-10 shrink-0 items-center gap-1 text-xs font-semibold text-indigo-700">
+            <Pencil size={13} /> แก้ยอดบิล
+          </button>
+        )}
       </div>
 
       {v.state === 'noBill' ? (
@@ -426,10 +431,6 @@ function LatestBill({ card, cycle: v }: { card: CardView; cycle: CycleView }) {
             บิลวันที่ {shortDate(v.statementDate)} · ครบกำหนดจ่าย {shortDate(v.dueDate)}
             {countdown && <span className="font-semibold text-slate-600"> · {countdown}</span>}
           </span>
-
-          <button onClick={() => openSheet({ kind: 'billForm', cardId: card.id })} className="-my-1 flex min-h-10 items-center gap-1 self-start text-xs font-semibold text-indigo-700">
-            <Pencil size={13} /> แก้ยอดบิล
-          </button>
 
           {v.paid > 0 && v.state !== 'paid' && (
             <div className="flex flex-col gap-1.5 text-xs text-slate-700">

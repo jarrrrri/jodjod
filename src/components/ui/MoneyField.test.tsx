@@ -192,10 +192,22 @@ describe('MoneyInput', () => {
     expect(props.onValue).toHaveBeenLastCalledWith('7,234.56')
   })
 
-  it('does not select anything on focus when only a caret was placed', () => {
+  // JJ-148: real Chromium reports the selection as 0,0 when focus lands (select() ran before focus), so a
+  // focus without a click selects the whole field whatever the selection says.
+  it('selects the whole field on a focus that did not come from a click, even when the selection reads 0,0', () => {
     const props = { value: '10000', onValue: () => {} }
-    const ev = focusEvent('10,000.00', 3)
+    const ev = focusEvent('10,000.00', 0, 0)
     render(props).props.onFocus!(ev as never)
+    expect(ev.target.value).toBe('10,000')
+    expect(ev.target.setSelectionRange).toHaveBeenCalledWith(0, 6)
+  })
+
+  it('does not select anything on focus when a click placed the caret', () => {
+    const props = { value: '10000', onValue: () => {} }
+    const el = render(props)
+    el.props.onPointerDown!({} as never)
+    const ev = focusEvent('10,000.00', 3)
+    el.props.onFocus!(ev as never)
     expect(ev.target.value).toBe('10,000')
     expect(ev.target.setSelectionRange).not.toHaveBeenCalled()
   })

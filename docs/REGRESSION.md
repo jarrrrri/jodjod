@@ -157,6 +157,7 @@ Tab "บัญชีของฉัน" > "ลงทุน". Wallet transfers ar
 | AC-1 | Add a portfolio "พอร์ตทดสอบ" with ฿10,000 | Row shows ฿10,000 | smoke |
 | AC-2 | Portfolio ฿10,000. Open it, set the value to ฿12,500 (`fill`: select all, then type) | Row shows exactly ฿12,500, not ฿1,000,012,500 (JJ-106, JJ-146) | |
 | AC-3 | Main ฿5,000, portfolio ฿10,000. "ซื้อเพิ่ม" ฿2,000 | Portfolio ฿12,000; chat balance of main ฿3,000 | smoke |
+| AC-4 | Note the chat header "เหลือใช้ได้". Open a portfolio's "ซื้อเพิ่ม", type ฿2,000; then "ขาย/ถอน", type ฿1,000 | Sheet line "เหลือใช้ได้" (no "เงินสดคงเหลือเดือนนี้") starts at the chat figure and goes to −฿2,000 / +฿1,000 of it; empty field shows the same figure on both sides, no ฿NaN (JJ-130) | |
 
 ### categories (R4)
 
@@ -217,7 +218,7 @@ JJ-51 flows use the JJ-50 worked example (fake data): today 20 Dec 2569; card A 
 | CD-26 | Card A (statement day 3), today 20 Dec, every line of the 3 Dec statement already logged in chat. Import it with a printed total equal to the app's bill (or the balance switch on): review shows all rows as already recorded, tap "ยืนยันใบแจ้งยอดนี้" (JJ-57) | Done step "ยืนยันใบแจ้งยอดแล้ว"; no new rows in chat; card A bill without `~`, tag "จาก Statement", "ตรงกับใบแจ้งยอดที่นำเข้าเมื่อ {now}"; still after reload. Same in demo mode | |
 | CD-27 | Card A: import a statement printed 5 Dec (or 1 Dec), then one printed 3 Nov (JJ-57) | 5 Dec / 1 Dec: bill exact "จาก Statement", no hint. Importing the 3 Nov file afterwards keeps the bill exact (newer date kept). The 3 Nov file alone: bill keeps `~`. A bill edited by hand (CD-34) also stays when an older file is imported (JJ-141) | |
 | CD-28 | Card A: import a statement printed 10 Dec (JJ-57) | Done step shows "วันตัดรอบในใบแจ้งยอดคือวันที่ 10 ต่างจากที่ตั้งไว้ในบัตร (วันที่ 3)"; no button; statement day unchanged; bill keeps `~` | |
-| CD-34 | Card A: "แก้ยอดบิล" on 🧾, total ฿7,234.56, minimum ฿723, "บันทึกยอดบิล" (JJ-141) | Toast "แก้ยอดบิลแล้ว"; bill ฿7,234.56 without `~`, tag "แก้ยอดเอง", minimum ฿723 in the bill and in "ชำระบิล" ("ตามใบแจ้งยอด หักที่จ่ายไปแล้ว"). Card debt and free limit move by the same difference. Payments from the statement date on come off; a new charge today goes to 🛒 only. Still after reload. Minimum above the total shows an error | |
+| CD-34 | Card A: "แก้ยอดบิล" on the 🧾 "บิลล่าสุด" heading row (right edge; tag next to the heading), total ฿7,234.56, minimum ฿723, "บันทึกยอดบิล" (JJ-141) | Toast "แก้ยอดบิลแล้ว"; bill ฿7,234.56 without `~`, tag "แก้ยอดเอง", minimum ฿723 in the bill and in "ชำระบิล" ("ตามใบแจ้งยอด หักที่จ่ายไปแล้ว"). Card debt and free limit move by the same difference. Payments from the statement date on come off; a new charge today goes to 🛒 only. Still after reload. Minimum above the total shows an error | |
 | CD-35 | TTB card with a plan, "แก้ไขบัตร" (JJ-141) | Switch "ยอดนี้รวมงวดผ่อนที่ยังไม่ถึงกำหนด" is off (on for other banks); toggling it changes the amount shown. Saving without typing in "ยอดที่ใช้ไป" leaves the bill and the debt as they were. Typing an amount with the switch off takes out only the billed unpaid periods | |
 | CD-36 | Card page, card with no linked rows, no plans, no recurring (JJ-145) | Three rows "รายการที่ใช้บัตรนี้", "รายการผ่อนชำระ", "รายจ่ายประจำที่ผูกกับบัตรนี้", each "ยังไม่มีรายการ" with a "เพิ่ม" button and no ">". Tapping the row text does nothing | |
 | CD-37 | Same card: "เพิ่ม" on each row in turn, fill the form and save (JJ-145) | 1st: new transaction form with this card in "จ่ายด้วย", dated today. 2nd: installment form. 3rd: recurring form. After each save you are on this card's page and the row shows its count/sum and ">". If you changed the payment method to another card or a wallet in the 1st form, the row stays "เพิ่ม" | |
@@ -240,6 +241,7 @@ Tab "สรุปรายเดือน". MS-1 uses the JJ-50 worked example (
 | MS-6 | MS-1, switch to last month | Split shows only "จ่ายสด/โอน" and "รูดบัตร" (no "ยังไม่ตัดรอบบิล"); no "รอเข้า" | |
 | MS-7 | MS-1, look at the button; then pay card A in full | "สรุปบัตรทุกใบ" with "บิลที่ยังต้องจ่าย ฿10,000 · ครบถัดไป 23 ธ.ค."; after paying "ไม่มีบิลที่ยังต้องจ่าย" | |
 | MS-8 | 390×844 screen, open the summary with cards | At least half of the calendar shows without scrolling | |
+| MS-9 | A card with an installment plan whose period is billed this month (JJ-61) | Under the category pie a muted line "ไม่รวมงวดผ่อนในบิล ฿X"; pie "รวม" + X = ใช้ไป; with no installment billed the line is hidden | |
 
 ### monthly-summary · สรุปบัตรทุกใบ (JJ-54, no spec yet)
 
@@ -476,6 +478,7 @@ Fake data: as DG-12 (goal set 24 Dec 2569, "กำหนดเอง" 6 months, 
 | CD-31 | บัญชีของฉัน > บัตร & สินเชื่อ > "เพิ่มบัตร & สินเชื่อ" > บัตรเครดิต. Pick KBank, name, last four, limit ฿30,000, balance 0, statement day 25, due day 10, "บันทึกบัตร" | "บัตรเครดิต 1 ใบ"; limit line "วงเงิน ฿30,000 · วงเงินว่าง ฿30,000" | smoke |
 | CD-32 | Card with ฿6,000 owing (limit ฿50,000), main wallet ฿20,000. "ชำระบิล" > "ยืนยันชำระ ฿6,000" | Bill "จ่ายครบแล้ว"; free limit goes from ฿44,000 to ฿50,000 | smoke |
 | CD-33 | Two cards in one limit group (limit ฿80,000, owing ฿10,000 and ฿2,000). Select each in the carousel (JJ-36) | Both show "วงเงินร่วม ฿80,000 · วงเงินว่าง ฿68,000" | |
+| CD-34 | Add installment on a card: type ยอดผ่อนทั้งหมด 24,000, งวด 10, ดอกเบี้ย 0.74. Then overwrite ยอดต่องวด, then change the rate. Open an existing plan to edit (JJ-01) | ยอดต่องวด fills 2,577.60; the overwritten value stays until the rate/price/months change again; empty rate leaves ยอดต่องวด untouched. Saved plan holds only the ยอดต่องวด (no rate stored); edit form shows the helper fields empty | |
 
 ### loans · R7 (JJ-45b)
 
