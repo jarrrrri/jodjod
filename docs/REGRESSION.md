@@ -140,8 +140,8 @@ Tab "บัญชีของฉัน" > "กระเป๋าเงิน". R
 | WA-5 | Cash wallet shows in chat chips; edit it, switch off "แสดงในปุ่ม จ่ายจาก" | Chip gone from the chat | |
 | WA-5b | Main + e-Wallet. Pick e-Wallet in the chat, edit it, switch off "แสดงในปุ่ม จ่ายจาก", save, back to chat (also after reload). Then send "กาแฟ 65" (JJ-40) | No e-Wallet chip; header "คงเหลือใน บัญชีหลัก"; message paid from main. Switching on again: chip back, not selected | |
 | WA-6 | Main ฿1,000 + cash. Details of cash > "ลบ" > "ลบบัญชี" | Cash leaves the list; main still ฿1,000 | |
-| WA-6b | Two tabs (or devices), same user: main default + B + C. Tab 1 deletes main (B becomes default), then sets C as default. Tab 2 (not reloaded, still shows main default): details of main > "ลบ" > "ลบบัญชี" (JJ-48) | Tab 2: no error toast; once saved the badge "บัญชีหลัก" is on C (the server's default, not B), main gone, every balance as in tab 1, without reloading the page | |
-| WA-6c | Details of a wallet > "ลบ" > "ลบบัญชี" on a slow network, then log out and log in as another user before it saves (JJ-48) | The other user sees no "ลบ “…” แล้ว" toast; their chat wallet is untouched | |
+| WA-6b | Two tabs (or devices), same user: main default + B + C. Tab 1 deletes main (B becomes default), then sets C as default. Tab 2 (not reloaded, still shows main default): details of main > "ลบ" > "ลบบัญชี" (JJ-48) | Tab 2: no error toast; once saved the badge "บัญชีหลัก" is on C (the server's default, not B), main gone, every balance as in tab 1, without reloading the page; the success toast names C (the server's default), not B (JJ-107) | e2e: `test.fixme` in wallets.spec.ts (needs Supabase, not demo mode) |
+| WA-6c | Details of a wallet > "ลบ" > "ลบบัญชี" on a slow network, then log out and log in as another user before it saves (JJ-48) | The other user sees no "ลบ “…” แล้ว" toast; their chat wallet is untouched | e2e: `test.fixme` in wallets.spec.ts (needs Supabase, not demo mode) |
 | WA-7 | Only one wallet. Open its details | "ลบ" is disabled and "ต้องมีอย่างน้อยหนึ่งบัญชี" shows (JJ-37) | smoke |
 | WA-8 | Main ฿1,000 + e-Wallet B ฿500. Details of B > "แก้ไข" > tick "ตั้งเป็นบัญชีหลัก" (chat switch turns on) > save | Toast "ตั้ง “B” เป็นบัญชีหลักแทน “…” แล้ว"; badge "บัญชีหลัก" moves to B, B is first in the list and the chat chip row ("· หลัก"); both balances unchanged (JJ-39) | smoke |
 | WA-9 | Edit the default wallet | "ตั้งเป็นบัญชีหลัก" is ticked and disabled, with the "เป็นบัญชีหลักอยู่" hint (JJ-39) | |
@@ -573,3 +573,9 @@ Everything in R1 to R12 has a section above. Add a section here (table: Id, Step
 - Edit "จ่ายแล้ว (งวด)" → the sheet shows exactly the typed value; it moves on at the next statement date.
 - "ปิดยอดทั้งหมด" → plan closed, normal spending unchanged.
 - Statement import: a new plan shows the printed n/N; an existing plan updates to n/N; the bill equals the statement total; importing the same file again changes nothing.
+
+## JJ-134 · Export all my data as CSV (zip)
+- Seeded account (2+ wallets incl. one archived, 1 deleted card, 1 loan, 1 goal, 1 recurring, 3 transactions) → บัญชี → "ส่งออกข้อมูลทั้งหมด": row shows "กำลังเตรียมไฟล์…" then one `jodjai-export-YYYY-MM-DD.zip` downloads and the green note "ดาวน์โหลดไฟล์แล้ว…" shows.
+- Unzip (macOS Finder / Windows Explorer): 9 CSVs with Thai names. `รายการ.csv` has Thai header row, 3 data rows, no uuid anywhere, time (Bangkok, Gregorian year) matches the app list. `โปรไฟล์.csv` shows display name and income. The deleted card and archived wallet appear with their deletion/archive dates. Opens in Excel with Thai text intact.
+- New empty account: zip holds header-only files, and `โปรไฟล์.csv` still has its row; no error.
+- Row is disabled until data has loaded; works in demo mode.
