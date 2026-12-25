@@ -133,8 +133,18 @@ export interface CycleView {
   /** Whole baht, if `due` is left unpaid for a month. Never part of any debt total. */
   interestEstimate: number
   breakdown: BillBreakdown
-  /** How much of the credit limit the card holds; see `freeLimit`. */
+  /** How much of the credit limit the card holds ("used"); see `freeLimit`. */
   limitUsed: number
+  /**
+   * JJ-151: what `limitUsed` is made of: the unpaid bill (`due`), spending after the statement
+   * (at least 0) and the installment hold (`instRemain`).
+   */
+  limitParts: { bill: number; spending: number; installments: number }
+  /**
+   * JJ-151: the typed "used" is less than the unpaid bill plus installments left, so the two figures
+   * the user typed disagree. Only a warning: saving is still allowed. Always false without an anchor.
+   */
+  usedConflict: boolean
 }
 
 /** Installment periods billed in the app up to `date` (JJ-117): charges on their statement dates. */
@@ -198,6 +208,7 @@ export function cycleView(card: CardView, transactions: Transaction[], today: Da
   const minimum = Math.max(0, round2(Math.min(bill, billMinimum) - paid))
 
   const dueDate = billDueDate(card, today)
+  const limitUsed = round2(Math.max(0, card.usedNormal) + card.instRemain)
   const state: CycleState =
     bill === 0 ? (paid > 0 ? 'paid' : 'noBill') : due === 0 ? 'paid' : startOfDay(today) > dueDate ? 'overdue' : paid > 0 ? 'partial' : 'unpaid'
 
@@ -232,10 +243,13 @@ export function cycleView(card: CardView, transactions: Transaction[], today: Da
     importedAt: (onCard ? card.last_statement_imported_at : null) ?? imported?.metadata.statement?.at ?? null,
     interestEstimate: due > 0 ? Math.round((due * card.interest_rate) / 100 / 12) : 0,
     breakdown,
-    // = unpaid normal part of the bill + spending this cycle + installment periods left. `instRemain`
-    // already holds the period inside the bill, so it is counted once (from `normalSigned`, which is
-    // the bill's normal part less normal payments plus this cycle's charges).
-    limitUsed: round2(Math.max(0, card.normalSigned) + card.instRemain),
+    // = unpaid bill + spending this cycle + installment periods left. Periods inside the bill are
+    // charges in `usedNormal` (JJ-117), so each is counted once. `usedNormal` is `normalSigned` on a
+    // card without a typed "used" (the bill's normal part less normal payments plus this cycle's
+    // charges), else the typed figure moved by what was logged since (JJ-151).
+    limitUsed,
+    limitParts: { bill: due, spending: Math.max(0, round2(limitUsed - due - card.instRemain)), installments: card.instRemain },
+    usedConflict: card.usedAnchored && round2(card.usedNormal) < due,
   }
 }
 

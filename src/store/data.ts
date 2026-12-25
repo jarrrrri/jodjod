@@ -673,13 +673,17 @@ export async function importBankStatement(input: BankStatementImport): Promise<B
 
 // Cards ---------------------------------------------------------------------
 
+/** The card's old value of every field of `patch`, also of ones it did not have yet (undefined). */
+const undo = (before: CreditCard, patch: Partial<CreditCard>): Partial<CreditCard> =>
+  Object.fromEntries((Object.keys(patch) as (keyof CreditCard)[]).map((k) => [k, before[k]]))
+
 export function updateCard(id: string, patch: Partial<CreditCard>) {
   const before = find(useData.getState().cards, id)
   if (!before) return Promise.resolve(false)
   return commit(
     (d) => ({ cards: patched(d.cards, id, patch) }),
     // Every field of the patch goes back, also ones the card did not have yet (JJ-141).
-    (d) => ({ cards: patched(d.cards, id, Object.fromEntries((Object.keys(patch) as (keyof CreditCard)[]).map((k) => [k, before[k]]))) }),
+    (d) => ({ cards: patched(d.cards, id, undo(before, patch)) }),
     () => cardService.updateCard(id, patch),
   )
 }
@@ -734,7 +738,8 @@ export async function saveCard(id: string | null, input: CardInput, shareWith: s
   const applyOthers = (list: CreditCard[]) => list.map((c) => (others.has(c.id) ? { ...c, ...others.get(c.id) } : c))
   return commit(
     (d) => ({ cards: applyOthers(before ? patched(d.cards, cardId, patch) : [...d.cards, { ...(row as CreditCard), ...serverFields() }]) }),
-    (d) => ({ cards: oldOthers.reduce((list, c) => patched(list, c.id, c), before ? patched(d.cards, cardId, before) : without(d.cards, cardId)) }),
+    // Every field of the patch goes back, also ones the card did not have yet (JJ-151).
+    (d) => ({ cards: oldOthers.reduce((list, c) => patched(list, c.id, c), before ? patched(d.cards, cardId, { ...before, ...undo(before, patch) }) : without(d.cards, cardId)) }),
     async () => {
       await (before ? cardService.updateCard(cardId, patch) : cardService.addCard(row as NewCard))
       await Promise.all([...others].map(([otherId, p]) => cardService.updateCard(otherId, p)))
