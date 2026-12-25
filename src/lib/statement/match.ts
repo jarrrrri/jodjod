@@ -1,5 +1,6 @@
 // Turns statement lines into rows the user checks before they are saved, and spots the ones
 // the app already has, so nothing is counted twice.
+import { sameCut } from '../billingCycle'
 import type { CardView } from '../calculators'
 import { round2 } from '../calculators'
 import { matchCustom, type CategoryRef } from '../categories'
@@ -127,6 +128,8 @@ export const importedBefore = (statement: Statement, transactions: Transaction[]
  * installments apart once saved; by default, when the card has open ones.
  */
 export function normalFromStatement(statement: Statement, index: number, card: CardView, transactions: Transaction[], tracksInstallments = card.installments.some((i) => !i.closed)) {
+  // The card has a later bill stored, whose total holds this file's rows already: its balance stays (JJ-141).
+  if (card.bill_date && card.bill_date > statement.statementDate && !sameCut(card.bill_date, statement.statementDate)) return card.normalSigned
   const sc = statement.cards[index]
   // Charges of the statement day are on the statement; payments of that day pay it (JJ-58).
   const after = dayOf(statement.statementDate).getTime()

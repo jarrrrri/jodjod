@@ -63,6 +63,13 @@ export interface CreditCard {
   last_statement_date?: string | null
   /** JJ-57: when that statement was imported (ISO). */
   last_statement_imported_at?: string | null
+  /** JJ-141: statement date of the bill figures below (yyyy-mm-dd). Missing before migration 0019. */
+  bill_date?: string | null
+  /** The bill's total as printed, or as the user typed it. */
+  bill_total?: number | null
+  /** The bank's minimum for that bill; null: not known. */
+  bill_minimum?: number | null
+  bill_source?: 'statement' | 'user' | null
   created_at: string
 }
 

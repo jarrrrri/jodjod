@@ -145,7 +145,7 @@ describe('states', () => {
   })
 
   it('from statement: satang, no ~, tag and import date', () => {
-    const S = card({ id: 'S', card_name: 'บัตรเอส' })
+    const S = card({ id: 'S', card_name: 'บัตรเอส', bill_date: '2026-12-03', bill_total: 700.25, bill_source: 'statement' })
     const imported = charge('S', 700.25, at(11, 2), { metadata: { statement: { fp: 'f', line: '1', at: new Date(2026, 11, 5, 10).toISOString(), period: '2026-12-03' } } })
     const html = show('S', { cards: [S], loans: [], transactions: [imported] })
     const bill = section(html, 'บิลล่าสุด')
@@ -153,6 +153,16 @@ describe('states', () => {
     expect(bill).toContain('ต้องจ่ายรอบนี้฿700.25')
     expect(bill).toContain('ตรงกับใบแจ้งยอดที่นำเข้าเมื่อ 5 ธ.ค. 69')
     expect(carouselCard(html, 'บัตรเอส')).toContain('จ่าย ฿700.25')
+  })
+
+  it('edited bill: "แก้ยอดเอง" with the bank minimum, and "แก้ยอดบิล" on the bill (JJ-141)', () => {
+    const S = card({ id: 'S', card_name: 'บัตรเอส', initial_balance: 4000.5, bill_date: '2026-12-03', bill_total: 4000.5, bill_minimum: 400, bill_source: 'user' })
+    const bill = section(show('S', { cards: [S], loans: [], transactions: [] }), 'บิลล่าสุด')
+    expect(bill).toContain('แก้ยอดเอง')
+    expect(bill).not.toContain('จาก Statement')
+    expect(bill).toContain('ต้องจ่ายรอบนี้฿4,000.50')
+    expect(bill).toContain('ขั้นต่ำของบิลนี้฿400')
+    expect(bill).toContain('แก้ยอดบิล')
   })
 
   it('nothing to pay: "ไม่มีบิลที่ยังต้องจ่าย"', () => {
