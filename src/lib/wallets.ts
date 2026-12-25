@@ -105,6 +105,19 @@ export function walletMonthFlow(wallet: Wallet, transactions: Transaction[], tod
   return { in: round2(into), out: round2(out) }
 }
 
+/** What transfers of every kind moved into and out of the wallet in the month of `today`: what `walletMonthFlow` leaves out. */
+export function walletMonthTransfers(wallet: Wallet, transactions: Transaction[], today: Date) {
+  let into = 0
+  let out = 0
+  for (const t of transactions) {
+    if (t.type !== 'TRANSFER' || !isSameMonth(new Date(t.tx_date), today)) continue
+    const n = walletEffect(wallet, t)
+    if (n > 0) into += n
+    else out -= n
+  }
+  return { in: round2(into), out: round2(out) }
+}
+
 /**
  * JJ-130: how much `walletsTotal` (and so "เหลือใช้ได้") changes when the deposit or withdrawal
  * `recordTransfer` would write is saved. Into an investment: −amount; between two wallets: 0.
