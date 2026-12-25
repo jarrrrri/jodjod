@@ -30,6 +30,7 @@ const { PaySheet } = await import('./PaySheet')
 const { cardView } = await import('../../lib/calculators')
 const { cycleView } = await import('../../lib/billingCycle')
 const { payMax, payNote } = await import('./payNote')
+const { walletBalance } = await import('../../lib/wallets')
 
 // Today 20 Dec 2569; months are 0-based.
 const TODAY = new Date(2026, 11, 20, 12)
@@ -288,6 +289,7 @@ describe('pay ahead', () => {
     expect(rows.at(-1)).toMatchObject({ type: 'CARD_BILL_PAYMENT', card_id: 'C', amount: 400, account_id: 'w' })
     expect(rows.at(-1)!.metadata.payment).toMatchObject({ pay_type: 'custom' })
     expect(cycle(C, rows)).toMatchObject({ due: 0, overpaid: 400, cycleSpend: 0 })
+    expect(walletBalance(wallet as never, rows)).toBe(walletBalance(wallet as never, example()) - 400)
     const html = render()
     expect(section(html, 'ยอดรูดรอบนี้')).toContain('~฿0')
     expect(section(html, 'บิลล่าสุด')).toContain('จ่ายเกิน ฿400 หักจากบิลรอบหน้า')
