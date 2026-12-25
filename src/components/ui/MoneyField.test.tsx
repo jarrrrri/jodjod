@@ -3,7 +3,7 @@
 import type { InputHTMLAttributes, ReactElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const hooks = vi.hoisted(() => ({ slots: [] as unknown[], i: 0 }))
+const hooks = vi.hoisted(() => ({ slots: [] as unknown[], i: 0, effect: null as (() => void) | null }))
 vi.mock('react', async (original) => {
   const real = await original<typeof import('react')>()
   return {
@@ -12,6 +12,15 @@ vi.mock('react', async (original) => {
       const i = hooks.i++
       if (!(i in hooks.slots)) hooks.slots[i] = typeof init === 'function' ? (init as () => unknown)() : init
       return [hooks.slots[i], (v: unknown) => (hooks.slots[i] = v)]
+    },
+    useRef: (init: unknown) => {
+      const i = hooks.i++
+      if (!(i in hooks.slots)) hooks.slots[i] = { current: init }
+      return hooks.slots[i]
+    },
+    // The layout effect runs after each render, as React does; `hooks.effect` is the last one given.
+    useLayoutEffect: (fn: () => void) => {
+      hooks.effect = fn
     },
   }
 })
@@ -46,6 +55,7 @@ function focusEvent(value = '', start = 0, end = start) {
 
 beforeEach(() => {
   hooks.slots = []
+  hooks.effect = null
 })
 
 describe('MoneyInput', () => {
@@ -161,6 +171,25 @@ describe('MoneyInput', () => {
     const target = change(el, '12500')
     expect(target.value).toBe('12,500')
     expect(onValue).toHaveBeenLastCalledWith('12,500')
+  })
+
+  // JJ-146: the render after focus can reset the caret; the layout effect selects the whole text again.
+  it('selects the whole field again after the render that follows a select-all focus', () => {
+    const props = { value: '10000', onValue: vi.fn() }
+    let el = render(props)
+    const ev = focusEvent('10,000.00', 0, 9)
+    el.props.onFocus!(ev as never)
+    el = render(props)
+    const input = { value: '10,000', setSelectionRange: vi.fn() }
+    ;(hooks.slots.find((s) => s && typeof s === 'object' && 'current' in s) as { current: unknown }).current = input
+    vi.stubGlobal('document', { activeElement: input })
+    hooks.effect!()
+    vi.unstubAllGlobals()
+    expect(input.setSelectionRange).toHaveBeenCalledWith(0, 6)
+    // The browser replaced the selection with the typed digits: only the new amount remains.
+    const target = change(el, '7234.56')
+    expect(target.value).toBe('7,234.56')
+    expect(props.onValue).toHaveBeenLastCalledWith('7,234.56')
   })
 
   it('does not select anything on focus when only a caret was placed', () => {

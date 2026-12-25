@@ -65,4 +65,54 @@ export class Cards {
   async expectBillText(text: string | RegExp) {
     await expect(this.page.getByRole('region', { name: 'บิลล่าสุด' })).toContainText(text)
   }
+
+  // Edit the latest bill (BillForm, JJ-141) ---------------------------------------
+
+  /** "แก้ยอดบิล" on 🧾: type the total (and the minimum if given) and save. */
+  async editBill(total: number, minimum?: number) {
+    await this.page.getByRole('button', { name: 'แก้ยอดบิล', exact: true }).click()
+    const sheet = this.page.getByRole('dialog', { name: 'แก้ยอดบิลล่าสุด' })
+    await sheet.getByLabel('ยอดบิลเต็มจำนวน').fill(String(total))
+    if (minimum !== undefined) await sheet.getByLabel('ขั้นต่ำ (ไม่บังคับ)').fill(String(minimum))
+    await sheet.getByRole('button', { name: 'บันทึกยอดบิล' }).click()
+    await expect(sheet).toBeHidden()
+  }
+
+  async expectToast(text: string) {
+    await expect(this.page.getByRole('status').filter({ hasText: text })).toBeVisible()
+  }
+
+  /** Reload the page (the seeded data stays), then back to this tab. */
+  async reload() {
+    await this.page.reload()
+    await this.open()
+  }
+
+  /** The "วงเงิน ... · วงเงินว่าง ..." line of the selected card as text, to compare before and after. */
+  async limitLine() {
+    const line = this.page.getByRole('button', { name: /^(วงเงิน|วงเงินร่วม) .*วงเงินว่าง .*ดูรายละเอียด$/ })
+    await expect(line).toBeVisible()
+    return (await line.innerText()).replace(/\s+/g, ' ').trim()
+  }
+
+  // Edit the card (CardForm) ------------------------------------------------------
+
+  async openEditCard() {
+    await this.page.getByRole('button', { name: 'แก้ไขบัตร', exact: true }).click()
+    await expect(this.cardForm()).toBeVisible()
+  }
+
+  /** The switch "ยอดนี้รวมงวดผ่อนที่ยังไม่ถึงกำหนด" in the edit form. */
+  holdsFutureSwitch() {
+    return this.cardForm().getByRole('switch', { name: 'ยอดนี้รวมงวดผ่อนที่ยังไม่ถึงกำหนด' })
+  }
+
+  usedField() {
+    return this.cardForm().getByLabel('ยอดที่ใช้ไป')
+  }
+
+  async saveCardForm() {
+    await this.cardForm().getByRole('button', { name: 'บันทึกการแก้ไข' }).click()
+    await expect(this.cardForm()).toBeHidden()
+  }
 }
