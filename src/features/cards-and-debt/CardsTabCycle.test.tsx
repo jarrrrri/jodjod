@@ -97,15 +97,16 @@ describe('cards tab (worked example)', () => {
     const bill = section(html, 'บิลล่าสุด')
     expect(bill).toContain('ยังไม่มีบิล บิลแรกจะออกวันที่ 10 ม.ค. 70')
     expect(bill).toContain('ใส่ยอดบิลล่าสุด')
-    expect(bill).not.toContain('ชำระบิล')
+    // JJ-63: "ยอดรูดรอบนี้" can be paid ahead.
+    expect(bill).toContain('ชำระบิล')
     expect(section(html, 'ยอดรูดรอบนี้')).toContain('~฿400')
   })
 
-  it('card B: paid in full, no minimum or pay button', () => {
+  it('card B: paid in full, no minimum, pay button to pay this cycle ahead (JJ-63)', () => {
     const bill = section(show('B'), 'บิลล่าสุด')
     expect(bill).toContain('จ่ายครบแล้ว ฿3,000')
     expect(bill).not.toContain('ขั้นต่ำของบิลนี้')
-    expect(bill).not.toContain('ชำระบิล')
+    expect(bill).toContain('ชำระบิล')
   })
 
   it('never uses the old words', () => {

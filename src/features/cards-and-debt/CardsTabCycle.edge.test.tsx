@@ -23,12 +23,13 @@ vi.mock('../../components/ui/Sheet', async (original) => {
   return { ...real, Sheet: (props: Parameters<typeof real.Sheet>[0]) => ((submit = (props.children as ReactElement<{ onSubmit: typeof submit }>).props.onSubmit), real.Sheet(props)) }
 })
 
-const { deleteCard, useData, whenSaved } = await import('../../store/data')
+const { deleteCard, payBill, useData, whenSaved } = await import('../../store/data')
 const { useUi } = await import('../../store/ui')
 const { CardsTab } = await import('./CardsTab')
 const { PaySheet } = await import('./PaySheet')
 const { cardView } = await import('../../lib/calculators')
 const { cycleView } = await import('../../lib/billingCycle')
+const { payMax, payNote } = await import('./payNote')
 
 // Today 20 Dec 2569; months are 0-based.
 const TODAY = new Date(2026, 11, 20, 12)
@@ -242,13 +243,122 @@ describe('PaySheet', () => {
     expect(text(renderToStaticMarkup(<PaySheet card={cardView(S, [], [], rows, TODAY)} />))).toContain('ยืนยันชำระ ฿500.25')
   })
 
-  it('bill already paid: nothing to submit, no payment saved', async () => {
-    const rows = example()
+  it('bill paid and nothing charged since: nothing to submit, no payment saved', async () => {
+    const rows = example().filter((t) => !(t.card_id === 'B' && t.type === 'EXPENSE' && t.tx_date > at(10, 24)))
     setup('B', { transactions: rows })
+    expect(section(render(), 'บิลล่าสุด')).not.toContain('ชำระบิล')
     const html = renderToStaticMarkup(<PaySheet card={cardView(B, [], [], rows, TODAY)} />)
     expect(html).toMatch(/<button disabled=""[^>]*>ระบุยอดที่จะชำระ/)
     submit({ preventDefault: () => {} })
     await whenSaved()
     expect(useData.getState().transactions).toHaveLength(rows.length)
+  })
+})
+
+// JJ-63: paying "ยอดรูดรอบนี้" ahead, up to `max` = due + cycleSpend.
+describe('pay ahead', () => {
+  const sheet = (c: CreditCard, rows: Transaction[], today = TODAY) => text(renderToStaticMarkup(<PaySheet card={cardView(c, [], [], rows, today)} />))
+  const cycle = (c: CreditCard, rows: Transaction[], today = TODAY) => cycleView(cardView(c, [], [], rows, today), rows, today)
+  const note = (amount: number, due: number, cycleSpend: number, minimum = 0) =>
+    payNote(amount, { due, max: payMax({ due, cycleSpend }), minimum, custom: true, interestRate: 16 })
+
+  it('noBill C: button, two options, "ยอดรูดรอบนี้ทั้งหมด" ฿400 by default, cut-off date instead of due date', () => {
+    setup('C')
+    expect(section(render(), 'บิลล่าสุด')).toContain('ชำระบิล')
+    const html = sheet(C, example())
+    expect(html).toContain('ยอดรูดรอบนี้ทั้งหมดจ่ายล่วงหน้า หักจากบิลรอบหน้า฿400')
+    expect(html).toContain('ระบุเอง')
+    expect(html).not.toContain('ขั้นต่ำ')
+    expect(html).not.toContain('ตามยอด')
+    expect(html).not.toContain('ดอกเบี้ย')
+    expect(html).toContain('ตัดยอด 10 ม.ค. 70')
+    expect(html).not.toContain('ครบกำหนด')
+    expect(html).toContain('ยืนยันชำระ ฿400')
+  })
+
+  it('noBill C: paying ahead saves "custom", empties this cycle, shows the overpayment and frees the limit', async () => {
+    const wallet = { id: 'w', user_id: 'u', kind: 'bank', type: 'บัญชีธนาคาร', name: 'บัญชีหลัก', institution: null, base_amount: 5000, value_updated_at: null, sort_order: 0, color: 0, show_in_chat: true, is_default: true, created_at: '' }
+    setup('C')
+    useData.setState({ accounts: [wallet] } as never)
+    const before = freeText(render())
+    sheet(C, example())
+    submit({ preventDefault: () => {} })
+    await whenSaved()
+    const rows = useData.getState().transactions
+    expect(rows.at(-1)).toMatchObject({ type: 'CARD_BILL_PAYMENT', card_id: 'C', amount: 400, account_id: 'w' })
+    expect(rows.at(-1)!.metadata.payment).toMatchObject({ pay_type: 'custom' })
+    expect(cycle(C, rows)).toMatchObject({ due: 0, overpaid: 400, cycleSpend: 0 })
+    const html = render()
+    expect(section(html, 'ยอดรูดรอบนี้')).toContain('~฿0')
+    expect(section(html, 'บิลล่าสุด')).toContain('จ่ายเกิน ฿400 หักจากบิลรอบหน้า')
+    expect(section(html, 'บิลล่าสุด')).not.toContain('ชำระบิล')
+    expect(before).toBe('วงเงิน ฿20,000 · วงเงินว่าง ฿19,600')
+    expect(freeText(html)).toBe('วงเงิน ฿20,000 · วงเงินว่าง ฿20,000')
+    // The next bill (10 Jan) nets the payment once: ฿400 charged − ฿400 paid ahead.
+    const jan = new Date(2027, 0, 11, 12)
+    expect(cycle(C, rows, jan)).toMatchObject({ bill: 0, due: 0, cycleSpend: 0 })
+  })
+
+  it('paid B: button, "ยอดรูดรอบนี้ทั้งหมด" ฿2,500 by default, saved as "custom"', async () => {
+    setup('B')
+    expect(section(render(), 'บิลล่าสุด')).toContain('ชำระบิล')
+    expect(sheet(B, example())).toContain('ยืนยันชำระ ฿2,500')
+    submit({ preventDefault: () => {} })
+    await whenSaved()
+    const rows = useData.getState().transactions
+    expect(rows.at(-1)).toMatchObject({ card_id: 'B', amount: 2500 })
+    expect(rows.at(-1)!.metadata.payment).toMatchObject({ pay_type: 'custom' })
+    expect(cycle(B, rows)).toMatchObject({ due: 0, overpaid: 2500, cycleSpend: 0, state: 'paid' })
+  })
+
+  it('unpaid A: the three options and "ตามยอด" default are unchanged (due, not max)', () => {
+    setup('A')
+    const html = sheet(A, example())
+    expect(html).toContain('ขั้นต่ำ')
+    expect(html).toContain('ระบุเอง')
+    expect(html).toContain('ตามยอด (เต็มจำนวน)ไม่เสียดอกเบี้ย฿10,000')
+    expect(html).not.toContain('ยอดรูดรอบนี้ทั้งหมด')
+    expect(html).toContain('ยืนยันชำระ ฿10,000')
+    expect(html).toContain('ครบกำหนด 23 ธ.ค. 69')
+  })
+
+  it('partial A: ฿6,000 due + ฿1,800 this cycle, max ฿7,800; the overpayment comes off the next bill once', async () => {
+    const rows = [...example(), pay('A', 4000, at(11, 10))]
+    const v = cycle(A, rows)
+    expect(v.state).toBe('partial')
+    expect(payMax(v)).toBe(7800)
+    setup('A', { transactions: rows })
+    await payBill(cardView(A, [], [], rows, TODAY), 6500, 'custom')
+    await whenSaved()
+    const all = useData.getState().transactions
+    expect(cycle(A, all)).toMatchObject({ due: 0, overpaid: 500, cycleSpend: 1300, state: 'paid' })
+    // Bill of 3 Jan: ฿1,800 charged − ฿500 paid ahead.
+    expect(cycle(A, all, new Date(2027, 0, 5, 12))).toMatchObject({ bill: 1300, due: 1300 })
+  })
+
+  it('notes: neutral overpayment up to max, rose above it, amber below the bill', () => {
+    expect(note(7800, 6000, 1800)).toEqual({ tone: 'neutral', text: 'จ่ายเกินบิล ฿1,800 จะหักจากบิลรอบหน้า' })
+    expect(note(6500, 6000, 1800)).toEqual({ tone: 'neutral', text: 'จ่ายเกินบิล ฿500 จะหักจากบิลรอบหน้า' })
+    expect(note(7800.01, 6000, 1800)).toEqual({ tone: 'rose', text: 'ยอดที่ระบุเกินยอดที่จ่ายได้ (฿7,800)' })
+    expect(note(6000, 6000, 1800)).toBeNull()
+    expect(note(5000, 6000, 1800)?.tone).toBe('amber')
+    expect(note(100, 6000, 1800, 800)?.text).toContain('ต่ำกว่ายอดขั้นต่ำ')
+    // No bill: no minimum, interest or overpayment note, only the max.
+    expect(note(100, 0, 400)).toBeNull()
+    expect(note(400, 0, 400)).toBeNull()
+    expect(note(400.01, 0, 400)?.tone).toBe('rose')
+  })
+
+  it('satang: paying exactly max is accepted and leaves this cycle at ฿0', async () => {
+    const S = card({ id: 'S', card_name: 'บัตรเอส' })
+    const rows = [charge('S', 700.25, at(11, 2)), charge('S', 99.5, at(11, 5)), pay('S', 200, at(11, 10))]
+    const v = cycle(S, rows)
+    expect(v).toMatchObject({ due: 500.25, cycleSpend: 99.5 })
+    expect(payMax(v)).toBe(599.75)
+    expect(note(599.75, v.due, v.cycleSpend)?.tone).toBe('neutral')
+    setup('S', { cards: [S], loans: [], transactions: rows })
+    await payBill(cardView(S, [], [], rows, TODAY), 599.75, 'custom')
+    await whenSaved()
+    expect(cycle(S, useData.getState().transactions)).toMatchObject({ due: 0, cycleSpend: 0 })
   })
 })
