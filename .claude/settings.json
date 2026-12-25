@@ -11,6 +11,7 @@
       { "matcher": "clear", "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/scripts/forget-merge-desk.mjs\"", "timeout": 10 }] }
     ],
     "PreToolUse": [
+      { "matcher": "Agent", "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/scripts/junior-brief.mjs\" hook", "timeout": 10 }] },
       { "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/scripts/ctx-guard.mjs\" pre", "timeout": 10 }] }
     ],
     "UserPromptSubmit": [

@@ -1,4 +1,37 @@
-# junior-dev: hand small tasks to a local model
+# junior: hand small tasks to haiku
+
+`junior` is a Claude Code agent on haiku (`.claude/agents/junior.md`). It reads files, edits and runs the checks itself. On 2026-12-25 it passed 2 of 2 test-writing tasks that the old Groq script had failed. Code edits are not proven yet, so this is a trial: `npm run junior:score` shows the first-try pass rate. After 10 checked tasks, keep it at 8 passes or more; otherwise drop it.
+
+## Brief
+
+Junior sees only the brief, not your conversation. One path per line or comma, no comments in Edit and Read. `Read: none` is allowed.
+
+```
+Edit: src/lib/dates.test.ts
+Read: src/lib/dates.ts:10-48
+Do: Create vitest tests for addDays(date, n). Cases: (new Date(2026,0,31), 1) -> 1 Feb 2026; (new Date(2026,0,1), 0) -> same day; (new Date(2026,11,31), 1) -> 1 Jan 2027.
+Don't: change dates.ts; add other cases.
+Done when: 3 tests pass, tsc and lint are clean.
+```
+
+- Read the code before you write the brief, and work out expected values from the ticket, not from what the code returns today.
+- The code under test goes in Read, never in Edit (this is what broke JJ-83).
+- For an edit, quote the exact text to change and what it becomes.
+- One task per brief. If the brief is as long as the code, write the code.
+
+`scripts/junior-brief.mjs` runs as a hook and rejects a brief with a missing part, a forbidden or money file, a path that does not exist, a test task with under 3 `->` cases, or vague wording. It cannot tell whether an expected value is right: that stays your job.
+
+## After
+
+1. Do not edit files while junior works, so the check can tell whose change is whose.
+2. `npm run junior:check -- <files in Edit>`: runs related tests, tsc and lint, and flags skipped tests, switched-off checks and files changed outside the task. It logs the result to `~/.claude-dispatch/junior.jsonl`.
+3. Read the diff against the brief. For tests, compare every expected value.
+4. On a fail, fix the brief if it was wrong, then send it once more with `model: "sonnet"`. If that fails too, do it yourself.
+
+# Old script (Groq and home PC)
+
+No agent uses this any more; `npm run junior` still works by hand. It lost to an 8,000 tokens per minute limit and strict answer formats.
+
 
 junior-dev is a cheap non-Claude model, tried in this order:
 
