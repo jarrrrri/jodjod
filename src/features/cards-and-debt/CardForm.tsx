@@ -55,7 +55,7 @@ export function CardForm({ card, draft, onDone }: { card?: CardView; draft?: Car
   const shareOptions = pools.map((p) => ({ id: p.cards[0].id, keys: p.cards.map((c) => c.id), names: p.cards.map((c) => c.card_name).join(', '), limit: p.limit, color: p.cards[0].card_color }))
   const sharing = shareOptions.find((o) => o.keys.includes(f.shareWith))
   const limit = toNumber(f.limit)
-  const balanceText = balanceTyped || !card ? f.balance : String(round2(card.normal + instInUsed))
+  const balanceText = balanceTyped || !card ? f.balance : String(round2(Math.max(0, card.usedNormal) + instInUsed))
   const balance = balanceText.trim() ? toNumber(balanceText) : 0
   const normal = round2(balance - instInUsed)
   const apr = toNumber(f.apr)
@@ -84,8 +84,10 @@ export function CardForm({ card, draft, onDone }: { card?: CardView; draft?: Car
       last_four_digits: f.last4,
       card_color: f.color,
       credit_limit: limit,
-      // The form takes what the bank app shows as used, installments left included.
-      initial_balance: card && !balanceTyped ? card.initial_balance : initialFromUsed(balance, card, instInUsed),
+      // The form takes what the bank app shows as used, installments left included. On a card already
+      // saved it sets only the limit side (JJ-151): the bill and the debt stay as they were.
+      initial_balance: card ? card.initial_balance : initialFromUsed(balance),
+      ...(balanceTyped && { used_anchor: normal, used_anchor_at: new Date().toISOString() }),
       interest_rate: apr,
       statement_day: statement,
       due_day: due,

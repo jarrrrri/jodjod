@@ -124,7 +124,7 @@ export function InstallmentForm({ card, item }: { card: CardView; item?: Install
     // JJ-141, JJ-117: a bank whose "used" amount holds every period left moves them out of normal
     // spending. The period of the latest bill is a charge of that bill, so it stays in normal spending.
     const inUsed = allLeft ? left : 0
-    void (item ? updateInstallment(item.id, row) : addInstallment(row, inBalance ? Math.min(inUsed, Math.max(0, card.normalSigned)) : 0))
+    void (item ? updateInstallment(item.id, row) : addInstallment(row, inBalance ? Math.min(inUsed, Math.max(0, card.normalSigned)) : 0, inBalance ? Math.min(inUsed, Math.max(0, card.usedNormal)) : 0))
   }
 
   return (

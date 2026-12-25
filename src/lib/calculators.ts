@@ -214,6 +214,13 @@ export interface CardView extends CreditCard {
   fullyPaid: boolean
   /** Installment periods not billed yet: the bank holds this much of the limit. */
   instRemain: number
+  /**
+   * JJ-151: normal part of the "used" amount (the limit side): from `used_anchor` when the user typed
+   * it, otherwise `normalSigned` as before. Never moved by a bill correction. Negative: a credit.
+   */
+  usedNormal: number
+  /** `usedNormal` comes from `used_anchor`. */
+  usedAnchored: boolean
   /** Everything owed on the card, future installment periods included. */
   owed: number
   dueDate: Date
@@ -266,6 +273,7 @@ export function cardView(
 
   const dueDate = nextDate(card.due_day, today)
   const instRemain = sumBy(insts, (i) => i.remaining)
+  const usedNormal = usedNormalOf(card, insts, charges, allPayments) ?? normalSigned
   return {
     ...card,
     normalSigned,
@@ -286,11 +294,39 @@ export function cardView(
     minimumDue: Math.min(remaining, Math.max(0, round2(minimum - paidThisMonth))),
     fullyPaid: remaining === 0 && paidThisMonth > 0,
     instRemain,
+    usedNormal,
+    usedAnchored: card.used_anchor != null && !!card.used_anchor_at,
     owed: Math.max(0, round2(normalSigned + instRemain)),
     dueDate,
     statementDate,
     dueIn: daysUntil(dueDate, today),
   }
+}
+
+/**
+ * JJ-151: a row logged after "used" was typed at `at`: dated a later day, or dated that day and saved
+ * after it (a spend logged later the same day still counts). Rows dated before are in the bank's figure.
+ */
+export function afterUsedAnchor(t: Pick<Transaction, 'tx_date' | 'created_at'>, at: Date) {
+  const day = startOfDay(new Date(t.tx_date))
+  const anchorDay = startOfDay(at)
+  return day > anchorDay || (day.getTime() === anchorDay.getTime() && new Date(t.created_at) > at)
+}
+
+/**
+ * JJ-151: normal part of "used" now, from the stored anchor: `used_anchor` + charges and installment
+ * periods billed after it − the normal part of payments after it. `initial_balance` (the bill side)
+ * plays no part. null: no anchor (a card from before 0022), the caller keeps `normalSigned`.
+ */
+function usedNormalOf(card: CreditCard, insts: InstallmentView[], charges: Transaction[], payments: Transaction[]): number | null {
+  if (card.used_anchor == null || !card.used_anchor_at) return null
+  const at = new Date(card.used_anchor_at)
+  const after = (t: Transaction) => afterUsedAnchor(t, at)
+  // Periods billed since the anchor move from the installment hold into normal spending (JJ-117).
+  const billedSince = sumBy(insts, (i) => i.monthly_amount * (i.billed - billedAt(i, card.statement_day, startOfDay(at))))
+  return round2(
+    card.used_anchor + sumBy(charges.filter(after), (t) => t.amount) + billedSince - sumBy(payments.filter(after), (t) => t.amount - installmentPart(t)),
+  )
 }
 
 /** One debt in the payoff order: a card or a loan. */

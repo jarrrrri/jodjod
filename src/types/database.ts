@@ -70,6 +70,13 @@ export interface CreditCard {
   /** The bank's minimum for that bill; null: not known. */
   bill_minimum?: number | null
   bill_source?: 'statement' | 'user' | null
+  /**
+   * JJ-151: normal part of the "used" amount typed from the bank app (installments in it taken out),
+   * at `used_anchor_at`. null: never typed since 0022, the limit follows `initial_balance` as before.
+   */
+  used_anchor?: number | null
+  /** When `used_anchor` was saved (ISO). Rows logged after it move "used"; see `usedNormalOf`. */
+  used_anchor_at?: string | null
   created_at: string
 }
 
