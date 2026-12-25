@@ -26,7 +26,7 @@ export class Ai {
   }
 
   async accept() {
-    await this.page.getByRole('button', { name: /ฉันอายุ 18 ปีขึ้นไป/ }).click()
+    await this.page.getByRole('checkbox', { name: /ฉันอายุ 18 ปีขึ้นไป/ }).click()
     await this.page.getByRole('button', { name: 'ยอมรับและเปิดใช้ AI' }).click()
     await expect(this.page.getByRole('button', { name: 'ยอมรับและเปิดใช้ AI' })).toBeHidden()
   }
