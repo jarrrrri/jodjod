@@ -1,7 +1,7 @@
 // JJ-43: importBankStatement saves the ticked rows of a bank statement in the wallet and the wallet
 // balance follows. All names, account numbers and amounts are made up.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Account, CreditCard } from '../types/database'
+import type { Account, CreditCard, Transaction } from '../types/database'
 
 vi.mock('../lib/supabase', () => ({ supabase: null, isDemo: true }))
 vi.mock('../services/transactionService', () => ({ addTransactions: vi.fn(async () => {}) }))
@@ -220,7 +220,7 @@ describe('importBankStatement', () => {
     expect(monthFlowAll(state().accounts, state().transactions, today)).toEqual({ in: 0, out: 3000, transfer: 0 })
   })
 
-  it('pay rows tick installment periods as a slip does, one period per bill', async () => {
+  it('pay rows carry no split and never move installment periods (JJ-117)', async () => {
     // Statement day 10; 1,000 x 10 with 2 paid, on top of 5,000 of normal spending.
     const plan = { id: 'p1', user_id: 'u', card_id: 'cx', item_name: 'ของผ่อนสมมติ', total_amount: 10000, monthly_amount: 1000, total_months: 10, paid_months: 2, start_date: '2026-10-05', created_at: '2026-10-05T00:00:00Z' }
     useData.setState({ installments: [plan] } as never)
@@ -230,9 +230,9 @@ describe('importBankStatement', () => {
     const s = statement([b, a])
     expect(await run(s, rowsFor(s))).toEqual({ ok: true, saved: 2 })
     const paid = (n: number) => state().transactions.find((t) => t.amount === n)!.metadata.payment!
-    expect(paid(6000).installments).toEqual([{ id: 'p1', periods: 1 }])
-    expect(paid(6000).installment_amount).toBe(1000)
-    expect(paid(500).installments).toEqual([])
+    for (const n of [6000, 500]) expect(paid(n)).toMatchObject({ installment_amount: 0, installments: [] })
+    const periods = (rows: Transaction[]) => cardView(cardx, [plan as never], [], rows, today).installments[0].paid
+    expect(periods(state().transactions)).toBe(periods([]))
   })
 
   it('a pay row whose card was deleted during the review is not saved as spending', async () => {

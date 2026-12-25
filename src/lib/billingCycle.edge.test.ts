@@ -222,16 +222,20 @@ describe('earlier overpayment', () => {
 
 describe('installments', () => {
   const I = card({ id: 'c', initial_balance: 6000 })
+  // JJ-117: billed in the app from the 3 Dec statement on, so that bill holds period 5/10.
+  const onBill = plan({ paid_as_of: '2026-12-02' })
 
-  it('paying only the installment period after the statement date: partial, normal part still due', () => {
-    const p = pay('c', 3500, at(11, 10), 3500, [{ id: 'i1', periods: 1 }], 'installment')
-    expect(cycle(I, [p], TODAY, [plan()])).toMatchObject({ bill: 9500, paid: 3500, paidToInstallments: 3500, due: 6000, state: 'partial', overpaid: 0 })
+  it('paying the period\'s amount after the statement date: partial, the rest still due, periods unchanged', () => {
+    const p = pay('c', 3500, at(11, 10))
+    const v = cycle(I, [p], TODAY, [onBill])
+    expect(v).toMatchObject({ bill: 9500, paid: 3500, due: 6000, state: 'partial', overpaid: 0 })
+    expect(v.card.installments[0].paid).toBe(5)
   })
 
-  it('limit used counts the billed period once while unpaid (decision 5): 6,000 + 6 periods × 3,500', () => {
-    const v = cycle(I, [charge('c', 1000, at(11, 10))], TODAY, [plan()])
-    expect(v.limitUsed).toBe(6000 + 1000 + 21000)
-    expect(v.bill + v.cycleSpend + v.card.instRemain - v.billedInstallments).toBe(v.limitUsed)
+  it('limit used counts the billed period once while unpaid (decision 5): 6,000 + 1,000 + 5 periods × 3,500', () => {
+    const v = cycle(I, [charge('c', 1000, at(11, 10))], TODAY, [onBill])
+    expect(v.limitUsed).toBe(6000 + 1000 + 17500 + 3500)
+    expect(v.bill + v.cycleSpend + v.card.instRemain).toBe(v.limitUsed)
   })
 
   it('a closed plan bills nothing and holds no limit', () => {
@@ -239,11 +243,13 @@ describe('installments', () => {
     expect(v).toMatchObject({ billedInstallments: 0, bill: 6000, limitUsed: 6000 })
   })
 
-  // Closing a plan early pays future periods: only the period inside this bill counts against it.
-  it('closing a plan early does not pay the normal part of the bill', () => {
-    const close = pay('c', 21000, at(11, 10), 21000, [{ id: 'i1', periods: 6 }], 'installment_close')
-    const v = cycle(I, [close, charge('c', 2000, at(11, 12))], TODAY, [plan()])
-    expect(v).toMatchObject({ bill: 9500, due: 6000, state: 'partial', overpaid: 0, cycleSpend: 2000 })
+  // Closing a plan early pays the periods not billed yet (JJ-117): the bill, its billed period included, stays due.
+  it('closing a plan early does not pay the bill', () => {
+    const close = pay('c', 17500, at(11, 10), 17500, [{ id: 'i1', periods: 5 }], 'installment_close')
+    const v = cycle(I, [close, charge('c', 2000, at(11, 12))], TODAY, [onBill])
+    expect(v).toMatchObject({ bill: 9500, due: 9500, overpaid: 0, cycleSpend: 2000 })
+    expect(v.card).toMatchObject({ instRemain: 0, normalSigned: 11500 })
+    expect(v.card.installments[0].closed).toBe(true)
   })
 })
 

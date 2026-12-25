@@ -88,7 +88,7 @@ describe('money inputs open a saved amount formatted', () => {
 
   it('InstallmentForm: amount per period; the period counts stay as they are', () => {
     const view = cardView(card, [inst], [], [], date)
-    const page = html(<InstallmentForm card={view} item={installmentView(inst, [], date)} />)
+    const page = html(<InstallmentForm card={view} item={installmentView(inst, card.statement_day, [], date)} />)
     expect(value(input(page, 'ยอดต่องวด'))).toBe('1,250.00')
     expect(value(input(page, 'ทั้งหมด (งวด)'))).toBe('10')
   })

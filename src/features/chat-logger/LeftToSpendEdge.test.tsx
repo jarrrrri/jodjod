@@ -171,7 +171,7 @@ describe('[จ่ายเต็มบิลแล้ว]: what is saved', () =>
 
   it('is the same row as PaySheet "เต็มบิล" (payBill "full") for the same card and amount, installments included', async () => {
     const I = card({ id: 'I', card_name: 'I', statement_day: 3, due_day: 23 })
-    const plan: Installment = { id: 'i1', user_id: 'u', card_id: 'I', item_name: 'Fake TV', total_amount: 10000, monthly_amount: 1000, total_months: 10, paid_months: 2, created_at: '' }
+    const plan: Installment = { id: 'i1', user_id: 'u', card_id: 'I', item_name: 'Fake TV', total_amount: 10000, monthly_amount: 1000, total_months: 10, paid_months: 2, created_at: '', paid_as_of: '2026-12-02' }
     useData.setState({ cards: [I], installments: [plan], transactions: [charge('I', 4000, at(10, 20))] })
     const v = viewOf('I')
     expect(v.bill).toBe(5000)
@@ -183,12 +183,13 @@ describe('[จ่ายเต็มบิลแล้ว]: what is saved', () =>
     const shape = ({ id: _i, tx_date: _d, created_at: _c, ...rest }: Transaction) => rest
     expect(fromChat.id).toBe(chat.id)
     expect(shape(fromChat)).toEqual(shape(fromSheet))
-    expect(fromChat.metadata.payment).toEqual({ pay_type: 'full', installment_amount: 1000, installments: [{ id: 'i1', periods: 1 }] })
+    // JJ-117: no split; the period moved on with the statement date.
+    expect(fromChat.metadata.payment).toEqual({ pay_type: 'full', installment_amount: 0, installments: [] })
   })
 
   it('a bill with an installment period is paid off in one tap; the period is recorded once', async () => {
     const I = card({ id: 'I', card_name: 'I', statement_day: 3, due_day: 23 })
-    const plan: Installment = { id: 'i1', user_id: 'u', card_id: 'I', item_name: 'Fake TV', total_amount: 10000, monthly_amount: 1000, total_months: 10, paid_months: 2, created_at: '' }
+    const plan: Installment = { id: 'i1', user_id: 'u', card_id: 'I', item_name: 'Fake TV', total_amount: 10000, monthly_amount: 1000, total_months: 10, paid_months: 2, created_at: '', paid_as_of: '2026-12-02' }
     useData.setState({ cards: [I], installments: [plan], transactions: [charge('I', 4000, at(10, 20))] })
     await on(TODAY, () => payAskedBill(viewOf('I'), [main]))
     expect(rows().at(-1)!.amount).toBe(5000)
@@ -202,12 +203,12 @@ describe('[จ่ายเต็มบิลแล้ว]: what is saved', () =>
   // spending, so the bill ends at due 0 and the period is counted once. Same as PaySheet "เต็มบิล".
   it('pays off a bill with an installment part-paid in the previous calendar month (due 0, period counted once)', async () => {
     const I = card({ id: 'I', card_name: 'I', statement_day: 28, due_day: 15 })
-    const plan: Installment = { id: 'i1', user_id: 'u', card_id: 'I', item_name: 'Fake TV', total_amount: 10000, monthly_amount: 1000, total_months: 10, paid_months: 2, created_at: '' }
+    const plan: Installment = { id: 'i1', user_id: 'u', card_id: 'I', item_name: 'Fake TV', total_amount: 10000, monthly_amount: 1000, total_months: 10, paid_months: 2, created_at: '', paid_as_of: '2026-11-27' }
     const dec2 = new Date(2026, 11, 2, 12)
     useUi.setState({ today: dec2 })
     useData.setState({
       cards: [I], installments: [plan],
-      transactions: [charge('I', 4000, at(10, 10)), pay('I', 2000, at(10, 30), { installment_amount: 1000, installments: [{ id: 'i1', periods: 1 }] })],
+      transactions: [charge('I', 4000, at(10, 10)), pay('I', 2000, at(10, 30))],
     })
     expect(viewOf('I')).toMatchObject({ bill: 5000, due: 3000 })
     await on(dec2, () => payAskedBill(viewOf('I'), [main]))

@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { ProgressBar } from '../../components/ui/controls'
 import { CardSwatch } from '../../components/ui/Sheet'
 import type { CycleView } from '../../lib/billingCycle'
-import { debtParts, limitPools, payoffOrder, poolKey, round2, type CardView, type LimitPool } from '../../lib/calculators'
+import { debtParts, installmentChip, limitPools, payoffOrder, poolKey, round2, type CardView, type InstallmentView, type LimitPool } from '../../lib/calculators'
 import { bahtExact, billAmount, billsToPay, dueCountdown, estimate, limitBar, nextDueLabel } from '../../lib/cycleText'
 import { cycleLabel, monthlyCost, nextBilling, perCycle } from '../../lib/subscriptions'
 import { baht, dayMonth, monthShort, shortDate } from '../../lib/format'
@@ -291,7 +291,7 @@ function CardDetail({ card, cycle, cycles, pool }: { card: CardView; cycle: Cycl
             <span className="flex justify-between gap-2 text-xs text-muted">
               <span className="flex items-center gap-1.5">
                 งวดที่ {i.paid}/{i.total_months}
-                {(i.closed || i.paidThisCycle) && <span className="rounded-full bg-emerald-50 px-2 text-[11px] font-semibold text-emerald-700">{i.closed ? 'ปิดยอดแล้ว' : 'งวดนี้จ่ายแล้ว'}</span>}
+                <InstallmentChip item={i} />
               </span>
               {!i.closed && <span>เหลืออีก {baht(i.remaining)}</span>}
             </span>
@@ -772,4 +772,11 @@ function LoanPaymentLine({ tx, label }: { tx: Transaction; label: string }) {
       </span>
     </div>
   )
+}
+
+function InstallmentChip({ item }: { item: InstallmentView }) {
+  const chip = installmentChip(item)
+  if (!chip) return null
+  const tone = chip.kind === 'next' ? 'bg-violet-50 text-violet-700' : 'bg-emerald-50 text-emerald-700'
+  return <span className={`rounded-full px-2 text-[11px] font-semibold ${tone}`}>{chip.text}</span>
 }

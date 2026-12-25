@@ -1,5 +1,5 @@
-// JJ-58: the installment sheet and card detail say "งวดนี้จ่ายแล้ว" by billing cycle, not calendar month,
-// and "ผ่อนเดือนนี้แล้ว" can't tick a second period in one cycle. Fake data only.
+// JJ-117: the installment sheet's chip follows the statement dates, not bill payments; the
+// "ผ่อนเดือนนี้แล้ว" button and its undo row are gone. Fake data only.
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand/vanilla'
@@ -21,8 +21,8 @@ vi.mock('zustand', async () => {
   }
 })
 
-const { payInstallmentMonth, useData } = await import('../../store/data')
-const { cardView } = await import('../../lib/calculators')
+const { useData } = await import('../../store/data')
+const { billedSince, cardView } = await import('../../lib/calculators')
 const { InstallmentSheet } = await import('./InstallmentSheets')
 
 const day = (d: number, m = 11, y = 2026) => new Date(y, m, d, 12)
@@ -32,6 +32,8 @@ const card = (statement_day: number): CreditCard => ({
 })
 const plan: Installment = {
   id: 'i1', user_id: 'u', card_id: 'c', item_name: 'Fake Phone', total_amount: 10000, monthly_amount: 1000, total_months: 10, paid_months: 2, created_at: '',
+  // Billed in the app from the 25 Dec statement on (statement day 25).
+  paid_as_of: '2026-12-24',
 }
 const payment = (on: Date, pay_type: 'full' | 'installment', id = `p-${on.getTime()}`): Transaction => ({
   id, user_id: 'u', tx_date: on.toISOString(), type: 'CARD_BILL_PAYMENT', category: 'ชำระบัตรเครดิต', category_id: null, item_title: 'x', amount: 1000,
@@ -47,51 +49,58 @@ beforeEach(() => {
   useData.setState({ accounts: [], transactions: [], cards: [card(25)], installments: [plan], subscriptions: [], user: { id: 'u' } as never, status: 'ready' })
 })
 
-describe('installment sheet by billing cycle', () => {
-  it('5 Jan, bill paid 28 Dec (statement day 25): period paid, no "ผ่อนเดือนนี้แล้ว" button', () => {
-    const { v, html } = sheet(card(25), [payment(day(28), 'full')], day(5, 0, 2027))
-    expect(v.installments[0]).toMatchObject({ paidThisMonth: false, paidThisCycle: true })
-    expect(html).toContain('งวดนี้จ่ายแล้ว')
-    expect(html).not.toContain('รอจ่ายงวดเดือนนี้')
-    expect(html).not.toContain('ผ่อนเดือนนี้แล้ว')
-    expect(html).toContain('รวมกับการชำระบิล')
+const GONE = ['ผ่อนเดือนนี้แล้ว', 'จ่ายงวดเดือนนี้แล้ว', 'รอจ่ายงวดเดือนนี้', 'ยกเลิก', 'งวดนี้จ่ายแล้ว']
+const noneGone = (html: string) => GONE.forEach((t) => expect(html).not.toContain(t))
+
+describe('installment sheet by billing cycle (JJ-117)', () => {
+  it('after the statement date the chip says "งวดนี้เข้าบิลแล้ว", paid or not', () => {
+    for (const rows of [[], [payment(day(28), 'full')]]) {
+      const { v, html } = sheet(card(25), rows, day(5, 0, 2027))
+      expect(v.installments[0]).toMatchObject({ paid: 3, billedThisCycle: true })
+      expect(html).toContain('งวดนี้เข้าบิลแล้ว')
+      expect(html).toContain('3/10 งวด')
+      noneGone(html)
+    }
   })
 
-  it('20 Dec, previous bill paid 3 Dec (statement day 5): the new bill\'s period is still to pay', () => {
-    const { v, html } = sheet(card(5), [payment(day(3), 'full')], day(20))
-    expect(v.installments[0]).toMatchObject({ paidThisMonth: true, paidThisCycle: false })
-    expect(html).toContain('รอจ่ายงวดเดือนนี้')
-    expect(html).toContain('ผ่อนเดือนนี้แล้ว (งวดที่ 4)')
+  it('before the plan\'s first in-app statement date: no chip, the count is the typed one', () => {
+    const { v, html } = sheet(card(25), [], day(20))
+    expect(v.installments[0]).toMatchObject({ paid: 2, billedThisCycle: false, startsNextBill: false })
+    expect(html).not.toContain('งวดนี้เข้าบิลแล้ว')
+    expect(html).not.toContain('เริ่มในบิลรอบหน้า')
+    noneGone(html)
   })
 
-  it('"ผ่อนเดือนนี้แล้ว" in the previous calendar month of the cycle can still be undone', () => {
-    const { v, html } = sheet(card(25), [payment(day(27), 'installment', 'inst-1')], day(3, 0, 2027))
-    expect(v.installments[0]).toMatchObject({ paidThisCycle: true, cycleUndoTxId: 'inst-1', undoTxId: null })
-    expect(html).toContain('ยกเลิก')
+  it('a closed plan says "ปิดยอดแล้ว"', () => {
+    const { html } = sheet(card(25), [], day(5, 0, 2027))
+    const closed = cardView(card(25), [{ ...plan, paid_months: 10 }], [], [], day(5, 0, 2027))
+    const closedHtml = renderToStaticMarkup(<InstallmentSheet card={closed} item={closed.installments[0]} />)
+    expect(closedHtml).toContain('ปิดยอดแล้ว')
+    expect(html).not.toContain('ปิดยอดแล้ว')
   })
 
-  it('payInstallmentMonth ticks once per cycle, even across the calendar month', async () => {
-    useData.setState({ transactions: [payment(day(28), 'full')] })
-    const v = cardView(card(25), [plan], [], useData.getState().transactions, day(5, 0, 2027))
-    expect(await payInstallmentMonth(v, v.installments[0])).toBe(false)
-    expect(useData.getState().transactions).toHaveLength(1)
-    // A new cycle: allowed again.
-    const next = cardView(card(25), [plan], [], useData.getState().transactions, day(26, 0, 2027))
-    expect(await payInstallmentMonth(next, next.installments[0])).toBe(true)
-    expect(useData.getState().transactions).toHaveLength(2)
-  })
-  it('JJ-56: a plan added after the statement date waits for the next bill; no "ผ่อนเดือนนี้แล้ว"', async () => {
-    const late: Installment = { ...plan, paid_months: 0, created_at: day(15).toISOString() }
+  it('JJ-56: a plan added after the statement date waits for the next bill', () => {
+    const late: Installment = { ...plan, paid_months: 0, paid_as_of: null, created_at: day(15).toISOString() }
     const v = cardView(card(3), [late], [], [], day(20))
     const html = renderToStaticMarkup(<InstallmentSheet card={v} item={v.installments[0]} />)
     expect(html).toContain('เริ่มในบิลรอบหน้า')
     expect(html).toContain('งวดแรกจะอยู่ในบิลวันที่ 3 ม.ค. 70')
-    expect(html).not.toContain('ผ่อนเดือนนี้แล้ว')
-    expect(html).not.toContain('รอจ่ายงวดเดือนนี้')
-    expect(await payInstallmentMonth(v, v.installments[0])).toBe(false)
-    expect(useData.getState().transactions).toHaveLength(0)
+    noneGone(html)
     // After the 3 Jan cut it is on the bill.
     const jan = cardView(card(3), [late], [], [], day(4, 0, 2027))
-    expect(renderToStaticMarkup(<InstallmentSheet card={jan} item={jan.installments[0]} />)).toContain('ผ่อนเดือนนี้แล้ว (งวดที่ 1)')
+    expect(jan.installments[0]).toMatchObject({ paid: 1, billedThisCycle: true })
+    expect(renderToStaticMarkup(<InstallmentSheet card={jan} item={jan.installments[0]} />)).toContain('งวดนี้เข้าบิลแล้ว')
+  })
+
+  it('"จ่ายแล้ว (งวด)" edit: the form\'s paid_months shows exactly the typed value, then moves on at the next statement', () => {
+    const today = day(5, 0, 2027)
+    const item = cardView(card(25), [plan], [], [], today).installments[0]
+    for (const typed of [0, 1, 3, 7, 10]) {
+      // As InstallmentForm saves it.
+      const paid_months = Math.max(0, typed - billedSince(item, 25, today) - item.closePeriods)
+      const edited = { ...plan, paid_months }
+      expect(cardView(card(25), [edited], [], [], today).installments[0].paid).toBe(Math.max(typed, billedSince(item, 25, today)))
+      expect(cardView(card(25), [edited], [], [], day(26, 0, 2027)).installments[0].paid).toBe(Math.min(10, Math.max(typed, 1) + 1))
+    }
   })
 })

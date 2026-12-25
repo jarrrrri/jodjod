@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { InstallmentView } from '../calculators'
-import { PAYMENT_CATEGORY, type Transaction } from '../../types/database'
-import { matchFor, matchPlans, movedCount, paidAfterStatement, pairable, planChanges, planChosen, planName, planRows as planRowsWith, plansOf } from './installments'
+import { matchFor as matchForAt, matchPlans as matchPlansAt, movedCount, pairable, planChanges as planChangesAt, planChosen, planName, planRows as planRowsWith, plansOf, type MatchAt } from './installments'
 import type { Statement, StatementBank, StatementLine } from './types'
 
 // Fake lines only.
@@ -11,17 +10,18 @@ const statement = (bank: StatementBank, lines: StatementLine[], statementDate = 
 })
 const view = (over: Partial<InstallmentView> = {}): InstallmentView => ({
   id: 'i1', user_id: 'u', card_id: 'c1', item_name: 'TV', total_amount: 10000, monthly_amount: 1000, total_months: 10, paid_months: 4, created_at: '',
-  statement_ref: null, paid: 4, left: 6, remaining: 6000, closed: false, paidThisMonth: false, undoTxId: null, paidThisCycle: false, cycleUndoTxId: null, ...over,
+  // JJ-117: billed in the app after the statement date of the default statement (10 Dec) only.
+  paid_as_of: '2026-12-10',
+  statement_ref: null, paid: 4, left: 6, remaining: 6000, closed: false, closePeriods: 0, billed: 0, billedThisCycle: false, startsNextBill: false, ...over,
 })
 
-const planRows = (s: Statement, views: Parameters<typeof planRowsWith>[1], transactions: Transaction[] = []) => planRowsWith(s, views, transactions)
-/** A fake in-app bill payment on local `date` (YYYY-MM-DD) that ticked off one period of each id. */
-const payment = (date: string, ids: string[], hour = 9): Transaction => ({
-  id: `t-${date}-${hour}`, user_id: 'u', tx_date: new Date(`${date}T${String(hour).padStart(2, '0')}:00:00`).toISOString(), type: 'CARD_BILL_PAYMENT', category: PAYMENT_CATEGORY, category_id: null,
-  item_title: 'จ่ายบัตร', amount: 1000, payment_method: 'CASH_TRANSFER', card_id: 'c1', card_name_snapshot: 'บัตรสมมติ', is_edited: false, created_at: '',
-  metadata: { payment: { pay_type: 'full', installment_amount: 1000, installments: ids.map((id) => ({ id, periods: 1 })) } },
-} as Transaction)
-
+/** Statement day 10, the default statement of 10 Dec, imported on 12 Dec. */
+const AT: MatchAt = { statementDay: 10, statementDate: '2026-12-10', today: new Date(2026, 11, 12, 12) }
+const matchFor = (p: Parameters<typeof matchForAt>[0], i: InstallmentView | null, at: MatchAt = AT) => matchForAt(p, i, at)
+const matchPlans = (p: Parameters<typeof matchPlansAt>[0], i: InstallmentView[], at: MatchAt = AT) => matchPlansAt(p, i, at)
+const planRows = (s: Statement, views: ({ installments: InstallmentView[]; statement_day?: number } | null)[], today = AT.today) =>
+  planRowsWith(s, views.map((v) => v && { statement_day: 10, ...v }), today)
+const planChanges = (rows: Parameters<typeof planChangesAt>[0], ids: (string | null)[], date = '2026-12-10') => planChangesAt(rows, ids, date)
 const ttb = statement('ttb', [
   line({ description: 'SC IPP PRINCIPLE 0001 006/010', amount: 3000, installment: { ref: '0001', period: 6, of: 10, part: 'principal' } }),
   line({ description: 'LOAN INSTALMENT INTEREST', amount: 500, installment: { ref: '0001', period: 6, of: 10, part: 'interest' } }),
@@ -80,7 +80,7 @@ describe('plansOf', () => {
 describe('matchPlans', () => {
   it('matches by statement_ref even when the amount moved', () => {
     const [m] = matchPlans([plan], [view({ statement_ref: 'ttb:0001', monthly_amount: 9999 })])
-    expect(m).toMatchObject({ status: 'update', target: 5, paidMonths: 5, on: true, mismatch: false })
+    expect(m).toMatchObject({ status: 'update', target: 6, paidMonths: 6, on: true, mismatch: false })
     expect(m.inst?.id).toBe('i1')
   })
 
@@ -91,7 +91,7 @@ describe('matchPlans', () => {
 
   it('adds a new one when several fit, or none', () => {
     const several = matchPlans([plan], [view({ monthly_amount: 3500 }), view({ id: 'i2', monthly_amount: 3500 })])[0]
-    expect(several).toMatchObject({ status: 'new', inst: null, on: true, target: 5, paidMonths: 5 })
+    expect(several).toMatchObject({ status: 'new', inst: null, on: true, target: 6, paidMonths: 5 })
     expect(matchPlans([plan], [view({ monthly_amount: 3500, total_months: 12 })])[0].status).toBe('new')
     expect(matchPlans([plan], [view({ monthly_amount: 3500, closed: true })])[0].status).toBe('new')
     expect(matchPlans([plan], [view({ monthly_amount: 3500, statement_ref: 'ttb:other' })])[0].status).toBe('new')
@@ -118,32 +118,33 @@ describe('matchPlans', () => {
   })
 
   it('is already right when the same file comes again', () => {
-    expect(matchPlans([plan], [view({ statement_ref: 'ttb:0001', paid: 5, paid_months: 5 })])[0]).toMatchObject({ status: 'ok', on: false })
+    expect(matchPlans([plan], [view({ statement_ref: 'ttb:0001', paid: 6, paid_months: 6 })])[0]).toMatchObject({ status: 'ok', on: false })
   })
 })
 
-describe('matchFor: counting periods', () => {
-  it('keeps periods paid in the app', () => {
-    expect(matchFor(plan, view({ statement_ref: 'ttb:0001', paid_months: 2, paid: 4 }))).toMatchObject({ target: 5, paidMonths: 3, status: 'update' })
+describe('matchFor: counting periods (JJ-117: the bill of the statement date holds the printed period)', () => {
+  it('periods billed in the app count toward the printed period; only paid_months moves', () => {
+    // Billed in the app on 10 Nov and 10 Dec: 6 printed = 4 + 2.
+    expect(matchFor(plan, view({ statement_ref: 'ttb:0001', paid_months: 3, paid_as_of: '2026-11-09', paid: 5 }))).toMatchObject({ target: 6, paidMonths: 4, status: 'update' })
   })
 
-  it('counts this period as paid when the app paid it after the statement date', () => {
-    const after = new Set(['i1'])
-    expect(matchFor(plan, view({ paid: 6, paid_months: 4 }), after)).toMatchObject({ target: 6, paidMonths: 4, status: 'ok' })
-    expect(matchFor(plan, view({ paid: 5, paid_months: 4 }), after)).toMatchObject({ target: 6, paidMonths: 5, status: 'update' })
+  it('imported after a later statement date: the target moves on with it', () => {
+    const late: MatchAt = { ...AT, today: new Date(2027, 0, 12, 12) }
+    expect(matchFor(plan, view({ paid_months: 4, paid: 5 }), late)).toMatchObject({ target: 7, paidMonths: 6, status: 'update' })
+    expect(matchFor(plan, view({ paid_months: 6, paid: 7 }), late)).toMatchObject({ target: 7, paidMonths: 6, status: 'ok' })
+    expect(matchFor(plan, null, late)).toMatchObject({ status: 'new', target: 7, paidMonths: 5 })
   })
 
-  it('does not count this period from paidThisMonth alone (a payment of the bill before)', () => {
-    // Statement day 25, due day 10: paying the Nov bill on Dec 10 is this calendar month, but before the Dec 25 statement.
-    expect(matchFor(plan, view({ paidThisMonth: true, paid: 4, paid_months: 3 }))).toMatchObject({ target: 5, paidMonths: 4, status: 'update' })
+  it('closed periods count too', () => {
+    expect(matchFor(plan, view({ paid_months: 1, closePeriods: 2, paid: 3 }))).toMatchObject({ target: 6, paidMonths: 4, status: 'update' })
   })
 
-  it('never goes below 0', () => {
-    expect(matchFor({ ...plan, period: 1 }, view({ paid: 3, paid_months: 0 }))).toMatchObject({ target: 0, paidMonths: 0, status: 'over' })
+  it('never saves a negative paid_months when the app billed more than the printed period', () => {
+    expect(matchFor({ ...plan, period: 1 }, view({ paid_as_of: '2026-10-09', paid: 3, paid_months: 0 }))).toMatchObject({ target: 3, paidMonths: 0, status: 'ok' })
   })
 
-  it('starts a new one at the period before this bill', () => {
-    expect(matchFor({ ...plan, period: 1 }, null)).toMatchObject({ status: 'new', target: 0, paidMonths: 0 })
+  it('starts a new one so that the statement\'s bill holds the printed period', () => {
+    expect(matchFor({ ...plan, period: 1 }, null)).toMatchObject({ status: 'new', target: 1, paidMonths: 0 })
   })
 })
 
@@ -163,18 +164,18 @@ describe('planRows and planChanges', () => {
     expect(rows.map((r) => [r.id, r.status, r.on])).toEqual([['0:p0', 'update', true], ['0:p1', 'new', true]])
     rows[1].name = '  ชื่อที่ตั้งเอง '
     expect(planChanges(rows, ['c1'])).toEqual({
-      add: [{ card_id: 'c1', item_name: 'ชื่อที่ตั้งเอง', total_amount: 4000, monthly_amount: 1000, total_months: 4, paid_months: 1, statement_ref: 'ttb:0002' }],
-      update: [{ id: 'i1', patch: { paid_months: 5 } }],
+      add: [{ card_id: 'c1', item_name: 'ชื่อที่ตั้งเอง', total_amount: 4000, monthly_amount: 1000, total_months: 4, paid_months: 1, paid_as_of: '2026-12-09', statement_ref: 'ttb:0002' }],
+      update: [{ id: 'i1', patch: { paid_months: 6 } }],
     })
   })
 
   it('gives a paired installment the key when it has none', () => {
     const rows = planRows(s, [{ installments: [view({ monthly_amount: 3500 })] }])
-    expect(planChanges(rows, ['c1']).update).toEqual([{ id: 'i1', patch: { paid_months: 5, statement_ref: 'ttb:0001' } }])
+    expect(planChanges(rows, ['c1']).update).toEqual([{ id: 'i1', patch: { paid_months: 6, statement_ref: 'ttb:0001' } }])
   })
 
   it('leaves out plans switched off, already right, or on a card not chosen', () => {
-    const rows = planRows(s, [{ installments: [view({ statement_ref: 'ttb:0001', paid: 5, paid_months: 5 })] }])
+    const rows = planRows(s, [{ installments: [view({ statement_ref: 'ttb:0001', paid: 6, paid_months: 6 })] }])
     rows[1].on = false
     expect(planChanges(rows, ['c1'])).toEqual({ add: [], update: [] })
     expect(planChanges(planRows(s, [{ installments: [] }]), [null])).toEqual({ add: [], update: [] })
@@ -185,7 +186,7 @@ describe('planRows and planChanges', () => {
     rows[1].on = false
     expect(planChanges(rows, ['c1']).update).toEqual([])
     rows[0].on = true
-    expect(planChanges(rows, ['c1']).update).toEqual([{ id: 'i1', patch: { paid_months: 5 } }])
+    expect(planChanges(rows, ['c1']).update).toEqual([{ id: 'i1', patch: { paid_months: 6 } }])
   })
 })
 
@@ -301,7 +302,7 @@ describe('JJ-21 edge cases: matchPlans', () => {
       line({ description: 'Fake Transfer', amount: 2000, installment: { period: 3, of: 10, part: 'principal' } }),
     ])
     const [p1, p2] = plansOf(s, 0)
-    const [a, b] = matchPlans([p1, p2], [view({ id: 'late', statement_ref: p2.key, paid: 2, paid_months: 2 }), view({ id: 'early', statement_ref: p1.key, paid: 7, paid_months: 7 })])
+    const [a, b] = matchPlans([p1, p2], [view({ id: 'late', statement_ref: p2.key, paid: 3, paid_months: 3 }), view({ id: 'early', statement_ref: p1.key, paid: 8, paid_months: 8 })])
     expect([a.inst?.id, a.status, b.inst?.id, b.status]).toEqual(['early', 'ok', 'late', 'ok'])
   })
 
@@ -322,39 +323,39 @@ describe('JJ-21 edge cases: matchPlans', () => {
     const m = matchPlans([plan], [view({ statement_ref: 'ttb:0001', total_months: 6, paid: 1, paid_months: 1 })])[0]
     expect(m).toMatchObject({ mismatch: true, on: false })
     // target is capped at the app's number of periods
-    expect(m.target).toBe(5)
+    expect(m.target).toBe(6)
   })
 })
 
 describe('JJ-21 edge cases: matchFor counting rule', () => {
-  it('subtracts periods paid in the app: 2 of the 4 paid came from the app, so paid_months becomes 3', () => {
-    expect(matchFor(plan, view({ paid: 4, paid_months: 2 }))).toMatchObject({ target: 5, paidMonths: 3, status: 'update' })
+  it('subtracts periods billed in the app: 2 billed (10 Nov, 10 Dec), so paid_months becomes 4', () => {
+    expect(matchFor(plan, view({ paid_as_of: '2026-11-09', paid: 4, paid_months: 2 }))).toMatchObject({ target: 6, paidMonths: 4, status: 'update' })
   })
 
-  it('never saves a negative paid_months when the app counted more periods in the app than the bill target', () => {
-    const m = matchFor({ ...plan, period: 2 }, view({ paid: 6, paid_months: 1 }))
-    expect(m).toMatchObject({ target: 1, paidMonths: 0, status: 'over' })
+  it('never saves a negative paid_months when the app billed more periods than the bill target', () => {
+    const m = matchFor({ ...plan, period: 2 }, view({ paid_as_of: '2026-10-09', paid: 6, paid_months: 3 }))
+    expect(m).toMatchObject({ target: 3, paidMonths: 0, status: 'over' })
   })
 
-  it('caps the target at the number of periods of the installment', () => {
-    expect(matchFor({ ...plan, period: 12, of: 12 }, view({ paid: 10, paid_months: 10 }), new Set(['i1']))).toMatchObject({ target: 10 })
+  it('caps the target and paid_months at the number of periods of the installment', () => {
+    expect(matchFor({ ...plan, period: 12, of: 12 }, view({ paid: 10, paid_months: 10 }))).toMatchObject({ target: 10, paidMonths: 10 })
     expect(matchFor({ ...plan, period: 12, of: 12 }, view({ paid: 4, paid_months: 4 })).target).toBe(10)
   })
 
-  it('paid after the statement with period 1 targets 1', () => {
-    expect(matchFor({ ...plan, period: 1 }, view({ paid: 0, paid_months: 0 }), new Set(['i1']))).toMatchObject({ target: 1, paidMonths: 1, status: 'update' })
+  it('period 1 on a plan with nothing paid targets 1', () => {
+    expect(matchFor({ ...plan, period: 1 }, view({ paid: 0, paid_months: 0 }))).toMatchObject({ target: 1, paidMonths: 1, status: 'update' })
   })
 
-  it('a new plan at the last period starts at of - 1', () => {
-    expect(matchFor({ ...plan, period: 10, of: 10 }, null)).toMatchObject({ target: 9, paidMonths: 9 })
+  it('a new plan at the last period saves of - 1 and shows of', () => {
+    expect(matchFor({ ...plan, period: 10, of: 10 }, null)).toMatchObject({ target: 10, paidMonths: 9 })
   })
 
   it('a new plan with a nonsense period 0 never goes negative', () => {
-    expect(matchFor({ ...plan, period: 0 }, null)).toMatchObject({ target: 0, paidMonths: 0 })
+    expect(matchFor({ ...plan, period: 0 }, null)).toMatchObject({ paidMonths: 0 })
   })
 
-  it('same file again after the app also paid this bill: ok, nothing to change', () => {
-    expect(matchFor(plan, view({ statement_ref: 'ttb:0001', paid: 6, paid_months: 5 }), new Set(['i1']))).toMatchObject({ status: 'ok', on: false })
+  it('same file again: ok, nothing to change', () => {
+    expect(matchFor(plan, view({ statement_ref: 'ttb:0001', paid: 6, paid_months: 6 }))).toMatchObject({ status: 'ok', on: false })
   })
 })
 
@@ -366,7 +367,7 @@ describe('JJ-21 edge cases: planChanges', () => {
 
   it('saves decimals: monthly = principal + interest, total = monthly x periods rounded to 2 places', () => {
     const rows = planRows(s, [{ installments: [] }])
-    expect(planChanges(rows, ['c1']).add).toEqual([{ card_id: 'c1', item_name: 'PLAN A', total_amount: 3500, monthly_amount: 350, total_months: 10, paid_months: 2, statement_ref: 'ttb:A' }])
+    expect(planChanges(rows, ['c1']).add).toEqual([{ card_id: 'c1', item_name: 'PLAN A', total_amount: 3500, monthly_amount: 350, total_months: 10, paid_months: 2, paid_as_of: '2026-12-09', statement_ref: 'ttb:A' }])
   })
 
   it('falls back to the plan name when the edited name is blank', () => {
@@ -384,14 +385,14 @@ describe('JJ-21 edge cases: planChanges', () => {
 
   it('does not resave a statement_ref that is already this plan key', () => {
     const rows = planRows(s, [{ installments: [view({ statement_ref: 'ttb:A', paid: 1, paid_months: 1 })] }])
-    expect(planChanges(rows, ['c1']).update).toEqual([{ id: 'i1', patch: { paid_months: 2 } }])
+    expect(planChanges(rows, ['c1']).update).toEqual([{ id: 'i1', patch: { paid_months: 3 } }])
   })
 
   it('never saves a closed or ok row even when switched on', () => {
     const rows = planRows(s, [{ installments: [view({ statement_ref: 'ttb:A', closed: true })] }])
     rows[0].on = true
     expect(planChanges(rows, ['c1'])).toEqual({ add: [], update: [] })
-    const ok = planRows(s, [{ installments: [view({ statement_ref: 'ttb:A', paid: 2, paid_months: 2 })] }])
+    const ok = planRows(s, [{ installments: [view({ statement_ref: 'ttb:A', paid: 3, paid_months: 3 })] }])
     ok[0].on = true
     expect(planChanges(ok, ['c1'])).toEqual({ add: [], update: [] })
   })
@@ -416,46 +417,42 @@ describe('JJ-21 edge cases: planChanges', () => {
   })
 })
 
-describe('paidAfterStatement and the bill already paid in the app', () => {
-  // Statement day 25, due day 10. Fake data.
+describe('JJ-117: plans billed in the app before the statement is imported', () => {
+  // Statement day 25, imported 26 Dec. Fake data.
   const dec = statement('ttb', ttb.cards[0].lines, '2026-12-25')
-  const inst = view({ statement_ref: 'ttb:0001', paid: 5, paid_months: 4 })
+  const DEC26 = new Date(2026, 11, 26, 12)
+  // Billed in the app on 25 Nov and 25 Dec.
+  const inst = view({ statement_ref: 'ttb:0001', paid_as_of: '2026-11-24', paid: 5, paid_months: 3 })
+  const rows = (v: InstallmentView) => planRows(dec, [{ installments: [v], statement_day: 25 }], DEC26)
 
-  it('a payment before the statement date paid the bill before: target is period - 1', () => {
-    const txs = [payment('2026-11-10', ['i1'])]
-    expect(paidAfterStatement('2026-12-25', txs).has('i1')).toBe(false)
-    expect(planRows(dec, [{ installments: [inst] }], txs)[0]).toMatchObject({ target: 5, status: 'ok' })
+  it('the printed 6/10 sets paid_months so the 25 Dec bill holds period 6; the anchor stays', () => {
+    expect(rows(inst)[0]).toMatchObject({ target: 6, paidMonths: 4, status: 'update' })
+    expect(planChanges(rows(inst), ['c1'], '2026-12-25').update).toEqual([{ id: 'i1', patch: { paid_months: 4 } }])
   })
 
-  it('a payment in the same month as today but before the statement date: still period - 1', () => {
-    // Imported Dec 26; the Nov bill was paid in the app Dec 10 (paidThisMonth is true).
-    const txs = [payment('2026-12-10', ['i1'])]
-    const v = { ...inst, paidThisMonth: true }
-    expect(paidAfterStatement('2026-12-25', txs).size).toBe(0)
-    expect(planRows(dec, [{ installments: [v] }], txs)[0]).toMatchObject({ target: 5, paidMonths: 4, status: 'ok' })
+  it('imported again once saved: ok, nothing to change', () => {
+    const saved = { ...inst, paid_months: 4, paid: 6 }
+    expect(rows(saved)[0]).toMatchObject({ target: 6, status: 'ok', on: false })
+    expect(planChanges(rows(saved), ['c1'], '2026-12-25')).toEqual({ add: [], update: [] })
   })
 
-  it('a payment on the statement day itself pays that bill (JJ-58); the day before does not', () => {
-    expect([...paidAfterStatement('2026-12-25', [payment('2026-12-25', ['i1'], 0)])]).toEqual(['i1'])
-    expect([...paidAfterStatement('2026-12-25', [payment('2026-12-25', ['i1'], 23)])]).toEqual(['i1'])
-    expect(paidAfterStatement('2026-12-25', [payment('2026-12-24', ['i1'], 23)]).size).toBe(0)
+  it('a new plan from this statement shows the printed period and is billed from the day before it', () => {
+    const [row] = planRows(dec, [{ installments: [], statement_day: 25 }], DEC26)
+    expect(row).toMatchObject({ status: 'new', target: 6, paidMonths: 5 })
+    expect(planChanges([row], ['c1'], '2026-12-25').add[0]).toMatchObject({ paid_months: 5, paid_as_of: '2026-12-24' })
   })
+})
 
-  it('a payment after the statement date paid this bill: target is period', () => {
-    const txs = [payment('2026-12-26', ['i1'], 1)]
-    expect([...paidAfterStatement('2026-12-25', txs)]).toEqual(['i1'])
-    const v = view({ statement_ref: 'ttb:0001', paid: 6, paid_months: 4 })
-    expect(planRows(dec, [{ installments: [v] }], txs)[0]).toMatchObject({ target: 6, status: 'ok' })
-    expect(planRows(dec, [{ installments: [inst] }], txs)[0]).toMatchObject({ target: 6, paidMonths: 5, status: 'update' })
-  })
-
-  it('only counts bill payments that ticked off a period of that installment', () => {
-    const expense = { ...payment('2026-12-27', ['i1']), type: 'EXPENSE' } as Transaction
-    const other = payment('2026-12-28', ['i2'])
-    const none = { ...payment('2026-12-29', []), metadata: {} } as Transaction
-    const zero = payment('2026-12-30', [])
-    zero.metadata.payment!.installments = [{ id: 'i1', periods: 0 }]
-    expect([...paidAfterStatement('2026-12-25', [expense, other, none, zero])]).toEqual(['i2'])
+describe('JJ-117: a printed date a few days off the card\'s statement day', () => {
+  // Card statement day 5; the bank prints 7 Dec (or 3 Dec) with period 3/10.
+  it.each(['2026-12-07', '2026-12-03'])('printed %s: anchored the day before the card\'s 5 Dec cut, so that bill holds period 3', (printed) => {
+    const s = statement('ttb', [line({ description: 'PLAN B 003/010', amount: 1000, installment: { ref: 'B', period: 3, of: 10, part: 'principal' } })], printed)
+    const [row] = planRows(s, [{ installments: [], statement_day: 5 }], new Date(2026, 11, 8, 12))
+    expect(row).toMatchObject({ status: 'new', target: 3, paidMonths: 2 })
+    expect(planChanges([row], ['c1'], printed).add[0]).toMatchObject({ paid_months: 2, paid_as_of: '2026-12-04' })
+    // An existing plan billed in the app on 5 Dec: that period counts toward the printed 3.
+    const inst = view({ statement_ref: 'ttb:B', paid_as_of: '2026-12-04', paid_months: 1, paid: 2 })
+    expect(matchFor(row.plan, inst, { statementDay: 5, statementDate: printed, today: new Date(2026, 11, 8, 12) })).toMatchObject({ target: 3, paidMonths: 2 })
   })
 })
 
@@ -463,7 +460,7 @@ describe('planChanges: keeping the plan key', () => {
   const s = statement('ttb', [line({ description: 'PLAN A 003/010', amount: 1000, installment: { ref: 'A', period: 3, of: 10, part: 'principal' } })])
 
   it('saves the key of an ok plan paired by amount, as a ref-only update not counted as moved', () => {
-    const rows = planRows(s, [{ installments: [view({ monthly_amount: 1000, paid: 2, paid_months: 2 })] }])
+    const rows = planRows(s, [{ installments: [view({ monthly_amount: 1000, paid: 3, paid_months: 3 })] }])
     expect(rows[0]).toMatchObject({ status: 'ok', on: false })
     expect(planChosen(rows[0])).toBe(false)
     const changes = planChanges(rows, ['c1'])
@@ -472,7 +469,7 @@ describe('planChanges: keeping the plan key', () => {
   })
 
   it('does not save a ref-only update for an ok plan on a card not chosen', () => {
-    const rows = planRows(s, [{ installments: [view({ monthly_amount: 1000, paid: 2, paid_months: 2 })] }])
+    const rows = planRows(s, [{ installments: [view({ monthly_amount: 1000, paid: 3, paid_months: 3 })] }])
     expect(planChanges(rows, [null])).toEqual({ add: [], update: [] })
   })
 
@@ -481,10 +478,10 @@ describe('planChanges: keeping the plan key', () => {
     const other = view({ statement_ref: 'ttb:OLD', paid: 1, paid_months: 1 })
     const paired = { ...row, ...matchFor(row.plan, other) }
     const changes = planChanges([paired], ['c1'])
-    expect(changes.update).toEqual([{ id: 'i1', patch: { paid_months: 2, statement_ref: 'ttb:A' } }])
+    expect(changes.update).toEqual([{ id: 'i1', patch: { paid_months: 3, statement_ref: 'ttb:A' } }])
     expect(movedCount(changes)).toBe(1)
     // Already right by hand: the key still moves over.
-    const ok = { ...row, ...matchFor(row.plan, view({ statement_ref: 'ttb:OLD', paid: 2, paid_months: 2 })) }
+    const ok = { ...row, ...matchFor(row.plan, view({ statement_ref: 'ttb:OLD', paid: 3, paid_months: 3 })) }
     expect(planChanges([ok], ['c1']).update).toEqual([{ id: 'i1', patch: { statement_ref: 'ttb:A' } }])
   })
 })

@@ -1,9 +1,7 @@
 import type {
   CreditCard,
   Installment,
-  PaymentDetails,
   PayoffStrategy,
-  PayType,
   Subscription,
   Transaction,
 } from '../types/database'
@@ -54,125 +52,144 @@ export function installmentPart(t: Transaction) {
   return p.installment_amount
 }
 
+/** A stored `YYYY-MM-DD` as a local day. */
+const localDay = (iso: string) => {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
+
+/** Number of the card's statement dates `S` with `after < S ≤ upTo` (day clamped to month end, as `dayInMonth`). */
+export function statementsBetween(statementDay: number, after: Date, upTo: Date) {
+  const a = startOfDay(after)
+  const b = startOfDay(upTo)
+  let n = 0
+  for (let m = 0; ; m++) {
+    const s = dayInMonth(a.getFullYear(), a.getMonth() + m, statementDay)
+    if (s > b) return n
+    if (s > a) n++
+  }
+}
+
 /**
- * The plan is on the bill cut on `statementDate` (JJ-56): it existed by the end of that day. A plan
- * from a statement import (`statement_ref`) is on its statement, and a hand-typed plan with periods
- * already paid (`paid_months > 0`) is an existing plan the bank billed; both count whenever they
- * were added. Old rows without `created_at` count too.
+ * Where a plan's in-app billing starts (JJ-117), as `paid_as_of`: periods are billed on the card's
+ * statement dates after this day. Hand-typed with 0 paid: the day before it was added, so a plan
+ * added on a statement day is on that bill. With periods paid: the day it was added (the typed count
+ * holds the latest bill). From a statement dated `D` (see `planChanges`): `D - 1`.
  */
-export function onBillAt(inst: Pick<Installment, 'statement_ref' | 'paid_months' | 'created_at'>, statementDate: Date) {
-  if (inst.statement_ref || inst.paid_months > 0 || !inst.created_at) return true
-  const created = new Date(inst.created_at)
-  return Number.isNaN(created.getTime()) || startOfDay(created) <= startOfDay(statementDate)
+export const startAnchor = (paidMonths: number, added: Date) => ymd(paidMonths > 0 ? startOfDay(added) : addDays(added, -1))
+
+/** The day after which the plan is billed in the app; rows saved without `paid_as_of` fall back on `created_at`. */
+function anchorOf(inst: Pick<Installment, 'paid_as_of' | 'created_at' | 'paid_months'>): Date | null {
+  if (inst.paid_as_of) return localDay(inst.paid_as_of)
+  const created = inst.created_at ? new Date(inst.created_at) : null
+  if (!created || Number.isNaN(created.getTime())) return null
+  return localDay(startAnchor(inst.paid_months, created))
+}
+
+/** Statement dates of the card since the plan's anchor, up to `asOf` (uncapped). */
+export function billedSince(inst: Pick<Installment, 'paid_as_of' | 'created_at' | 'paid_months'>, statementDay: number, asOf: Date) {
+  const anchor = anchorOf(inst)
+  return anchor ? statementsBetween(statementDay, anchor, asOf) : 0
 }
 
 export interface InstallmentView extends Installment {
+  /** `paid_months + billed + closePeriods`, at most `total_months`. */
   paid: number
   left: number
   remaining: number
   closed: boolean
-  paidThisMonth: boolean
-  /** This month's "ผ่อนเดือนนี้แล้ว" payment, if it can be undone on its own. */
-  undoTxId: string | null
-  /** The latest bill's period is ticked (by a payment from its statement date on); see `CardView.cyclePayments`. */
-  paidThisCycle: boolean
-  /** That bill's "ผ่อนเดือนนี้แล้ว" payment, if it can be undone on its own. */
-  cycleUndoTxId: string | null
+  /** Periods of the plan's "ปิดยอด" payments (`installment_close`). */
+  closePeriods: number
+  /** Periods billed in the app up to today: charges on their statement dates (in `normalSigned`). */
+  billed: number
+  /** The latest statement date moved the plan on one period ("งวดนี้เข้าบิลแล้ว"). */
+  billedThisCycle: boolean
+  /** Open, nothing paid or billed yet, and the first period is on the next bill ("เริ่มในบิลรอบหน้า", JJ-56). */
+  startsNextBill: boolean
 }
 
-export function installmentView(inst: Installment, transactions: Transaction[], today: Date): InstallmentView {
-  let periods = 0
-  let paidThisMonth = false
-  let undoTxId: string | null = null
-  for (const t of transactions) {
-    const entry = paymentOf(t)?.installments.find((i) => i.id === inst.id)
-    if (!entry) continue
-    periods += entry.periods
-    if (isSameMonth(new Date(t.tx_date), today)) {
-      paidThisMonth = true
-      if (paymentOf(t)?.pay_type === 'installment') undoTxId = t.id
-    }
-  }
-  const paid = Math.min(inst.total_months, Math.max(0, inst.paid_months + periods))
-  const left = inst.total_months - paid
-  return {
-    ...inst, paid, left, remaining: round2(left * inst.monthly_amount), closed: left === 0, paidThisMonth, undoTxId,
-    paidThisCycle: false, cycleUndoTxId: null,
-  }
+/** JJ-117: the plan's chip on the latest bill; null shows none. */
+export function installmentChip(item: Pick<InstallmentView, 'closed' | 'billedThisCycle' | 'startsNextBill'>) {
+  if (item.closed) return { kind: 'closed' as const, text: 'ปิดยอดแล้ว' }
+  if (item.billedThisCycle) return { kind: 'billed' as const, text: 'งวดนี้เข้าบิลแล้ว' }
+  if (item.startsNextBill) return { kind: 'next' as const, text: 'เริ่มในบิลรอบหน้า' }
+  return null
 }
 
-// Credit ticks (JJ-66) ------------------------------------------------------
-
-const CREDIT_TICK = 'credit-tick:'
-
-/** A row made by `creditTicks`: never stored, never shown, never in a wallet. */
-export const isCreditTick = (t: Pick<Transaction, 'id'>) => t.id.startsWith(CREDIT_TICK)
+/** Periods of the plan billed in the app up to `date`: never more than are left after `paid_months` and closing. */
+export const billedAt = (inst: InstallmentView, statementDay: number, date: Date) =>
+  Math.min(billedSince(inst, statementDay, date), Math.max(0, inst.total_months - inst.paid_months - inst.closePeriods))
 
 /**
- * Installment periods paid by a credit (JJ-66). When normal spending is overpaid as of a statement
- * date, the credit pays that bill's periods, as far as it goes (same greedy order as
- * `allocatePayment`), and is used up by them; no payment is made, so nothing else would tick them.
- * Worked out bill by bill from the first statement after the card's first payment up to `latest`.
- * Each bill that the credit pays periods of gets one row: a bill payment of 0 on its statement day whose
- * installment part is those periods, so its normal part (negative) takes them off the credit. A plan
- * already ticked by a real payment of that bill, added after its statement date, or reconciled by an
- * imported statement of that date or later, is skipped.
+ * A plan's progress (JJ-117): the periods whose bill (statement date) has passed since it entered
+ * the app, plus `paid_months` (periods not billed in the app, the user's correction) and the periods
+ * closed early. Paying a bill never moves periods: old payments' ticks are in `paid_months` already
+ * (migration 0021). `transactions`: the card's rows.
  */
-export function creditTicks(card: CreditCard, installments: Installment[], own: Transaction[], latest: Date): Transaction[] {
-  const charges = own.filter((t) => t.type === 'EXPENSE')
-  const payments = own.filter((t) => t.type === 'CARD_BILL_PAYMENT' && !isCreditTick(t))
-  if (!payments.length) return []
-  const insts = installments.filter((i) => i.card_id === card.id)
-  if (!insts.length) return []
-  const day = (t: Transaction) => startOfDay(new Date(t.tx_date))
-  const first = new Date(Math.min(...payments.map((t) => day(t).getTime())))
-  const nextAfter = (d: Date) => {
-    const same = dayInMonth(d.getFullYear(), d.getMonth(), card.statement_day)
-    return same > d ? same : dayInMonth(d.getFullYear(), d.getMonth() + 1, card.statement_day)
+export function installmentView(inst: Installment, statementDay: number, transactions: Transaction[], today: Date): InstallmentView {
+  const closePeriods = sumBy(transactions, (t) => {
+    const p = paymentOf(t)
+    return p?.pay_type === 'installment_close' ? (p.installments.find((i) => i.id === inst.id)?.periods ?? 0) : 0
+  })
+  const base = { ...inst, paid: 0, left: 0, remaining: 0, closed: false, closePeriods, billed: 0, billedThisCycle: false, startsNextBill: false }
+  const billed = billedAt(base, statementDay, today)
+  const paid = Math.min(inst.total_months, Math.max(0, inst.paid_months + billed + closePeriods))
+  const left = inst.total_months - paid
+  const latest = lastDate(statementDay, today)
+  const anchor = anchorOf(inst)
+  return {
+    ...base,
+    paid,
+    left,
+    remaining: round2(left * inst.monthly_amount),
+    closed: left === 0,
+    billed,
+    billedThisCycle: billed > 0 && billedAt(base, statementDay, latest) > billedAt(base, statementDay, addDays(latest, -1)),
+    startsNextBill: left > 0 && paid === 0 && !!anchor && anchor >= latest,
   }
-  // Plans a statement import reconciled count the periods billed up to it in `paid_months` (JJ-75, as `plansToTick`).
-  const since = statementDay(card.id, own)
-  const ticks: Transaction[] = []
-  const periodsPaid = (rows: Transaction[], id: string) =>
-    sumBy(rows, (t) => paymentOf(t)?.installments.find((e) => e.id === id)?.periods ?? 0)
-  for (let date = nextAfter(first); date <= latest; date = nextAfter(date)) {
-    const before = [...payments, ...ticks].filter((t) => day(t) < date)
-    const credit = -round2(
-      card.initial_balance + sumBy(charges.filter((t) => day(t) <= date), (t) => t.amount) - sumBy(before, (t) => t.amount - installmentPart(t)),
-    )
-    if (credit <= 0) continue
-    const next = nextAfter(date)
-    const ticked = new Set(
-      payments.filter((t) => day(t) >= date && day(t) < next).flatMap((t) => paymentOf(t)?.installments.map((e) => e.id) ?? []),
-    )
-    let pool = credit
-    const paid: Installment[] = []
-    for (const inst of insts) {
-      const created = inst.created_at ? new Date(inst.created_at) : null
-      if (created && !Number.isNaN(created.getTime()) && startOfDay(created) > date) continue
-      if (inst.statement_ref && since && date <= since) continue
-      if (ticked.has(inst.id) || !onBillAt(inst, date) || inst.monthly_amount > pool) continue
-      if (inst.paid_months + periodsPaid(before, inst.id) >= inst.total_months) continue
-      pool = round2(pool - inst.monthly_amount)
-      paid.push(inst)
-    }
-    if (!paid.length) continue
-    ticks.push({
-      id: `${CREDIT_TICK}${card.id}:${date.getTime()}`, user_id: card.user_id, tx_date: date.toISOString(), type: 'CARD_BILL_PAYMENT',
-      category: 'ชำระบัตรเครดิต', category_id: null, item_title: 'เครดิตจากยอดจ่ายเกิน', amount: 0, payment_method: 'CASH_TRANSFER',
-      card_id: card.id, card_name_snapshot: null, account_id: null, is_edited: false, created_at: '',
-      metadata: {
-        payment: { pay_type: 'custom', installment_amount: sumBy(paid, (i) => i.monthly_amount), installments: paid.map((i) => ({ id: i.id, periods: 1 })) },
-      },
-    })
+}
+
+/** Legacy plan row and its bill payments, for `legacyAnchor`. */
+export interface LegacyPlan {
+  id: string
+  total_months: number
+  paid_months: number
+  statement_ref?: string | null
+  created_at: string
+}
+
+/**
+ * Pure mirror of the backfill in migration 0021 (JJ-117), for tests. `today`: the migration day.
+ * 1. `paid_months` takes the periods its bill payments ticked (not `installment_close`).
+ * 2. `L`: the card's latest statement date up to today.
+ * 3. `paid_as_of = L` when a payment dated from `L` on ticked it, or it is not on bill `L` (hand-typed,
+ *    0 paid, added after `L`); otherwise `L - 1`, so the billed but unpaid period of `L` counts once.
+ */
+export function legacyAnchor(plan: LegacyPlan, statementDay: number, payments: Transaction[], today: Date) {
+  const ticks = payments.filter((t) => {
+    const p = paymentOf(t)
+    return !!p && p.pay_type !== 'installment_close' && p.installments.some((e) => e.id === plan.id)
+  })
+  const periods = sumBy(ticks, (t) => paymentOf(t)!.installments.find((e) => e.id === plan.id)!.periods)
+  const L = lastDate(statementDay, today)
+  const tickedL = ticks.some((t) => startOfDay(new Date(t.tx_date)) >= L && paymentOf(t)!.installments.some((e) => e.id === plan.id && e.periods > 0))
+  const created = new Date(plan.created_at)
+  const notOnL = !plan.statement_ref && plan.paid_months === 0 && startOfDay(created) > L
+  return {
+    paid_months: Math.min(plan.total_months, plan.paid_months + periods),
+    paid_as_of: ymd(tickedL || notOnL ? L : addDays(L, -1)),
   }
-  return ticks
 }
 
 // Cards -------------------------------------------------------------------
 
 export interface CardView extends CreditCard {
-  /** Normal spending still owed; negative while a part-payment waits for an installment. */
+  /**
+   * Normal spending still owed, installment periods already billed included (JJ-117: a period is a
+   * charge on its statement date); negative while overpaid (a credit that pays later bills).
+   */
   normalSigned: number
   normal: number
   /** Charged from the app this month. */
@@ -180,15 +197,6 @@ export interface CardView extends CreditCard {
   installments: InstallmentView[]
   subscriptions: Subscription[]
   payments: Transaction[]
-  /**
-   * Bill payments that pay the same bill as a payment made today: the bill of the latest statement
-   * date, from that day on (a payment on the statement day pays the new bill, as in `cycleView`).
-   */
-  cyclePayments: Transaction[]
-  /** Periods a credit paid, as bill payments of 0 (JJ-66, `creditTicks`); `cycleView` adds them to the rows. */
-  creditTicks: Transaction[]
-  /** Normal spending overpaid as of that statement date: a credit that goes to its periods first. */
-  billCredit: number
   installmentMonthly: number
   /** This month's bill before payments, what was paid, and what is left. */
   statement: number
@@ -198,7 +206,7 @@ export interface CardView extends CreditCard {
   remaining: number
   minimumDue: number
   fullyPaid: boolean
-  /** Installment periods not paid yet: the bank holds this much of the limit. */
+  /** Installment periods not billed yet: the bank holds this much of the limit. */
   instRemain: number
   /** Everything owed on the card, future installment periods included. */
   owed: number
@@ -216,49 +224,41 @@ export function cardView(
 ): CardView {
   // The bill a payment dated today pays (JJ-58): the latest statement date, that day included.
   const statementDate = lastDate(card.statement_day, today)
-  const stored = transactions.filter((t) => t.card_id === card.id && !isCreditTick(t))
-  const ticks = creditTicks(card, installments, stored, statementDate)
-  // Credit ticks count everywhere below except `payments` (the list on screen).
-  const own = [...stored, ...ticks]
+  const own = transactions.filter((t) => t.card_id === card.id)
   const charges = own.filter((t) => t.type === 'EXPENSE')
   const allPayments = own.filter((t) => t.type === 'CARD_BILL_PAYMENT')
-  const payments = allPayments.filter((t) => !isCreditTick(t) && isSameMonth(new Date(t.tx_date), today))
-  const nextStatement = dayInMonth(statementDate.getFullYear(), statementDate.getMonth() + 1, card.statement_day)
-  const txDay = (t: Transaction) => startOfDay(new Date(t.tx_date))
-  const cyclePayments = allPayments.filter((t) => txDay(t) >= statementDate && txDay(t) < nextStatement)
-  const insts = installments.filter((i) => i.card_id === card.id).map((i) => {
-    const ticks = cyclePayments.filter((t) => paymentOf(t)?.installments.some((e) => e.id === i.id))
-    const undo = ticks.filter((t) => paymentOf(t)?.pay_type === 'installment').at(-1)
-    return { ...installmentView(i, own, today), paidThisCycle: ticks.length > 0, cycleUndoTxId: undo?.id ?? null }
-  })
+  const payments = allPayments.filter((t) => isSameMonth(new Date(t.tx_date), today))
+  const insts = installments.filter((i) => i.card_id === card.id).map((i) => installmentView(i, card.statement_day, own, today))
 
   const active = insts.filter((i) => !i.closed)
-  const installmentDue = sumBy(active.filter((i) => !i.paidThisMonth), (i) => i.monthly_amount)
+  // Periods billed in the app are charges; a payment pays normal spending, except the installment
+  // part an old split or a "ปิดยอด" payment carries (JJ-117).
+  const billedCharges = sumBy(insts, (i) => i.monthly_amount * i.billed)
   const normalSigned = round2(
-    card.initial_balance + sumBy(charges, (t) => t.amount) - sumBy(allPayments, (t) => t.amount - installmentPart(t)),
+    card.initial_balance + sumBy(charges, (t) => t.amount) + billedCharges - sumBy(allPayments, (t) => t.amount - installmentPart(t)),
   )
   const normal = Math.max(0, normalSigned)
+  // Calendar month: this month's period of each open plan, while its statement date is still ahead.
+  const monthStatement = dayInMonth(today.getFullYear(), today.getMonth(), card.statement_day)
+  const installmentDue =
+    monthStatement > startOfDay(today) ? sumBy(active.filter((i) => billedAt(i, card.statement_day, monthStatement) > i.billed), (i) => i.monthly_amount) : 0
   const remaining = Math.max(0, round2(normalSigned + installmentDue))
 
   const paidThisMonth = sumBy(payments, (t) => t.amount)
   const paidToInstallments = sumBy(payments, installmentPart)
   const statement = round2(remaining + paidThisMonth)
   const normalBeforePayment = Math.max(0, round2(normalSigned + paidThisMonth - paidToInstallments))
-  // Estimate: 8% of normal spending, at least ฿500, plus installments in full.
-  const minimumNormal = normalBeforePayment > 0 ? Math.max(Math.min(normalBeforePayment, 500), Math.round(normalBeforePayment * 0.08)) : 0
-  const minimum = Math.min(statement, minimumNormal + installmentDue + paidToInstallments)
-
   const monthCharges = charges.filter((t) => isSameMonth(new Date(t.tx_date), today))
+  // Periods the latest statement billed sit in `normalSigned` (JJ-117) but are installments of this bill.
+  const billedInst = Math.min(normalBeforePayment, sumBy(insts.filter((i) => i.billedThisCycle), (i) => i.monthly_amount))
   // Never more than what is owed, e.g. when last month was overpaid.
-  const billedSubs = Math.min(normalBeforePayment, sumBy(monthCharges.filter((t) => t.metadata.subscription_id), (t) => t.amount))
+  const billedSubs = Math.min(round2(normalBeforePayment - billedInst), sumBy(monthCharges.filter((t) => t.metadata.subscription_id), (t) => t.amount))
+  const billNormal = round2(normalBeforePayment - billedInst)
+  // Estimate: 8% of normal spending, at least ฿500, plus installments in full.
+  const minimumNormal = billNormal > 0 ? Math.max(Math.min(billNormal, 500), Math.round(billNormal * 0.08)) : 0
+  const minimum = Math.min(statement, minimumNormal + installmentDue + paidToInstallments + billedInst)
 
   const dueDate = nextDate(card.due_day, today)
-  // Normal spending owed on the bill: charges up to its statement date, payments before it.
-  const normalAtBill = round2(
-    card.initial_balance +
-      sumBy(charges.filter((t) => txDay(t) <= statementDate), (t) => t.amount) -
-      sumBy(allPayments.filter((t) => txDay(t) < statementDate), (t) => t.amount - installmentPart(t)),
-  )
   const instRemain = sumBy(insts, (i) => i.remaining)
   return {
     ...card,
@@ -268,15 +268,12 @@ export function cardView(
     installments: insts,
     subscriptions: subscriptions.filter((s) => s.card_id === card.id && s.is_active),
     payments,
-    cyclePayments,
-    creditTicks: ticks,
-    billCredit: Math.max(0, -normalAtBill),
     installmentMonthly: sumBy(active, (i) => i.monthly_amount),
     statement,
     billParts: {
-      normal: round2(normalBeforePayment - billedSubs),
+      normal: round2(normalBeforePayment - billedSubs - billedInst),
       subscriptions: billedSubs,
-      installments: round2(statement - normalBeforePayment),
+      installments: round2(statement - normalBeforePayment + billedInst),
     },
     paidThisMonth,
     remaining,
@@ -288,190 +285,6 @@ export function cardView(
     statementDate,
     dueIn: daysUntil(dueDate, today),
   }
-}
-
-/**
- * Splits a bill payment made on the day `card` was built for. It pays the bill of the latest
- * statement date (that day included, as in `cycleView`); that bill's installment periods not ticked yet by
- * another payment of the same bill are ticked off first, as far as the money goes; the rest pays
- * normal spending. The money counts this payment plus the bill's credit and what was already paid on
- * the bill without ticking a period, so a full payment of the bill always leaves each billed period
- * paid exactly once.
- */
-export function allocatePayment(card: CardView, amount: number, payType: PayType, prefer: string[] = []): PaymentDetails {
-  const ticked = new Set(card.cyclePayments.flatMap((t) => paymentOf(t)?.installments.map((i) => i.id) ?? []))
-  const paidNormal = sumBy(card.cyclePayments, (t) => t.amount - installmentPart(t))
-  let pool = round2(amount + Math.max(0, card.billCredit + paidNormal))
-  const paid: InstallmentView[] = []
-  // `prefer`: plans tried first, e.g. those a payment split again ticked before (JJ-74).
-  const first = card.installments.filter((i) => prefer.includes(i.id))
-  for (const inst of [...first, ...card.installments.filter((i) => !first.includes(i))]) {
-    if (inst.closed || ticked.has(inst.id) || !onBillAt(inst, card.statementDate) || inst.monthly_amount > pool) continue
-    pool = round2(pool - inst.monthly_amount)
-    paid.push(inst)
-  }
-  paid.sort((a, b) => card.installments.indexOf(a) - card.installments.indexOf(b))
-  return {
-    pay_type: payType,
-    installment_amount: sumBy(paid, (i) => i.monthly_amount),
-    installments: paid.map((i) => ({ id: i.id, periods: 1 })),
-  }
-}
-
-/**
- * A bill payment whose split is never worked out again:
- * - it pays one plan only ("ผ่อนเดือนนี้แล้ว", "ปิดยอดผ่อน"), so its periods stay whatever the amount;
- * - it came from a card statement, whose periods are counted in the plan's `paid_months`.
- */
-function keepsSplit(t: Transaction) {
-  const p = paymentOf(t)
-  return !p || !!t.metadata.statement?.period || p.pay_type === 'installment' || p.pay_type === 'installment_close'
-}
-
-/**
- * How bill payment `t` is split once it is `amount` on `date` (JJ-67): as if it were made then, after
- * the payments of its bill made before it (JJ-74). Null keeps the split it has: neither the amount nor
- * the day changed, or it is a payment that keeps its split. `reallocateBills` also gives the other
- * payments of the bills it leaves and joins.
- */
-export function reallocatePayment(
-  t: Transaction,
-  amount: number,
-  date: Date,
-  card: CreditCard,
-  installments: Installment[],
-  transactions: Transaction[],
-): PaymentDetails | null {
-  if (keepsSplit(t)) return null
-  return reallocateBills(t, amount, date, card, installments, transactions).get(t.id) ?? null
-}
-
-/**
- * Bill payment `t` becomes `amount` on `date` (JJ-74): the new split of every payment of the bill it
- * leaves and of the bill it joins, `t` included, by id. Older bill first; within a bill the payments
- * are split again in the order they were made (`tx_date`, then `created_at`), each seeing only those
- * before it plus the payments that keep their split, whose periods count as ticked already. So the
- * ticks come out as if the payments had been entered one by one. Empty when neither the amount nor
- * the day changed: a title or wallet edit splits nothing again.
- */
-export function reallocateBills(
-  t: Transaction,
-  amount: number,
-  date: Date,
-  card: CreditCard,
-  installments: Installment[],
-  transactions: Transaction[],
-): Map<string, PaymentDetails> {
-  if (t.type !== 'CARD_BILL_PAYMENT') return new Map<string, PaymentDetails>()
-  if (amount === t.amount && startOfDay(date).getTime() === startOfDay(new Date(t.tx_date)).getTime()) return new Map<string, PaymentDetails>()
-  const moved = { ...t, amount, tx_date: date.toISOString() }
-  const rows = transactions.map((r) => (r.id === t.id ? moved : r))
-  return resplitBills([billOf(card, t), billOf(card, moved)], card, installments, rows, t)
-}
-
-/**
- * Bill payment `t` is deleted (JJ-77): the new split of every other payment of its bill, by id, by
- * the same rule as `reallocateBills`. Empty when `t` is not a payment of `card`.
- */
-export function reallocateAfterDelete(t: Transaction, card: CreditCard, installments: Installment[], transactions: Transaction[]) {
-  if (t.type !== 'CARD_BILL_PAYMENT' || t.card_id !== card.id) return new Map<string, PaymentDetails>()
-  return resplitBills([billOf(card, t)], card, installments, transactions.filter((r) => r.id !== t.id))
-}
-
-/** JJ-100: like `reallocateAfterDelete`, for several rows of `card` deleted together. */
-export function reallocateAfterDeletes(gone: Transaction[], card: CreditCard, installments: Installment[], transactions: Transaction[]) {
-  const paid = gone.filter((t) => t.type === 'CARD_BILL_PAYMENT' && t.card_id === card.id)
-  if (!paid.length) return new Map<string, PaymentDetails>()
-  const ids = new Set(gone.map((t) => t.id))
-  return resplitBills(paid.map((t) => billOf(card, t)), card, installments, transactions.filter((r) => !ids.has(r.id)))
-}
-
-/** A payment on the statement day pays the bill issued that day (JJ-58), as in `cardView`. */
-const billOf = (card: CreditCard, r: Transaction) => lastDate(card.statement_day, new Date(r.tx_date)).getTime()
-
-/**
- * Splits again every payment of `card` on the bills of `billDays` that does not keep its split, as
- * `reallocateBills` says. `start`: the transactions as they now are; `t`: the moved payment as it
- * was before the edit, if one moved.
- */
-function resplitBills(billDays: number[], card: CreditCard, installments: Installment[], start: Transaction[], t?: Transaction) {
-  const splits = new Map<string, PaymentDetails>()
-  let rows = start
-  const time = (r: Transaction) => new Date(r.tx_date).getTime()
-  const bills = [...new Set(billDays)].sort((a, b) => a - b)
-  const resplit = (bill: number) =>
-    rows
-      .filter((r) => r.type === 'CARD_BILL_PAYMENT' && r.card_id === card.id && billOf(card, r) === bill && !keepsSplit(r))
-      .sort((a, b) => time(a) - time(b) || a.created_at.localeCompare(b.created_at))
-  // Not split again yet, so not seen: in the later bill too, or its old ticks could block the older one.
-  const later = new Set(bills.flatMap((bill) => resplit(bill).map((r) => r.id)))
-  for (const bill of bills) {
-    for (const r of resplit(bill)) {
-      later.delete(r.id)
-      const seen = rows.filter((o) => !later.has(o.id))
-      const split = splitAt(t && r.id === t.id ? t : r, r.amount, new Date(r.tx_date), card, installments, seen)
-      splits.set(r.id, split)
-      rows = rows.map((o) => (o.id === r.id ? { ...o, metadata: { ...o.metadata, payment: split } } : o))
-    }
-  }
-  return splits
-}
-
-/** The split of bill payment `t` once it is `amount` on `date`, with `transactions` as the rows there are. */
-function splitAt(t: Transaction, amount: number, date: Date, card: CreditCard, installments: Installment[], transactions: Transaction[]) {
-  const before = paymentOf(t)!
-  const had = new Set(before.installments.map((i) => i.id))
-  // A plan added after the payment was recorded has it in `paid_months` already.
-  const plans = installments.filter((i) => had.has(i.id) || i.created_at <= t.created_at)
-  // Periods of deleted plans can't be worked out again. They stay while the money covers them, or
-  // their part would turn into a payment of normal spending.
-  const gone = before.installments.filter((e) => !installments.some((i) => i.id === e.id))
-  const known = sumBy(before.installments, (e) => (installments.find((i) => i.id === e.id)?.monthly_amount ?? 0) * e.periods)
-  const goneAmount = gone.length ? Math.max(0, round2(before.installment_amount - known)) : 0
-  const keepGone = gone.length > 0 && goneAmount <= amount
-
-  // Plans a statement import reconciled count the periods billed before it in `paid_months` (JJ-75):
-  // a payment now dated before that statement ticks none of theirs anew, and keeps the ticks it had
-  // if it was dated before it already. A kept tick keeps its full period, even when the payment is
-  // now lower: the shortfall goes back on normal spending, so the card's total owed stays right.
-  const since = statementDay(card.id, transactions)
-  const held = since && startOfDay(date) < since ? plans.filter((i) => i.statement_ref) : []
-  const wasBefore = !!since && startOfDay(new Date(t.tx_date)) < since
-  const kept = wasBefore ? before.installments.filter((e) => held.some((i) => i.id === e.id)) : []
-  const keptAmount = sumBy(kept, (e) => (installments.find((i) => i.id === e.id)?.monthly_amount ?? 0) * e.periods)
-  const fixed = [...(keepGone ? gone : []), ...kept]
-  const fixedAmount = round2((keepGone ? goneAmount : 0) + keptAmount)
-
-  const others = transactions.filter((o) => o.id !== t.id)
-  const open = plans.filter((i) => !held.includes(i))
-  // The plans it ticked come first: lowering one payment unticks its own plan, not another's.
-  const prefer = before.installments.map((e) => e.id)
-  const split = allocatePayment(cardView(card, open, [], others, date), Math.max(0, round2(amount - fixedAmount)), before.pay_type, prefer)
-  return fixed.length
-    ? { ...split, installment_amount: round2(split.installment_amount + fixedAmount), installments: [...fixed, ...split.installments] }
-    : split
-}
-
-/**
- * The latest statement date imported on the card (JJ-75): the `period` of its newest row from a
- * statement. Null when none was imported, or an import saved only plan changes (known gap).
- */
-export function statementDay(cardId: string, transactions: Transaction[]): Date | null {
-  let latest: Date | null = null
-  for (const t of transactions) {
-    const period = t.card_id === cardId ? t.metadata.statement?.period : undefined
-    const [y, m, d] = period?.split('-').map(Number) ?? []
-    if (!y || !m || !d) continue
-    const day = new Date(y, m - 1, d)
-    if (!latest || day > latest) latest = day
-  }
-  return latest
-}
-
-/** The plans a new bill payment on `date` may tick: none a statement dated after it reconciled (JJ-75). */
-export function plansToTick(cardId: string, installments: Installment[], transactions: Transaction[], date: Date) {
-  const since = statementDay(cardId, transactions)
-  return since && startOfDay(date) < since ? installments.filter((i) => !(i.card_id === cardId && i.statement_ref)) : installments
 }
 
 /** One debt in the payoff order: a card or a loan. */

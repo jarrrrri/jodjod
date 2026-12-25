@@ -136,7 +136,7 @@ describe('allCardsSummary, edge cases', () => {
   })
 
   it('installment periods billed this month count in the card\'s spend', () => {
-    const plan: Installment = { id: 'i1', user_id: 'u', card_id: 'A', item_name: 'Fake Phone', total_amount: 35000, monthly_amount: 3500, total_months: 10, paid_months: 4, created_at: '' }
+    const plan: Installment = { id: 'i1', user_id: 'u', card_id: 'A', item_name: 'Fake Phone', total_amount: 35000, monthly_amount: 3500, total_months: 10, paid_months: 4, created_at: '', paid_as_of: '2026-12-02' }
     const rows = example.filter((t) => t.card_id !== 'B' && t.card_id !== 'C')
     const s = allCardsSummary(views([A], rows, TODAY, [plan]), rows, 2026, 11, TODAY)
     expect(s.split.installments).toBe(3500)
@@ -175,7 +175,7 @@ describe('allCardsSummary, tester additions (JJ-54)', () => {
 
   it('card with installments only: spend is the periods billed, row still listed', () => {
     const E = card({ id: 'E', statement_day: 3, due_day: 23 })
-    const plan: Installment = { id: 'i2', user_id: 'u', card_id: 'E', item_name: 'Fake TV', total_amount: 12000, monthly_amount: 1000, total_months: 12, paid_months: 2, created_at: '' }
+    const plan: Installment = { id: 'i2', user_id: 'u', card_id: 'E', item_name: 'Fake TV', total_amount: 12000, monthly_amount: 1000, total_months: 12, paid_months: 2, created_at: '', paid_as_of: '2026-12-02' }
     const s = allCardsSummary(views([E], [], TODAY, [plan]), [], 2026, 11, TODAY)
     expect(s.split.installments).toBe(1000)
     expect(s.perCard).toHaveLength(1)

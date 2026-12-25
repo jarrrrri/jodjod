@@ -11,7 +11,7 @@ vi.stubGlobal('history', { pushState: () => {}, back: () => {}, go: () => {} })
 const { useData } = await import('../../store/data')
 const { useUi } = await import('../../store/ui')
 const service = await import('../../services/transactionService')
-const { allocatePayment, cardView } = await import('../../lib/calculators')
+const { cardView } = await import('../../lib/calculators')
 const { loanView } = await import('../../lib/loans')
 const { walletBalance } = await import('../../lib/wallets')
 const m = await import('./messageSelect')
@@ -193,7 +193,7 @@ describe('deleting messages', () => {
     const due = cardView(CARD, [], [], [spent], TODAY)
     const payment = tx({
       type: 'CARD_BILL_PAYMENT', category: 'ชำระบัตรเครดิต', item_title: 'ชำระ', amount: 2000, card_id: 'c', tx_date: at(9),
-      metadata: { payment: allocatePayment(due, 2000, 'custom') },
+      metadata: { payment: { pay_type: 'custom', installment_amount: 0, installments: [] } },
     })
     start([spent, payment])
     expect(cardView(CARD, [], [], rows(), TODAY).remaining).toBe(due.remaining - 2000)

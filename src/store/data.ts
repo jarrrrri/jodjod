@@ -6,7 +6,7 @@ import { buildBankRows, walletMatch, type BankRow } from '../lib/bankStatement/m
 import { startsAtOpening } from '../lib/bankStatement/review'
 import type { BankStatement } from '../lib/bankStatement/types'
 import { cycleView, initialForBill, latestStatementDate, sameCut, signedBill, type CycleView } from '../lib/billingCycle'
-import { allocatePayment, cardView, monthIncome, onBillAt, plansToTick, reallocateAfterDelete, reallocateAfterDeletes, reallocateBills, round2, type CardView, type InstallmentView } from '../lib/calculators'
+import { billedAt, cardView, monthIncome, round2, startAnchor, type CardView, type InstallmentView } from '../lib/calculators'
 import { switchDirection } from '../lib/direction'
 import { cleanName } from '../lib/displayName'
 import { baht, dateInput } from '../lib/format'
@@ -346,72 +346,30 @@ export async function setDirection(items: Transaction[], income: boolean) {
 
 /**
  * A bill payment stays a bill payment of the same card, and a transfer one of the same account.
- * The installment periods a bill payment ticks follow its new amount and day.
+ * Its stored split, if an old row has one, stays as it is: paying never moves installment periods (JJ-117).
  * `walletId`: the wallet a bill payment now comes from; left out, it stays as it was.
  */
 export function editPayment(id: string, input: { title: string; amount: number; date: Date; walletId?: string | null }) {
-  const { cards, installments, transactions } = useData.getState()
-  const before = find(transactions, id)
-  const card = find(cards, before?.card_id ?? '')
-  // The other payments of the bills it leaves and joins are split again too (JJ-74).
-  const splits = before && card ? reallocateBills(before, input.amount, input.date, card, installments, transactions) : new Map<string, PaymentDetails>()
-  const payment = splits.get(id)
-  const others = splitPatches(splits, transactions, id)
-  const edited = {
+  return updateTx(id, {
     item_title: input.title,
     amount: input.amount,
     tx_date: input.date.toISOString(),
     ...(input.walletId !== undefined && { account_id: input.walletId }),
-    ...(before && (payment || splitUnsaved(id)) && { metadata: { ...before.metadata, ...(payment && { payment }) } }),
     is_edited: true,
-  }
-  return updateTxs([{ id, patch: edited }, ...others])
-}
-
-const sameSplit = (a: PaymentDetails | undefined, b: PaymentDetails) =>
-  !!a &&
-  a.pay_type === b.pay_type &&
-  a.installment_amount === b.installment_amount &&
-  a.installments.length === b.installments.length &&
-  a.installments.every((e, n) => e.id === b.installments[n].id && e.periods === b.installments[n].periods)
-
-/** An edit still being saved may fail: the row then has to carry the split its amount goes with. */
-const splitUnsaved = (rowId: string) => txEdits.some((e) => e.id === rowId && 'metadata' in e.patch)
-
-/** The rows other than `skip` whose split changes, as edits of their metadata. */
-const splitPatches = (splits: Map<string, PaymentDetails>, transactions: Transaction[], skip: string) =>
-  [...splits].flatMap(([rowId, split]) => {
-    const row = find(transactions, rowId)
-    if (rowId === skip || !row || (sameSplit(row.metadata.payment, split) && !splitUnsaved(rowId))) return []
-    return [{ id: rowId, patch: { metadata: { ...row.metadata, payment: split } } }]
   })
-
-/** Deleting a bill payment splits the other payments of its bill again, in the same change (JJ-77). */
-export function deleteTransaction(id: string) {
-  const { cards, installments, transactions } = useData.getState()
-  const before = find(transactions, id)
-  if (!before) return Promise.resolve(false)
-  const card = find(cards, before.card_id ?? '')
-  const splits = card ? reallocateAfterDelete(before, card, installments, transactions) : new Map<string, PaymentDetails>()
-  return updateTxs(splitPatches(splits, transactions, id), [before])
 }
 
-/**
- * JJ-100: deletes the rows together, all or none; the other payments of their bills are split
- * again in the same change, as for one delete. False if nothing was deleted.
- */
+export function deleteTransaction(id: string) {
+  const before = find(useData.getState().transactions, id)
+  return before ? updateTxs([], [before]) : Promise.resolve(false)
+}
+
+/** JJ-100: deletes the rows together, all or none. False if nothing was deleted. */
 export function deleteTransactions(ids: string[]) {
-  const { cards, installments, transactions } = useData.getState()
+  const { transactions } = useData.getState()
   const gone = [...new Set(ids)].flatMap((id) => find(transactions, id) ?? [])
   if (!gone.length) return Promise.resolve(false)
-  if (gone.length === 1) return deleteTransaction(gone[0].id)
-  const skip = new Set(gone.map((t) => t.id))
-  const patches = [...new Set(gone.map((t) => t.card_id))].flatMap((cardId) => {
-    const card = find(cards, cardId ?? '')
-    if (!card) return []
-    return splitPatches(reallocateAfterDeletes(gone, card, installments, transactions), transactions, '').filter((p) => !skip.has(p.id))
-  })
-  return updateTxs(patches, gone)
+  return updateTxs([], gone)
 }
 
 // Payments ------------------------------------------------------------------
@@ -450,8 +408,11 @@ export const PAY_LABEL: Record<PayType, string> = {
   installment_close: 'ปิดยอดผ่อน',
 }
 
+/** A bill payment carries no installment split (JJ-117): installment periods move on with the statement dates. */
+const noSplit = (payType: PayType): PaymentDetails => ({ pay_type: payType, installment_amount: 0, installments: [] })
+
 export const payBill = (card: CardView, amount: number, type: 'min' | 'custom' | 'full', walletId: string | null = null) =>
-  addPayment(card, `ชำระบัตร ${card.card_name} (${PAY_LABEL[type]})`, amount, allocatePayment(card, amount, type), { walletId })
+  addPayment(card, `ชำระบัตร ${card.card_name} (${PAY_LABEL[type]})`, amount, noSplit(type), { walletId })
 
 /**
  * "จ่ายเต็มบิลแล้ว" in the chat: the same row as PaySheet "เต็มบิล", for `amount` (what is left of the
@@ -459,36 +420,17 @@ export const payBill = (card: CardView, amount: number, type: 'min' | 'custom' |
  */
 export function payFullBill(card: CardView, amount: number, walletId: string | null = null) {
   const id = newId()
-  return { id, saved: addPayment(card, `ชำระบัตร ${card.card_name} (${PAY_LABEL.full})`, amount, allocatePayment(card, amount, 'full'), { walletId, id }) }
+  return { id, saved: addPayment(card, `ชำระบัตร ${card.card_name} (${PAY_LABEL.full})`, amount, noSplit('full'), { walletId, id }) }
 }
 
-/** A bill payment read from a slip, on the slip's date. */
+/** A bill payment read from a slip, on the slip's date: "full" when it is what was left of that day's bill. */
 export function payBillFromSlip(card: CardView, amount: number, date: Date, ref?: string, walletId: string | null = null) {
-  const { cards, transactions } = useData.getState()
-  const payment = splitPayment(cards.find((c) => c.id === card.id) ?? card, amount, date, transactions)
-  return addPayment(card, `ชำระบัตร ${card.card_name} (${PAY_LABEL[payment.pay_type === 'full' ? 'full' : 'custom']})`, amount, payment, { walletId, date, slip: { ref } })
+  const { cards, installments, subscriptions, transactions } = useData.getState()
+  const base = cards.find((c) => c.id === card.id) ?? card
+  const due = cycleView(cardView(base, installments, subscriptions, transactions, date), transactions, date).due
+  const type = amount === due ? 'full' : 'custom'
+  return addPayment(card, `ชำระบัตร ${card.card_name} (${PAY_LABEL[type]})`, amount, noSplit(type), { walletId, date, slip: { ref } })
 }
-
-/** How a payment made on `date`, which may be before today, is split over the card as it was then. */
-function splitPayment(base: CreditCard, amount: number, date: Date, transactions: Transaction[]) {
-  const { installments, subscriptions } = useData.getState()
-  const onDate = cardView(base, installments, subscriptions, transactions, date)
-  const type = amount === cycleView(onDate, transactions, date).due ? 'full' : 'custom'
-  // Plans an imported statement dated after the payment reconciled count its period already (JJ-75).
-  const plans = plansToTick(base.id, installments, transactions, date)
-  return allocatePayment(plans === installments ? onDate : cardView(base, plans, subscriptions, transactions, date), amount, type)
-}
-
-/**
- * "ผ่อนเดือนนี้แล้ว": once per billing cycle; does nothing if the latest bill's period is already
- * ticked, or the plan is not on that bill yet (JJ-56: added after its statement date).
- */
-export const payInstallmentMonth = async (card: CardView, inst: InstallmentView) =>
-  inst.closed || inst.paidThisCycle || !onBillAt(inst, card.statementDate) ? false : addPayment(card, `ผ่อน ${inst.item_name} (งวด ${inst.paid + 1}/${inst.total_months})`, inst.monthly_amount, {
-    pay_type: 'installment',
-    installment_amount: inst.monthly_amount,
-    installments: [{ id: inst.id, periods: 1 }],
-  })
 
 export const closeInstallment = (card: CardView, inst: InstallmentView) =>
   addPayment(card, `ปิดยอดผ่อน ${inst.item_name}`, inst.remaining, {
@@ -552,12 +494,25 @@ export function importStatement(input: StatementImport) {
   const added = new Map<string, number>()
   for (const t of items) added.set(t.card_id!, round2((added.get(t.card_id!) ?? 0) + (t.type === 'EXPENSE' ? t.amount : -t.amount)))
   const patches = new Map<string, Partial<CreditCard>>()
+  // The plans as they will be once saved (JJ-117): their billed periods are in `normalSigned`.
+  const known = new Set(cards.map((c) => c.id))
+  const newInst: NewInstallment[] = (input.installments?.add ?? []).filter((i) => known.has(i.card_id)).map((i) => ({ id: newId(), ...i }))
+  const instIds = new Set(newInst.map((i) => i.id))
+  const instPatches = new Map((input.installments?.update ?? []).map((u) => [u.id, u.patch]))
+  const oldInst = useData.getState().installments.filter((i) => instPatches.has(i.id))
+  for (const id of instPatches.keys()) if (!oldInst.some((i) => i.id === id)) instPatches.delete(id)
+  const savedPlans = [...useData.getState().installments.map((i) => ({ ...i, ...instPatches.get(i.id) })), ...newInst.map((i) => ({ ...i, ...serverFields() }))]
+  const statementDay = new Date(`${input.statementDate}T00:00:00`)
   for (const [id, normal] of input.normals) {
     const card = find(cards, id)
     if (!card) continue
-    const view = cardView(card, useData.getState().installments, [], useData.getState().transactions, useUi.getState().today)
+    const { today } = useUi.getState()
+    const view = cardView(card, savedPlans, [], useData.getState().transactions, today)
+    // Periods billed in the app after the statement date are on later bills, not in its balance.
+    const later = round2(view.installments.reduce((n, i) => n + i.monthly_amount * (i.billed - billedAt(i, card.statement_day, statementDay)), 0))
     const after = round2(view.normalSigned + (added.get(id) ?? 0))
-    if (after !== normal) patches.set(id, { initial_balance: round2(card.initial_balance + normal - after) })
+    const target = round2(normal + later)
+    if (after !== target) patches.set(id, { initial_balance: round2(card.initial_balance + target - after) })
   }
   // JJ-57: every card of the file records this import, even when no row is saved, so its bill shows
   // as exact. The printed date is kept; a file older than the card's last one changes nothing.
@@ -573,12 +528,6 @@ export function importStatement(input: StatementImport) {
   }
   const rows = items.map((i) => ({ ...i, ...serverFields() }))
   const ids = new Set(items.map((i) => i.id))
-  const known = new Set(cards.map((c) => c.id))
-  const newInst: NewInstallment[] = (input.installments?.add ?? []).filter((i) => known.has(i.card_id)).map((i) => ({ id: newId(), ...i }))
-  const instIds = new Set(newInst.map((i) => i.id))
-  const instPatches = new Map((input.installments?.update ?? []).map((u) => [u.id, u.patch]))
-  const oldInst = useData.getState().installments.filter((i) => instPatches.has(i.id))
-  for (const id of instPatches.keys()) if (!oldInst.some((i) => i.id === id)) instPatches.delete(id)
   // A file older than the bill stored on the card: what it adds is in that bill already, so the bill stays (JJ-141).
   for (const id of input.normals.keys()) {
     const card = find(cards, id)
@@ -586,8 +535,7 @@ export function importStatement(input: StatementImport) {
     const { installments, transactions } = useData.getState()
     const { today } = useUi.getState()
     const bill = signedBill(cycleView(cardView(card, installments, [], transactions, today), transactions, today))
-    const plans = [...installments.map((i) => ({ ...i, ...instPatches.get(i.id) })), ...newInst.map((i) => ({ ...i, ...serverFields() }))]
-    const initial = initialForBill(card, bill, plans, [...transactions, ...rows], today, true)
+    const initial = initialForBill(card, bill, savedPlans, [...transactions, ...rows], today, true)
     if (initial !== null) patches.set(id, { ...patches.get(id), initial_balance: initial })
   }
   const before = cards.filter((c) => patches.has(c.id))
@@ -697,13 +645,7 @@ export async function importBankStatement(input: BankStatementImport): Promise<B
   }
   if (!items.length) return { ok: true, saved: 0 }
 
-  // Like a slip (`payBillFromSlip`): each payment on the card as it was on its day, oldest first, so
-  // two payments in one file don't tick the same period.
-  let known: Transaction[] = transactions
-  for (const pay of items.filter((i) => i.type === 'CARD_BILL_PAYMENT').sort((a, b) => a.tx_date.localeCompare(b.tx_date))) {
-    pay.metadata = { ...pay.metadata, payment: splitPayment(find(cards, pay.card_id!)!, pay.amount, new Date(pay.tx_date), known) }
-    known = [...known, { ...pay, ...serverFields() }]
-  }
+  // Bill payments carry no installment split (JJ-117).
 
   // Remember which bank account the wallet is; never replace a different one.
   const match = walletMatch(statement, wallet, accounts)
@@ -869,7 +811,8 @@ export function deleteCard(id: string) {
  * balance was copied from a bank app: it moves out of normal spending so it isn't counted twice.
  */
 export function addInstallment(item: Omit<NewInstallment, 'id'>, fromBalance = 0) {
-  const row = { id: newId(), ...item }
+  // JJ-117: where in-app billing starts; see `startAnchor`.
+  const row = { id: newId(), ...item, paid_as_of: item.paid_as_of ?? startAnchor(item.paid_months, useUi.getState().today) }
   const card = fromBalance ? find(useData.getState().cards, item.card_id) : undefined
   const initial = card ? { initial_balance: round2(card.initial_balance - fromBalance) } : undefined
   return commit(

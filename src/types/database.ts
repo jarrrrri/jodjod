@@ -81,8 +81,10 @@ export interface Installment {
   total_amount: number
   monthly_amount: number
   total_months: number
-  /** Periods paid outside the app; see `installmentView` for the real progress. */
+  /** Periods not billed inside the app (the user's correction); see `installmentView` for the real progress. */
   paid_months: number
+  /** JJ-117: periods are billed in the app on the card's statement dates after this day (`YYYY-MM-DD`); see `startAnchor`. */
+  paid_as_of?: string | null
   /** Which plan of a card statement this is (see `src/lib/statement/installments.ts`); null when added by hand. */
   statement_ref?: string | null
   created_at: string
