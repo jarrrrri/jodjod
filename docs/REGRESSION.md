@@ -236,6 +236,7 @@ Tab "สรุปรายเดือน". MS-1 uses the JJ-50 worked example (
 | MS-6 | MS-1, switch to last month | Split shows only "จ่ายสด/โอน" and "รูดบัตร" (no "ยังไม่ตัดรอบบิล"); no "รอเข้า" | |
 | MS-7 | MS-1, look at the button; then pay card A in full | "สรุปบัตรทุกใบ" with "บิลที่ยังต้องจ่าย ฿10,000 · ครบถัดไป 23 ธ.ค."; after paying "ไม่มีบิลที่ยังต้องจ่าย" | |
 | MS-8 | 390×844 screen, open the summary with cards | At least half of the calendar shows without scrolling | |
+| MS-9 | A card with an installment plan whose period is billed this month (JJ-61) | Under the category pie a muted line "ไม่รวมงวดผ่อนในบิล ฿X"; pie "รวม" + X = ใช้ไป; with no installment billed the line is hidden | |
 
 ### monthly-summary · สรุปบัตรทุกใบ (JJ-54, no spec yet)
 
