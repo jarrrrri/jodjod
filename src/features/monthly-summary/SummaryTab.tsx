@@ -1,5 +1,5 @@
 import { ChevronRight, CreditCard } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { stillToPay } from '../../lib/billingCycle'
 import { monthSummary, type DayTotal } from '../../lib/calculators'
 import { categoryStyle } from '../../lib/categories'
@@ -28,8 +28,8 @@ export function SummaryTab() {
   const toCome = useIncomeToCome()
   const cycleViews = useCycleViews()
   const loans = useLoanViews()
-  const top = useMemo(() => summaryTop(transactions, cycleViews, loans, year, index, today, toCome), [transactions, cycleViews, loans, year, index, today, toCome])
-  const toPay = useMemo(() => stillToPay(cycleViews, loans), [cycleViews, loans])
+  const top = summaryTop(transactions, cycleViews, loans, year, index, today, toCome)
+  const toPay = stillToPay(cycleViews, loans)
   const s = top.summary
 
   // Leaving the tab starts again at the current month; back from a page keeps the month (it is in the store).

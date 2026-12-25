@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CategoryBadge } from '../../components/ui/CategoryBadge'
 import { cardLabel } from '../../lib/deletedLabel'
 import { allTransactions, dayTitle, dayTotalsText, daysForLimit, howPaid, kindSign, kindWord, neighborId, TX_FILTERS, txKind, type TxFilter } from '../../lib/allTransactions'
@@ -29,7 +29,7 @@ function Page({ onBack, filter, setFilter }: { onBack: () => void; filter: TxFil
   const month = new Date(today.getFullYear(), today.getMonth() - back, 1)
   const year = month.getFullYear()
   const index = month.getMonth()
-  const data = useMemo(() => allTransactions(transactions, year, index, today, filter), [transactions, year, index, today, filter])
+  const data = allTransactions(transactions, year, index, today, filter)
   const [limit, setLimit] = useState(PAGE)
   const sentinel = useRef<HTMLDivElement>(null)
   const shown = daysForLimit(data.days, limit)
