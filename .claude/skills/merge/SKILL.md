@@ -53,7 +53,8 @@ Clashes: compare the file lists of all PRs, including unmerged branches without 
 2. Migrations, lowest number first
 3. PRs that share files: smaller diff first, so the larger one is updated once
 4. Everything else, oldest first
-5. Docs-only PRs last
+
+Docs-only PRs (step 5) stay out of the queue: merge each one first, as soon as it is ready.
 
 ## 4. Ask
 
@@ -61,11 +62,13 @@ Show, in the user's language: the queue as a table (order · PR · what it does 
 
 End by asking for approval, naming the PR numbers in order. Wait for a clear yes. If the user already named the exact PRs to merge in this request and all are ready with no clashes and no migration, that is the yes.
 
+Docs-only PRs need no approval, also outside auto mode: merge them before asking and list them in the report.
+
 Approval covers only the listed PRs. New commits pushed by someone after approval need a new yes; your own update from main in step 5 does not.
 
 ## 5. Merge, one PR at a time
 
-**Docs-only PR** (every file is `.md` and none is under `src/`, `supabase/` or `.github/`): skip 2 and 5. Merge it as it is if it has no conflicts with main and its checks passed on its current head. Docs aren't part of the built site.
+**Docs-only PR** (every file is `.md` and none is under `src/`, `supabase/`, `.github/` or `.claude/`, and none is `CLAUDE.md`): no reviewer, no approval; skip 2 and 5, and in 1 compare with the head you inspected. Merge it as it is if it is ready under step 2 and its checks passed on its current head. Docs aren't part of the built site.
 
 1. Re-read the PR head. If it differs from the approved `headRefOid`, stop and ask.
 2. If the branch is behind main: `gh pr update-branch <n>` (merges main into the branch on GitHub; never rebase or force-push someone else's branch). Then read the new `headRefOid`.
