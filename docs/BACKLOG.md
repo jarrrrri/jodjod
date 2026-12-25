@@ -152,7 +152,10 @@
 | JJ-137 | ข้อเสนอ: ตัด JJ-87 การ์ดฉลอง | บันทึกไว้ · PO ยังไม่ตัดสินใจ |
 | JJ-138 | ข้อเสนอ: JJ-86 เป้าเก็บเงินเป็นเป้าบนกระเป๋าเก็บเงิน | บันทึกไว้ · PO ยังไม่ตัดสินใจ |
 | JJ-139 | ข้อเสนอ: พัก ticket เก่า + ไม่เพิ่มตัวอ่าน Statement ธนาคารใหม่ | บันทึกไว้ · PO ยังไม่ตัดสินใจ |
+| JJ-141 | แก้ยอดบิลล่าสุดของบัตร + ป้าย "จาก Statement" ให้ตรงจริง | merge แล้ว (PR #231) · รอ `/merge` ปิด |
 | JJ-142 | จ่ายค่างวดสินเชื่อ: ระบุยอด เลือกกระเป๋า และโปะเพิ่มได้ + จัดแนวปุ่ม | พร้อมทำ · สูง · ขนาด M · `feature-dev` opus · หลัง JJ-141 และ PR #228 |
+| JJ-143 | แถว "รายการที่ใช้บัตรนี้" ในหน้าบัตร เปิดหน้ารายการที่ผูกบัตร | พร้อมทำ · กลาง · ขนาด S · `feature-dev` sonnet · เฟรมดีไซน์รอเผยแพร่ |
+| JJ-144 | e2e spec ของ CD-34 และ CD-35 (แก้ยอดบิล, สวิตช์งวดผ่อน) | พร้อมทำ · ต่ำ · ขนาด S · `tester` |
 
 **ลำดับที่แนะนำจาก review 25 ธ.ค.:** JJ-121 → JJ-117 และ JJ-118 → JJ-120 → JJ-119 (หลัง JJ-117, JJ-118) → ข้อเสนอลดขอบเขต JJ-136–139 (PO ตัดสินใจ) → JJ-126/JJ-127 ทีละหน้า → JJ-134 → JJ-131 → JJ-132
 
@@ -1766,6 +1769,92 @@ Also: no new bank statement parsers until users ask for a bank.
 
 ---
 
+### JJ-141 · Edit the latest card bill + honest "จาก Statement" badge
+
+| | |
+|---|---|
+| Status | Merged (PR #231, 25 Dec); `/merge` moves it to `BACKLOG-DONE.md` |
+| Phase / Priority | Phase 1 · high |
+| Size | M |
+| Owner | `feature-dev` opus (money) |
+| Branch | `feat/editable-bill` |
+| Design | none (extends 🧾 บิลล่าสุด and `CardForm`) |
+| Likely files | `src/lib/billingCycle.ts`, `src/store/data.ts` (`importStatement`), `src/features/cards-and-debt/CardsTab.tsx`, `CardForm`, `src/types/database.ts` |
+| Migration | `0019_card_bill.sql` (must run before deploy): `credit_cards` gets `bill_date`, `bill_total`, `bill_minimum`, `bill_source` (`'statement'` or `'user'`) |
+
+**User story:** As a card owner I want to correct the latest bill to the printed total and minimum, so that debt, limit and due date follow the real bill and "จาก Statement" is only shown when it is true.
+
+**Design of the fix:** saving a bill total T shifts `initial_balance` until `cycleView.bill` = T (the same way the statement import does), so debt, limit and due all follow.
+
+**Acceptance criteria (all done in PR #231):**
+- [x] "แก้ยอดบิล" on 🧾 บิลล่าสุด (also from the no-bill state): total plus optional minimum as printed. Payments from the statement date on come off the bill; later charges go to the next bill.
+- [x] The printed minimum replaces the 8% estimate while `bill_date` is the latest bill.
+- [x] Import stores the printed total and minimum; an older file never overwrites a newer bill.
+- [x] `exactSource` is `'statement'` only when bill = printed total; an edited bill is `'edited'` (chip "แก้ยอดเอง"). Imports from before 0019 have no stored total, so no badge until the next import.
+- [x] `CardForm` "ยอดที่ใช้ไป": switch "ยอดนี้รวมงวดผ่อนที่ยังไม่ถึงกำหนด" (ttb off, others on); off = only the unpaid billed periods come out. An untouched amount never changes `initial_balance`.
+- [x] Zero-bill credit handled in `initialForBill` / `signedBill`.
+- [x] Regression flows CD-34, CD-35 in `docs/REGRESSION.md`.
+
+**Out of scope (noted):** a plan typed at n/N gets n+1 on the bill: left to JJ-117 (JJ-56 decision, needs an anchor date); editing the bill corrects the total meanwhile. The e2e spec for CD-34/CD-35 is JJ-144.
+
+---
+
+### JJ-143 · Card page: row "รายการที่ใช้บัตรนี้" opens the linked-transactions page
+
+| | |
+|---|---|
+| Status | Ready (PO approved 25 Dec); design frames pending (not yet published) |
+| Phase / Priority | Phase 1 · medium (follow-up of JJ-97 / JJ-100) |
+| Size | S |
+| Owner | `feature-dev` sonnet |
+| Branch | `feat/card-linked-row` |
+| Design | canvas frames `CardLinkedRow` (card page with the row) and `CardLinkedView` (list in view mode): https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-CardLinkedRow and `#artboard-CardLinkedView` (frames pending: may not be published yet) |
+| Depends on | JJ-141 merged (PR #231). PR #217 (HOLD) also edits `CardsTab.tsx`: rebase if it lands first |
+| Likely files | `src/features/cards-and-debt/CardsTab.tsx` (`CardDetail`, between `ThisCycle` and the Fold "รายการผ่อนชำระ"), `CardDeleteSheets.tsx` (`CardLinkedPage` view mode; share `net`), `src/store/ui.ts` (the `cardLinked` sheet gets a view flag), `src/App.tsx`, tests, `docs/REGRESSION.md` |
+| Migration | none |
+
+**User story:** As a card owner I want to see and edit the transactions charged to a card from its page, so that I do not have to start deleting the card to reach that list.
+
+**Now:** the linked-transactions page exists only inside the delete-card flow (JJ-97, JJ-100); the card page has no entry to it.
+
+**Acceptance criteria:**
+- [ ] New row "รายการที่ใช้บัตรนี้" in `CardDetail`: same look as the Fold with a `ChevronRight`, sub text "{n} รายการ · รวม {sum}", using the same `linkedRows` and `net` as the page. Hidden when n = 0. Tap opens the page; back returns to the card page.
+- [ ] View mode of the page: note "แตะรายการเพื่อแก้ไขหรือลบ", no "ไม่ลบบัตร / ลบบัตรนี้" bar, neutral empty text (no "ลบบัตรได้เลย"). Row edit and "ลบหลายรายการ" with its select bar still work. Title unchanged.
+- [ ] The delete pop-up flow is unchanged (SD-7 to SD-17).
+- [ ] Count and sum on the row update after an edit or delete.
+- [ ] `docs/REGRESSION.md`: new flows from SD-18.
+- [ ] Tests for the row (shown, hidden at 0, text) and the view mode; `npm test`, `npm run lint`, `npm run build` pass.
+
+**junior can do:** the component tests for the row once it is built.
+
+**Out of scope (noted):** changing the delete flow; showing the list inline on the card page.
+
+---
+
+### JJ-144 · e2e spec for CD-34 and CD-35 (edit bill, installment switch)
+
+| | |
+|---|---|
+| Status | Ready |
+| Phase / Priority | Phase 1 · low |
+| Size | S |
+| Owner | `tester` sonnet |
+| Branch | `test/card-bill-e2e` |
+| Design | none |
+| Depends on | JJ-141 merged (PR #231) |
+| Likely files | `e2e/specs/cards-and-debt.spec.ts`, `docs/REGRESSION.md` |
+| Migration | none |
+
+**User story:** As the PO I want CD-34 and CD-35 covered by the e2e run, so that the bill edit does not break unnoticed.
+
+**Acceptance criteria:**
+- [ ] CD-34: "แก้ยอดบิล" with total and minimum, "บันทึกยอดบิล", toast "แก้ยอดบิลแล้ว", the bill, minimum and chip "แก้ยอดเอง" show the new values.
+- [ ] CD-35: ttb card with a plan, "แก้ไขบัตร": switch "ยอดนี้รวมงวดผ่อนที่ยังไม่ถึงกำหนด" is off (on for other banks); saving without touching the amount keeps the debt.
+- [ ] Use made-up data only. A case that demo mode cannot reach becomes `test.fixme` with a reason.
+- [ ] The coverage row for `cards-and-debt` in `docs/REGRESSION.md` lists CD-34 and CD-35 as covered.
+
+---
+
 ## บันทึกการเปลี่ยนแปลงจาก PO
 
 | วันที่ | เรื่อง | การเปลี่ยนแปลง |
@@ -1860,3 +1949,6 @@ Also: no new bank statement parsers until users ask for a bank.
 | 25 ธ.ค. 69 | JJ-117 to JJ-139 | App review approved by the PO. Decided: JJ-117 installments advance by billing cycle (option A; "ผ่อนเดือนนี้แล้ว" removed, users fix periods in the edit form; supersedes JJ-66, JJ-76), JJ-118 multi-slip import max 10 (do first), JJ-120 AI limit 50 per user per day, JJ-119 store split after JJ-117/118. Tech debt JJ-121–125, design system JJ-126–129 (wait for design), JJ-130 transfer-sheet cash figure (PO picks option), features JJ-131–135. Scope-cut proposals JJ-136–139 recorded only, PO has not decided; existing tickets unchanged. JJ-06: keep the health tab hidden. |
 | 25 ธ.ค. 69 | JJ-142 | PO: the loan row can only record the fixed monthly amount. Needs a pay sheet like the credit card (amount, wallet), extra payments (โปะ) and aligned buttons. BA proposed: an extra payment does not count as a period. |
 | 25 ธ.ค. 69 | Status sync | Overview synced with git: JJ-01 HOLD (PO paused, PR #217 not deployed); JJ-105 (#214), JJ-106 (#215), JJ-118 (#228) done, sections moved to BACKLOG-DONE; JJ-120 PR #230 open |
+| 25 ธ.ค. 69 | JJ-141 | Merged in PR #231 (migration 0019). Ticket text recorded here; follow-up e2e spec is JJ-144. |
+| 25 ธ.ค. 69 | JJ-143 | PO approved a row "รายการที่ใช้บัตรนี้" on the card page that opens the linked-transactions page in a view mode (no delete-card bar). Frames pending. |
+| 25 ธ.ค. 69 | JJ-144 | BA follow-up: e2e spec for CD-34 and CD-35 (skipped in PR #231). |
