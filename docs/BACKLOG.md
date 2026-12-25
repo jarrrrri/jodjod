@@ -146,7 +146,7 @@
 | JJ-131 | งบต่อหมวดหมู่ + เตือนเมื่อใกล้ครบ | รอดีไซน์ / รอ PO สั่งเริ่ม · ขนาด M |
 | JJ-132 | วางข้อความ SMS ธนาคารในแชท | รอ PO สั่งเริ่ม · ขนาด M |
 | JJ-133 | คิวบันทึกตอนออฟไลน์ | รอ PO สั่งเริ่ม · ขนาด M–L |
-| JJ-134 | ส่งออกข้อมูลทั้งหมดเป็น CSV | รอ PO สั่งเริ่ม · ขนาด S · spec เสร็จ รอ PO ยืนยัน 3 ข้อ |
+| JJ-134 | ส่งออกข้อมูลทั้งหมดเป็น CSV | พร้อมเริ่ม · ขนาด S–M · PO ตอบครบ ดีไซน์ B เสร็จ |
 | JJ-135 | การ์ดสรุปรายสัปดาห์ในแชท | รอดีไซน์ · ขนาด S–M |
 | JJ-136 | ข้อเสนอ: JJ-01 เหลือแค่ 0% และ flat | PO ตัดสินใจ 25 ธ.ค.: ถูกแทนที่ด้วย JJ-01 ฉบับเล็ก (PR #217 ปิด) |
 | JJ-137 | ข้อเสนอ: ตัด JJ-87 การ์ดฉลอง | บันทึกไว้ · PO ยังไม่ตัดสินใจ |
@@ -1624,12 +1624,12 @@ Source: code + design-system review approved by the PO on 25 Dec. Suggested orde
 
 | | |
 |---|---|
-| Status | รอ PO สั่งเริ่ม |
+| Status | พร้อมเริ่ม (PO answered 25 Dec) |
 | Phase / Priority | New feature · medium (PDPA data portability) |
-| Size | S (stays S: one pure builder, one button, no migration, no new dependency) |
+| Size | S–M (zip writer added: one pure builder + ~60-line store-only zip, one button, no migration, no new dependency) |
 | Owner | main session or `feature-dev` |
 | Branch | `feat/export-csv` |
-| Design | In the Design canvas (account-menu row, busy and done/error states). UI copy is final only after PO sign-off; until then use the labels below as placeholders. |
+| Design | PO chose option B (one tap, no explainer sheet): [B1 idle](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-ExportB1Idle), [B2 busy](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-ExportB2Busy), [B3 done](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-ExportB3Done), [B4 error](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-ExportB4Error). Copy below is final. |
 | Likely files | `src/features/auth/Account.tsx`, new `src/lib/exportCsv.ts` + `src/lib/exportCsv.test.ts`, `docs/REGRESSION.md` |
 | Migration | none |
 
@@ -1639,7 +1639,7 @@ Source: code + design-system review approved by the PO on 25 Dec. Suggested orde
 
 **Findings / suggested fix:**
 
-*Zip vs files.* `package.json` has no zip library. Do not add one. Download **one CSV per entity** (8 files), triggered from a single tap by creating 8 `Blob` + `<a download>` clicks in sequence. Trap: some browsers (iOS Safari, Chrome "multiple downloads" prompt) block or ask about repeated downloads, so click them one after another from the same tap handler with no `await` before the first click, and show a done state listing the file count. If the PO dislikes 8 downloads, the fallback is a tiny store-only (no compression) zip writer, about 60 lines in `exportCsv.ts` (CRC32 + local headers); do that only if the PO asks.
+*Zip (PO decision 25 Dec).* One download: `jodjai-export-YYYY-MM-DD.zip` (Bangkok date) holding the CSVs below. `package.json` has no zip library; do not add one. Write a store-only (no compression) zip writer in `src/lib/zip.ts`, about 60 lines: CRC32 table, local file headers, central directory, end record; set the UTF-8 name flag (general purpose bit 11) so Thai file names open right. One `Blob` + `<a download>` click; this avoids the multi-download prompt and iOS Safari dropping files.
 
 *Source.* Build from `useData.getState()`; no extra network call, works in demo mode. If `status !== 'ready'`, the button is disabled.
 
@@ -1657,34 +1657,35 @@ Source: code + design-system review approved by the PO on 25 Dec. Suggested orde
 | `รายการประจำ.csv` (subscriptions) | ชนิด (รายรับ/รายจ่าย), ชื่อ, จำนวนเงินต่อรอบ, วันที่เรียกเก็บ, ทุกกี่เดือน, บัตร, กระเป๋า, หมวด, บันทึกอัตโนมัติ, เปิดใช้งาน |
 | `เป้าหมาย.csv` (goals) | ชนิด (ปลดหนี้/ออม), ชื่อ, ยอดเป้าหมาย, เดือนเป้าหมาย, กระเป๋า, วันเริ่ม, ยอดตอนเริ่ม, ต่อเดือน, สถานะ, สำเร็จเมื่อ |
 | `หมวดหมู่.csv` | ชื่อ, ชนิด (รายรับ/รายจ่าย), คำที่จัดเข้าหมวด (keywords joined with `; `) |
+| `โปรไฟล์.csv` (PO decision 25 Dec) | ชื่อที่แสดง (`profile.display_name`), รายได้ต่อเดือน (`profile.monthly_income`); one data row |
 
-Not exported: `profile` (name, income, AI consent) beyond what is above; raw `metadata` JSON (only the readable fields above); `sort_order`, `color`, `is_pinned`, `card_color` (display only). Add a line in the done state if the PO wants profile included (see question).
+Not exported: AI consent fields; raw `metadata` JSON (only the readable fields above); `sort_order`, `color`, `is_pinned`, `card_color` (display only).
+
+*UI (design B, copy final):* last row of the account-sheet menu in `Account.tsx`, not in `LINKS` (it acts, does not open a sheet): label `ส่งออกข้อมูลทั้งหมด`, 12px subline `ไฟล์ CSV เปิดใน Excel หรือ Google Sheets ได้`, download icon (lucide `Download`) in place of the chevron, min-height 62px. Busy: row disabled, `aria-busy`, label `กำลังเตรียมไฟล์…`, subline `อย่าเพิ่งปิดหน้านี้`, spinner (no spin under reduced motion). Done: note under the menu, `role="status"`, `bg-emerald-50 text-emerald-800`, check icon, `ดาวน์โหลดไฟล์แล้ว ดูได้ในโฟลเดอร์ดาวน์โหลดของเครื่อง`. Error: existing `ErrorNote` `ส่งออกไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง`.
 
 *Fake sample (transactions, as the builder must output):*
 `วันที่เวลา,ประเภท,หมวด,ชื่อรายการ,จำนวนเงิน,...` then `2025-12-24 18:30,รายจ่าย,อาหาร,"ข้าว, ""ร้านตัวอย่าง""",120.5,...`
 
 **Acceptance criteria:**
-- [ ] Account menu has one row; one tap downloads the 8 files above and shows a done state with the count (design in the Design canvas); on failure shows an error note and nothing partial is left silently.
+- [ ] Account menu has one row; one tap downloads one zip with the 9 CSVs above (8 entities + โปรไฟล์) and shows busy, then done or error states as in design B with the copy above.
 - [ ] No new dependency in `package.json`; no migration; no extra network call (reads `useData`).
 - [ ] Every file starts with BOM, uses `\r\n`, Thai headers exactly as in the table, and opens in Excel with Thai text intact.
 - [ ] Amounts are plain numbers; dates are `YYYY-MM-DD HH:mm` in `Asia/Bangkok` (a `tx_date` of `2025-12-24T17:30:00Z` exports as `2025-12-25 00:30`).
 - [ ] No ids or `user_id` in any file; wallet/card/loan show names; deleted cards and archived wallets are included and still named.
-- [ ] Empty entity gives a header-only file; user with no data downloads 8 header-only files without error.
+- [ ] Empty entity gives a header-only file; user with no data gets a zip of header-only files (โปรไฟล์ still has its row) without error.
+- [ ] The zip opens with the OS unzip (macOS Finder, Windows Explorer) and Thai file names show correctly.
 - [ ] Button disabled until `status === 'ready'`; works in demo mode.
-- [ ] Tests in `src/lib/exportCsv.test.ts` with fake rows: comma, quote, newline in a field; Thai text; null cells; formula-injection guard (`=1+1` becomes `'=1+1`); BOM present; timezone conversion around midnight; FK name lookup incl. deleted card and archived wallet; empty list; row count equals input; a row for each of the 8 builders (header list equal to the table).
+- [ ] Tests in `src/lib/exportCsv.test.ts` with fake rows: comma, quote, newline in a field; Thai text; null cells; formula-injection guard (`=1+1` becomes `'=1+1`); BOM present; timezone conversion around midnight; FK name lookup incl. deleted card and archived wallet; empty list; row count equals input; a row for each of the 9 builders (header list equal to the table). `src/lib/zip.test.ts`: CRC32 of known strings, entry count and names read back from the central directory, UTF-8 flag set, stored sizes equal input sizes.
 - [ ] `npm test`, `npm run lint`, `npm run build` pass.
 - [ ] Flow added to `docs/REGRESSION.md` (see below).
 
 **junior can do:** the tests in the last test item (pure function, many cases) once `buildCsv` exists.
 
-**Regression flow (add to `docs/REGRESSION.md`):** sign in with seeded data (2+ wallets incl. one archived, 1 deleted card, 1 loan, 1 goal, 1 recurring, 3 transactions) -> บัญชี -> tap export -> 8 downloads, done state shows "8" -> open `รายการ.csv`: header row Thai, row count 3, no uuid anywhere, time matches the app's list. Repeat with a new empty account: 8 header-only files.
+**Regression flow (add to `docs/REGRESSION.md`):** sign in with seeded data (2+ wallets incl. one archived, 1 deleted card, 1 loan, 1 goal, 1 recurring, 3 transactions) -> บัญชี -> tap export -> one zip downloads, done note shows -> unzip: 9 CSVs with Thai names; `รายการ.csv` header row Thai, row count 3, no uuid anywhere, time matches the app's list; `โปรไฟล์.csv` shows display name and income. Repeat with a new empty account: header-only files plus โปรไฟล์.
 
-**Out of scope (noted):** zip packaging, import back into the app, PDF export, choosing a date range or entities, exporting profile/AI-consent, scheduled or emailed backups. Every new column added later must be added to the export (maintenance cost).
+**Out of scope (noted):** import back into the app, PDF export, choosing a date range or entities, exporting AI consent, scheduled or emailed backups. Every new column added later must be added to the export (maintenance cost).
 
-**Questions to answer first (for PO, can start with defaults):**
-1. ต้องการไฟล์แยก 8 ไฟล์ (ง่าย ไม่ต้องเพิ่มของใหม่) หรือรวมเป็นไฟล์ zip ไฟล์เดียว (สะดวกกว่า แต่ต้องเขียนตัวแพ็กเพิ่ม)? Default: 8 ไฟล์.
-2. ต้องการรวมข้อมูลโปรไฟล์ (ชื่อที่แสดง, รายได้ต่อเดือน) ในไฟล์ส่งออกไหม? Default: ไม่รวม.
-3. ปีในไฟล์ใช้ ค.ศ. (2025) หรือ พ.ศ. (2568)? Default: ค.ศ. เพื่อให้ Excel อ่านเป็นวันที่ได้.
+**PO answers (25 Dec):** one zip file; include display name and monthly income; CE years (`YYYY-MM-DD`); UI option B (one tap).
 
 ---
 
@@ -2150,3 +2151,4 @@ Also: no new bank statement parsers until users ask for a bank.
 | 25 ธ.ค. 69 | JJ-146, JJ-147 | BA: two bugs from the 25 Dec regression run (commit 9424d40): money input appends to the old amount (reopen of JJ-106); slip result sheet not shown (`useEffect` returns a Promise in `AttachSheet.tsx`). |
 | 25 ธ.ค. 69 | JJ-134 | BA: spec finalized: one CSV per entity (8 files, no zip lib), built from `useData`, Thai headers, BOM, Bangkok time, names not ids, no migration; 3 defaults for PO to confirm. Design in the Design canvas. |
 | 25 ธ.ค. 69 | JJ-61, JJ-62, JJ-63, JJ-76, JJ-130 | PO answers: JJ-61 option c (note under the pie, criteria added, ready); JJ-62 parked; JJ-63 cause recorded (side effect of JJ-51: button needs `due > 0`, PaySheet caps at `due`), PO deciding; JJ-76 closed (superseded by JJ-117); JJ-130 option (a), ready |
+| 25 ธ.ค. 69 | JJ-134 | PO answers: one zip (store-only writer in `src/lib/zip.ts`, no dependency), add `โปรไฟล์.csv` (display name, monthly income), CE dates, design option B (one tap) with final copy. Status ready, size S–M. |
