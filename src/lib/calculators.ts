@@ -10,6 +10,12 @@ import type { LoanView } from './loans'
 
 /** Money is summed in baht with satang; rounding each result keeps floats from drifting. */
 export const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
+
+/** JJ-01: flat-rate amount per period = total / months + total x rate%. 0 when input is unusable. */
+export function flatPeriodAmount(total: number, months: number, ratePct: number) {
+  if (!(total > 0) || !(months >= 1)) return 0
+  return round2(total / months + total * (Math.max(0, ratePct) || 0) / 100)
+}
 const sumBy = <T>(items: T[], pick: (item: T) => number) => round2(items.reduce((total, item) => total + pick(item), 0))
 
 // Dates -------------------------------------------------------------------

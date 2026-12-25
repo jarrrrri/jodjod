@@ -472,6 +472,7 @@ Fake data: as DG-12 (goal set 24 Dec 2569, "กำหนดเอง" 6 months, 
 | CD-31 | บัญชีของฉัน > บัตร & สินเชื่อ > "เพิ่มบัตร & สินเชื่อ" > บัตรเครดิต. Pick KBank, name, last four, limit ฿30,000, balance 0, statement day 25, due day 10, "บันทึกบัตร" | "บัตรเครดิต 1 ใบ"; limit line "วงเงิน ฿30,000 · วงเงินว่าง ฿30,000" | smoke |
 | CD-32 | Card with ฿6,000 owing (limit ฿50,000), main wallet ฿20,000. "ชำระบิล" > "ยืนยันชำระ ฿6,000" | Bill "จ่ายครบแล้ว"; free limit goes from ฿44,000 to ฿50,000 | smoke |
 | CD-33 | Two cards in one limit group (limit ฿80,000, owing ฿10,000 and ฿2,000). Select each in the carousel (JJ-36) | Both show "วงเงินร่วม ฿80,000 · วงเงินว่าง ฿68,000" | |
+| CD-34 | Add installment on a card: type ยอดผ่อนทั้งหมด 24,000, งวด 10, ดอกเบี้ย 0.74. Then overwrite ยอดต่องวด, then change the rate. Open an existing plan to edit (JJ-01) | ยอดต่องวด fills 2,577.60; the overwritten value stays until the rate/price/months change again; empty rate leaves ยอดต่องวด untouched. Saved plan holds only the ยอดต่องวด (no rate stored); edit form shows the helper fields empty | |
 
 ### loans · R7 (JJ-45b)
 
