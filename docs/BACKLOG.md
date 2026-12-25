@@ -146,7 +146,7 @@
 | JJ-131 | งบต่อหมวดหมู่ + เตือนเมื่อใกล้ครบ | รอดีไซน์ / รอ PO สั่งเริ่ม · ขนาด M |
 | JJ-132 | วางข้อความ SMS ธนาคารในแชท | รอ PO สั่งเริ่ม · ขนาด M |
 | JJ-133 | คิวบันทึกตอนออฟไลน์ | รอ PO สั่งเริ่ม · ขนาด M–L |
-| JJ-134 | ส่งออกข้อมูลทั้งหมดเป็น CSV | รอ PO สั่งเริ่ม · ขนาด S |
+| JJ-134 | ส่งออกข้อมูลทั้งหมดเป็น CSV | รอ PO สั่งเริ่ม · ขนาด S · spec เสร็จ รอ PO ยืนยัน 3 ข้อ |
 | JJ-135 | การ์ดสรุปรายสัปดาห์ในแชท | รอดีไซน์ · ขนาด S–M |
 | JJ-136 | ข้อเสนอ: JJ-01 เหลือแค่ 0% และ flat | PO ตัดสินใจ 25 ธ.ค.: ถูกแทนที่ด้วย JJ-01 ฉบับเล็ก (PR #217 ปิด) |
 | JJ-137 | ข้อเสนอ: ตัด JJ-87 การ์ดฉลอง | บันทึกไว้ · PO ยังไม่ตัดสินใจ |
@@ -1616,18 +1616,65 @@ Source: code + design-system review approved by the PO on 25 Dec. Suggested orde
 |---|---|
 | Status | รอ PO สั่งเริ่ม |
 | Phase / Priority | New feature · medium (PDPA data portability) |
-| Size | S |
+| Size | S (stays S: one pure builder, one button, no migration, no new dependency) |
 | Owner | main session or `feature-dev` |
 | Branch | `feat/export-csv` |
-| Design | none: one row in the account menu (copy from PO) |
-| Likely files | `src/features/auth/Account.tsx`, new `src/lib/exportCsv.ts` + test |
+| Design | In the Design canvas (account-menu row, busy and done/error states). UI copy is final only after PO sign-off; until then use the labels below as placeholders. |
+| Likely files | `src/features/auth/Account.tsx`, new `src/lib/exportCsv.ts` + `src/lib/exportCsv.test.ts`, `docs/REGRESSION.md` |
 | Migration | none |
 
-**Acceptance criteria (draft):**
-- [ ] One tap downloads a zip or CSV files: transactions, wallets, cards, installments, loans, recurring, goals, categories, with Thai headers in UTF-8 with BOM (opens right in Excel).
-- [ ] Unit test of the CSV builder with fake rows (commas, quotes, Thai text).
+**User story:** As a user I want to download all my data as files that open in Excel so that I keep a backup and can take my data with me (PDPA).
 
-**Trade-off:** user trust, backup and PDPA; little to maintain, but every new column must be added to the export.
+**Now:** nothing exports data. The signed-in user's rows are already loaded into `useData` (`src/store/data.ts`: `accounts`, `loans`, `categories`, `cards` + `deletedCards`, `installments`, `subscriptions`, `transactions`, `goals`, `profile`). The loader `db.list` (`src/lib/db.ts:37`) pages with `.range()` and RLS limits every table to `user_id = auth.uid()`, so the store already holds all rows and only the user's own. Demo mode (`isDemo`) holds the same shape locally.
+
+**Findings / suggested fix:**
+
+*Zip vs files.* `package.json` has no zip library. Do not add one. Download **one CSV per entity** (8 files), triggered from a single tap by creating 8 `Blob` + `<a download>` clicks in sequence. Trap: some browsers (iOS Safari, Chrome "multiple downloads" prompt) block or ask about repeated downloads, so click them one after another from the same tap handler with no `await` before the first click, and show a done state listing the file count. If the PO dislikes 8 downloads, the fallback is a tiny store-only (no compression) zip writer, about 60 lines in `exportCsv.ts` (CRC32 + local headers); do that only if the PO asks.
+
+*Source.* Build from `useData.getState()`; no extra network call, works in demo mode. If `status !== 'ready'`, the button is disabled.
+
+*CSV rules (`buildCsv(headers, rows)`, pure):* UTF-8 with BOM (`\uFEFF`), `\r\n` line ends, fields containing `,` `"` `\r` `\n` are quoted with `"` doubled, `null`/`undefined` -> empty cell, booleans -> `ใช่` / `ไม่ใช่`, amounts plain numbers with `.` decimal and no thousands separator or currency sign, no negative-for-out sign change (type column tells direction). Guard against CSV formula injection: a text cell starting with `=` `+` `-` `@` gets a leading `'`. Dates: `tx_date` and other timestamps as `YYYY-MM-DD HH:mm` in `Asia/Bangkok` (Gregorian year, not Buddhist); date-only fields (`start_date`, `target_month`, `billed_through`) as `YYYY-MM-DD`. Enum values shown as Thai labels where the app already has one (type, kind); otherwise the raw value. Ids and `user_id` are never exported; foreign keys show the name (wallet/card/loan name; a deleted card or archived wallet still shows its name, which is why `deletedCards` and archived accounts are included). Include deleted cards and archived wallets with a `ลบแล้ว` / `เก็บถาวรแล้ว` date column so history stays explainable. Empty entity: still write the file with the header row only.
+
+*Files and columns* (Thai header strings are data; PO may adjust wording):
+
+| File | Columns (in order) |
+|---|---|
+| `รายการ.csv` (transactions) | วันที่เวลา, ประเภท, หมวด, ชื่อรายการ, จำนวนเงิน, วิธีจ่าย, บัตร (name from `card_id`, else `card_name_snapshot`), กระเป๋า (name from `account_id`), กระเป๋าปลายทาง (`to_account_id`), แก้ไขแล้ว, ข้อความที่พิมพ์ (`metadata.message_text`), ที่มา (บันทึกเอง / AI / เสียง / สลิป / สเตทเมนต์ / รายจ่ายประจำ, from `metadata`) |
+| `กระเป๋าเงิน.csv` (accounts) | ชื่อ, ชนิด, ประเภท, สถาบัน, ยอดตั้งต้น, ยอดอัปเดตล่าสุด, บัญชีหลัก, แสดงในแชต, 4 ตัวท้ายบัญชี, เก็บถาวรเมื่อ |
+| `บัตรเครดิต.csv` | ธนาคาร, ชื่อบัตร, 4 ตัวท้าย, วงเงิน, ยอดยกมา, ดอกเบี้ย %, วันตัดรอบ, วันครบกำหนด, กลุ่มวงเงินร่วม, ยอดบิลล่าสุด, ขั้นต่ำ, วันที่บิล, ลบเมื่อ |
+| `ผ่อนชำระ.csv` | บัตร, ชื่อรายการ, ยอดรวม, ต่อเดือน, จำนวนงวด, ชำระแล้ว (งวด) |
+| `สินเชื่อ.csv` (loans) | ชื่อ, ประเภท, ผู้ให้กู้, ยอดคงเหลือตั้งต้น, ต่อเดือน, วันครบกำหนด, ดอกเบี้ย %, จำนวนงวด, ชำระแล้ว (งวด) |
+| `รายการประจำ.csv` (subscriptions) | ชนิด (รายรับ/รายจ่าย), ชื่อ, จำนวนเงินต่อรอบ, วันที่เรียกเก็บ, ทุกกี่เดือน, บัตร, กระเป๋า, หมวด, บันทึกอัตโนมัติ, เปิดใช้งาน |
+| `เป้าหมาย.csv` (goals) | ชนิด (ปลดหนี้/ออม), ชื่อ, ยอดเป้าหมาย, เดือนเป้าหมาย, กระเป๋า, วันเริ่ม, ยอดตอนเริ่ม, ต่อเดือน, สถานะ, สำเร็จเมื่อ |
+| `หมวดหมู่.csv` | ชื่อ, ชนิด (รายรับ/รายจ่าย), คำที่จัดเข้าหมวด (keywords joined with `; `) |
+
+Not exported: `profile` (name, income, AI consent) beyond what is above; raw `metadata` JSON (only the readable fields above); `sort_order`, `color`, `is_pinned`, `card_color` (display only). Add a line in the done state if the PO wants profile included (see question).
+
+*Fake sample (transactions, as the builder must output):*
+`วันที่เวลา,ประเภท,หมวด,ชื่อรายการ,จำนวนเงิน,...` then `2025-12-24 18:30,รายจ่าย,อาหาร,"ข้าว, ""ร้านตัวอย่าง""",120.5,...`
+
+**Acceptance criteria:**
+- [ ] Account menu has one row; one tap downloads the 8 files above and shows a done state with the count (design in the Design canvas); on failure shows an error note and nothing partial is left silently.
+- [ ] No new dependency in `package.json`; no migration; no extra network call (reads `useData`).
+- [ ] Every file starts with BOM, uses `\r\n`, Thai headers exactly as in the table, and opens in Excel with Thai text intact.
+- [ ] Amounts are plain numbers; dates are `YYYY-MM-DD HH:mm` in `Asia/Bangkok` (a `tx_date` of `2025-12-24T17:30:00Z` exports as `2025-12-25 00:30`).
+- [ ] No ids or `user_id` in any file; wallet/card/loan show names; deleted cards and archived wallets are included and still named.
+- [ ] Empty entity gives a header-only file; user with no data downloads 8 header-only files without error.
+- [ ] Button disabled until `status === 'ready'`; works in demo mode.
+- [ ] Tests in `src/lib/exportCsv.test.ts` with fake rows: comma, quote, newline in a field; Thai text; null cells; formula-injection guard (`=1+1` becomes `'=1+1`); BOM present; timezone conversion around midnight; FK name lookup incl. deleted card and archived wallet; empty list; row count equals input; a row for each of the 8 builders (header list equal to the table).
+- [ ] `npm test`, `npm run lint`, `npm run build` pass.
+- [ ] Flow added to `docs/REGRESSION.md` (see below).
+
+**junior can do:** the tests in the last test item (pure function, many cases) once `buildCsv` exists.
+
+**Regression flow (add to `docs/REGRESSION.md`):** sign in with seeded data (2+ wallets incl. one archived, 1 deleted card, 1 loan, 1 goal, 1 recurring, 3 transactions) -> บัญชี -> tap export -> 8 downloads, done state shows "8" -> open `รายการ.csv`: header row Thai, row count 3, no uuid anywhere, time matches the app's list. Repeat with a new empty account: 8 header-only files.
+
+**Out of scope (noted):** zip packaging, import back into the app, PDF export, choosing a date range or entities, exporting profile/AI-consent, scheduled or emailed backups. Every new column added later must be added to the export (maintenance cost).
+
+**Questions to answer first (for PO, can start with defaults):**
+1. ต้องการไฟล์แยก 8 ไฟล์ (ง่าย ไม่ต้องเพิ่มของใหม่) หรือรวมเป็นไฟล์ zip ไฟล์เดียว (สะดวกกว่า แต่ต้องเขียนตัวแพ็กเพิ่ม)? Default: 8 ไฟล์.
+2. ต้องการรวมข้อมูลโปรไฟล์ (ชื่อที่แสดง, รายได้ต่อเดือน) ในไฟล์ส่งออกไหม? Default: ไม่รวม.
+3. ปีในไฟล์ใช้ ค.ศ. (2025) หรือ พ.ศ. (2568)? Default: ค.ศ. เพื่อให้ Excel อ่านเป็นวันที่ได้.
 
 ---
 
@@ -2091,3 +2138,4 @@ Also: no new bank statement parsers until users ask for a bank.
 | 25 ธ.ค. 69 | JJ-01, JJ-136, JJ-117 | PO closed PR #217 (4 interest types, migration 0018): too complex, risk of amounts not matching the bank. JJ-01 rewritten as an S form helper (optional "ดอกเบี้ย % ต่อเดือน" fills "ยอดต่องวด", rate not stored, no migration), starts after JJ-117 merges. JJ-136 superseded. JJ-117 unblocked, migration 0021 |
 | 25 ธ.ค. 69 | JJ-145 | PO: on the card page, a row with 0 items shows a small "เพิ่ม" button instead of ">"; a row with 1+ items shows ">". Applies to "รายการที่ใช้บัตรนี้" (no longer hidden at 0), "รายการผ่อนชำระ" and "รายจ่ายประจำที่ผูกกับบัตรนี้". Frame `CardRowsEmpty`. Size S to M. |
 | 25 ธ.ค. 69 | JJ-146, JJ-147 | BA: two bugs from the 25 Dec regression run (commit 9424d40): money input appends to the old amount (reopen of JJ-106); slip result sheet not shown (`useEffect` returns a Promise in `AttachSheet.tsx`). |
+| 25 ธ.ค. 69 | JJ-134 | BA: spec finalized: one CSV per entity (8 files, no zip lib), built from `useData`, Thai headers, BOM, Bangkok time, names not ids, no migration; 3 defaults for PO to confirm. Design in the Design canvas. |
