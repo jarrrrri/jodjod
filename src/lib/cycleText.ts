@@ -69,7 +69,8 @@ export function limitBar(card: CardView, pool: LimitPool | undefined, cycleViews
   const own: LimitPool = pool ?? { limit: card.credit_limit, owed: card.owed, cards: [card] }
   const { limit, free } = freeLimit(own, cycleViews)
   const shared = own.cards.length > 1
-  const normal = Math.max(0, card.normalSigned)
+  // The limit side of the card (JJ-151): typed "used" when there is one, never the bill alone.
+  const normal = Math.max(0, card.usedNormal)
   const installments = card.instRemain
   const ids = new Set(own.cards.map((c) => c.id))
   const others = cycleViews.filter((v) => v.card.id !== card.id && ids.has(v.card.id))

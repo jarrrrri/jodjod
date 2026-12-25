@@ -4,10 +4,11 @@ import type { CreditCard, Installment, Transaction } from '../types/database'
 
 vi.mock('../lib/supabase', () => ({ supabase: null, isDemo: true }))
 vi.mock('../services/transactionService', () => ({ addTransactions: vi.fn(async () => {}) }))
+vi.mock('../services/installmentService', () => ({ addInstallment: vi.fn(async () => {}) }))
 vi.mock('../services/cardService', () => ({ addCard: vi.fn(async () => {}), updateCard: vi.fn(async () => {}), sortCards: (c: unknown[]) => c }))
 vi.stubGlobal('window', globalThis)
 
-const { saveBill, saveCard, useData } = await import('./data')
+const { addInstallment, saveBill, saveCard, useData } = await import('./data')
 const { useUi } = await import('./ui')
 const cardService = await import('../services/cardService')
 const { cardView } = await import('../lib/calculators')
@@ -79,5 +80,28 @@ describe('saveCard with a new used', () => {
     await saveCard('c1', input(legacy as CreditCard, { used_anchor: 12000, used_anchor_at: new Date().toISOString() }), null)
     expect(saved().used_anchor).toBeUndefined()
     expect(saved().used_anchor_at).toBeUndefined()
+  })
+})
+
+describe('addInstallment already in used', () => {
+  it('moves the plan out of the typed used too: limitUsed and debt stay', async () => {
+    useData.setState({ installments: [] } as never)
+    const before = cycle()
+    const item = { user_id: 'u', card_id: 'c1', item_name: 'มือถือสมมติ', total_amount: 3000, monthly_amount: 300, total_months: 10, paid_months: 0, statement_ref: null }
+    expect(await addInstallment(item, 3000, 3000)).toBe(true)
+    const after = cycle()
+    expect(saved()).toMatchObject({ initial_balance: 2000, used_anchor: 5000 })
+    expect(after.card.instRemain).toBe(3000)
+    expect(after.limitUsed).toBe(before.limitUsed)
+    expect(after.card.owed).toBe(before.card.owed)
+  })
+
+  it('a legacy card: only initial_balance moves, as before', async () => {
+    const { used_anchor: _a, used_anchor_at: _b, ...legacy } = card
+    useData.setState({ cards: [legacy as CreditCard], installments: [] } as never)
+    const item = { user_id: 'u', card_id: 'c1', item_name: 'มือถือสมมติ', total_amount: 3000, monthly_amount: 300, total_months: 10, paid_months: 0, statement_ref: null }
+    await addInstallment(item, 1000, 3000)
+    expect(saved()).toMatchObject({ initial_balance: 4000 })
+    expect(saved().used_anchor).toBeUndefined()
   })
 })

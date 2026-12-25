@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CreditCard, Installment, Transaction } from '../types/database'
 import { cycleView, freeLimit } from './billingCycle'
+import { limitBar } from './cycleText'
 import { afterUsedAnchor, cardView, debtParts, limitPools, payoffOrder } from './calculators'
 
 // Cuts on the 10th, due on the 28th; today 20 Dec, so the latest bill is 10 Dec.
@@ -162,5 +163,15 @@ describe('shared limit pool', () => {
     expect(cycles.map((v) => v.limitUsed)).toEqual([8400, 3200])
     const [pool] = [...limitPools(views).values()]
     expect(freeLimit(pool, cycles)).toEqual({ limit: 50000, used: 11600, free: 38400 })
+  })
+})
+
+describe('limit bar', () => {
+  it('an anchored card\'s bar and row use the typed used, so they agree with วงเงินว่าง', () => {
+    const v = cycle(anchored({ used_anchor: 20000, initial_balance: 10000 }), [], [])
+    const b = limitBar(v.card, undefined, [v])
+    expect(b.normal).toBe(20000)
+    expect(b.free).toBe(30000)
+    expect(b.limit - b.normal - b.installments).toBe(b.free)
   })
 })
