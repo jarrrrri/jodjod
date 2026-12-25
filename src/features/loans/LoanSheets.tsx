@@ -135,7 +135,7 @@ export function LoanForm({ id }: { id?: string }) {
         <div className="flex flex-col gap-1 rounded-xl bg-orange-50 px-3 py-2.5 text-xs leading-relaxed text-orange-900">
           <span className="font-semibold">{preview}</span>
           <span>
-            กด “จ่ายงวดนี้แล้ว” ค่างวดจะนับเป็นการจ่ายหนี้ในช่อง “จ่ายหนี้ + เก็บ” ของสรุปรายเดือน
+            กด “จ่ายค่างวด” ยอดที่จ่ายจะนับเป็นการจ่ายหนี้ในช่อง “จ่ายหนี้ + เก็บ” ของสรุปรายเดือน
             {f.type === 'car' ? ' · ผ่อนรถส่วนใหญ่คิดดอกเบี้ยคงที่ ใส่ยอดคงเหลือที่รวมดอกเบี้ยแล้ว ค่างวดจะหักจากยอดนี้ทั้งก้อน' : rate ? ' · ค่างวดจะหักดอกเบี้ยก่อน ที่เหลือลดเงินต้น' : ''}
           </span>
         </div>

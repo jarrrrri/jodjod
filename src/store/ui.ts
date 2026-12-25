@@ -33,7 +33,7 @@ export type Sheet =
   | { kind: 'billForm'; cardId: string }
   /** JJ-97: the card delete pop-up, and the list of rows linked to the card. */
   | { kind: 'cardDelete'; cardId: string }
-  | { kind: 'cardLinked'; cardId: string }
+  | { kind: 'cardLinked'; cardId: string; view?: boolean }
   | { kind: 'day'; date: Date }
   | { kind: 'tx'; tx?: Transaction; slip?: Slip; date: Date }
   | { kind: 'sortCards' }
@@ -56,6 +56,7 @@ export type Sheet =
   /** A credit card or a loan? */
   | { kind: 'addDebt' }
   | { kind: 'loanForm'; id?: string }
+  | { kind: 'loanPay'; id: string; extra?: boolean }
   | { kind: 'consent' }
   | { kind: 'privacy' }
   | { kind: 'categories' }

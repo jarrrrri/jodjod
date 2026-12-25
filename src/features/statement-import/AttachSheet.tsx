@@ -186,7 +186,9 @@ function SlipSave({ slip, caption, onCaption }: { slip: Slip; caption: string; o
   const ref = useRef<HTMLDivElement>(null)
   // The sheet closes on the next popstate; a second tap before then must not save the slip twice.
   const saving = useRef(false)
-  useEffect(() => ref.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), [slip])
+  useEffect(() => {
+    ref.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [slip])
 
   const amount = slip.amount!
   const date = slip.date!
