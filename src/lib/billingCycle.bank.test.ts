@@ -16,7 +16,7 @@ const tx = (over: Partial<Transaction>): Transaction => ({
   item_title: 'ชำระบัตรเครดิต CARDX', amount: 2000, payment_method: 'CASH_TRANSFER', card_id: 'c', card_name_snapshot: 'CardX สมมติ', account_id: null,
   is_edited: false, metadata: { payment: { pay_type: 'custom', installment_amount: 0, installments: [] } }, created_at: '', ...over,
 })
-const cycle = (rows: Transaction[]) => cycleView(cardView(card, [], [], rows, today), rows, today)
+const cycle = (rows: Transaction[], c = card) => cycleView(cardView(c, [], [], rows, today), rows, today)
 
 describe('cycleView with a bank statement pay row', () => {
   // The bank statement ends on the card's statement date (15 Dec), so its `until` is that date.
@@ -32,7 +32,7 @@ describe('cycleView with a bank statement pay row', () => {
 
   it('a real card statement row still counts', () => {
     const fromCard = tx({ type: 'EXPENSE', payment_method: 'CREDIT_CARD', amount: 500, tx_date: new Date(2026, 11, 10, 12).toISOString(), metadata: { statement: { fp: 'fp-card', line: '0-1', at: '2026-12-18T05:00:00Z', period: '2026-12-15' } } })
-    const v = cycle([bankPay, fromCard])
+    const v = cycle([bankPay, fromCard], { ...card, bill_date: '2026-12-15', bill_total: 6500, bill_source: 'statement' })
     expect(v.exactSource).toBe('statement')
     expect(v.importedAt).toBe('2026-12-18T05:00:00Z')
   })

@@ -20,7 +20,7 @@ export function PaySheet({ card }: { card: CardView }) {
   const transactions = useData((s) => s.transactions)
   const today = useUi((s) => s.today)
   // JJ-51: "เต็มบิล" is what is left of the latest bill, "ขั้นต่ำ" that bill's minimum (JJ-50).
-  const { due, minimum, dueDate } = useMemo(() => cycleView(card, transactions, today), [card, transactions, today])
+  const { due, minimum, minimumStored, dueDate } = useMemo(() => cycleView(card, transactions, today), [card, transactions, today])
   const [pickedWallet, setPickedWallet] = useState<string | null>(null)
   // The default wallet until one is picked, and again if the one picked is deleted from another device.
   const walletId = pickedWalletId({ cardId: null, walletId: pickedWallet }, undefined, accounts)
@@ -54,7 +54,7 @@ export function PaySheet({ card }: { card: CardView }) {
     {
       type: 'min',
       label: 'ขั้นต่ำ',
-      sub: minimum > 0 ? 'ประมาณ 8% รวมงวดผ่อน · ดูยอดจริงในใบแจ้งหนี้' : 'จ่ายขั้นต่ำครบแล้ว',
+      sub: minimum <= 0 ? 'จ่ายขั้นต่ำครบแล้ว' : minimumStored ? 'ตามใบแจ้งยอด หักที่จ่ายไปแล้ว' : 'ประมาณ 8% รวมงวดผ่อน · ดูยอดจริงในใบแจ้งหนี้',
       amount: baht(minimum),
       disabled: minimum <= 0,
     },

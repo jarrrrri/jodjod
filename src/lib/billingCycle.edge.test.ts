@@ -146,7 +146,7 @@ describe('statement day 29-31 in February', () => {
   })
 
   it('an import for a 28 Feb statement of a day-31 card makes the bill exact', () => {
-    const F = card({ id: 'F', statement_day: 31 })
+    const F = card({ id: 'F', statement_day: 31, bill_date: '2027-02-28', bill_total: 1000.99, bill_source: 'statement' })
     const imp = charge('F', 999.99, at(1, 10, 2027), { metadata: { statement: { fp: 'f', line: '1', at: '2027-03-02T00:00:00.000Z', period: '2027-02-28' } } })
     expect(cycle(F, [imp, charge('F', 1, at(1, 11, 2027))], day(2027, 2, 5))).toMatchObject({ exact: true, exactSource: 'statement', bill: 1000.99 })
   })

@@ -510,7 +510,7 @@ function BillSource({ cycle: v }: { cycle: CycleView }) {
           </div>
         </>
       )}
-      <span className="text-[11px] leading-normal text-muted">ขั้นต่ำ = 8% ของยอดรูดและรายจ่ายประจำ (อย่างน้อย ฿500) + งวดผ่อนในบิล{v.paid > 0 && ' − ที่จ่ายแล้ว'}</span>
+      <span className="text-[11px] leading-normal text-muted">{v.minimumStored ? 'ขั้นต่ำตามใบแจ้งยอด' : 'ขั้นต่ำ = 8% ของยอดรูดและรายจ่ายประจำ (อย่างน้อย ฿500) + งวดผ่อนในบิล'}{v.paid > 0 && ' − ที่จ่ายแล้ว'}</span>
       <div className="flex items-start gap-1.5 rounded-[10px] bg-amber-50 px-2.5 py-2 text-[11px] leading-normal text-amber-800">
         <CircleAlert size={14} className="mt-px shrink-0" />
         <span>เป็นการประมาณการจากข้อมูลที่บันทึกในแอปเท่านั้น ยอดจริงให้ยึดตามใบแจ้งยอดของธนาคาร ซึ่งอาจมีดอกเบี้ย ค่าธรรมเนียม หรือรายการที่ไม่ได้บันทึกไว้</span>

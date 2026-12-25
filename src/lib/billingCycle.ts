@@ -1,5 +1,5 @@
-import type { Account, CreditCard, Subscription, Transaction } from '../types/database'
-import { dayInMonth, daysUntil, installmentPart, isCreditTick, isSameMonth, lastDate, nextDate, onBillAt, round2, type CardView, type LimitPool } from './calculators'
+import type { Account, CreditCard, Installment, Subscription, Transaction } from '../types/database'
+import { cardView, dayInMonth, daysUntil, installmentPart, isCreditTick, isSameMonth, lastDate, nextDate, onBillAt, round2, type CardView, type LimitPool } from './calculators'
 import { dateInput } from './format'
 import { isLoanPayment, type LoanView } from './loans'
 import { isBillingMonth, isHandled, monthIndex } from './subscriptions'
@@ -120,6 +120,8 @@ export interface CycleView {
   /** Paid over the bill: comes off spending this cycle. */
   overpaid: number
   minimum: number
+  /** `minimum` comes from the bank's figure stored for this bill, not from the 8% estimate (JJ-141). */
+  minimumStored: boolean
   /** Card charges after the latest statement date. */
   cycleCharges: number
   /** "ยอดรูดรอบนี้": `cycleCharges` less `overpaid`, at least 0. */
@@ -212,7 +214,8 @@ export function cycleView(card: CardView, transactions: Transaction[], today: Da
   const minimumNormal = billNormal > 0 ? Math.max(Math.min(billNormal, 500), Math.round(billNormal * 0.08)) : 0
   // The bank's own minimum when this bill's is stored (JJ-141).
   const stored = isLatestCut(card.bill_date, statementDate)
-  const billMinimum = stored && card.bill_minimum != null ? card.bill_minimum : minimumNormal + billedInstallments
+  const minimumStored = stored && card.bill_minimum != null
+  const billMinimum = minimumStored ? card.bill_minimum! : minimumNormal + billedInstallments
   const minimum = Math.max(0, round2(Math.min(bill, billMinimum) - paid))
 
   const dueDate = billDueDate(card, today)
@@ -220,11 +223,12 @@ export function cycleView(card: CardView, transactions: Transaction[], today: Da
     bill === 0 ? (paid > 0 ? 'paid' : 'noBill') : due === 0 ? 'paid' : startOfDay(today) > dueDate ? 'overdue' : paid > 0 ? 'partial' : 'unpaid'
 
   // Only a bill equal to the stored total is the bank's or the user's figure (JJ-141).
-  const matches = stored && card.bill_total != null && round2(Math.max(0, card.bill_total)) === bill
+  const hasTotal = stored && card.bill_total != null
+  const matches = hasTotal && round2(Math.max(0, card.bill_total!)) === bill
   const onCard = isLatestCut(card.last_statement_date, statementDate)
   const imported = own.find((t) => t.metadata.statement?.period === dateInput(statementDate))
   const chatInBill = upTo(charges, statementDate).some((t) => !t.metadata.statement)
-  const exactSource: BillSource | null = matches && card.bill_source ? (card.bill_source === 'user' ? 'edited' : 'statement') : chatInBill ? null : 'typed'
+  const exactSource: BillSource | null = matches && card.bill_source ? (card.bill_source === 'user' ? 'edited' : 'statement') : chatInBill || hasTotal ? null : 'typed'
 
   return {
     card,
@@ -241,6 +245,7 @@ export function cycleView(card: CardView, transactions: Transaction[], today: Da
     due,
     overpaid,
     minimum,
+    minimumStored,
     cycleCharges,
     cycleSpend,
     state,
