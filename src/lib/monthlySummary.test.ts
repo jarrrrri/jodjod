@@ -221,7 +221,8 @@ describe('nothing counted twice between ใช้ไป, จ่ายสด/โ�
 })
 
 describe('installment periods in ใช้ไป', () => {
-  const plan = inst()
+  // JJ-117: billed in the app from the 3 Dec statement on.
+  const plan = inst({ paid_as_of: '2026-12-02' })
   it('a period billed on this month\'s statement is in รูดบัตร once', () => {
     const v = viewsWith([A, B, C], [plan], example, TODAY)
     const top = summaryTop(example, v, [], 2026, 11, TODAY)

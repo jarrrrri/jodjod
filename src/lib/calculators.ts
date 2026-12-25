@@ -248,13 +248,15 @@ export function cardView(
   const paidToInstallments = sumBy(payments, installmentPart)
   const statement = round2(remaining + paidThisMonth)
   const normalBeforePayment = Math.max(0, round2(normalSigned + paidThisMonth - paidToInstallments))
-  // Estimate: 8% of normal spending, at least ฿500, plus installments in full.
-  const minimumNormal = normalBeforePayment > 0 ? Math.max(Math.min(normalBeforePayment, 500), Math.round(normalBeforePayment * 0.08)) : 0
-  const minimum = Math.min(statement, minimumNormal + installmentDue + paidToInstallments)
-
   const monthCharges = charges.filter((t) => isSameMonth(new Date(t.tx_date), today))
+  // Periods the latest statement billed sit in `normalSigned` (JJ-117) but are installments of this bill.
+  const billedInst = Math.min(normalBeforePayment, sumBy(insts.filter((i) => i.billedThisCycle), (i) => i.monthly_amount))
   // Never more than what is owed, e.g. when last month was overpaid.
-  const billedSubs = Math.min(normalBeforePayment, sumBy(monthCharges.filter((t) => t.metadata.subscription_id), (t) => t.amount))
+  const billedSubs = Math.min(round2(normalBeforePayment - billedInst), sumBy(monthCharges.filter((t) => t.metadata.subscription_id), (t) => t.amount))
+  const billNormal = round2(normalBeforePayment - billedInst)
+  // Estimate: 8% of normal spending, at least ฿500, plus installments in full.
+  const minimumNormal = billNormal > 0 ? Math.max(Math.min(billNormal, 500), Math.round(billNormal * 0.08)) : 0
+  const minimum = Math.min(statement, minimumNormal + installmentDue + paidToInstallments + billedInst)
 
   const dueDate = nextDate(card.due_day, today)
   const instRemain = sumBy(insts, (i) => i.remaining)
@@ -269,9 +271,9 @@ export function cardView(
     installmentMonthly: sumBy(active, (i) => i.monthly_amount),
     statement,
     billParts: {
-      normal: round2(normalBeforePayment - billedSubs),
+      normal: round2(normalBeforePayment - billedSubs - billedInst),
       subscriptions: billedSubs,
-      installments: round2(statement - normalBeforePayment),
+      installments: round2(statement - normalBeforePayment + billedInst),
     },
     paidThisMonth,
     remaining,

@@ -146,8 +146,9 @@ describe('importStatement stores the printed bill', () => {
     await importStatement({
       fingerprint: s.fingerprint, statementDate: s.statementDate, cardIds: ['c1'], bills: new Map(),
       rows: [{ id: '0-0', card: 0, on: true, date: '2026-11-05', title: 'ร้านสมมติ', amount: 300, category: { category: 'อาหาร' } } as never],
-      normals: new Map([['c1', normalFromStatement(s, 0, view(), [], true)]]),
-      installments: { add: [{ card_id: 'c1', item_name: 'แผนสมมติ', total_amount: 10000, monthly_amount: 1000, total_months: 10, paid_months: 2 }], update: [] },
+      normals: new Map([['c1', normalFromStatement(s, 0, view(), [])]]),
+      // As planChanges saves it: billed in the app from the day before the statement (JJ-117).
+      installments: { add: [{ card_id: 'c1', item_name: 'แผนสมมติ', total_amount: 10000, monthly_amount: 1000, total_months: 10, paid_months: 2, paid_as_of: '2026-11-09' }], update: [] },
     })
     expect(useData.getState().installments).toHaveLength(1)
     expect(useData.getState().transactions).toHaveLength(1)

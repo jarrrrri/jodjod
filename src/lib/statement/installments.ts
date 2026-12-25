@@ -139,7 +139,8 @@ export function matchFor(plan: Plan, inst: InstallmentView | null, at: MatchAt):
     return { plan, inst, status: 'new', target, paidMonths, mismatch: false, on: true }
   }
   const mismatch = plan.of !== inst.total_months
-  const paidMonths = Math.max(0, plan.period - billedSince(inst, at.statementDay, localDay(at.statementDate)) - inst.closePeriods)
+  // Never more than the plan has, when its number of periods is not the statement's.
+  const paidMonths = Math.min(inst.total_months, Math.max(0, plan.period - billedSince(inst, at.statementDay, localDay(at.statementDate)) - inst.closePeriods))
   const later = Math.min(billedSince(inst, at.statementDay, at.today), Math.max(0, inst.total_months - paidMonths - inst.closePeriods))
   const target = Math.min(inst.total_months, paidMonths + later + inst.closePeriods)
   const status: PlanStatus = inst.closed ? 'closed' : inst.paid === target ? 'ok' : inst.paid > target ? 'over' : 'update'

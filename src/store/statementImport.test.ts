@@ -14,7 +14,8 @@ const installmentService = await import('../services/installmentService')
 const cardService = await import('../services/cardService')
 const { cardView } = await import('../lib/calculators')
 const { buildRows, normalFromStatement } = await import('../lib/statement/match')
-const { matchPlans, plansOf } = await import('../lib/statement/installments')
+const { matchPlans, planChanges, planRows, plansOf } = await import('../lib/statement/installments')
+const { cycleView } = await import('../lib/billingCycle')
 const { cardDraftFrom, cardRowFrom } = await import('../lib/statement/newCard')
 const { limitPools } = await import('../lib/calculators')
 type Statement = import('../lib/statement/types').Statement
@@ -38,7 +39,9 @@ const card: CreditCard = {
   id: 'c1', user_id: 'u', bank_name: 'TTB', card_name: 'บัตรสมมติ', last_four_digits: '9999', card_color: '#000', credit_limit: 50000, initial_balance: 0,
   interest_rate: 16, statement_day: 10, due_day: 28, is_pinned: false, sort_order: 1, limit_group: null, created_at: '',
 }
-const old: Installment = { id: 'i1', user_id: 'u', card_id: 'c1', item_name: 'ทีวีสมมติ', total_amount: 35000, monthly_amount: 3500, total_months: 10, paid_months: 3, created_at: '' }
+const old: Installment = { id: 'i1', user_id: 'u', card_id: 'c1', item_name: 'ทีวีสมมติ', total_amount: 35000, monthly_amount: 3500, total_months: 10, paid_months: 3, created_at: '', paid_as_of: '2026-12-10' }
+/** The default statement's card and date, imported on `today` (JJ-117). */
+const AT = { statementDay: 10, statementDate: '2026-12-10', today }
 
 const view = (id: string) => {
   const d = useData.getState()
@@ -91,20 +94,23 @@ describe('importStatement with installments', () => {
     expect(id).toBeTruthy()
     const fresh = view(id!)
     const rows = buildRows(statement, [fresh], { transactions: [], subscriptions: [], custom: [] })
-    const matches = matchPlans(plansOf(statement, 0), fresh.installments)
-    expect(matches.map((m) => m.status)).toEqual(['new'])
-    const m = matches[0]
+    const plans = planRows(statement, [fresh], today)
+    expect(plans.map((m) => m.status)).toEqual(['new'])
     await importStatement({
       fingerprint: statement.fingerprint, statementDate: statement.statementDate, rows, cardIds: [id!],
-      normals: new Map([[id!, normalFromStatement(statement, 0, fresh, [], true)]]),
-      installments: { add: [{ card_id: id!, item_name: m.plan.name, total_amount: m.plan.monthly * m.plan.of, monthly_amount: m.plan.monthly, total_months: m.plan.of, paid_months: m.paidMonths, statement_ref: m.plan.key }], update: [] },
+      normals: new Map([[id!, normalFromStatement(statement, 0, fresh, [])]]),
+      installments: planChanges(plans, [id!], statement.statementDate),
     })
     const after = view(id!)
-    expect(after.normal).toBe(3000)
+    // JJ-117: the printed period 6 is a charge of the 10 Dec bill, so it is in normal; 4 periods are left.
+    expect(after.normal).toBe(6500)
     expect(after.remaining).toBe(6500)
-    expect(after.installments[0]).toMatchObject({ paid: 5, left: 5, remaining: 17500 })
+    expect(after.installments[0]).toMatchObject({ paid: 6, left: 4, remaining: 14000 })
+    expect(after.owed).toBe(3000 + 3500 + 14000)
+    const d = useData.getState()
+    expect(cycleView(after, d.transactions, today)).toMatchObject({ bill: 6500, billedInstallments: 3500 })
     // The same file again: the plan is already right.
-    expect(matchPlans(plansOf(statement, 0), after.installments)[0].status).toBe('ok')
+    expect(matchPlans(plansOf(statement, 0), after.installments, AT)[0].status).toBe('ok')
   })
 })
 
@@ -173,32 +179,36 @@ describe('JJ-21 edge cases: importStatement', () => {
   })
 
   it('imports the same file twice: the second time every plan is ok and nothing is left to save', async () => {
-    const plansNow = () => matchPlans(plansOf(statement, 0), view('c1').installments)
+    const plansNow = () => matchPlans(plansOf(statement, 0), view('c1').installments, AT)
     const first = plansNow()
-    expect(first.map((m) => [m.status, m.paidMonths])).toEqual([['update', 5]])
+    expect(first.map((m) => [m.status, m.paidMonths])).toEqual([['update', 6]])
     await importStatement({ ...base(), installments: { add: [], update: [{ id: first[0].inst!.id, patch: { paid_months: first[0].paidMonths, statement_ref: first[0].plan.key } }] } })
     expect(plansNow().map((m) => m.status)).toEqual(['ok'])
   })
 
   it('next month the plan is found by statement_ref although the amount changed (last period remainder)', async () => {
-    const [m] = matchPlans(plansOf(statement, 0), view('c1').installments)
+    const [m] = matchPlans(plansOf(statement, 0), view('c1').installments, AT)
     await importStatement({ ...base(), installments: { add: [], update: [{ id: m.inst!.id, patch: { paid_months: m.paidMonths, statement_ref: m.plan.key } }] } })
     const next: Statement = {
       ...statement, statementDate: '2027-01-10',
       cards: [{ ...statement.cards[0], lines: [line({ description: 'SC IPP PRINCIPLE 0001 007/010', amount: 2999.5, kind: 'installment', installment: { ref: '0001', period: 7, of: 10, part: 'principal' } })] }],
     }
-    const [m2] = matchPlans(plansOf(next, 0), view('c1').installments)
-    expect(m2).toMatchObject({ status: 'update', target: 6, paidMonths: 6 })
+    // Imported on 12 Jan: the plan moved on to 7 with the 10 Jan statement date already.
+    const jan12 = new Date(2027, 0, 12, 12)
+    const d = useData.getState()
+    const insts = cardView(card, d.installments, [], d.transactions, jan12).installments
+    const [m2] = matchPlans(plansOf(next, 0), insts, { statementDay: 10, statementDate: next.statementDate, today: jan12 })
+    expect(m2).toMatchObject({ status: 'ok', target: 7, paidMonths: 6 })
     expect(m2.inst?.id).toBe('i1')
   })
 
-  it('subtracts a period paid in the app so it is not counted twice', async () => {
-    // 3 from paid_months + 1 the app counted from a bill payment: the bank says 5 paid, so paid_months becomes 4.
-    const i = { ...old, statement_ref: 'ttb:0001' }
+  it('subtracts a period billed in the app so it is not counted twice', async () => {
+    // 3 from paid_months + 1 billed in the app on 10 Dec: the bank prints 6 on that bill, so paid_months becomes 5.
+    const i = { ...old, statement_ref: 'ttb:0001', paid_as_of: '2026-12-09' }
     useData.setState({ installments: [i] })
     const v = view('c1').installments[0]
-    const forced = { ...v, paid: 4, paid_months: 3 }
-    expect(matchPlans(plansOf(statement, 0), [forced])[0]).toMatchObject({ target: 5, paidMonths: 4, status: 'update' })
+    expect(v.paid).toBe(4)
+    expect(matchPlans(plansOf(statement, 0), [v], AT)[0]).toMatchObject({ target: 6, paidMonths: 5, status: 'update' })
   })
 
   it('a second UOB card added from the statement shares the limit of the first', async () => {

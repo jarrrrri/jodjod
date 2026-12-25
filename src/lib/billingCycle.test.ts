@@ -291,25 +291,29 @@ describe('exact', () => {
 
 describe('installments and freeLimit', () => {
   const I = card({ id: 'c', initial_balance: 6000, credit_limit: 80000 })
+  // JJ-117: billed in the app from the 3 Dec statement on, so that bill holds period 5/10.
+  const onBill = plan({ paid_as_of: '2026-12-02' })
 
   it('the billed installment period is in the bill and the minimum', () => {
-    const v = cycle(I, [], TODAY, [plan()])
+    const v = cycle(I, [], TODAY, [onBill])
     expect(v).toMatchObject({ bill: 9500, billedInstallments: 3500, due: 9500, minimum: 4000 })
     expect(v.breakdown.installments).toBe(3500)
   })
 
-  it('freeLimit counts the billed period once: 80,000 - 6,000 - 21,000 = 53,000', () => {
-    const v = cycle(I, [], TODAY, [plan()])
-    expect(v.card.instRemain).toBe(21000)
+  it('freeLimit counts the billed period once: 80,000 - 9,500 - 17,500 = 53,000', () => {
+    const v = cycle(I, [], TODAY, [onBill])
+    expect(v.card.instRemain).toBe(17500)
     const pool = limitPools([v.card]).get('c')!
     expect(freeLimit(pool, [v]).free).toBe(53000)
-    expect(freeLimit(pool, [v]).free).not.toBe(80000 - v.bill - v.card.instRemain)
+    // JJ-117: the billed period left instRemain, so bill + instRemain counts it once.
+    expect(freeLimit(pool, [v]).free).toBe(80000 - v.bill - v.card.instRemain)
   })
 
   it('paying the period after the statement date: paid, the period leaves the limit used', () => {
-    const p = pay('c', 9500, at(11, 10), 3500, [{ id: 'i1', periods: 1 }], 'full')
-    const v = cycle(I, [p], TODAY, [plan()])
-    expect(v).toMatchObject({ bill: 9500, paid: 9500, paidToInstallments: 3500, due: 0, state: 'paid' })
+    const p = pay('c', 9500, at(11, 10), 0, [], 'full')
+    const v = cycle(I, [p], TODAY, [onBill])
+    expect(v).toMatchObject({ bill: 9500, paid: 9500, due: 0, state: 'paid' })
+    expect(v.card.installments[0].paid).toBe(5)
     expect(freeLimit(limitPools([v.card]).get('c')!, [v]).free).toBe(62500)
   })
 
@@ -399,7 +403,7 @@ describe('monthSpendSplit', () => {
   it('a past month shows no unbilled and counts installments billed on its statement', () => {
     const I = card({ id: 'c', initial_balance: 6000 })
     const rows = [charge('c', 700, at(10, 26))]
-    const v = cycle(I, rows, TODAY, [plan()])
+    const v = cycle(I, rows, TODAY, [plan({ paid_months: 3, paid_as_of: '2026-11-02' })])
     expect(monthSpendSplit(rows, [v], 2026, 10, TODAY)).toEqual({ cash: 0, billed: 700, installments: 3500, unbilled: 0, total: 4200 })
     expect(monthSpendSplit(rows, [v], 2026, 11, TODAY)).toEqual({ cash: 0, billed: 0, installments: 3500, unbilled: 0, total: 3500 })
   })
@@ -472,20 +476,24 @@ describe('plans added after the statement date (JJ-56)', () => {
   })
 
   it('a plan from a statement import counts on that statement, though added after it', () => {
-    expect(cycle(C, [], TODAY, [fresh({ statement_ref: 'fake-ref' })]).billedInstallments).toBe(1000)
+    // The import anchors it the day before the statement it was read from (JJ-117).
+    expect(cycle(C, [], TODAY, [fresh({ statement_ref: 'fake-ref', paid_as_of: '2026-12-02' })]).billedInstallments).toBe(1000)
   })
 
-  it('a hand-typed plan with periods already paid counts (PO answer a)', () => {
-    expect(cycle(C, [], TODAY, [fresh({ paid_months: 3 })])).toMatchObject({ billedInstallments: 1000, bill: 11000 })
+  it('a hand-typed plan with periods already paid: the typed count holds the latest bill, the next one moves it on (JJ-117)', () => {
+    expect(cycle(C, [], TODAY, [fresh({ paid_months: 3 })])).toMatchObject({ billedInstallments: 0, bill: 10000 })
+    const jan = cycle(C, [], JAN4, [fresh({ paid_months: 3 })])
+    expect(jan.billedInstallments).toBe(1000)
+    expect(jan.card.installments[0].paid).toBe(4)
   })
 
-  it('old rows without created_at count', () => {
-    expect(cycle(C, [], TODAY, [fresh({ created_at: '' })]).billedInstallments).toBe(1000)
+  it('old rows without created_at or paid_as_of are not billed in the app (migration 0021 sets paid_as_of)', () => {
+    expect(cycle(C, [], TODAY, [fresh({ created_at: '' })]).billedInstallments).toBe(0)
   })
 
   it('a plan whose last period is billed still counts; a finished plan does not', () => {
-    expect(cycle(C, [], TODAY, [fresh({ paid_months: 9, created_at: at(10, 1) })]).billedInstallments).toBe(1000)
-    expect(cycle(C, [], TODAY, [fresh({ paid_months: 10, created_at: at(10, 1) })]).billedInstallments).toBe(0)
+    expect(cycle(C, [], TODAY, [fresh({ paid_months: 9, paid_as_of: '2026-12-02' })]).billedInstallments).toBe(1000)
+    expect(cycle(C, [], TODAY, [fresh({ paid_months: 10, paid_as_of: '2026-12-02' })]).billedInstallments).toBe(0)
   })
 
   it('statement day not reached yet this month: a plan added this month counts from the next cut', () => {

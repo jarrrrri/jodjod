@@ -96,21 +96,17 @@ describe('buildRows', () => {
 })
 
 describe('normalFromStatement', () => {
-  it('takes billed installments out of the balance and adds what came after', () => {
+  // JJ-117: a billed period is a charge of its bill, so it stays in the balance.
+  it('keeps billed installments in the balance and adds what came after', () => {
     const s = statement([line({ kind: 'installment', amount: 1500 }), line({ amount: 500 })], 12000)
     const later = tx({ amount: 300, tx_date: new Date(2026, 11, 15, 9).toISOString() })
     const v = cardView(card, [sofa], [], [later], today)
-    expect(normalFromStatement(s, 0, v, [later])).toBe(10800)
+    expect(normalFromStatement(s, 0, v, [later])).toBe(12300)
   })
 
   it('keeps installments in when the card has none in the app', () => {
     const s = statement([line({ kind: 'installment', amount: 1500 })], 12000)
     expect(normalFromStatement(s, 0, cardView(card, [], [], [], today), [])).toBe(12000)
-  })
-
-  it('takes installments out when the import adds the card\'s first installments', () => {
-    const s = statement([line({ kind: 'installment', amount: 1500 })], 12000)
-    expect(normalFromStatement(s, 0, cardView(card, [], [], [], today), [], true)).toBe(10500)
   })
 
   it('a payment on the statement day pays the statement; a charge that day is already on it (JJ-58)', () => {
@@ -181,10 +177,9 @@ describe('JJ-21 edge cases: buildRows with plans', () => {
     expect(rows.map((r) => [r.flag, r.on])).toEqual([['plan', false], [undefined, true]])
   })
 
-  it('tracksInstallments false keeps the installment lines in the card balance, true takes them out', () => {
+  it('keeps the installment lines in the card balance (JJ-117)', () => {
     const s = statement([principal], 5000)
     const v = cardView(card, [], [], [], today)
-    expect(normalFromStatement(s, 0, v, [], false)).toBe(5000)
-    expect(normalFromStatement(s, 0, v, [], true)).toBe(4200)
+    expect(normalFromStatement(s, 0, v, [])).toBe(5000)
   })
 })
