@@ -3,32 +3,33 @@ import { ErrorNote } from '../../components/ui/controls'
 import { MoneyField } from '../../components/ui/MoneyField'
 import { Sheet } from '../../components/ui/Sheet'
 import { accountBalance, accountStyle } from '../../lib/accounts'
-import { cashSummary, round2 } from '../../lib/calculators'
+import { round2 } from '../../lib/calculators'
 import { baht, toNumber } from '../../lib/format'
-import { recordTransfer, useCardViews, useData, useIncomeToCome } from '../../store/data'
-import { closeSheet, useUi } from '../../store/ui'
+import { transferEffect } from '../../lib/wallets'
+import { useLeftToSpend } from '../chat-logger/billActions'
+import { leftLabel } from '../chat-logger/billAsk'
+import { recordTransfer, useData } from '../../store/data'
+import { closeSheet } from '../../store/ui'
 import type { Account } from '../../types/database'
 
 const QUICK = [1000, 5000, 10000]
-const minus = (n: number) => `${n < 0 ? '−' : ''}${baht(Math.abs(n))}`
 
 /** Records a deposit into (or purchase for) `account`, or a withdrawal (or sale) from it. */
 export function TransferSheet({ account, direction }: { account: Account; direction: 'deposit' | 'withdraw' }) {
   const transactions = useData((s) => s.transactions)
-  const cards = useCardViews()
-  const today = useUi((s) => s.today)
-  const toCome = useIncomeToCome()
+  const accounts = useData((s) => s.accounts)
+  const left = useLeftToSpend().value
   const [amountText, setAmount] = useState('')
   const [tried, setTried] = useState(false)
   const invest = account.kind === 'invest'
   const deposit = direction === 'deposit'
-  const amount = toNumber(amountText)
+  const amount = toNumber(amountText) || 0
   const balance = accountBalance(account, transactions)
-  const { cashLeft } = cashSummary(transactions, cards, today, toCome)
   const tooMuch = !deposit && amount > balance
   const valid = amount > 0 && !tooMuch
   const style = accountStyle(account.type)
-  const cashAfter = round2(cashLeft + (deposit ? -amount : amount))
+  // JJ-130: "เหลือใช้ได้" as in the chat header, before → after this transfer.
+  const leftAfter = round2(left + transferEffect(accounts, account, direction, amount))
 
   function save(e: FormEvent) {
     e.preventDefault()
@@ -70,9 +71,9 @@ export function TransferSheet({ account, direction }: { account: Account; direct
             </span>
           </div>
           <div className="flex justify-between gap-3">
-            <span className="text-muted">เงินสดคงเหลือเดือนนี้</span>
+            <span className="text-muted">เหลือใช้ได้</span>
             <span>
-              {minus(cashLeft)} → <b className={cashAfter < 0 ? 'text-rose-700' : ''}>{minus(cashAfter)}</b>
+              {leftLabel(left)} → <b className={leftAfter < 0 ? 'text-rose-700' : ''}>{leftLabel(leftAfter)}</b>
             </span>
           </div>
         </div>
@@ -80,8 +81,8 @@ export function TransferSheet({ account, direction }: { account: Account; direct
           {deposit
             ? invest
               ? 'บันทึกเป็นเงินต้นที่ลงเพิ่ม ไม่นับเป็นรายจ่าย แอปไม่คำนวณกำไร/ขาดทุน'
-              : 'ไม่นับเป็นรายจ่าย เพราะเป็นเงินเก็บของคุณ แต่หักออกจากเงินสดคงเหลือ'
-            : 'ไม่นับเป็นรายรับ เพราะเป็นเงินของคุณเอง แต่บวกกลับเข้าเงินสดคงเหลือ'}{' '}
+              : 'ไม่นับเป็นรายจ่าย เพราะเป็นเงินเก็บของคุณ แต่ทำให้เหลือใช้ได้ลดลง'
+            : 'ไม่นับเป็นรายรับ เพราะเป็นเงินของคุณเอง แต่ทำให้เหลือใช้ได้เพิ่มขึ้น'}{' '}
           · แอปแค่บันทึก ไม่ได้โอนเงินจริง
         </p>
         <button type="submit" className={`h-[50px] rounded-[14px] text-[15px] font-semibold text-white ${deposit ? 'bg-teal-700' : 'bg-slate-700'}`}>

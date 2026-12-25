@@ -105,6 +105,15 @@ export function walletMonthFlow(wallet: Wallet, transactions: Transaction[], tod
   return { in: round2(into), out: round2(out) }
 }
 
+/**
+ * JJ-130: how much `walletsTotal` (and so "เหลือใช้ได้") changes when the deposit or withdrawal
+ * `recordTransfer` would write is saved. Into an investment: −amount; between two wallets: 0.
+ */
+export function transferEffect(accounts: Account[], account: Pick<Account, 'id'>, transfer: 'deposit' | 'withdraw', amount: number) {
+  const row: WalletRow = { type: 'TRANSFER', amount, payment_method: 'CASH_TRANSFER', account_id: account.id, to_account_id: null, metadata: { transfer } }
+  return round2(activeWallets(accounts).reduce((n, w) => n + walletEffect(w, row), 0))
+}
+
 /** All the money in wallets, savings wallets included, investments and deleted wallets not. */
 export const walletsTotal = (wallets: Account[], transactions: Transaction[]) =>
   round2(activeWallets(wallets).reduce((n, w) => n + walletBalance(w, transactions), 0))
