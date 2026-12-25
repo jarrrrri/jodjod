@@ -239,4 +239,90 @@ export class Cards {
     await this.page.getByRole('button', { name: /^มีบิลที่ยังไม่ได้จ่ายอยู่/ }).click()
     return this.page.getByRole('dialog', { name: 'แก้ยอดบิลล่าสุด' })
   }
+
+  // Delete a card (JJ-82, JJ-97 pop-up, JJ-100 multi-delete) -------------------------------
+
+  /** The delete pop-up: "ลบบัตร X?". */
+  deletePopup(name: string) {
+    return this.page.getByRole('alertdialog', { name: `ลบบัตร ${name}?` })
+  }
+
+  /** Tap "ลบบัตร" on the selected card; the pop-up opens. */
+  async openDelete(name: string) {
+    await this.page.getByRole('button', { name: 'ลบบัตร', exact: true }).click()
+    await expect(this.deletePopup(name)).toBeVisible()
+  }
+
+  /** A line of the pop-up: `stays` = green ✓ ("ยังอยู่"), otherwise red ✕ ("จะถูกลบ"). */
+  async expectPopupLine(name: string, stays: boolean, text: string | RegExp) {
+    const lines = this.deletePopup(name).getByRole('listitem')
+    await expect(lines.filter({ hasText: text })).toContainText(stays ? 'ยังอยู่:' : 'จะถูกลบ:')
+  }
+
+  async expectPopupLineCount(name: string, n: number) {
+    await expect(this.deletePopup(name).getByRole('listitem')).toHaveCount(n)
+  }
+
+  popupButton(name: string, label: string | RegExp) {
+    return this.deletePopup(name).getByRole('button', { name: label })
+  }
+
+  async confirmDeletePopup(name: string) {
+    await this.popupButton(name, 'ยืนยัน ลบบัตร').click()
+    await expect(this.deletePopup(name)).toBeHidden()
+  }
+
+  async expectNoCard(name: string) {
+    await expect(this.carouselCard(name)).toHaveCount(0)
+  }
+
+  /** Pop-up > "ดูรายการที่ผูกกับบัตรนี้ (n)": the full-screen list. */
+  async openLinked(name: string, count: number) {
+    await this.popupButton(name, `ดูรายการที่ผูกกับบัตรนี้ (${count})`).click()
+    await expect(this.linkedPage(name)).toBeVisible()
+  }
+
+  linkedPage(name: string) {
+    return this.page.getByRole('dialog', { name: `รายการที่ผูกกับบัตร ${name}` })
+  }
+
+  /** The list header "{n} รายการ · รวม {sum}". */
+  async expectLinkedHeader(name: string, count: number, sum: string) {
+    await expect(this.linkedPage(name)).toContainText(`${count} รายการ · รวม ${sum}`)
+  }
+
+  linkedRow(name: string, title: string) {
+    return this.linkedPage(name).getByRole('button', { name: new RegExp(`^${title}`) })
+  }
+
+  /** Row titles of the list, top to bottom. */
+  async linkedTitles(name: string) {
+    return this.linkedPage(name).locator('li button span.break-words').allInnerTexts()
+  }
+
+  linkedButton(name: string, label: string) {
+    return this.linkedPage(name).getByRole('button', { name: label, exact: true })
+  }
+
+  /** In select mode every row is a checkbox. */
+  linkedChecks(name: string) {
+    return this.linkedPage(name).getByRole('checkbox')
+  }
+
+  async tickRow(name: string, title: string) {
+    await this.linkedPage(name).getByRole('checkbox', { name: new RegExp(`^${title}`) }).click()
+  }
+
+  async expectTicked(name: string, n: number) {
+    await expect(this.linkedPage(name).getByRole('checkbox', { checked: true })).toHaveCount(n)
+  }
+
+  async expectLinkedText(name: string, text: string | RegExp) {
+    await expect(this.linkedPage(name)).toContainText(text)
+  }
+
+  /** The confirm "ลบ n รายการ?" over the list. */
+  confirmDialog(n: number) {
+    return this.page.getByRole('alertdialog', { name: `ลบ ${n} รายการ?` })
+  }
 }

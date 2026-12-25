@@ -29,4 +29,8 @@ export class Subscriptions {
   async expectItem(name: string, amount: string) {
     await expect(this.page.getByRole('button', { name: new RegExp(name) }).filter({ hasText: amount })).toBeVisible()
   }
+
+  async expectNoItem(name: string) {
+    await expect(this.page.getByRole('button', { name: new RegExp(name) })).toHaveCount(0)
+  }
 }

@@ -138,4 +138,18 @@ export class Wallets {
   async expectDeleteAllowed(name: string) {
     await expect(this.page.getByRole('button', { name: `ลบบัญชี ${name}` })).toBeEnabled()
   }
+
+  /** The delete sheet of the open details page (before confirming): its text, e.g. the "มี 1 รายการผูกกับบัญชีนี้" line. */
+  async openDeleteSheet(name: string) {
+    await this.page.getByRole('button', { name: `ลบบัญชี ${name}` }).click()
+    await expect(this.page.getByRole('dialog', { name: `ลบ “${name}” ?` })).toBeVisible()
+  }
+
+  async expectDeleteSheetText(name: string, text: string) {
+    await expect(this.page.getByRole('dialog', { name: `ลบ “${name}” ?` })).toContainText(text)
+  }
+
+  async confirmDeleteSheet(name: string) {
+    await this.page.getByRole('dialog', { name: `ลบ “${name}” ?` }).getByRole('button', { name: 'ลบบัญชี' }).click()
+  }
 }

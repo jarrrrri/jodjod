@@ -95,4 +95,50 @@ export class Summary {
     const bottom = Math.min(viewport.height, bar.y, grid.y + grid.height)
     return Math.max(0, bottom - Math.max(grid.y, 0)) / grid.height
   }
+
+  // Day cell, day sheet and "รายการทั้งหมด" (JJ-82 deleted-card rows) --------------------
+
+  private dayCell = (day: number, amount?: string) =>
+    this.page.getByRole('button', { name: new RegExp(`ที่ ${day} ธ\\.ค\\. 2569 ใช้จ่าย${amount ? ` ${amount}` : ''}`) })
+
+  /** The calendar cell of a December day says it spent `amount`, e.g. "ใช้จ่าย ฿120". */
+  async expectDayExpense(day: number, amount: string) {
+    await expect(this.dayCell(day, amount).first()).toBeVisible()
+  }
+
+  async openDay(day: number) {
+    await this.dayCell(day).click()
+    await expect(this.daySheet(day)).toBeVisible()
+  }
+
+  daySheet(day: number) {
+    return this.page.getByRole('dialog', { name: new RegExp(`ที่ ${day} ธ\\.ค\\. 2569$`) })
+  }
+
+  async expectDayRow(day: number, text: string | RegExp) {
+    await expect(this.daySheet(day)).toContainText(text)
+  }
+
+  /** "เพิ่ม" in the day sheet: the add form opens; its "จ่ายด้วย" row must not offer `name`. */
+  async expectAddFormLacksCard(day: number, name: string) {
+    await this.daySheet(day).getByRole('button', { name: 'เพิ่ม', exact: true }).click()
+    const pay = this.page.getByRole('dialog', { name: 'เพิ่มรายการ' }).getByRole('group', { name: 'จ่ายด้วย' })
+    await expect(pay).toBeVisible()
+    await expect(pay.getByRole('button', { name: new RegExp(name) })).toHaveCount(0)
+  }
+
+  async openAllTransactions() {
+    await this.page.getByRole('button', { name: /^รายการทั้งหมด/ }).click()
+    await expect(this.page.getByRole('heading', { name: 'รายการทั้งหมด' })).toBeVisible()
+  }
+
+  /** A row of "รายการทั้งหมด": its label reads "<title>, ..., <how paid>". */
+  async expectAllTransactionsRow(title: string, howPaid: string) {
+    await expect(this.page.getByRole('button', { name: new RegExp(`^${title}, .*${howPaid.replace(/[().]/g, '\\$&')}`) })).toBeVisible()
+  }
+
+  /** Rows of "รายการทั้งหมด" whose label starts with `title` (none expected after a delete). */
+  allRowsFor(title: string) {
+    return this.page.getByRole('button', { name: new RegExp(`^${title}, `) })
+  }
 }
