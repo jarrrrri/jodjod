@@ -230,6 +230,12 @@ describe('installment periods in ใช้ไป', () => {
     expect(top.parts.find((p) => p.key === 'card')!.value).toBe(1700)
     expect(top.spent).toBe(top.summary.expense + 1000)
   })
+  it('pie note (JJ-61): X = split.installments, so pie รวม + X = ใช้ไป; none billed = 0 (no note)', () => {
+    const v = viewsWith([A, B, C], [plan], example, TODAY)
+    const top = summaryTop(example, v, [], 2026, 11, TODAY)
+    expect(top.split.installments).toBe(1000)
+    expect(round2(top.summary.expense + top.split.installments)).toBe(top.spent)
+  })
   it('statement day not reached yet: no period this month', () => {
     const early = new Date(2026, 11, 2, 12)
     const v = viewsWith([A, B, C], [plan], example, early)
