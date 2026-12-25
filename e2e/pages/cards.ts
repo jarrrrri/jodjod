@@ -112,7 +112,7 @@ export class Cards {
   }
 
   async saveCardForm() {
-    await this.cardForm().getByRole('button', { name: 'บันทึกบัตร' }).click()
+    await this.cardForm().getByRole('button', { name: 'บันทึกการแก้ไข' }).click()
     await expect(this.cardForm()).toBeHidden()
   }
 }
