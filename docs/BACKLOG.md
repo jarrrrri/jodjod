@@ -177,6 +177,7 @@
 | JJ-161 | Test: แก้ SD-1, SD-3, SD-5, SD-15, CD-10 ให้ตรงหน้าจอปัจจุบัน | พร้อมทำ |
 | JJ-162 | Chore: เตือนชัดเจนเมื่อใช้ Node ต่ำกว่า 22 | พร้อมทำ |
 | JJ-163 | Chore: script รอผล CI/PR แทนการ poll `gh pr checks` ของ session | พร้อมทำ |
+| JJ-164 | บางครั้งไม่ขึ้นรายการที่จดบ่อย (JJ-11) | รอ investigate (เป็นอีกค่อยดู) · `bug-fixer` · ขนาดยังไม่รู้ |
 
 **ลำดับที่แนะนำจาก review 25 ธ.ค.:** JJ-121 → JJ-117 และ JJ-118 → JJ-120 → JJ-119 (หลัง JJ-117, JJ-118) → ข้อเสนอลดขอบเขต JJ-136–139 (PO ตัดสินใจ) → JJ-126/JJ-127 ทีละหน้า → JJ-134 → JJ-131 → JJ-132
 
@@ -1715,6 +1716,49 @@ Also: no new bank statement parsers until users ask for a bank.
 
 ---
 
+### JJ-164 · Bug: JJ-11 frequent-entry popover intermittently does not show
+
+| | |
+|---|---|
+| Status | รอ investigate (เป็นอีกค่อยดู) (parked, not ready for dev; reopen when it recurs) |
+| Phase / Priority | Bug · medium |
+| Size | unknown |
+| Owner | bug-fixer (when reopened) |
+| Branch | `fix/jj11-popover-intermittent` |
+| Design | none (see JJ-11, frames 1i / 1j / 1k) |
+| Depends on | JJ-11 (shipped, PR #294) |
+| Likely files | `src/features/chat-logger/ChatTab.tsx`, `src/features/chat-logger/frequentItems.ts`, `src/features/chat-logger/suggestDismiss.ts`, `src/features/chat-logger/SuggestPopover.tsx` |
+
+**User story:** As a user who logs the same item often, I want the suggestion popover to show every time I type a matching prefix so that I can rely on it.
+
+**Now:** Reported 2026-12-26 by PO right after JJ-11 shipped (PR #294, deployed about 11:24 local). PO had logged the same item 5+ times via chat (e.g. "item 5") and typed its first letters in normal order (not a Thai tone-mark ordering issue). The popover did not show on iPhone Safari (also after force-closing the app and in a Private tab), and later not on desktop Chrome after a refresh, though desktop Chrome had shown it earlier. A few minutes later it showed again with no change. Not reproducible now.
+
+**Findings (ruled out):**
+- Deploy: the bundle contains the feature.
+- Stale service worker: a Private tab also failed.
+- Dismissal via X: it would hide the item until next month, but it came back the same day.
+- WebKit date parsing of Supabase timestamps: checked.
+- Playwright WebKit / iPhone 13 emulation with the demo build: popover shows. Chromium: shows.
+- Data load is `select('*')` of all rows; `message_text` survives reload, so metadata persists.
+
+**Leads to check when it recurs:**
+- Textarea `focused` state going stale (`ChatTab.tsx` `onFocus` / `onBlur`, about line 805; `suggestOpen`, about line 590).
+- `escaped` state staying true.
+- The `nowMs`-keyed `useMemo` of suggestions (about line 584) not recomputing.
+- Transactions not yet loaded, or a race with `loadDismissed` (`suggestDismiss.ts`).
+- Real-device-only behaviour (iOS keyboard); needs Safari Web Inspector.
+
+**When it recurs, ask the PO:** which device, what time, what was typed, and a screenshot. With PO consent, do a read-only check of that account's `user_metadata.suggest_dismissed` and the matching rows' `item_title`, `metadata.message_id`, `tx_date`. Keep real data out of the ticket.
+
+**Acceptance criteria:**
+- [ ] Root cause found and written under this ticket.
+- [ ] Fix makes the popover show whenever a prefix matches an item logged 5+ times in 30 days and not dismissed.
+- [ ] Regression test for the cause found (unit test on `frequentItems.ts` / `suggestDismiss.ts`, or component test for the focus state).
+
+**Out of scope (noted):** any change to JJ-11 rules (5+ times, 30 days, max 5, prefix match).
+
+---
+
 ## บันทึกการเปลี่ยนแปลงจาก PO
 
 | วันที่ | เรื่อง | การเปลี่ยนแปลง |
@@ -1837,3 +1881,4 @@ Also: no new bank statement parsers until users ask for a bank.
 | 26 ธ.ค. 69 | JJ-11 | PO decisions: frequent = 5+ times in 30 days (was 8 in 90); each suggestion has an X to dismiss, it returns only when logged 5+ times again in a later calendar month; dismissals stored in auth `user_metadata.suggest_dismissed` (localStorage in demo, no migration); name from `item_title`, chat-typed rows only; tap fills name + trailing space and keeps focus; close on tap outside/blur/Escape; listbox a11y. Size M. Designer to add the X to frames 1i/1j/1k. |
 | 26 ธ.ค. 69 | JJ-159, JJ-160, JJ-161, JJ-162 (new) | From regression run main d600881 (9 failures). SI-1/SI-2 cause unconfirmed (app or e2e race); AS-3/AS-5, SD-*, CD-10 are stale e2e (app correct); Node 22 guard. Goals e2e already exists as JJ-157. No PO decision needed. |
 | 26 ธ.ค. 69 | JJ-163 (new) | PO asked for a script that watches PR/CI so sessions stop polling (CI / PR polling = 116M tokens, 13%). Size M, no migration. Docs say nothing for PO to decide; ticket enforces adoption through dispatch.sh and agent files, not CLAUDE.md. |
+| 26 ธ.ค. 69 | JJ-164 (new) | PO saw the JJ-11 popover not show on iPhone Safari and desktop Chrome, then show again by itself. Not reproducible; ticket parked until it recurs, with leads and what to ask the PO. |
