@@ -37,7 +37,7 @@
 | JJ-08 | นำเข้า Statement กรุงศรี | เสร็จ (PR #32) |
 | JJ-09 | หน้าแนบไฟล์: สลิปขึ้นบน | เสร็จ (PR #37) |
 | JJ-10 | เตือนจดซ้ำ | **พักไว้ (PO 26 ธ.ค.)** |
-| JJ-11 | แนะนำรายการที่จดบ่อยตอนพิมพ์ | **รอดีไซน์ (PO สั่งทำ 26 ธ.ค.)** · ดีไซน์บน Design canvas หน้าแชท · ขนาด M |
+| JJ-11 | แนะนำรายการที่จดบ่อยตอนพิมพ์ | **พร้อมทำ (ดีไซน์เสร็จ 26 ธ.ค.)** · `feature-dev` · ดีไซน์ 1i / 1j บน Design canvas · ขนาด M |
 | JJ-12 | Tutorial ครั้งแรก แตะตามจุด 4 ขั้น | **พักไว้ (PO 26 ธ.ค.)** · เดิม: รอ enhance · priority ต่ำ · ยังไม่ต้องทำ · รอ PO ตอบ 6 ข้อ · ดีไซน์ `T0`–`T5` |
 | JJ-13 | ข้อมูลกระเป๋าเงิน + migration 0009 | เสร็จ (PR #24) ขึ้น prod แล้ว · `0009_wallets.sql` รันแล้ว |
 | JJ-14 ถึง JJ-18 | หน้ากระเป๋าเงิน, รายละเอียด, ชีตเงินเข้าออก, เพิ่มกระเป๋า, แชทจ่ายจากกระเป๋า | เสร็จ (PR #25–#29) ขึ้น prod แล้ว |
@@ -304,44 +304,48 @@ JJ-13 เพิ่ม sheet/screen ทุกตัวใน `store/ui.ts` ไว
 ### JJ-11 · Frequent-entry suggestions while typing in chat
 | | |
 |---|---|
-| Status | **รอดีไซน์ (PO สั่งทำ 26 ธ.ค.)** |
+| Status | **พร้อมทำ (ดีไซน์เสร็จ 26 ธ.ค.)** |
 | Phase / Priority | Enhance / medium |
-| Size | M (S for logic + tests, M with the suggestion strip UI and sheet states) |
-| Owner | `feature-dev` after the design is ready |
+| Size | M (S for logic + tests, M with the chip row UI) |
+| Owner | `feature-dev` |
 | Branch | `feat/frequent-suggestions` |
-| Design | pending — Design canvas, chat page (follow the existing chat screen frames); fill the frame link here when done |
-| Depends on | design |
-| Likely files | `src/features/chat-logger/ChatTab.tsx` (the `<textarea aria-label="พิมพ์รายการค่าใช้จ่าย">`, ~line 750, `text` state), new `src/features/chat-logger/frequentItems.ts` + test (pure ranking function), new suggestion strip component, `src/store/data.ts` (read `transactions` only; no new data), `docs/REGRESSION.md` |
+| Design | Design canvas, chat page: [1i SuggestTyping](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SuggestTyping) · [1j SuggestPicked](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SuggestPicked) |
+| Depends on | none |
+| Likely files | `src/features/chat-logger/ChatTab.tsx` (pay-chip row "จ่ายด้วย" / `PayChip` and the input form, ~line 650-760; `text` state), new `src/features/chat-logger/frequentItems.ts` + test (pure function), optional small `SuggestChip` next to `PayChip`, `src/store/data.ts` (read `transactions` only), `docs/REGRESSION.md` |
 | Migration | none (computed from existing transactions) |
 
 **User story:** As a user who logs the same things often (e.g. "grabwin"), I want to see my usual entries as I type the first letters, so that I can log with one tap.
 
 **Now:** the chat input is a plain `textarea`; nothing is suggested while typing. Every entry is typed in full or parsed by the AI.
 
-**Idea:** an item logged often (about 5–10 times or more) counts as a habit. Typing "G" shows "grabwin" as a tap target above the keyboard.
+**Decided (design, PO delegated; settled):**
+1. Frequent = same normalized name logged 5 or more times.
+2. Lookback = last 90 days.
+3. At most 3 suggestions, most frequent first; ties: most recent first.
+4. Tap fills the input with `<name> <usual amount>` (most common amount for that name). It does NOT send, the user can edit, the selected wallet/card is unchanged, and the category comes from the parser as today.
+5. Match = case-insensitive prefix of the name (Thai has no spaces, so prefix on the whole name).
+6. Hidden on empty input, multi-line text, while recording, or when nothing matches. Never built from deleted or transfer rows.
 
-**To settle in design (PO asked the design to decide):**
-1. Threshold: how many times before an item counts as frequent.
-2. Lookback window: how far back to count (all time, 90 days, ...).
-3. How many suggestions show at once.
-4. Tap behaviour: fill the text only, or also the usual category / amount / wallet.
-5. (BA addition) Match rule: prefix of the item name or any word; Thai has no spaces, so prefix on the name is the safe default.
-6. (BA addition) How the strip looks on the empty input (no suggestions until the first letter?) and with a pasted multi-line list (no suggestions).
+**UI:** one extra chip row labelled "จดบ่อย" between the pay-chip row ("จ่ายด้วย" / `PayChip`) and the input form. Chips reuse the `PayChip` look (40px pill, name + muted amount), `aria-label` "จดบ่อย: <name> <amount> บาท". Row is `role="group"` `aria-label="รายการที่จดบ่อย"` and scrolls horizontally like the pay row. No new shared component beyond an optional small `SuggestChip`. See frames 1i (typing) and 1j (after tap).
 
-**Findings / suggested approach:** build a pure `frequentItems(transactions, now, opts)` that groups by normalized note, counts within the window and returns the top N with their most common category, amount and wallet. The UI only reads it, so the threshold, window and N are constants the design sets. Never suggest from deleted or transfer rows.
+**Findings / suggested approach:** build a pure `frequentItems(transactions, now, typed)` that normalizes the note (trim, lowercase), counts within 90 days, keeps count >= 5, filters by prefix of `typed`, sorts by count desc then latest date desc, returns top 3 each with its most common amount. Constants (5, 90, 3) live in one place. The UI only reads it.
 
-**Acceptance criteria (draft, finalize after design)**
-- [ ] Typing the first character shows matching frequent items (count at or above the threshold, inside the window), most frequent first, at most N.
-- [ ] Items below the threshold or outside the window never appear.
-- [ ] Tapping a suggestion does what the design says (text only, or text plus category / amount / wallet) and the user can still edit before sending.
-- [ ] No suggestions for an empty input, a multi-line paste, or while recording.
-- [ ] Works in demo mode and with no transactions (strip hidden, no error).
-- [ ] Tests: `frequentItems` unit tests (threshold edge, window edge, ties, Thai text, case-insensitive Latin) and a `ChatTab` test for show / tap / hide.
+**Acceptance criteria**
+- [ ] A name logged 5 times shows; 4 times does not (threshold edge).
+- [ ] An entry dated 90 days ago counts; 91 days ago does not (window edge). Entries outside the window are not counted toward the 5.
+- [ ] At most 3 chips; ordered by count desc, ties by most recent first.
+- [ ] Prefix match is case-insensitive for Latin ("g" matches "Grabwin") and works for Thai names; a name that only contains the typed text in the middle does not match.
+- [ ] Tapping a chip sets the input to `<name> <usual amount>` (usual = most common amount; amount tie: most recent), does not send, input is editable, selected wallet/card is unchanged.
+- [ ] Chips hidden for empty input, multi-line text, while recording, and when nothing matches.
+- [ ] Deleted and transfer transactions are never counted or suggested.
+- [ ] Works in demo mode and with no transactions (row hidden, no error).
+- [ ] Row has `role="group"`, `aria-label="รายการที่จดบ่อย"`; chips have the aria-label above; chips are 40px high and the row scrolls horizontally.
+- [ ] Tests: `frequentItems` unit tests (edges above, ties, Thai, Latin case, deleted/transfer) and a `ChatTab` test for show / tap (text filled, not sent, wallet unchanged) / hide.
 - [ ] `docs/REGRESSION.md` chat-logger flow gets the suggestion steps.
 
 **junior can do:** the `frequentItems` unit tests once the function signature is fixed.
 
-**Out of scope (noted):** the recurring-reminder idea (JJ-10); suggestions from other apps or from the AI.
+**Out of scope (noted):** the recurring-reminder idea (JJ-10); suggestions from other apps or from the AI; setting the category or wallet on tap.
 
 ---
 
@@ -1496,3 +1500,4 @@ Also: no new bank statement parsers until users ask for a bank.
 | 26 ธ.ค. 69 | JJ-154 (new) | PO: the "จ่ายจาก" switch is a pin for the chat only. Card and loan payments must list every wallet. Replaces the list rule of the card-payment wallet ticket. |
 | 26 ธ.ค. 69 | JJ-137, JJ-138, JJ-139, JJ-11, JJ-30 | PO decided: JJ-137 cut the celebration card (JJ-87); JJ-138 savings goal tied to a savings wallet (JJ-86 rewritten, design to be updated); JJ-139 partly: JJ-11 and JJ-30 taken out of the park list and will be built, rest still open. JJ-11 expanded into a ticket, "รอดีไซน์" (Design canvas, chat page). JJ-30 ready for `feature-dev`; existing SCB-labelled CardX cards not auto-moved (question left for PO). JJ-109 and JJ-119 marked done in the overview. Open question: remove the already-live JJ-87 card? |
 | 26 ธ.ค. 69 | JJ-139, JJ-06, JJ-10, JJ-12, JJ-64, JJ-69, JJ-76, JJ-48 | PO parked JJ-06, 10, 12, 64, 69, 76 (status rows updated). PO asked to do JJ-48 now, but JJ-48 is already done (PR #209) and its follow-ups JJ-107 (PR #264) and JJ-108 (PR #263) are done too, so it was NOT moved back from `BACKLOG-DONE.md`. Waiting for PO to say what is still missing, if anything. |
+| 26 ธ.ค. 69 | JJ-11 | Design done (frames 1i, 1j). Settled: 5+ times, 90 days, max 3, tap fills "name amount" without sending, prefix match. Status now ready for `feature-dev`. |
