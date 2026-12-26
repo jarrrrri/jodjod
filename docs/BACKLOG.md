@@ -172,6 +172,10 @@
 | JJ-156 | Docs: แก้ชื่อสวิตช์ใน flow RW-5 ของ REGRESSION.md ให้ตรงหน้าจอ | พร้อมทำ |
 | JJ-157 | Test: e2e spec ของเป้าหมาย (`goals.spec.ts`) | พร้อมทำ |
 | JJ-158 | Docs: แปลง 3 section ท้าย REGRESSION.md เป็นตาราง flow | พร้อมทำ |
+| JJ-159 | Bug: นำเข้า Statement จาก sheet แนบไฟล์เปิดไม่ได้ (SI-1, SI-2) | พร้อมทำ (ต้องหาสาเหตุก่อน) |
+| JJ-160 | Test: แก้ AS-3 และ AS-5 ที่ไม่ตรงกฎแล้ว (test ผิด แอปถูก) | พร้อมทำ |
+| JJ-161 | Test: แก้ SD-1, SD-3, SD-5, SD-15, CD-10 ให้ตรงหน้าจอปัจจุบัน | พร้อมทำ |
+| JJ-162 | Chore: เตือนชัดเจนเมื่อใช้ Node ต่ำกว่า 22 | พร้อมทำ |
 
 **ลำดับที่แนะนำจาก review 25 ธ.ค.:** JJ-121 → JJ-117 และ JJ-118 → JJ-120 → JJ-119 (หลัง JJ-117, JJ-118) → ข้อเสนอลดขอบเขต JJ-136–139 (PO ตัดสินใจ) → JJ-126/JJ-127 ทีละหน้า → JJ-134 → JJ-131 → JJ-132
 
@@ -1529,6 +1533,138 @@ Also: no new bank statement parsers until users ask for a bank.
 
 ---
 
+### JJ-159 · Bug: statement import sheet closes before the import page opens (SI-1, SI-2)
+
+| | |
+|---|---|
+| Status | พร้อมทำ (cause not confirmed, reproduce first) |
+| Phase / Priority | Bug · high (statement import is a smoke flow) |
+| Size | S–M |
+| Owner | `bug-fixer` |
+| Branch | `fix/attach-statement-sheet` |
+| Design | none |
+| Likely files | `src/features/statement-import/AttachSheet.tsx`, `src/App.tsx` (sheet routing, `ChunkGuard`), `src/store/ui.ts` (`replaceSheet`, `listenToBack`), `e2e/pages/statements.ts` |
+| Migration | none |
+
+**User story:** As a user, I want "นำเข้า Statement บัตรเครดิต" in the attach sheet to open the import page so that I can load my monthly statement.
+
+**Now:** regression run on main `d600881` (26 Dec) failed both SI flows, new since the last run.
+- SI-2: after the click on `แนบสลิป ใบเสร็จ หรือ statement`, `getByRole('button', {name: /นำเข้า Statement บัตรเครดิต/})` is never found. The failure snapshot is the plain chat tab with no sheet open.
+- SI-1: gets past that click, then `getByLabel('เลือกไฟล์ PDF')` (`StatementPage.tsx:375`) is never found; the snapshot is again the plain chat tab.
+- The tile still exists (`AttachSheet.tsx:91`, `replaceSheet({ kind: 'statement' })`), and the slip flow SL-1 through the same attach button passes, so the button and the sheet can open.
+- The trace of SI-2 shows `AttachSheet.tsx` loaded but `StatementPage.tsx` never requested, and Playwright logged a navigation to `/` after the click. So the sheet seems to be closed (popstate or reload) rather than the tile missing.
+- PR #288 (JJ-30 CardX) only touched `banks.ts`, `newCard.ts` and tests, so it is probably not the cause. Both specs seed a CardX card (`bank_name: 'CardX'`); SL-1 does not. Suspect something card-dependent, or a race in `Nav.toChat()` then click (`e2e/pages/statements.ts:15-17`).
+
+**Findings / suggested fix**
+- Reproduce first: `npm run e2e -- --grep @statement-import` (run only on request, per CLAUDE.md; otherwise open the app in demo mode with one CardX card, tap the attach button, tap the statement tile). Open the Playwright trace for the first closing event.
+- Decide the verdict and write it in the PR: app bug (fix in `src/`) or e2e race (fix the page object, e.g. wait for the sheet before clicking). Do not weaken the assertions.
+- If `ChunkGuard` closed the sheet (lazy chunk failed), the toast "โหลดหน้านี้ไม่ได้ ลองใหม่เมื่อออนไลน์" would show; check whether the e2e network block blocks the `StatementPage` chunk (it imports pdf.js).
+
+**Acceptance criteria**
+- [ ] Cause found and stated in the PR (app or test)
+- [ ] SI-1 and SI-2 pass in `npm run e2e -- --grep @statement-import` (ask the user to run it; agents do not start `/regression`)
+- [ ] If the app was wrong, a unit or component test covers the fix; `npm test`, `npm run lint`, `npm run build` pass
+
+**Out of scope (noted):** parser changes, new banks (JJ-155).
+
+---
+
+### JJ-160 · Test: fix stale AS-3 and AS-5 expectations (all-cards summary)
+
+| | |
+|---|---|
+| Status | พร้อมทำ |
+| Phase / Priority | Test · low |
+| Size | S |
+| Owner | `tester` (or main session) |
+| Branch | `test/as-3-as-5-stale` |
+| Design | none |
+| Likely files | `e2e/specs/monthly-summary.spec.ts` (AS-3 line ~160, AS-5 line ~177) |
+| Migration | none |
+
+**User story:** As the person running `/regression`, I want AS-3 and AS-5 to match the documented rules so that a red run means a real bug.
+
+**Verdict: the e2e test is wrong, the app is right.** No money code to change, so no opus needed.
+
+**Now:** the suite runs this block with today = 20 Dec 2569 (`TODAY_20_DEC`, not the 15 Dec default). Seed `billingExample`: card A statement day 3, due 23; card B statement day 24, due 10; card C new.
+- AS-3 expects `dueOrder()` = `[บัตรเอทดสอบ, บัตรบีทดสอบ]`; the app shows B then A. The rule in JJ-54 (BACKLOG-DONE) and `REGRESSION.md` AS-3 is "sorted by due date". On 20 Dec, B's bill (cut 24 Nov) was due 10 Dec (paid) and A's is due 23 Dec, so B comes first.
+- AS-5 expects "บิลครบกำหนด 10 ม.ค. · จ่ายครบแล้ว" for B; the app shows "บิลครบกำหนด 10 ธ.ค. · จ่ายครบแล้ว". Today is before B's 24 Dec cut, so its latest bill is the November one, due 10 Dec. 10 Jan is B's next due date and belongs to AS-4 ("ตัดยอด 24 ธ.ค. · ครบกำหนด 10 ม.ค."). The app unit test `AllCardsSummary.test.tsx:108` already asserts "10 ธ.ค.".
+
+**Acceptance criteria**
+- [ ] AS-3 expects order `[บัตรบีทดสอบ, บัตรเอทดสอบ]` (keep the paid-row and "อีก 3 วัน" checks)
+- [ ] AS-5 expects "บิลครบกำหนด 10 ธ.ค. · จ่ายครบแล้ว"
+- [ ] `docs/REGRESSION.md` AS-3 wording gets an example if it says nothing about a paid card with an earlier due date (optional)
+- [ ] AS-1 to AS-6 pass in `npm run e2e -- --grep @monthly-summary` (user runs it)
+
+**Out of scope (noted):** any change to the sorting rule. If the PO wants unpaid bills first, that is a new ticket.
+
+---
+
+### JJ-161 · Test: bring card-delete (SD-1, SD-3, SD-5, SD-15) and CD-10 e2e in line with the UI
+
+| | |
+|---|---|
+| Status | พร้อมทำ |
+| Phase / Priority | Test · medium (SD-1, SD-3, SD-15 are smoke) |
+| Size | S |
+| Owner | `tester` (or main session) |
+| Branch | `test/card-delete-stale` |
+| Design | none |
+| Likely files | `e2e/pages/summary.ts` (`dayCell`, line ~102), `e2e/pages/cards.ts` (`openBillFormFromNoBill`, line ~240), `e2e/specs/card-delete.spec.ts` (SD-1 text), `e2e/specs/cards-and-debt.spec.ts` (CD-10) |
+| Migration | none |
+
+**User story:** As the person running `/regression`, I want the card-delete and new-card flows to match the current screens so that a red run means a real bug.
+
+**Verdict: all five failures are stale e2e code. The app is right.** Correction to the run note: in SD-1 the dialog `ลบบัตร บัตรลบทดสอบ?` does appear (the snapshot shows it); only a list item text differs.
+
+**Findings (three causes, one ticket because each is a one-line fix in the e2e files)**
+- SD-1: the app text is built in `src/lib/deletedLabel.ts` `cardEffects`: `plans` joins with `' และ '`, so the item reads "จะถูกลบ: รายการผ่อน 1 รายการ และ รายจ่ายประจำ 1 รายการของบัตรนี้จะถูกลบด้วย". The spec expects "และรายจ่ายประจำ" without a space. Fix the spec string.
+- SD-3, SD-5, SD-15: `Summary.dayCell` matches `ที่ 15 ธ\.ค\. 2569 ใช้จ่าย ฿120`, but the day button label comes from `longDate` (`src/lib/format.ts:35`) with the full month, e.g. "จันทร์ที่ 15 ธันวาคม 2569 ใช้จ่าย ฿120" (`SummaryTab.tsx:151`). Fix the regex to `ธันวาคม 2569`. Check that `expectDayRow` and `openDay` in the same file use the same pattern.
+- CD-10: JJ-152 (PR #274) replaced the bill form with the sheet "อัปเดตยอดจากแอปธนาคาร". `openBillFormFromNoBill()` still waits for dialog "แก้ยอดบิลล่าสุด". The new dialog has "ยอดบิลเต็มจำนวน" and "ขั้นต่ำ (ไม่บังคับ)" as empty fields (verified in the snapshot), so only the dialog name changes. Also grep `e2e/` for other uses of "แก้ยอดบิลล่าสุด".
+- Also check that the `docs/REGRESSION.md` rows for SD-1 and CD-10 name the current dialog text.
+
+**Acceptance criteria**
+- [ ] SD-1, SD-3, SD-5, SD-15 and CD-10 pass in `npm run e2e -- --grep @cards-and-debt` (user runs it)
+- [ ] No assertion removed or weakened; only the stale text, regex and dialog name change
+- [ ] No other e2e spec or page object still uses the old day-button regex or dialog name (grep)
+
+**Out of scope (noted):** changing the app text.
+
+---
+
+### JJ-162 · Chore: fail early with a clear message when Node is older than 22
+
+| | |
+|---|---|
+| Status | พร้อมทำ |
+| Phase / Priority | Tech debt · low |
+| Size | S |
+| Owner | main session |
+| Branch | `chore/node-version-guard` |
+| Design | none |
+| Likely files | new `scripts/check-node.mjs`, `package.json` (`pretest`, `pree2e`) |
+| Migration | none |
+
+**User story:** As a dev on a laptop with Node 20, I want `npm test` to say "use Node 22" so that I do not mistake 3 files that fail to load for real failures.
+
+**Now:** JJ-121 added `.nvmrc` (22) and `"engines": { "node": ">=22" }`, but npm only warns. On Node v20.20.2 the run on 26 Dec had 3 test files that fail to load ("Node.js 20 detected without native WebSocket support"): `slipBatch.test.ts`, `WalletFormModel.test.ts`, `WalletPrimaryHint.test.ts`. Everything else passed (2575 tests), so the failure looks like noise.
+
+**Findings / suggested fix**
+- `scripts/check-node.mjs`: if `process.versions.node` major is below 22, print one line (current version, "run `nvm use`, see `.nvmrc`") and exit 1. Hook as `pretest` and `pree2e`.
+- Do not add a WebSocket polyfill; the app targets Node 22.
+- The merge desk and CI already use Node 22, so nothing changes there.
+
+**Acceptance criteria**
+- [ ] On Node 20, `npm test` stops before vitest with the one-line message; on Node 22 it runs as before
+- [ ] `npm run lint` and `npm run build` still pass
+- [ ] CLAUDE.md untouched (not in scope for this file); mention in the PR that a one-line note there is optional
+
+**junior can do:** `scripts/check-node.mjs` (about 8 lines, fixed spec above).
+
+**Out of scope (noted):** polyfills, changing `engines`.
+
+---
+
 ## บันทึกการเปลี่ยนแปลงจาก PO
 
 | วันที่ | เรื่อง | การเปลี่ยนแปลง |
@@ -1649,3 +1785,4 @@ Also: no new bank statement parsers until users ask for a bank.
 | 26 ธ.ค. 69 | JJ-11 | PO changed design from canvas comment: tooltip popover above the input (not chips); frequent = 8+ times in 90 days; max 5; prefix match; tap fills name only. Frames 1i, 1j, 1k. Still ready for `feature-dev`. |
 | 26 ธ.ค. 69 | JJ-156, JJ-157, JJ-158 (new) | From a REGRESSION.md audit against main: stale RW-5 label, goals has no e2e spec, three sections without flow ids. No PO decision needed. Last regression run 25 ธ.ค. 14:20; user should run /regression. |
 | 26 ธ.ค. 69 | JJ-11 | PO decisions: frequent = 5+ times in 30 days (was 8 in 90); each suggestion has an X to dismiss, it returns only when logged 5+ times again in a later calendar month; dismissals stored in auth `user_metadata.suggest_dismissed` (localStorage in demo, no migration); name from `item_title`, chat-typed rows only; tap fills name + trailing space and keeps focus; close on tap outside/blur/Escape; listbox a11y. Size M. Designer to add the X to frames 1i/1j/1k. |
+| 26 ธ.ค. 69 | JJ-159, JJ-160, JJ-161, JJ-162 (new) | From regression run main d600881 (9 failures). SI-1/SI-2 cause unconfirmed (app or e2e race); AS-3/AS-5, SD-*, CD-10 are stale e2e (app correct); Node 22 guard. Goals e2e already exists as JJ-157. No PO decision needed. |
