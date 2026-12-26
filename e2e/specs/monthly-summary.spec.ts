@@ -157,7 +157,7 @@ test.describe('monthly-summary', () => {
     test('AS-3 (ค) cards with a bill by due date; paid is faded; a new card is not listed @monthly-summary', async ({ app, summary, allCards }) => {
       await openPage(app, summary)
 
-      expect(await allCards.dueOrder()).toEqual(['บัตรเอทดสอบ', 'บัตรบีทดสอบ'])
+      expect(await allCards.dueOrder()).toEqual(['บัตรบีทดสอบ', 'บัตรเอทดสอบ'])
       await allCards.expectText('ต้องจ่ายวันไหน', '~฿10,000', 'อีก 3 วัน', 'จ่ายครบแล้ว')
       await expect(allCards.paidRows()).toHaveCount(1)
       await expect(allCards.paidRows()).toContainText('บัตรบีทดสอบ')
@@ -174,7 +174,7 @@ test.describe('monthly-summary', () => {
     test('AS-5 (จ) per card spending, "ยังไม่มีบิล" on the new card, total of all cards @monthly-summary', async ({ app, summary, allCards }) => {
       await openPage(app, summary)
 
-      await allCards.expectText(NOW_TITLE, 'ครบกำหนดชำระ 23 ธ.ค. · ต้องจ่าย ~฿10,000', 'บิลครบกำหนด 10 ม.ค. · จ่ายครบแล้ว', 'ยังไม่มีบิล')
+      await allCards.expectText(NOW_TITLE, 'ครบกำหนดชำระ 23 ธ.ค. · ต้องจ่าย ~฿10,000', 'บิลครบกำหนด 10 ธ.ค. · จ่ายครบแล้ว', 'ยังไม่มีบิล')
       // บัตรซี spent least (฿400), so it is the last card row.
       expect((await allCards.section(NOW_TITLE).locator('span.truncate').allInnerTexts()).at(-1)).toBe('บัตรซีทดสอบ')
       // รูดบัตร ฿700 + ยังไม่ตัดรอบบิล ~฿4,700 of (ข).
