@@ -21,6 +21,9 @@ import { useGoalCards } from '../../store/goalCelebrations'
 import { useRecorder } from '../ai/useRecorder'
 import { AccountButton } from '../auth/Account'
 import { GoalChatCard } from '../goals/GoalChatCard'
+import { SuggestPopover, SUGGEST_ID } from './SuggestPopover'
+import { frequentItems, normalizeName, reshownNames } from './frequentItems'
+import { loadDismissed, saveDismissed, dayKey, type Dismissed } from './suggestDismiss'
 import { BillAskRow } from './BillAskRow'
 import { billToAsk, leftLabel, paidInFullLine } from './billAsk'
 import { useLeftToSpend } from './billActions'
@@ -532,6 +535,11 @@ function Composer({ cards, onUnread, onWait }: ComposerProps) {
   const aiOn = aiAvailable && consent === 'yes'
   const [text, setText] = useState('')
   const [micHint, setMicHint] = useState(false)
+  const input = useRef<HTMLTextAreaElement>(null)
+  const allTx = useData((s) => s.transactions)
+  const [dismissed, setDismissed] = useState<Dismissed>({})
+  const [focused, setFocused] = useState(false)
+  const [escaped, setEscaped] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const pressedAt = useRef<number | null>(null)
   const card = cards.find((c) => c.id === payWith)
@@ -573,6 +581,47 @@ function Composer({ cards, onUnread, onWait }: ComposerProps) {
     onError: (reason) => showToast(reason === 'denied' ? 'ยังไม่ได้อนุญาตให้ใช้ไมค์ เปิดได้ในการตั้งค่าของเบราว์เซอร์' : 'เปิดไมค์ไม่ได้ พิมพ์แทนได้เลย'),
   })
   const { recording } = recorder
+  const nowMs = Math.floor(Date.now() / 60_000) // the suggestions need a fresh "now" only about once a minute
+  const suggestions = useMemo(
+    () => frequentItems(allTx, new Date(), text, dismissed),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allTx, text, dismissed, nowMs],
+  )
+  const suggestOpen = focused && !escaped && !recording && suggestions.length > 0
+
+  useEffect(() => {
+    let live = true
+    void loadDismissed().then((m) => live && setDismissed((cur) => ({ ...m, ...cur })))
+    return () => {
+      live = false
+    }
+  }, [])
+
+  // A dismissed name that came back by the re-show rule loses its record, so it can be dismissed again.
+  useEffect(() => {
+    const back = reshownNames(allTx, new Date(), dismissed)
+    if (!back.length) return
+    const next = { ...dismissed }
+    for (const name of back) delete next[name]
+    setDismissed(next)
+    void saveDismissed(next, new Date())
+  }, [allTx, dismissed])
+
+  function dismissSuggestion(name: string) {
+    const next = { ...dismissed, [normalizeName(name)]: dayKey(new Date()) }
+    setDismissed(next)
+    void saveDismissed(next, new Date())
+  }
+
+  function pickSuggestion(name: string) {
+    const value = `${name} `
+    setText(value)
+    setEscaped(true) // close even if a longer variant still matches; typing reopens it
+    const el = input.current
+    if (!el) return
+    el.focus()
+    requestAnimationFrame(() => el.setSelectionRange(value.length, value.length))
+  }
   const showMic = aiOn && !text.trim()
 
   /** Waits for the AI with a bubble in the chat. Null: it failed, or the account was switched meanwhile. */
@@ -719,7 +768,7 @@ function Composer({ cards, onUnread, onWait }: ComposerProps) {
             e.preventDefault()
             void send()
           }}
-          className={`flex items-center gap-1.5 rounded-[22px] bg-white px-1 ${card ? 'border-2 border-indigo-500' : 'border border-slate-300'}`}
+          className={`relative flex items-center gap-1.5 rounded-[22px] bg-white px-1 ${card ? 'border-2 border-indigo-500' : 'border border-slate-300'}`}
         >
           <div className={recording ? 'hidden' : 'contents'}>
             <AttachButton />
@@ -747,14 +796,24 @@ function Composer({ cards, onUnread, onWait }: ComposerProps) {
             </div>
           )}
           {/* A textarea so a pasted list keeps its line breaks. */}
+          {suggestOpen && <SuggestPopover items={suggestions} typed={text} onPick={pickSuggestion} onDismiss={dismissSuggestion} />}
           <textarea
+            ref={input}
             aria-label="พิมพ์รายการค่าใช้จ่าย"
+            aria-expanded={suggestOpen}
+            aria-controls={suggestOpen ? SUGGEST_ID : undefined}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
             rows={1}
             value={text}
             hidden={recording}
             placeholder={aiOn ? 'พิมพ์ หรือกดค้างไมค์' : 'พิมพ์รายการ เช่น ข้าว 40, กาแฟ 65...'}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value)
+              setEscaped(false)
+            }}
             onKeyDown={(e) => {
+              if (e.key === 'Escape') setEscaped(true)
               if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
               e.preventDefault()
               void send()

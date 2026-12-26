@@ -104,6 +104,9 @@ All flows start from a seeded store; main wallet "บัญชีหลัก" u
 | CL-17 | Seed "ส้มตำ" ฿55 today 12:30. Tap it, set วันที่ to yesterday, save (JJ-70) | Toast "ย้ายไปวันที่ {d mon yy} แล้ว"; monthly summary shows it on yesterday at 12:30, not today; wallet balance unchanged | |
 | CL-18 | Open an expense, clear วันที่, save (JJ-70) | Form stays open with "กรุณากรอกชื่อรายการ จำนวนเงิน และวันที่" | |
 | CL-19 | Open a wallet transfer, a loan payment and a card bill payment (JJ-70) | All three have วันที่ (bill payment since JJ-67) | |
+| CL-20 | JJ-11, no spec yet. Seed "Grabwin" x5 and "Grabfood" x5 chat entries within 30 days, "Grabcard" x4. Focus the chat input, type "G" | Popover above the input (covers the "จ่ายจาก" row) titled "จดบ่อย" with Grabwin and Grabfood (not Grabcard), each with an X; typing "grabw" leaves only Grabwin; empty input or text equal to a name hides it | |
+| CL-21 | CL-20, tap "Grabwin" | Input reads "Grabwin " (one trailing space), caret at the end, keyboard/focus stay; nothing sent; selected wallet unchanged; popover closed | |
+| CL-22 | CL-20, tap the X on "Grabfood"; reload | Grabfood leaves the popover, the input is NOT filled and the popover stays open with Grabwin; after reload "Grabfood" is still not suggested. Tap outside the popover, or Escape: it closes | |
 
 R2 asks "undo works". The app has no user-facing undo button, so R2 is covered by delete (CL-6) and the direction switch (CL-7). `src/store/data.undo.test.ts` covers the internal rollback of a failed save, which cannot be reached from the UI in demo mode.
 

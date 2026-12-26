@@ -76,6 +76,13 @@ export async function setNewPassword(password: string) {
   if (error) throw error
 }
 
+/** Sets keys of the user's `user_metadata`; the other keys stay as they are. */
+export async function mergeUserMetadata(data: Record<string, unknown>) {
+  if (!supabase) return
+  const { error } = await supabase.auth.updateUser({ data })
+  if (error) throw error
+}
+
 export async function signOut() {
   if (!supabase) return setDemoSession(false)
   // Only this device; works offline too.
