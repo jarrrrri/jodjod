@@ -32,13 +32,13 @@
 | JJ-03 | รวมสินเชื่อในลำดับปิดหนี้ | เสร็จ (PR #59) ขึ้น prod แล้ว |
 | JJ-04 | อ่านยอดจากรูปใบเสร็จ | เฟส 2 · รอดีไซน์ |
 | JJ-05 | ลบข้อความในแชท | เสร็จ (PR #225) ขึ้น prod แล้ว |
-| JJ-06 | แท็บสุขภาพการเงิน | เฟส 3 · พักไว้ |
+| JJ-06 | แท็บสุขภาพการเงิน | **พักไว้ (PO 26 ธ.ค.)** |
 | JJ-07 | นำเข้า Statement CardX | เสร็จ (PR #31) |
 | JJ-08 | นำเข้า Statement กรุงศรี | เสร็จ (PR #32) |
 | JJ-09 | หน้าแนบไฟล์: สลิปขึ้นบน | เสร็จ (PR #37) |
-| JJ-10 | เตือนจดซ้ำ | รอดีไซน์ |
+| JJ-10 | เตือนจดซ้ำ | **พักไว้ (PO 26 ธ.ค.)** |
 | JJ-11 | แนะนำรายการที่จดบ่อยตอนพิมพ์ | **รอดีไซน์ (PO สั่งทำ 26 ธ.ค.)** · ดีไซน์บน Design canvas หน้าแชท · ขนาด M |
-| JJ-12 | Tutorial ครั้งแรก แตะตามจุด 4 ขั้น | รอ enhance · priority ต่ำ · ยังไม่ต้องทำ · รอ PO ตอบ 6 ข้อ · ดีไซน์ `T0`–`T5` |
+| JJ-12 | Tutorial ครั้งแรก แตะตามจุด 4 ขั้น | **พักไว้ (PO 26 ธ.ค.)** · เดิม: รอ enhance · priority ต่ำ · ยังไม่ต้องทำ · รอ PO ตอบ 6 ข้อ · ดีไซน์ `T0`–`T5` |
 | JJ-13 | ข้อมูลกระเป๋าเงิน + migration 0009 | เสร็จ (PR #24) ขึ้น prod แล้ว · `0009_wallets.sql` รันแล้ว |
 | JJ-14 ถึง JJ-18 | หน้ากระเป๋าเงิน, รายละเอียด, ชีตเงินเข้าออก, เพิ่มกระเป๋า, แชทจ่ายจากกระเป๋า | เสร็จ (PR #25–#29) ขึ้น prod แล้ว |
 | JJ-19 | แก้ชื่อที่แสดง | เสร็จ (PR #33) ขึ้น prod แล้ว |
@@ -85,19 +85,19 @@
 | JJ-61 | ยอดรวมวงกลมหมวดหมู่ไม่เท่า "ใช้ไป" เมื่อมีผ่อนบัตร | เสร็จ (PR #256) ขึ้น prod แล้ว |
 | JJ-62 | หนี้ & แผน และรายการสินเชื่อยังใช้ "คงเหลือ" และยอดตามเดือนปฏิทิน | **พักไว้** · PO 25 ธ.ค.: ยังไม่ต้องทำ · ขนาด M |
 | JJ-63 | จ่ายยอดรูดล่วงหน้าจากแท็บบัตรไม่ได้แล้ว | เสร็จ (PR #268) ขึ้น prod แล้ว |
-| JJ-64 | กันเหตุจ่ายสินเชื่อด้วยบัตรถูกนับซ้ำในสรุปรายเดือน | **เขียนเตรียมไว้** · ทำเมื่อเส้นทางนี้เปิด · ขนาด S · ความสำคัญต่ำ |
+| JJ-64 | กันเหตุจ่ายสินเชื่อด้วยบัตรถูกนับซ้ำในสรุปรายเดือน | **พักไว้ (PO 26 ธ.ค.)** · เดิม: เขียนเตรียมไว้ · ทำเมื่อเส้นทางนี้เปิด · ขนาด S |
 | JJ-65 | บั๊ก: `cycleView` ปิดแผนผ่อน A แล้วติ๊กงวดของแผน B ด้วย | เสร็จ (PR #114) ขึ้น prod แล้ว |
 | JJ-66 | บั๊ก: เครดิตจ่ายเกินที่ครอบคลุมทั้งบิลไม่ถูกใช้หมดในงวดถัดไป | เสร็จ (PR #207) ขึ้น prod แล้ว |
 | JJ-67 | บั๊ก: `editPayment` แก้วันที่/ยอดจ่ายบิลแล้วไม่จัดงวดผ่อนใหม่ | เสร็จ (PR #122) ขึ้น prod แล้ว |
 | JJ-68 | เทสต์ `WalletSwitchQueue.test.ts` timeout เป็นบางครั้งตอนรันทั้งชุด | เสร็จ (PR #115) ขึ้น prod แล้ว |
-| JJ-69 | ภาพประกอบหน้าล็อกอินยังมีชิปสีกุหลาบ "บิลครบในอีก 3 วัน" | **รอ PO** · ความสำคัญต่ำ · ขนาด S |
+| JJ-69 | ภาพประกอบหน้าล็อกอินยังมีชิปสีกุหลาบ "บิลครบในอีก 3 วัน" | **พักไว้ (PO 26 ธ.ค.)** · เดิม: รอ PO · ขนาด S |
 | JJ-70 | แก้ไขรายการ: เปลี่ยนวันที่ได้ | เสร็จ (PR #118) ขึ้น prod แล้ว |
 | JJ-71 | บั๊ก: กล่องประวัติชำระบิลในรายละเอียดบัตรสีเขียวอ่อนหายไป กลายเป็นเทา | เสร็จ (PR #119) ขึ้น prod แล้ว |
 | JJ-72 | บั๊ก: รายการประจำยังขึ้น "โอน/เงินสด" แทนชื่อบัญชีหลัก | เสร็จ (PR #129) ขึ้น prod แล้ว |
 | JJ-73 | รายการประจำ: เลือกกระเป๋าได้ ทั้งรายจ่ายและรายรับ | เสร็จ (PR #166) ขึ้น prod แล้ว |
 | JJ-74 | บั๊ก: แก้ยอด/วันที่จ่ายบิลหนึ่งรายการ แล้วรายการจ่ายอื่นของบิลเดียวกันไม่จัดงวดใหม่ | เสร็จ (PR #134) ขึ้น prod แล้ว |
 | JJ-75 | บั๊ก: แก้รายการจ่ายเก่าหลังนำเข้า Statement แล้วนับงวดผ่อนซ้ำ | เสร็จ (PR #130) ขึ้น prod แล้ว |
-| JJ-76 | บั๊ก: ย้ายรายการ "ผ่อนเดือนนี้แล้ว" ไปรอบที่ติ๊กแล้ว ได้สองงวดในรอบเดียว | **ปิด ไม่ต้องทำ** · superseded by JJ-117 (ปุ่มถูกเอาออก) |
+| JJ-76 | บั๊ก: ย้ายรายการ "ผ่อนเดือนนี้แล้ว" ไปรอบที่ติ๊กแล้ว ได้สองงวดในรอบเดียว | **ปิด ไม่ต้องทำ** · superseded by JJ-117 (ปุ่มถูกเอาออก) · พักไว้ (PO 26 ธ.ค.) |
 | JJ-77 | บั๊ก: ลบรายการจ่ายบิลหนึ่งรายการ แล้วรายการจ่ายอื่นของบิลเดียวกันไม่จัดงวดใหม่ | เสร็จ (PR #143) ขึ้น prod แล้ว · regression CD-24 ยังไม่มี e2e spec |
 | JJ-78 | หน้าสรุปรายเดือน: ลิงก์ "ดูทั้งหมด" | เสร็จ (PR #144) ขึ้น prod แล้ว · PR เดียวกับ JJ-79 |
 | JJ-79 | หน้ารายการทั้งหมด: เลือกเดือน แถบสรุป รายการตามวัน | เสร็จ (PR #144) ขึ้น prod แล้ว · regression AT-1..10 ยังไม่มี e2e spec |
@@ -292,7 +292,7 @@ JJ-13 เพิ่ม sheet/screen ทุกตัวใน `store/ui.ts` ไว
 ### JJ-10 · เตือนเมื่อจดรายการซ้ำ
 | | |
 |---|---|
-| สถานะ | **บล็อก: รอดีไซน์** |
+| สถานะ | **พักไว้ (PO 26 ธ.ค.)** (เดิม: บล็อก รอดีไซน์) |
 | Branch | `feat/duplicate-check` (ประมาณ) |
 
 **แนวคิด:** ก่อนบันทึก ถ้าเจอรายการวันเดียวกัน ยอดเท่ากัน หมวดเดียวกัน และข้อความที่พิมพ์คล้ายกัน ให้ถามผู้ใช้ว่า "รายการนี้จดซ้ำหรือเปล่า" ผู้ใช้ต้องกดยืนยันก่อนจึงจะบันทึก เพื่อกันข้อมูลซ้ำ
@@ -348,7 +348,7 @@ JJ-13 เพิ่ม sheet/screen ทุกตัวใน `store/ui.ts` ไว
 ### JJ-12 · Tutorial ครั้งแรก: แตะตามจุด 4 ขั้น (แชท → บัญชี → บัตร)
 | | |
 |---|---|
-| สถานะ | **รอ enhance · priority ต่ำ · ยังไม่ต้องทำ** อย่าเพิ่งรับงานจนกว่า PO จะสั่งเริ่ม และมีคำถามรอ PO ตอบ (ด้านล่าง) |
+| สถานะ | **พักไว้ (PO 26 ธ.ค.)** · เดิม: รอ enhance · priority ต่ำ · ยังไม่ต้องทำ อย่าเพิ่งรับงานจนกว่า PO จะสั่งเริ่ม และมีคำถามรอ PO ตอบ (ด้านล่าง) |
 | เฟส / ความสำคัญ | enhance / ต่ำ |
 | ขนาด | M |
 | Branch | `feat/onboarding-tutorial` |
@@ -647,7 +647,7 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 ### JJ-06 · แท็บสุขภาพการเงิน
 | | |
 |---|---|
-| สถานะ | **พักไว้** ยังไม่ทำเร็วๆ นี้ |
+| สถานะ | **พักไว้ (PO 26 ธ.ค.)** ยังไม่ทำเร็วๆ นี้ |
 | ดีไซน์ | `3` สุขภาพการเงิน |
 | อ้างอิง | `src/features/financial-health/README.md` |
 
@@ -757,7 +757,7 @@ Expected:
 
 | | |
 |---|---|
-| Status | **เขียนเตรียมไว้ ยังไม่ทำ** · only when the case becomes reachable |
+| Status | **พักไว้ (PO 26 ธ.ค.)** · was: written ahead, not started · only when the case becomes reachable |
 | Phase / Priority | low |
 | Size | S |
 | Owner | `bug-fixer` opus |
@@ -776,7 +776,7 @@ Expected:
 
 | | |
 |---|---|
-| Status | **Waiting on PO** |
+| Status | **พักไว้ (PO 26 ธ.ค.)** (was: Waiting on PO) |
 | Phase / Priority | low |
 | Size | S |
 | Owner | `feature-dev` (main session) once answered |
@@ -1323,7 +1323,9 @@ Source: code + design-system review approved by the PO on 25 Dec. Suggested orde
 - JJ-30 comes OUT: PO wants it built (now "พร้อมทำ").
 - JJ-05 is already done (PR #225); removed from the list.
 
-**Still undecided:** JJ-06, JJ-10, JJ-12, JJ-48, JJ-64, JJ-69, JJ-76, and the "no new bank statement parsers" point.
+**Also decided (PO, 26 Dec, later):** PARK JJ-06, JJ-10, JJ-12, JJ-64, JJ-69, JJ-76 (status "พักไว้ (PO 26 ธ.ค.)" on each). JJ-48 was meant to be done now, but it is already done (PR #209, live), so nothing to start; see the change log.
+
+**Still undecided:** only the "no new bank statement parsers" point. JJ-139 stays open for it.
 
 **Proposal:** move these to "parked" (or close):
 - ~~JJ-05 delete chat messages~~ (done, PR #225)
@@ -1493,3 +1495,4 @@ Also: no new bank statement parsers until users ask for a bank.
 | 25 ธ.ค. 69 | JJ-153 (new) | PO read the payment buttons "แก้ไข / ยกเลิก" as the loan's own edit and delete. Not a bug. PO approved: rename to "แก้ยอดที่จ่าย / ยกเลิกการจ่าย" and add an arrow on every loan row. Ticket only, no code yet. |
 | 26 ธ.ค. 69 | JJ-154 (new) | PO: the "จ่ายจาก" switch is a pin for the chat only. Card and loan payments must list every wallet. Replaces the list rule of the card-payment wallet ticket. |
 | 26 ธ.ค. 69 | JJ-137, JJ-138, JJ-139, JJ-11, JJ-30 | PO decided: JJ-137 cut the celebration card (JJ-87); JJ-138 savings goal tied to a savings wallet (JJ-86 rewritten, design to be updated); JJ-139 partly: JJ-11 and JJ-30 taken out of the park list and will be built, rest still open. JJ-11 expanded into a ticket, "รอดีไซน์" (Design canvas, chat page). JJ-30 ready for `feature-dev`; existing SCB-labelled CardX cards not auto-moved (question left for PO). JJ-109 and JJ-119 marked done in the overview. Open question: remove the already-live JJ-87 card? |
+| 26 ธ.ค. 69 | JJ-139, JJ-06, JJ-10, JJ-12, JJ-64, JJ-69, JJ-76, JJ-48 | PO parked JJ-06, 10, 12, 64, 69, 76 (status rows updated). PO asked to do JJ-48 now, but JJ-48 is already done (PR #209) and its follow-ups JJ-107 (PR #264) and JJ-108 (PR #263) are done too, so it was NOT moved back from `BACKLOG-DONE.md`. Waiting for PO to say what is still missing, if anything. |
