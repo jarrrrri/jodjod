@@ -43,6 +43,35 @@ const add = (key, u) => {
   groups.set(key, g)
 }
 
+// What a turn was for, from its tool calls. First match wins; a turn's tokens are split evenly
+// across its calls. One API message is logged as several lines (one per content block) sharing
+// one id and one usage, so calls are collected per id and only the first line's usage counts.
+// Shell rules match the command with heredoc bodies and -m/--body texts blanked, so a commit
+// message that mentions "npm test" is not a test run; 'edit code' also looks at the raw command.
+const TASKS = [
+  ['CI / PR polling', (n, c) => n === 'Bash' && /\bgh (pr (checks|view|list|status)|run (list|view|watch)|api)\b|merge-queue/.test(c)],
+  ['test / lint / build', (n, c) => n === 'Bash' && /npm (test|run (test|lint|build|verify|junior:check))|npx (vitest|tsc|eslint|playwright)/.test(c)],
+  ['team board', (n, c) => n === 'Bash' && /\$BOARD|team-board/.test(c)],
+  ['migration number', (n, c) => n === 'Bash' && /supabase\/migrations/.test(c) && /ls-tree|\bls\b/.test(c)],
+  ['sleep / wait', (n, c) => n === 'Bash' && /\bsleep \d/.test(c)],
+  ['git / PR', (n, c) => n === 'Bash' && /(^|&&|;|\||\n)\s*(git|gh) /.test(c)],
+  ['edit code', (n, c, raw) => /^(Edit|Write|NotebookEdit)$/.test(n) || (n === 'Bash' && (/python3/.test(raw) && /\.write\(|write_text|write_bytes|json\.dump|open\([^)]*['"]w['"]/.test(raw) || /\bsed -i|(^|\n|&&|;)\s*cat > /.test(c)))],
+  ['read code', (n, c) => /^(Read|Grep|Glob)$/.test(n) || (n === 'Bash' && /^\s*(cd [^&;]+(&&|;)\s*)?(sed|grep|rg|cat|head|tail|ls|find|wc|python3)\b/.test(c))],
+  ['agents / messages', (n) => /^(Agent|Task|SendMessage|ListAgents|TaskStop|TaskOutput)$/.test(n)],
+  ['browser', (n) => /claude-in-chrome|Claude_Browser|computer-use/.test(n)],
+  ['artifacts / docs', (n) => /claude-artifacts|Claude_Docs/.test(n)],
+  ['other shell', (n) => n === 'Bash'],
+]
+const blank = (raw) => raw.replace(/<<-?\s*['"]?(\w+)['"]?[^\n]*\n[\s\S]*?\n\1(?=\s|$)/g, '<<HEREDOC').replace(/(-m|--body|--title)\s+(["'])[\s\S]*?\2/g, '$1 TEXT')
+const taskOf = (b) => {
+  const raw = b.name === 'Bash' ? String(b.input?.command ?? '') : ''
+  const c = blank(raw)
+  return (TASKS.find(([, f]) => f(b.name, c, raw)) ?? ['other tool'])[0]
+}
+const turnsById = new Map() // message id -> { tokens, calls: Map(tool_use id -> task) }
+// A transcript copied to two folders repeats its lines: key calls by tool_use id so each counts once.
+const addCalls = (t, content) => { for (const b of Array.isArray(content) ? content : []) if (b.type === 'tool_use' && !t.calls.has(b.id)) t.calls.set(b.id, taskOf(b)) }
+
 const seen = new Set() // message ids, global: a transcript copied to two folders counts once
 for (const d of dirs) {
   const where = d.name === prefix ? 'main checkout' : `worktree ${d.name.slice(prefix.length + 1).replace(/^-claude-worktrees-/, '')}`
@@ -60,7 +89,12 @@ for (const d of dirs) {
       try { r = JSON.parse(line) } catch { continue }
       const m = r.message
       if (!title && r.type === 'user' && typeof m?.content === 'string') title = m.content.slice(0, 60).replace(/\s+/g, ' ')
-      if (!m?.usage || seen.has(m.id)) continue
+      if (!m?.usage) continue
+      if (seen.has(m.id)) {
+        const t = turnsById.get(m.id)
+        if (t) addCalls(t, m.content)
+        continue
+      }
       const ts = r.timestamp ? new Date(r.timestamp) : null
       if (ts && (ts < since || ts >= until)) continue
       seen.add(m.id)
@@ -71,6 +105,8 @@ for (const d of dirs) {
       const model = (m.model ?? '?').replace(/^claude-/, '')
       add(`${isSub ? agent : (where === 'main checkout' ? 'main session' : 'worktree session')} · ${model}`, { input, out })
       total += input + out; turns++; maxCtx = Math.max(maxCtx, input)
+      const t = { tokens: input + out, calls: new Map() }
+      addCalls(t, m.content); turnsById.set(m.id, t)
     }
     if (turns && !isSub) sessions.push({ total, turns, maxCtx, where, id: basename(file).slice(0, 8), title })
   }
@@ -83,6 +119,19 @@ console.log('\nBy kind · model')
 for (const [k, g] of [...groups].sort((a, b) => (b[1].input + b[1].out) - (a[1].input + a[1].out))) {
   const t = g.input + g.out
   console.log(`  ${M(t).padStart(7)} ${((t / grand) * 100).toFixed(0).padStart(3)}%  ${k}  (${g.turns} turns, avg ctx ${Math.round(g.input / g.turns / 1000)}k, out ${M(g.out)})`)
+}
+const tasks = new Map()
+for (const { tokens, calls } of turnsById.values()) {
+  const list = calls.size ? [...calls.values()] : ['no tool (reply / thinking)']
+  for (const k of list) {
+    const g = tasks.get(k) ?? { tokens: 0, calls: 0 }
+    g.tokens += tokens / list.length; g.calls++
+    tasks.set(k, g)
+  }
+}
+console.log('\nBy task (a turn\'s tokens split across its tool calls)')
+for (const [k, g] of [...tasks].sort((a, b) => b[1].tokens - a[1].tokens)) {
+  console.log(`  ${M(g.tokens).padStart(7)} ${((g.tokens / grand) * 100).toFixed(0).padStart(3)}%  ${k}  (${g.calls} calls)`)
 }
 console.log(`\nTop ${top} sessions (red flag: max ctx over 150k)`)
 for (const s of sessions.sort((a, b) => b.total - a.total).slice(0, top)) {
