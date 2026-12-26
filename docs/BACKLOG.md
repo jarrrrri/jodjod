@@ -108,7 +108,7 @@
 | JJ-84 | Lab เป้าหมาย: เมนูล่าง "เป้าหมาย" ย้ายหนี้ & แผน + G1, G2 | เสร็จ (PR #167) ขึ้น prod แล้ว |
 | JJ-85 | Lab เป้าหมาย: เป้าปลดหนี้ระหว่างทาง G3 | เสร็จ (PR #171) ขึ้น prod แล้ว |
 | JJ-86 | Lab เป้าหมาย: เป้าเก็บเงิน S1–S3 | **รอ PO สั่งเริ่ม** · PO ตัดสิน 26 ธ.ค.: ผูกเป้ากับกระเป๋าเก็บเงิน (JJ-138) · ต้องอัปเดตดีไซน์ก่อน · ขนาด M–L · หลัง JJ-84 |
-| JJ-87 | Lab เป้าหมาย: การ์ดฉลองในแชท G4 | เสร็จ (PR #211) ขึ้น prod แล้ว · **PO ตัดสินใจตัด 26 ธ.ค. (JJ-137): ไม่ทำเพิ่ม** · รอ PO ยืนยันว่าจะถอดของที่ขึ้นแล้วออกไหม |
+| JJ-87 | Lab เป้าหมาย: การ์ดฉลองในแชท G4 | เสร็จ (PR #211) ขึ้น prod แล้ว · PO 26 ธ.ค.: ให้การ์ดอยู่ต่อ ไม่ถอด ไม่ทำเพิ่ม |
 | JJ-88 | เป้าเก็บเงิน: ไม่ขึ้น "ช้ากว่าแผน" ในวันแรก | เสร็จ (PR #165) ขึ้น prod แล้ว |
 | JJ-104 | e2e: ให้ SL-1 (อ่านสลิป OCR) รันได้ โดยเสิร์ฟข้อมูล tesseract ในเครื่อง | เสร็จ (PR #213) ขึ้น prod แล้ว |
 | JJ-105 | e2e: เปิด AI ใน demo mode เฉพาะตอนเทส เพื่อให้ AI-2 รันได้ | เสร็จ (PR #214) |
@@ -151,9 +151,9 @@
 | JJ-134 | ส่งออกข้อมูลทั้งหมดเป็น CSV | เสร็จ (PR #261) ขึ้น prod แล้ว |
 | JJ-135 | การ์ดสรุปรายสัปดาห์ในแชท | รอดีไซน์ · ขนาด S–M |
 | JJ-136 | ข้อเสนอ: JJ-01 เหลือแค่ 0% และ flat | PO ตัดสินใจ 25 ธ.ค.: ถูกแทนที่ด้วย JJ-01 ฉบับเล็ก (PR #217 ปิด) |
-| JJ-137 | ข้อเสนอ: ตัด JJ-87 การ์ดฉลอง | **PO ตัดสินใจแล้ว 26 ธ.ค.: ตัด** |
+| JJ-137 | ข้อเสนอ: ตัด JJ-87 การ์ดฉลอง | **ปิด (PO 26 ธ.ค.)**: ไม่ทำเพิ่ม การ์ดที่ขึ้นแล้วอยู่ต่อ |
 | JJ-138 | ข้อเสนอ: JJ-86 เป้าเก็บเงินเป็นเป้าบนกระเป๋าเก็บเงิน | **PO ตัดสินใจแล้ว 26 ธ.ค.: ผูกกับกระเป๋า** |
-| JJ-139 | ข้อเสนอ: พัก ticket เก่า + ไม่เพิ่มตัวอ่าน Statement ธนาคารใหม่ | ตัดสินบางส่วน 26 ธ.ค. (JJ-11, JJ-30 ทำ; JJ-05 เสร็จแล้ว) · ที่เหลือ PO ยังไม่ตัดสินใจ |
+| JJ-139 | ข้อเสนอ: พัก ticket เก่า + ไม่เพิ่มตัวอ่าน Statement ธนาคารใหม่ | **ปิด (PO 26 ธ.ค.)**: พัก JJ-06/10/12/64/69/76 · หยุดเพิ่มตัวอ่านใหม่ → JJ-155 |
 | JJ-141 | แก้ยอดบิลล่าสุดของบัตร + ป้าย "จาก Statement" ให้ตรงจริง | เสร็จ (PR #231) ขึ้น prod แล้ว · migration `0019_card_bill.sql` |
 | JJ-142 | จ่ายค่างวดสินเชื่อ: ระบุยอด เลือกกระเป๋า และโปะเพิ่มได้ + จัดแนวปุ่ม | เสร็จ (PR #237) ขึ้น prod แล้ว |
 | JJ-151 | บัตรเครดิต: เก็บ "ยอดที่ใช้ไป" แยกจากยอดบิลล่าสุด | เสร็จ (PR #273) ขึ้น prod แล้ว · migration `0022_card_used_anchor.sql` รันแล้ว |
@@ -167,6 +167,7 @@
 | JJ-149 | หน้าบัตร: ปุ่ม "แก้ยอดบิล" ย้ายขึ้นมาบรรทัดเดียวกับหัวข้อ "บิลล่าสุด" | เสร็จ (PR #260) ขึ้น prod แล้ว |
 | JJ-150 | วงเงินร่วมในหน้า "อัปเดตยอดจากแอปธนาคาร" และกล่องวงเงิน | เสร็จ (PR #274) ขึ้น prod แล้ว · PO ลองบน iPhone จริงแล้ว ไม่มีปัญหา |
 | JJ-153 | แถวสินเชื่อ: ปุ่ม "แก้ยอดที่จ่าย / ยกเลิกการจ่าย" และลูกศร › ที่ทุกแถว | เสร็จ (PR #276) ขึ้น prod แล้ว |
+| JJ-155 | ตัวอ่าน Statement ธนาคารอื่นๆ (ธนาคารใหม่) | **พักไว้ (PO 26 ธ.ค.)**: ทำเมื่อมีผู้ใช้ขอธนาคารนั้น |
 | JJ-154 | จ่ายบิลบัตร / สินเชื่อ: "จ่ายจาก" ต้องแสดงทุกบัญชี ไม่ใช่แค่ที่เปิดให้แสดงในแชท | พร้อมทำ |
 
 **ลำดับที่แนะนำจาก review 25 ธ.ค.:** JJ-121 → JJ-117 และ JJ-118 → JJ-120 → JJ-119 (หลัง JJ-117, JJ-118) → ข้อเสนอลดขอบเขต JJ-136–139 (PO ตัดสินใจ) → JJ-126/JJ-127 ทีละหน้า → JJ-134 → JJ-131 → JJ-132
@@ -515,7 +516,7 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 
 **junior can do:** the `BANKS` entry and the `newCard.test.ts` expectation update.
 
-**Question for PO (not decided here):** existing CardX cards saved as `SCB` stay as they are and the user changes the bank in the edit form. The code cannot tell which SCB cards are CardX (no field says so), except by guessing from `card_name` containing "CardX". Do you want that guess applied as a one-time automatic move, or leave it to users? Default if no answer: leave to users.
+**Decided (PO, 26 Dec):** existing CardX cards saved as `SCB` are NOT migrated automatically. Users change the bank themselves in the edit-card form.
 
 **Out of scope (noted):** auto-moving existing cards; other issuers.
 
@@ -1282,10 +1283,10 @@ Source: code + design-system review approved by the PO on 25 Dec. Suggested orde
 
 | | |
 |---|---|
-| Status | **Decided 26 Dec 2026: CUT** (PO) |
+| Status | **Closed 26 Dec 2026** (PO: no further work, the live card stays) |
 | Related | JJ-87 has PR #211 open (conflicting with main) |
 
-**Decision:** JJ-87 is cut: no more work on the celebration card `G4`. Note: JJ-87 is recorded as done in `docs/BACKLOG-DONE.md` (PR #211 merged, live: `src/features/goals/GoalChatCard.tsx`), so the proposal text below ("close PR #211") is out of date. **Open question for PO:** also remove the card that is already live (small removal ticket), or leave it as is? Until answered, nothing is removed.
+**Decision (PO, 26 Dec):** no further work on the celebration card `G4`, and the card that is already live (PR #211, `src/features/goals/GoalChatCard.tsx`) stays. Nothing to remove. JJ-87 is done.
 
 **Original proposal:** do not ship G4. Close PR #211 instead of rebasing it.
 
@@ -1316,7 +1317,7 @@ Source: code + design-system review approved by the PO on 25 Dec. Suggested orde
 
 | | |
 |---|---|
-| Status | **Partly decided 26 Dec 2026; stays open for the rest** |
+| Status | **Closed: fully decided 26 Dec 2026** (PO) |
 
 **Decided so far (PO, 26 Dec):**
 - JJ-11 comes OUT of the park list: PO wants it built (now a proper ticket, "รอดีไซน์").
@@ -1325,7 +1326,7 @@ Source: code + design-system review approved by the PO on 25 Dec. Suggested orde
 
 **Also decided (PO, 26 Dec, later):** PARK JJ-06, JJ-10, JJ-12, JJ-64, JJ-69, JJ-76 (status "พักไว้ (PO 26 ธ.ค.)" on each). JJ-48 was meant to be done now, but it is already done (PR #209, live), so nothing to start; see the change log.
 
-**Still undecided:** only the "no new bank statement parsers" point. JJ-139 stays open for it.
+**Decided:** STOP adding new bank statement parsers. The "start when a user asks for that bank" rule is now ticket JJ-155 (parked).
 
 **Proposal:** move these to "parked" (or close):
 - ~~JJ-05 delete chat messages~~ (done, PR #225)
@@ -1344,6 +1345,32 @@ Also: no new bank statement parsers until users ask for a bank.
 **Trade-off:**
 - Gain: a shorter backlog that reflects what will really be built; less parser upkeep.
 - Give up: some small polish items stay undone; users of other banks import by hand.
+
+---
+
+### JJ-155 · New bank statement parsers (other banks)
+
+| | |
+|---|---|
+| Status | **พักไว้ (PO 26 ธ.ค.): ทำเมื่อมีผู้ใช้ขอธนาคารนั้น** |
+| Phase / Priority | Parked · low |
+| Size | M per bank |
+| Owner | `feature-dev` (opus: statement parsers read money) |
+| Design | none |
+| Likely files | new `src/lib/statement/<bank>.ts` + test with a made-up sample, `src/lib/statement/parse.ts` (`parseLines` detection order), `src/lib/statement/types.ts` (`StatementBank`, `BANK_LABEL`), `src/lib/statement/newCard.ts` (`CARD_BANK`), `src/lib/banks.ts` (`BANKS` chip if missing), `docs/REGRESSION.md` |
+
+**Context (PO 26 Dec 2026, from JJ-139):** stop adding new bank statement parsers. Do not start any until the trigger below.
+
+**Supported today:**
+- Credit card statement PDFs (`src/lib/statement`): `ttb`, `uob`, `cardx`, `krungsri` (`StatementBank`).
+- Bank account statements (`src/lib/bankStatement`, used to match card payments): `scb`, `kbank` (`BankCode`).
+- Other banks: users import by hand.
+
+**What adding one involves:** a detector (`isXxx`) placed in `parseLines` before the loose `ttb` test, a parser for the bank's own line format (dates, amounts, installments, card number and limit; Thai text in these PDFs is often garbled, so rely on dates, amounts and English words), a `StatementBank` entry with label, a `CARD_BANK` mapping to the form chip, and unit tests on fake sample lines in the real layout (opening balance plus items must equal the bill total). Real statements are needed from the user who asks, never committed.
+
+**Trigger to start:** a real user asks for a specific bank and can share a sample statement. Then this ticket is split into one ticket per bank.
+
+**Out of scope (noted):** everything until the trigger.
 
 ---
 
@@ -1496,3 +1523,4 @@ Also: no new bank statement parsers until users ask for a bank.
 | 26 ธ.ค. 69 | JJ-154 (new) | PO: the "จ่ายจาก" switch is a pin for the chat only. Card and loan payments must list every wallet. Replaces the list rule of the card-payment wallet ticket. |
 | 26 ธ.ค. 69 | JJ-137, JJ-138, JJ-139, JJ-11, JJ-30 | PO decided: JJ-137 cut the celebration card (JJ-87); JJ-138 savings goal tied to a savings wallet (JJ-86 rewritten, design to be updated); JJ-139 partly: JJ-11 and JJ-30 taken out of the park list and will be built, rest still open. JJ-11 expanded into a ticket, "รอดีไซน์" (Design canvas, chat page). JJ-30 ready for `feature-dev`; existing SCB-labelled CardX cards not auto-moved (question left for PO). JJ-109 and JJ-119 marked done in the overview. Open question: remove the already-live JJ-87 card? |
 | 26 ธ.ค. 69 | JJ-139, JJ-06, JJ-10, JJ-12, JJ-64, JJ-69, JJ-76, JJ-48 | PO parked JJ-06, 10, 12, 64, 69, 76 (status rows updated). PO asked to do JJ-48 now, but JJ-48 is already done (PR #209) and its follow-ups JJ-107 (PR #264) and JJ-108 (PR #263) are done too, so it was NOT moved back from `BACKLOG-DONE.md`. Waiting for PO to say what is still missing, if anything. |
+| 26 ธ.ค. 69 | JJ-87, JJ-137, JJ-30, JJ-139, JJ-155 (new) | PO answers: JJ-87 live card stays (done, nothing to remove; JJ-137 closed); JJ-30 existing SCB-labelled CardX cards are not auto-migrated, users edit them; JJ-139 closed: stop adding new bank statement parsers. Opened JJ-155 (parked) to start a bank only when a user asks for it |
