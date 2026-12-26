@@ -208,14 +208,16 @@ export function walletGroups(wallets: Account[]): WalletGroup[] {
   ]
 }
 
+/** Every wallet in use, savings and those left out of the chat too: spending first, then savings. */
+export const walletChoices = (accounts: Account[]) => walletGroups(activeWallets(accounts)).flatMap((g) => g.wallets)
+
 /**
- * The wallets a card bill can be paid from: those set to show in "จ่ายจาก", and the default wallet.
- * `savedId`, the wallet a saved payment came from, is listed too, even when hidden or deleted.
+ * The wallets a card bill or loan can be paid from: every wallet in use. `show_in_chat` is for the
+ * chat's own row only (JJ-154). `savedId`, the wallet a saved payment came from, is listed too when deleted.
  */
 export function payWallets(accounts: Account[], savedId?: string | null): Account[] {
-  const active = walletGroups(activeWallets(accounts)).flatMap((g) => g.wallets)
   const deleted = accounts.filter((a) => a.id === savedId && isWallet(a) && isArchived(a))
-  return [...active.filter((w) => w.show_in_chat || w.is_default || w.id === savedId), ...deleted]
+  return [...walletChoices(accounts), ...deleted]
 }
 
 export type SpendCheck =

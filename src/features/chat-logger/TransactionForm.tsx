@@ -7,13 +7,13 @@ import { categoryStyle, customRef, type CategoryRef } from '../../lib/categories
 import { atDayTime, baht, dateInput, longDate, shortDate, timeOf, toNumber } from '../../lib/format'
 import { accountLabel, cardLabel, deletedCardName, GONE_NAME } from '../../lib/deletedLabel'
 import { isLoanExtra } from '../../lib/loans'
-import { walletColor, walletLabel, walletOf } from '../../lib/wallets'
+import { walletChoices, walletColor, walletLabel, walletOf } from '../../lib/wallets'
 import { addTransaction, deleteTransaction, editPayment, editTransaction, payBillFromSlip, useCardViews, useData } from '../../store/data'
 import { closeSheet, openSheet, showToast } from '../../store/ui'
 import { EXPENSE_CATEGORIES, INCOME_CATEGORY, type CustomCategory, type Transaction } from '../../types/database'
 import type { Slip } from '../qr-slip-scanner/readSlip'
 import { PayFromChips } from '../wallets/PayFromChips'
-import { deletedWallet, methodInput, pickCard, pickedWalletId, pickWallet, resolveMethod, startMethod, walletChoices } from './payMethod'
+import { deletedWallet, methodInput, pickCard, pickedWalletId, pickWallet, resolveMethod, startMethod } from './payMethod'
 
 const builtIn = (category: CategoryRef['category']): CategoryRef => ({ category, category_id: null })
 const choices = (custom: CustomCategory[]): CategoryRef[] => [
@@ -170,8 +170,7 @@ export function TransactionForm({ tx, slip, date, cardId }: { tx?: Transaction; 
         )}
         {paying ? (
           <>
-            {/* A wallet hidden from the list may have been picked under "รายจ่าย": keep it in sight. */}
-            <PayFromChips accounts={accounts} walletId={payFrom} onPick={(id) => setMethod(pickWallet(id))} savedId={payFrom} />
+            <PayFromChips accounts={accounts} walletId={payFrom} onPick={(id) => setMethod(pickWallet(id))} />
             <p className="rounded-xl bg-indigo-50 px-3 py-2.5 text-[13px] leading-relaxed text-indigo-800">
               โอนจากบัญชีไปชำระบัตร {billCard.card_name} ยอดค้างของบัตรจะลดลง และไม่นับเป็นรายจ่ายซ้ำ
             </p>

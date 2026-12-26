@@ -179,8 +179,8 @@ describe('the wallets to pick from', () => {
 
   it('are the pay-from wallets, never a card, for a bill payment', () => {
     const bill = (over: Partial<Transaction>) => editing(tx({ type: 'CARD_BILL_PAYMENT', card_id: 'c1', ...over }))
-    expect(bill({})).toEqual(['จ่ายจาก', '*บัญชีหลัก', 'ใบบี'])
-    expect(bill({ account_id: 'b' })).toEqual(['จ่ายจาก', 'บัญชีหลัก', '*ใบบี'])
+    expect(bill({})).toEqual(['จ่ายจาก', '*บัญชีหลัก', 'ใบบี', 'ใบออม'])
+    expect(bill({ account_id: 'b' })).toEqual(['จ่ายจาก', 'บัญชีหลัก', '*ใบบี', 'ใบออม'])
     expect(bill({ account_id: 'save' })).toEqual(['จ่ายจาก', 'บัญชีหลัก', 'ใบบี', '*ใบออม'])
     useData.setState({ accounts: [main, { ...b, archived_at }] })
     expect(bill({ account_id: 'b' })).toEqual(['จ่ายจาก', 'บัญชีหลัก', '*ใบบี (ลบแล้ว)'])
@@ -188,13 +188,15 @@ describe('the wallets to pick from', () => {
 
   it('are the pay-from wallets for a slip that pays a card bill', () => {
     const slip = { payee: 'ธนาคารสมมติ', amount: 50, date, billCard: '0000' }
-    expect(renderToStaticMarkup(<TransactionForm slip={slip as never} date={date} />)).toContain('aria-label="จ่ายจาก"')
+    const html = renderToStaticMarkup(<TransactionForm slip={slip as never} date={date} />)
+    expect(html).toContain('aria-label="จ่ายจาก"')
+    expect(html).toContain('ใบออม</span></button>')
   })
 
   // JJ-142: a loan payment's wallet can be changed, old rows (no wallet) included.
   it('are the pay-from wallets for a loan payment', () => {
-    expect(editing(tx({ metadata: { loan_id: 'l' } }))).toEqual(['จ่ายจาก', '*บัญชีหลัก', 'ใบบี'])
-    expect(editing(tx({ account_id: 'b', metadata: { loan_id: 'l', loan_extra: true } }))).toEqual(['จ่ายจาก', 'บัญชีหลัก', '*ใบบี'])
+    expect(editing(tx({ metadata: { loan_id: 'l' } }))).toEqual(['จ่ายจาก', '*บัญชีหลัก', 'ใบบี', 'ใบออม'])
+    expect(editing(tx({ account_id: 'b', metadata: { loan_id: 'l', loan_extra: true } }))).toEqual(['จ่ายจาก', 'บัญชีหลัก', '*ใบบี', 'ใบออม'])
   })
 
   it('leave a loan payment as it was when saved untouched, keeping its loan and extra flag', async () => {

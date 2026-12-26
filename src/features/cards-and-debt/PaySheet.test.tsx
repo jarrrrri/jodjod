@@ -57,9 +57,9 @@ beforeEach(() => {
 
 describe('payWallets', () => {
   const ids = (accounts: Account[], saved?: string) => payWallets(accounts, saved).map((w) => w.id)
-  it('lists the wallets to pay from, and the one a saved payment came from', () => {
+  it('lists every wallet in use, also those hidden in the chat, and the deleted one a saved payment came from', () => {
     const accounts = [main, cash, save, fund]
-    expect(ids(accounts)).toEqual(['main', 'cash'])
+    expect(ids(accounts)).toEqual(['main', 'cash', 'save'])
     expect(ids(accounts, 'save')).toEqual(['main', 'cash', 'save'])
     expect(ids([{ ...main, show_in_chat: false }, cash])).toEqual(['main', 'cash'])
     const gone = { ...cash, archived_at: '2026-12-21T00:00:00Z' }
@@ -70,7 +70,7 @@ describe('payWallets', () => {
 })
 
 describe('PayFromChips', () => {
-  it('shows a hidden wallet as picked when it is the saved one', () => {
+  it('shows a wallet hidden in the chat as picked', () => {
     const html = renderToStaticMarkup(<PayFromChips accounts={[main, cash, save]} walletId="save" onPick={() => {}} savedId="save" />)
     expect(html.match(/aria-pressed="true"[^>]*>(.*?)<\/button>/s)?.[1]).toContain('ใบออม')
   })
@@ -81,7 +81,8 @@ describe('paying a card bill', () => {
     const html = renderToStaticMarkup(<PaySheet card={view()} />)
     expect(html.match(/aria-pressed="true"[^>]*>(.*?)<\/button>/s)?.[1]).toContain('บัญชีหลัก')
     expect(html).toContain('เงินสด</span></button>')
-    expect(html).not.toContain('ใบออม')
+    expect(html).toContain('ใบออม</span></button>')
+    expect(html).not.toContain('พอร์ต')
     submit({ preventDefault: () => {} })
     await whenSaved()
     expect(rows()[0]).toMatchObject({ type: 'CARD_BILL_PAYMENT', card_id: 'c1', account_id: 'main', amount: 1000 })
@@ -102,6 +103,14 @@ describe('paying a card bill', () => {
     expect(rows().map((t) => [t.account_id, t.metadata.slip?.ref])).toEqual([['cash', undefined], ['cash', 'r1']])
     expect(balances()).toEqual([5000, 1500])
     expect(view().normalSigned).toBe(500)
+  })
+
+  it('takes the money from a wallet hidden in the chat', async () => {
+    useData.setState({ accounts: [main, cash, { ...save, base_amount: 900 }] })
+    await payBill(view(), 400, 'custom', 'save')
+    expect(rows()[0].account_id).toBe('save')
+    expect(walletBalance({ ...save, base_amount: 900 }, rows())).toBe(500)
+    expect(balances()).toEqual([5000, 2000])
   })
 
   it('moves a saved payment to another wallet without changing what the card owes', async () => {
