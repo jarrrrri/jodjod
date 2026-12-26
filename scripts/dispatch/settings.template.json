@@ -55,6 +55,7 @@
       "Bash(gh pr comment:*)",
       "Bash(gh pr diff:*)",
       "Bash(gh pr checks:*)",
+      "Bash(scripts/pr-ready.sh:*)",
       "Bash(find:*)",
       "Bash(rg:*)",
       "Bash(pwd)",

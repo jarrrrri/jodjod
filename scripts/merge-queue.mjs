@@ -15,7 +15,7 @@ import { appendFileSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileS
 import { join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { createQueue, Stop } from './merge-queue-engine.mjs'
-import { parseApprovals, parseBoard } from './merge-queue-lib.mjs'
+import { checksState, parseApprovals, parseBoard } from './merge-queue-lib.mjs'
 
 const [cmd, ...args] = process.argv.slice(2)
 const opt = (name) => { const i = args.indexOf(`--${name}`); return i < 0 ? null : args[i + 1] ?? '' }
@@ -80,11 +80,16 @@ if (cmd === 'plan') {
   const prs = queue.gather()
   for (const p of prs) {
     console.log(line(p))
+    console.log(`   checks: ${checksState(p.statusCheckRollup)}${p.isDraft ? ' (draft)' : ''}`)
     const paths = new Set(p.changes.map((c) => c.path))
     const clash = prs.filter((q) => q !== p && q.changes.some((c) => paths.has(c.path))).map((q) => `#${q.number}`)
     if (clash.length) console.log(`   shares files with ${clash.join(', ')}`)
   }
   if (!prs.length) console.log('no open PRs')
+  try {
+    const r = JSON.parse(io.sh('gh', ['run', 'list', '--workflow', 'deploy.yml', '--branch', 'main', '--limit', '1', '--json', 'headSha,status,conclusion']))[0]
+    console.log(r ? `deploy: ${r.headSha.slice(0, 7)} ${r.status === 'completed' ? r.conclusion : r.status}` : 'deploy: no runs')
+  } catch { console.log('deploy: unknown') }
   process.exit(0)
 }
 

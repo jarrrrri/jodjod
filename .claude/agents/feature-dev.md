@@ -29,3 +29,4 @@ Team board (details in CLAUDE.md)
 - Before starting, read the board's tail (`tail -60`) and `grep -n` your files or branch, never the whole file; then append what you'll do and which files you'll touch.
 - When done, handing off or blocked, append status, task, files, migration, test results and who's next.
 - Append only with `cat >> ... <<'EOF'`. Never overwrite or edit others' entries.
+- After opening the PR run `scripts/pr-ready.sh <pr>` once instead of polling `gh pr checks` / `gh run`: it waits for the checks, prints pass or the failing log, and writes the "PR #<n> ready" board line itself when the PR is ready.

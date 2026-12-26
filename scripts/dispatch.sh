@@ -54,6 +54,17 @@ echo "worker: $TICKET in $WT, log $LOG"
 cd "$WT" && claude -p "$PROMPT" --model "$MODEL" \
   --strict-mcp-config --disable-slash-commands --tools Bash,Read,Edit,Write,Grep,Glob,Agent < /dev/null >> "$LOG" 2>&1; rc=$?
 
+# Wait for the PR's checks here, so the worker never polls and the ready line is not left to its memory.
+# pr-ready.sh writes the line to the worker's board note, or prints why it was withheld.
+PRN=$(cd "$WT" && gh pr list --head "$BR" --state open --json number --jq '.[0].number' 2>/dev/null)
+if [ -n "${PRN:-}" ]; then
+  PRS="$HERE/pr-ready.sh"; [ -x "$PRS" ] || PRS="$WT/scripts/pr-ready.sh"
+  if [ -x "$PRS" ]; then
+    (cd "$WT" && "$PRS" "$PRN" --board "$OUT/board-$NAME.md") > "$OUT/$NAME.pr-ready" 2>&1; prc=$?
+    printf '\n## %s · dispatch · %s\nStatus: done\nTask: pr-ready.sh #%s exit %s\n%s\n' "$(date '+%Y-%m-%d %H:%M')" "$BR" "$PRN" "$prc" "$(tail -40 "$OUT/$NAME.pr-ready")" >> "$OUT/board-$NAME.md"
+  fi
+fi
+
 if [ -s "$OUT/board-$NAME.md" ]; then printf '\n' >> "$BOARD"; cat "$OUT/board-$NAME.md" >> "$BOARD"; : > "$OUT/board-$NAME.md"
 else printf '\n## %s · dispatch · %s\nStatus: done (exit %s)\nTask: %s worker left no board note; see %s\n' "$(date '+%Y-%m-%d %H:%M')" "$BR" "$rc" "$TICKET" "$LOG" >> "$BOARD"; fi
 echo "exit $rc · last lines of $LOG:"

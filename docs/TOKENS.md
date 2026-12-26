@@ -41,3 +41,15 @@ Baseline, 2026-12-21 to 2026-12-24: 565M tokens.
 ## What a model switch does
 
 Moving work from opus to sonnet does not cut token counts. It does cut usage quota and cost per token by a lot. Both are tracked here: the report shows the model for every row.
+
+## CI / PR polling (JJ-163)
+
+`scripts/pr-ready.sh <pr>` waits for a PR's checks inside Node (poll 20 s, timeout 20 min) and writes the `PR #<n> ready` board line when CLAUDE.md's definition holds. `dispatch.sh` runs it after every worker, `merge-queue.mjs plan` prints `checks:` per PR and the `deploy:` result, and the agent files and `/merge` / `pm` skills point to them instead of `gh pr checks` / `gh run` loops.
+
+| | "CI / PR polling" row | Tokens per merged PR |
+|---|---|---|
+| Before (`node scripts/tokens.mjs`, 19–26 Dec, 909M total) | 115.9M (13%), about 1,500 calls | see `npm run tokens` for the same window |
+| After (7 days of use, same TASKS rule order) | to fill by a follow-up board note | |
+
+Target: the row down at least 50%. Keep the rule order in `TASKS` unchanged between the two runs.
+
