@@ -248,3 +248,13 @@ describe('ChatTab edge cases', () => {
     expect(render()).toContain('฿6,300')
   })
 })
+
+describe('ChatTab suggestions (JJ-11)', () => {
+  it('shows no popover with empty input, even with frequent names, and marks the input as collapsed', () => {
+    const rows = Array.from({ length: 6 }, () => tx({ item_title: 'Grabwin', metadata: { message_id: 'm' } }))
+    useData.setState({ transactions: rows })
+    const html = render()
+    expect(html).not.toContain('รายการที่จดบ่อย')
+    expect(html).toContain('aria-expanded="false"')
+  })
+})
