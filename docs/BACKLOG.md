@@ -169,6 +169,9 @@
 | JJ-153 | แถวสินเชื่อ: ปุ่ม "แก้ยอดที่จ่าย / ยกเลิกการจ่าย" และลูกศร › ที่ทุกแถว | เสร็จ (PR #276) ขึ้น prod แล้ว |
 | JJ-155 | ตัวอ่าน Statement ธนาคารอื่นๆ (ธนาคารใหม่) | **พักไว้ (PO 26 ธ.ค.)**: ทำเมื่อมีผู้ใช้ขอธนาคารนั้น |
 | JJ-154 | จ่ายบิลบัตร / สินเชื่อ: "จ่ายจาก" ต้องแสดงทุกบัญชี ไม่ใช่แค่ที่เปิดให้แสดงในแชท | พร้อมทำ |
+| JJ-156 | Docs: แก้ชื่อสวิตช์ใน flow RW-5 ของ REGRESSION.md ให้ตรงหน้าจอ | พร้อมทำ |
+| JJ-157 | Test: e2e spec ของเป้าหมาย (`goals.spec.ts`) | พร้อมทำ |
+| JJ-158 | Docs: แปลง 3 section ท้าย REGRESSION.md เป็นตาราง flow | พร้อมทำ |
 
 **ลำดับที่แนะนำจาก review 25 ธ.ค.:** JJ-121 → JJ-117 และ JJ-118 → JJ-120 → JJ-119 (หลัง JJ-117, JJ-118) → ข้อเสนอลดขอบเขต JJ-136–139 (PO ตัดสินใจ) → JJ-126/JJ-127 ทีละหน้า → JJ-134 → JJ-131 → JJ-132
 
@@ -1412,6 +1415,103 @@ Also: no new bank statement parsers until users ask for a bank.
 
 ---
 
+### JJ-156 · Docs: fix stale RW-5 wallet label in REGRESSION.md
+
+| | |
+|---|---|
+| Status | พร้อมทำ |
+| Phase / Priority | Docs · low |
+| Size | XS |
+| Owner | main session |
+| Branch | `docs/regression-rw5` |
+| Design | none |
+| Files | `docs/REGRESSION.md` (flow RW-5, section "recurring items · wallet (JJ-72, JJ-73)", ~line 373) |
+| Migration | none |
+
+**User story:** As the person running `/regression`, I want the flow text to match the screen so that I don't hunt for a toggle that was renamed.
+
+**Now:** RW-5 says 'Savings wallet with "แสดงในแชท" off'. The wallet form toggle is now "แสดงในปุ่ม “จ่ายจาก” ตอนจดในแชท" (`src/features/wallets/WalletForm.tsx:263`). `ba` may not edit `docs/REGRESSION.md`, so this is a ticket, not a direct fix.
+
+**Acceptance criteria**
+- [ ] RW-5 uses the current toggle label; grep `docs/REGRESSION.md` for other uses of "แสดงในแชท" and fix any that refer to the same toggle
+- [ ] Same check for `e2e/` page objects and specs (report only if they use the old label; fix if text-matched)
+
+**Context:** last recorded regression run was 2026-12-25 14:20 (52/52). About 13 PRs have merged since, so the user should run `/regression` (agents never start it).
+
+**Out of scope (noted):** other wording changes.
+
+---
+
+### JJ-157 · Test: e2e spec for goals (`goals.spec.ts`)
+
+| | |
+|---|---|
+| Status | พร้อมทำ (SG rows wait for JJ-138, see below) |
+| Phase / Priority | Test · medium |
+| Size | M |
+| Owner | `tester` |
+| Branch | `test/e2e-goals` |
+| Design | none |
+| Depends on | JJ-138 decides what the savings-goal rows (SG-*) look like; do the debt-goal rows first |
+| Files | new `e2e/specs/goals.spec.ts`, new `e2e/pages/goals.ts`, seed builders in `e2e/` (goals), `docs/REGRESSION.md` (Coverage table, flow headings) |
+| Migration | none |
+
+**User story:** As the PO, I want the goals flows covered by an automated spec so that `/regression` catches goal breakage without me tapping through it.
+
+**Now:** `npm run e2e:coverage` reports "missing: e2e/specs/goals.spec.ts". The flows exist only on paper in `docs/REGRESSION.md`: "เป้าหมาย data (JJ-83)" (GD-*, SQL checks, not e2e), "เป้าปลดหนี้: ตั้งเป้า (JJ-84)" (DG-*), "เป้าเก็บเงิน (JJ-86)" (SG-1..SG-13), "เป้าปลดหนี้: ระหว่างทาง (JJ-85)" (GP-*), ~lines 410–483. Headings still say "no spec yet".
+
+**Findings / suggested fix**
+- Follow the "Add a feature" steps in `docs/REGRESSION.md` (line 47): page object, seed builders, spec, Coverage table row.
+- Cover at least the rows tagged `smoke`; skip GD-* (database checks, not UI).
+- JJ-138 (proposal) rewrites the JJ-86 savings goal as a target on a "save" wallet. Check its status first; if undecided, automate DG-* and GP-* only, mark SG-* as pending in the table and say so in the PR.
+
+**Acceptance criteria**
+- [ ] `e2e/pages/goals.ts`, goal seed builders and `e2e/specs/goals.spec.ts` exist; flows tagged `@goals`
+- [ ] Every `smoke` row of DG-*, GP-* (and SG-* if JJ-138 allows) is covered, with the flow id in the test title
+- [ ] `docs/REGRESSION.md`: Coverage table has a goals row, flow headings drop "no spec yet"
+- [ ] `npm run e2e:coverage` reports 13/13 (or lists SG-* as the only gap, with the reason)
+- [ ] Spec is green under `npm run e2e -- --grep @goals`. The user runs regression; the agent writes the spec and reports what it could not run
+- [ ] No real data in seeds
+
+**Context:** last recorded regression run was 2026-12-25 14:20 (52/52); about 13 PRs merged since, so the user should run `/regression`.
+
+**Out of scope (noted):** GD-* SQL checks, unit tests.
+
+---
+
+### JJ-158 · Docs: turn three bullet-only REGRESSION.md sections into flow tables
+
+| | |
+|---|---|
+| Status | พร้อมทำ |
+| Phase / Priority | Docs · low |
+| Size | S |
+| Owner | main session |
+| Branch | `docs/regression-flow-tables` |
+| Design | none |
+| Files | `docs/REGRESSION.md` only (~lines 583–600) |
+| Migration | none |
+
+**User story:** As the person running `/regression`, I want every flow to have an id and a table row so that I can cite it, tag it and see it in coverage.
+
+**Now:** the last three sections use `##` (not `###` under Flows) and plain bullets with no ids: "JJ-117 · Installments move on by billing cycle", "JJ-134 · Export all my data as CSV (zip)", "JJ-119 · Data store split by domain".
+
+**Findings / suggested fix**
+- Use the file's table format (Id | Steps | Expected | Tags), `###` headings, same content, no new behaviour.
+- JJ-117 belongs in the `cards-and-debt` group (ids like `CD-*`, continue the highest existing number; check the Coverage table so spec-less rows are labelled). JJ-134 can sit under accounts/profile or stay its own section; pick the closest existing group and say so in the PR. JJ-119 is a smoke-only flow: one row, tag `smoke`.
+- Tag `smoke` only where a break would block core use (e.g. export download, JJ-119 smoke).
+- Update the Coverage table if rows land under a feature whose spec status text lists ranges.
+
+**Acceptance criteria**
+- [ ] The three sections are `###` with Id | Steps | Expected | Tags tables; each bullet maps to one row, nothing dropped
+- [ ] Ids are unique (grep the file); JJ-117 rows sit with cards-and-debt
+- [ ] `npm run e2e:coverage` still runs and its output is unchanged except for any new "no spec" notes
+- [ ] No real data
+
+**Out of scope (noted):** writing specs for these flows.
+
+---
+
 ## บันทึกการเปลี่ยนแปลงจาก PO
 
 | วันที่ | เรื่อง | การเปลี่ยนแปลง |
@@ -1529,3 +1629,4 @@ Also: no new bank statement parsers until users ask for a bank.
 | 26 ธ.ค. 69 | JJ-139, JJ-06, JJ-10, JJ-12, JJ-64, JJ-69, JJ-76, JJ-48 | PO parked JJ-06, 10, 12, 64, 69, 76 (status rows updated). PO asked to do JJ-48 now, but JJ-48 is already done (PR #209) and its follow-ups JJ-107 (PR #264) and JJ-108 (PR #263) are done too, so it was NOT moved back from `BACKLOG-DONE.md`. Waiting for PO to say what is still missing, if anything. |
 | 26 ธ.ค. 69 | JJ-87, JJ-137, JJ-30, JJ-139, JJ-155 (new) | PO answers: JJ-87 live card stays (done, nothing to remove; JJ-137 closed); JJ-30 existing SCB-labelled CardX cards are not auto-migrated, users edit them; JJ-139 closed: stop adding new bank statement parsers. Opened JJ-155 (parked) to start a bank only when a user asks for it |
 | 26 ธ.ค. 69 | JJ-11 | Design done (frames 1i, 1j). Settled: 5+ times, 90 days, max 3, tap fills "name amount" without sending, prefix match. Status now ready for `feature-dev`. |
+| 26 ธ.ค. 69 | JJ-156, JJ-157, JJ-158 (new) | From a REGRESSION.md audit against main: stale RW-5 label, goals has no e2e spec, three sections without flow ids. No PO decision needed. Last regression run 25 ธ.ค. 14:20; user should run /regression. |
