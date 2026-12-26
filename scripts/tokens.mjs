@@ -49,9 +49,9 @@ const add = (key, u) => {
 // Shell rules match the command with heredoc bodies and -m/--body texts blanked, so a commit
 // message that mentions "npm test" is not a test run; 'edit code' also looks at the raw command.
 const TASKS = [
-  ['team board', (n, c, raw) => n === 'Bash' && /\$BOARD|team-board/.test(raw)],
   ['CI / PR polling', (n, c) => n === 'Bash' && /\bgh (pr (checks|view|list|status)|run (list|view|watch)|api)\b|merge-queue/.test(c)],
   ['test / lint / build', (n, c) => n === 'Bash' && /npm (test|run (test|lint|build|verify|junior:check))|npx (vitest|tsc|eslint|playwright)/.test(c)],
+  ['team board', (n, c) => n === 'Bash' && /\$BOARD|team-board/.test(c)],
   ['migration number', (n, c) => n === 'Bash' && /supabase\/migrations/.test(c) && /ls-tree|\bls\b/.test(c)],
   ['sleep / wait', (n, c) => n === 'Bash' && /\bsleep \d/.test(c)],
   ['git / PR', (n, c) => n === 'Bash' && /(^|&&|;|\||\n)\s*(git|gh) /.test(c)],
