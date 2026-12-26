@@ -23,7 +23,7 @@
 
 ---
 
-## สถานะรวม (ณ 25 ธ.ค. 69)
+## สถานะรวม (ณ 26 ธ.ค. 69)
 
 | Ticket | เรื่อง | สถานะ |
 |---|---|---|
@@ -32,12 +32,13 @@
 | JJ-03 | รวมสินเชื่อในลำดับปิดหนี้ | เสร็จ (PR #59) ขึ้น prod แล้ว |
 | JJ-04 | อ่านยอดจากรูปใบเสร็จ | เฟส 2 · รอดีไซน์ |
 | JJ-05 | ลบข้อความในแชท | เสร็จ (PR #225) ขึ้น prod แล้ว |
-| JJ-06 | แท็บสุขภาพการเงิน | เฟส 3 · พักไว้ |
+| JJ-06 | แท็บสุขภาพการเงิน | **พักไว้ (PO 26 ธ.ค.)** |
 | JJ-07 | นำเข้า Statement CardX | เสร็จ (PR #31) |
 | JJ-08 | นำเข้า Statement กรุงศรี | เสร็จ (PR #32) |
 | JJ-09 | หน้าแนบไฟล์: สลิปขึ้นบน | เสร็จ (PR #37) |
-| JJ-10, JJ-11 | เตือนจดซ้ำ, แนะนำรายการ | รอดีไซน์ |
-| JJ-12 | Tutorial ครั้งแรก แตะตามจุด 4 ขั้น | รอ enhance · priority ต่ำ · ยังไม่ต้องทำ · รอ PO ตอบ 6 ข้อ · ดีไซน์ `T0`–`T5` |
+| JJ-10 | เตือนจดซ้ำ | **พักไว้ (PO 26 ธ.ค.)** |
+| JJ-11 | แนะนำรายการที่จดบ่อยตอนพิมพ์ | **รอดีไซน์ (PO สั่งทำ 26 ธ.ค.)** · ดีไซน์บน Design canvas หน้าแชท · ขนาด M |
+| JJ-12 | Tutorial ครั้งแรก แตะตามจุด 4 ขั้น | **พักไว้ (PO 26 ธ.ค.)** · เดิม: รอ enhance · priority ต่ำ · ยังไม่ต้องทำ · รอ PO ตอบ 6 ข้อ · ดีไซน์ `T0`–`T5` |
 | JJ-13 | ข้อมูลกระเป๋าเงิน + migration 0009 | เสร็จ (PR #24) ขึ้น prod แล้ว · `0009_wallets.sql` รันแล้ว |
 | JJ-14 ถึง JJ-18 | หน้ากระเป๋าเงิน, รายละเอียด, ชีตเงินเข้าออก, เพิ่มกระเป๋า, แชทจ่ายจากกระเป๋า | เสร็จ (PR #25–#29) ขึ้น prod แล้ว |
 | JJ-19 | แก้ชื่อที่แสดง | เสร็จ (PR #33) ขึ้น prod แล้ว |
@@ -58,7 +59,7 @@
 | JJ-38 | สลับบัญชีหลักโดยยอดไม่เพี้ยน + ลบบัญชีหลักได้ (change request ของ JJ-24) | เสร็จ (PR #75) ขึ้น prod แล้ว · `0012_switch_default_wallet.sql` รันแล้ว · ฝาก/ถอนคงชนิดเดิม ผูก `to_account_id` (PO ยืนยัน) · follow-up เล็ก 3 ข้อจาก reviewer เปิดเป็น JJ-48 แล้ว (รอ PO สั่งเริ่ม) |
 | JJ-47 | JJ-38 follow-ups: pins ตกตอน replay, sign-out ระหว่างบันทึก, ลบกระเป๋าไม่ผ่าน `archive_wallet` | เสร็จ (PR #81) ขึ้น prod แล้ว · แก้บัคที่ tester/reviewer เจอเพิ่ม (show_in_chat หลัง replay, แถวเพิ่มระหว่างรอ) · follow-up เล็ก 3 ข้อจาก reviewer เปิดเป็น JJ-48 แล้ว (รอ PO สั่งเริ่ม) |
 | JJ-39 | ตั้งเป็นบัญชีหลักในฟอร์มกระเป๋า + ป้าย + บัญชีหลักขึ้นก่อน | เสร็จ (PR #83) ขึ้น prod แล้ว · regression WA-8–WA-10 ยังไม่มี e2e spec (อยู่ใน JJ-45b) · ยังไม่ได้ดูหน้าตาในเบราว์เซอร์เทียบ W14 |
-| JJ-30 | ฟอร์มบัตร: เพิ่ม CardX เป็นผู้ออกบัตรแยกจาก SCB | รอ enhance · ยังไม่ต้องทำ |
+| JJ-30 | ฟอร์มบัตร: เพิ่ม CardX เป็นผู้ออกบัตรแยกจาก SCB | **พร้อมทำ (PO สั่งทำ 26 ธ.ค.)** · `feature-dev` · ขนาด S |
 | JJ-31 | หน้าแนบไฟล์ตามดีไซน์ใหม่: อ่านและบันทึกสลิปในชีต + เมนูใบเสร็จ / Statement บัญชีธนาคาร (ปิดไว้ก่อน) | เสร็จ (PR #56) ขึ้น prod แล้ว · ส่วนผลอ่านสลิปสะอาดยังไม่ได้ลองในเบราว์เซอร์ |
 | JJ-35 | หน้ากระเป๋าเงิน: ไม่กางแถวแรกให้เอง | เสร็จ (PR #69) ขึ้น prod แล้ว · change request ของ JJ-14 |
 | JJ-40 | บัค: ปิด "แสดงในปุ่มจ่ายจาก" แล้ว กระเป๋ายังแสดงในแชท | เสร็จ (PR #87) ขึ้น prod แล้ว · ข้อสังเกตจาก reviewer (ยังไม่แก้): กระเป๋าที่เลือกค้างไว้ในเครื่องอื่นจะกลับมาถูกเลือกหลังเปิดสวิตช์คืนแล้วรีโหลด |
@@ -84,19 +85,19 @@
 | JJ-61 | ยอดรวมวงกลมหมวดหมู่ไม่เท่า "ใช้ไป" เมื่อมีผ่อนบัตร | เสร็จ (PR #256) ขึ้น prod แล้ว |
 | JJ-62 | หนี้ & แผน และรายการสินเชื่อยังใช้ "คงเหลือ" และยอดตามเดือนปฏิทิน | **พักไว้** · PO 25 ธ.ค.: ยังไม่ต้องทำ · ขนาด M |
 | JJ-63 | จ่ายยอดรูดล่วงหน้าจากแท็บบัตรไม่ได้แล้ว | เสร็จ (PR #268) ขึ้น prod แล้ว |
-| JJ-64 | กันเหตุจ่ายสินเชื่อด้วยบัตรถูกนับซ้ำในสรุปรายเดือน | **เขียนเตรียมไว้** · ทำเมื่อเส้นทางนี้เปิด · ขนาด S · ความสำคัญต่ำ |
+| JJ-64 | กันเหตุจ่ายสินเชื่อด้วยบัตรถูกนับซ้ำในสรุปรายเดือน | **พักไว้ (PO 26 ธ.ค.)** · เดิม: เขียนเตรียมไว้ · ทำเมื่อเส้นทางนี้เปิด · ขนาด S |
 | JJ-65 | บั๊ก: `cycleView` ปิดแผนผ่อน A แล้วติ๊กงวดของแผน B ด้วย | เสร็จ (PR #114) ขึ้น prod แล้ว |
 | JJ-66 | บั๊ก: เครดิตจ่ายเกินที่ครอบคลุมทั้งบิลไม่ถูกใช้หมดในงวดถัดไป | เสร็จ (PR #207) ขึ้น prod แล้ว |
 | JJ-67 | บั๊ก: `editPayment` แก้วันที่/ยอดจ่ายบิลแล้วไม่จัดงวดผ่อนใหม่ | เสร็จ (PR #122) ขึ้น prod แล้ว |
 | JJ-68 | เทสต์ `WalletSwitchQueue.test.ts` timeout เป็นบางครั้งตอนรันทั้งชุด | เสร็จ (PR #115) ขึ้น prod แล้ว |
-| JJ-69 | ภาพประกอบหน้าล็อกอินยังมีชิปสีกุหลาบ "บิลครบในอีก 3 วัน" | **รอ PO** · ความสำคัญต่ำ · ขนาด S |
+| JJ-69 | ภาพประกอบหน้าล็อกอินยังมีชิปสีกุหลาบ "บิลครบในอีก 3 วัน" | **พักไว้ (PO 26 ธ.ค.)** · เดิม: รอ PO · ขนาด S |
 | JJ-70 | แก้ไขรายการ: เปลี่ยนวันที่ได้ | เสร็จ (PR #118) ขึ้น prod แล้ว |
 | JJ-71 | บั๊ก: กล่องประวัติชำระบิลในรายละเอียดบัตรสีเขียวอ่อนหายไป กลายเป็นเทา | เสร็จ (PR #119) ขึ้น prod แล้ว |
 | JJ-72 | บั๊ก: รายการประจำยังขึ้น "โอน/เงินสด" แทนชื่อบัญชีหลัก | เสร็จ (PR #129) ขึ้น prod แล้ว |
 | JJ-73 | รายการประจำ: เลือกกระเป๋าได้ ทั้งรายจ่ายและรายรับ | เสร็จ (PR #166) ขึ้น prod แล้ว |
 | JJ-74 | บั๊ก: แก้ยอด/วันที่จ่ายบิลหนึ่งรายการ แล้วรายการจ่ายอื่นของบิลเดียวกันไม่จัดงวดใหม่ | เสร็จ (PR #134) ขึ้น prod แล้ว |
 | JJ-75 | บั๊ก: แก้รายการจ่ายเก่าหลังนำเข้า Statement แล้วนับงวดผ่อนซ้ำ | เสร็จ (PR #130) ขึ้น prod แล้ว |
-| JJ-76 | บั๊ก: ย้ายรายการ "ผ่อนเดือนนี้แล้ว" ไปรอบที่ติ๊กแล้ว ได้สองงวดในรอบเดียว | **ปิด ไม่ต้องทำ** · superseded by JJ-117 (ปุ่มถูกเอาออก) |
+| JJ-76 | บั๊ก: ย้ายรายการ "ผ่อนเดือนนี้แล้ว" ไปรอบที่ติ๊กแล้ว ได้สองงวดในรอบเดียว | **ปิด ไม่ต้องทำ** · superseded by JJ-117 (ปุ่มถูกเอาออก) · พักไว้ (PO 26 ธ.ค.) |
 | JJ-77 | บั๊ก: ลบรายการจ่ายบิลหนึ่งรายการ แล้วรายการจ่ายอื่นของบิลเดียวกันไม่จัดงวดใหม่ | เสร็จ (PR #143) ขึ้น prod แล้ว · regression CD-24 ยังไม่มี e2e spec |
 | JJ-78 | หน้าสรุปรายเดือน: ลิงก์ "ดูทั้งหมด" | เสร็จ (PR #144) ขึ้น prod แล้ว · PR เดียวกับ JJ-79 |
 | JJ-79 | หน้ารายการทั้งหมด: เลือกเดือน แถบสรุป รายการตามวัน | เสร็จ (PR #144) ขึ้น prod แล้ว · regression AT-1..10 ยังไม่มี e2e spec |
@@ -106,15 +107,15 @@
 | JJ-83 | Lab เป้าหมาย: ตาราง goals + สูตรคำนวณ (ไม่มี UI) | เสร็จ (PR #161) ขึ้น prod แล้ว |
 | JJ-84 | Lab เป้าหมาย: เมนูล่าง "เป้าหมาย" ย้ายหนี้ & แผน + G1, G2 | เสร็จ (PR #167) ขึ้น prod แล้ว |
 | JJ-85 | Lab เป้าหมาย: เป้าปลดหนี้ระหว่างทาง G3 | เสร็จ (PR #171) ขึ้น prod แล้ว |
-| JJ-86 | Lab เป้าหมาย: เป้าเก็บเงิน S1–S3 | **รอ PO สั่งเริ่ม** · ขนาด M–L · หลัง JJ-84 |
-| JJ-87 | Lab เป้าหมาย: การ์ดฉลองในแชท G4 | เสร็จ (PR #211) ขึ้น prod แล้ว |
+| JJ-86 | Lab เป้าหมาย: เป้าเก็บเงิน S1–S3 | **รอ PO สั่งเริ่ม** · PO ตัดสิน 26 ธ.ค.: ผูกเป้ากับกระเป๋าเก็บเงิน (JJ-138) · ต้องอัปเดตดีไซน์ก่อน · ขนาด M–L · หลัง JJ-84 |
+| JJ-87 | Lab เป้าหมาย: การ์ดฉลองในแชท G4 | เสร็จ (PR #211) ขึ้น prod แล้ว · **PO ตัดสินใจตัด 26 ธ.ค. (JJ-137): ไม่ทำเพิ่ม** · รอ PO ยืนยันว่าจะถอดของที่ขึ้นแล้วออกไหม |
 | JJ-88 | เป้าเก็บเงิน: ไม่ขึ้น "ช้ากว่าแผน" ในวันแรก | เสร็จ (PR #165) ขึ้น prod แล้ว |
 | JJ-104 | e2e: ให้ SL-1 (อ่านสลิป OCR) รันได้ โดยเสิร์ฟข้อมูล tesseract ในเครื่อง | เสร็จ (PR #213) ขึ้น prod แล้ว |
 | JJ-105 | e2e: เปิด AI ใน demo mode เฉพาะตอนเทส เพื่อให้ AI-2 รันได้ | เสร็จ (PR #214) |
 | JJ-106 | แก้มูลค่าพอร์ตลงทุนแล้วค่าใหม่ต่อท้ายค่าเก่า (AC-2) | เสร็จ (PR #215) |
 | JJ-107 | ชื่อบัญชีหลักใหม่ใน toast หลังลบ ไม่ตรงกับเซิร์ฟเวอร์ (P0002 บนบัญชีหลัก) | เสร็จ (PR #264) ขึ้น prod แล้ว |
 | JJ-108 | e2e spec ของ REGRESSION flow WA-6b และ WA-6c | เสร็จ (PR #263) · WA-6b และ WA-6c เป็น `test.fixme` เพราะต้องมี Supabase |
-| JJ-109 | e2e specs ของการลบบัตรและบัญชี (SD-1..SD-17) | พร้อมทำ · `tester` |
+| JJ-109 | e2e specs ของการลบบัตรและบัญชี (SD-1..SD-17) | เสร็จ (PR #280) |
 | JJ-89 | เป้าหมาย G1: "หนี้ 0 ก้อน" ทั้งที่ยอดรวม > 0 (นับก้อนกับยอดรวมใช้กฎต่างกัน) | เสร็จ (PR #170) ขึ้น prod แล้ว |
 | JJ-90 | รายการ "ลำดับการปิดหนี้ที่แนะนำ" ตกการ์ดที่เครดิตมากกว่าผ่อนคงเหลือ (ไม่ตรงกับยอดรวม) | เสร็จ (PR #177) ขึ้น prod แล้ว |
 | JJ-91 | เมนูล่าง: เรียงใหม่ แชท > สรุป > บัญชี > เป้าหมาย | เสร็จ (PR #174) ขึ้น prod แล้ว |
@@ -132,7 +133,7 @@
 | JJ-103 | ลบหลายรายการที่ผูกบัตรทีเดียว ไม่ติดลิมิต URL (RPC) | รอ enhance · priority ต่ำ · ยังไม่ต้องทำ |
 | JJ-117 | ผ่อนเดินตามรอบบิลเอง ไม่ผูกกับการชำระบิล (เอาปุ่ม "ผ่อนเดือนนี้แล้ว" ออก) | เสร็จ (PR #245) ขึ้น prod แล้ว · `0021_installment_paid_as_of.sql` รันแล้ว |
 | JJ-118 | นำเข้าสลิปหลายใบจากแกลเลอรีทีเดียว (สูงสุด 10) | เสร็จ (PR #228) |
-| JJ-119 | แยก `src/store/data.ts` เป็นโมดูลตามโดเมน (ไม่เปลี่ยนพฤติกรรม) | พร้อมทำ · JJ-117 และ JJ-118 merge แล้ว · ขนาด M |
+| JJ-119 | แยก `src/store/data.ts` เป็นโมดูลตามโดเมน (ไม่เปลี่ยนพฤติกรรม) | เสร็จ (PR #278) |
 | JJ-120 | จำกัด AI 50 ครั้งต่อคนต่อวัน | เสร็จ (PR #230) ขึ้น prod แล้ว · `0020_ai_usage.sql` รันแล้ว |
 | JJ-121 | vitest ไม่รัน worktree อื่น + ล็อก Node 22 | เสร็จ (PR #234) |
 | JJ-122 | refresh เฉพาะข้อมูลที่เปลี่ยน | รอ JJ-27 วัดผลก่อน · ขนาด M–L |
@@ -150,9 +151,9 @@
 | JJ-134 | ส่งออกข้อมูลทั้งหมดเป็น CSV | เสร็จ (PR #261) ขึ้น prod แล้ว |
 | JJ-135 | การ์ดสรุปรายสัปดาห์ในแชท | รอดีไซน์ · ขนาด S–M |
 | JJ-136 | ข้อเสนอ: JJ-01 เหลือแค่ 0% และ flat | PO ตัดสินใจ 25 ธ.ค.: ถูกแทนที่ด้วย JJ-01 ฉบับเล็ก (PR #217 ปิด) |
-| JJ-137 | ข้อเสนอ: ตัด JJ-87 การ์ดฉลอง | บันทึกไว้ · PO ยังไม่ตัดสินใจ |
-| JJ-138 | ข้อเสนอ: JJ-86 เป้าเก็บเงินเป็นเป้าบนกระเป๋าเก็บเงิน | บันทึกไว้ · PO ยังไม่ตัดสินใจ |
-| JJ-139 | ข้อเสนอ: พัก ticket เก่า + ไม่เพิ่มตัวอ่าน Statement ธนาคารใหม่ | บันทึกไว้ · PO ยังไม่ตัดสินใจ |
+| JJ-137 | ข้อเสนอ: ตัด JJ-87 การ์ดฉลอง | **PO ตัดสินใจแล้ว 26 ธ.ค.: ตัด** |
+| JJ-138 | ข้อเสนอ: JJ-86 เป้าเก็บเงินเป็นเป้าบนกระเป๋าเก็บเงิน | **PO ตัดสินใจแล้ว 26 ธ.ค.: ผูกกับกระเป๋า** |
+| JJ-139 | ข้อเสนอ: พัก ticket เก่า + ไม่เพิ่มตัวอ่าน Statement ธนาคารใหม่ | ตัดสินบางส่วน 26 ธ.ค. (JJ-11, JJ-30 ทำ; JJ-05 เสร็จแล้ว) · ที่เหลือ PO ยังไม่ตัดสินใจ |
 | JJ-141 | แก้ยอดบิลล่าสุดของบัตร + ป้าย "จาก Statement" ให้ตรงจริง | เสร็จ (PR #231) ขึ้น prod แล้ว · migration `0019_card_bill.sql` |
 | JJ-142 | จ่ายค่างวดสินเชื่อ: ระบุยอด เลือกกระเป๋า และโปะเพิ่มได้ + จัดแนวปุ่ม | เสร็จ (PR #237) ขึ้น prod แล้ว |
 | JJ-151 | บัตรเครดิต: เก็บ "ยอดที่ใช้ไป" แยกจากยอดบิลล่าสุด | เสร็จ (PR #273) ขึ้น prod แล้ว · migration `0022_card_used_anchor.sql` รันแล้ว |
@@ -291,7 +292,7 @@ JJ-13 เพิ่ม sheet/screen ทุกตัวใน `store/ui.ts` ไว
 ### JJ-10 · เตือนเมื่อจดรายการซ้ำ
 | | |
 |---|---|
-| สถานะ | **บล็อก: รอดีไซน์** |
+| สถานะ | **พักไว้ (PO 26 ธ.ค.)** (เดิม: บล็อก รอดีไซน์) |
 | Branch | `feat/duplicate-check` (ประมาณ) |
 
 **แนวคิด:** ก่อนบันทึก ถ้าเจอรายการวันเดียวกัน ยอดเท่ากัน หมวดเดียวกัน และข้อความที่พิมพ์คล้ายกัน ให้ถามผู้ใช้ว่า "รายการนี้จดซ้ำหรือเปล่า" ผู้ใช้ต้องกดยืนยันก่อนจึงจะบันทึก เพื่อกันข้อมูลซ้ำ
@@ -300,22 +301,54 @@ JJ-13 เพิ่ม sheet/screen ทุกตัวใน `store/ui.ts` ไว
 
 ---
 
-### JJ-11 · แนะนำรายการที่จดบ่อยตอนพิมพ์
+### JJ-11 · Frequent-entry suggestions while typing in chat
 | | |
 |---|---|
-| สถานะ | **บล็อก: รอดีไซน์** |
-| Branch | `feat/frequent-suggestions` (ประมาณ) |
+| Status | **รอดีไซน์ (PO สั่งทำ 26 ธ.ค.)** |
+| Phase / Priority | Enhance / medium |
+| Size | M (S for logic + tests, M with the suggestion strip UI and sheet states) |
+| Owner | `feature-dev` after the design is ready |
+| Branch | `feat/frequent-suggestions` |
+| Design | pending — Design canvas, chat page (follow the existing chat screen frames); fill the frame link here when done |
+| Depends on | design |
+| Likely files | `src/features/chat-logger/ChatTab.tsx` (the `<textarea aria-label="พิมพ์รายการค่าใช้จ่าย">`, ~line 750, `text` state), new `src/features/chat-logger/frequentItems.ts` + test (pure ranking function), new suggestion strip component, `src/store/data.ts` (read `transactions` only; no new data), `docs/REGRESSION.md` |
+| Migration | none (computed from existing transactions) |
 
-**แนวคิด:** รายการที่ผู้ใช้จดบ่อย (ประมาณ 5–10 ครั้งขึ้นไป เช่น "grabwin") ถือว่าใช้ประจำ พอพิมพ์ตัวแรก เช่น "G" ให้ขึ้นคำแนะนำ "grabwin" ให้กดเลือกได้เลย
+**User story:** As a user who logs the same things often (e.g. "grabwin"), I want to see my usual entries as I type the first letters, so that I can log with one tap.
 
-**ต้องตัดสินตอนดีไซน์:** เกณฑ์จำนวนครั้ง, นับย้อนหลังนานแค่ไหน, แนะนำได้กี่รายการ, กดแล้วเติมแค่ข้อความหรือเติมหมวด/ยอดด้วย
+**Now:** the chat input is a plain `textarea`; nothing is suggested while typing. Every entry is typed in full or parsed by the AI.
+
+**Idea:** an item logged often (about 5–10 times or more) counts as a habit. Typing "G" shows "grabwin" as a tap target above the keyboard.
+
+**To settle in design (PO asked the design to decide):**
+1. Threshold: how many times before an item counts as frequent.
+2. Lookback window: how far back to count (all time, 90 days, ...).
+3. How many suggestions show at once.
+4. Tap behaviour: fill the text only, or also the usual category / amount / wallet.
+5. (BA addition) Match rule: prefix of the item name or any word; Thai has no spaces, so prefix on the name is the safe default.
+6. (BA addition) How the strip looks on the empty input (no suggestions until the first letter?) and with a pasted multi-line list (no suggestions).
+
+**Findings / suggested approach:** build a pure `frequentItems(transactions, now, opts)` that groups by normalized note, counts within the window and returns the top N with their most common category, amount and wallet. The UI only reads it, so the threshold, window and N are constants the design sets. Never suggest from deleted or transfer rows.
+
+**Acceptance criteria (draft, finalize after design)**
+- [ ] Typing the first character shows matching frequent items (count at or above the threshold, inside the window), most frequent first, at most N.
+- [ ] Items below the threshold or outside the window never appear.
+- [ ] Tapping a suggestion does what the design says (text only, or text plus category / amount / wallet) and the user can still edit before sending.
+- [ ] No suggestions for an empty input, a multi-line paste, or while recording.
+- [ ] Works in demo mode and with no transactions (strip hidden, no error).
+- [ ] Tests: `frequentItems` unit tests (threshold edge, window edge, ties, Thai text, case-insensitive Latin) and a `ChatTab` test for show / tap / hide.
+- [ ] `docs/REGRESSION.md` chat-logger flow gets the suggestion steps.
+
+**junior can do:** the `frequentItems` unit tests once the function signature is fixed.
+
+**Out of scope (noted):** the recurring-reminder idea (JJ-10); suggestions from other apps or from the AI.
 
 ---
 
 ### JJ-12 · Tutorial ครั้งแรก: แตะตามจุด 4 ขั้น (แชท → บัญชี → บัตร)
 | | |
 |---|---|
-| สถานะ | **รอ enhance · priority ต่ำ · ยังไม่ต้องทำ** อย่าเพิ่งรับงานจนกว่า PO จะสั่งเริ่ม และมีคำถามรอ PO ตอบ (ด้านล่าง) |
+| สถานะ | **พักไว้ (PO 26 ธ.ค.)** · เดิม: รอ enhance · priority ต่ำ · ยังไม่ต้องทำ อย่าเพิ่งรับงานจนกว่า PO จะสั่งเริ่ม และมีคำถามรอ PO ตอบ (ด้านล่าง) |
 | เฟส / ความสำคัญ | enhance / ต่ำ |
 | ขนาด | M |
 | Branch | `feat/onboarding-tutorial` |
@@ -446,23 +479,47 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 
 ## รอ enhance (ยังไม่ตัดสินใจว่าจะทำ)
 
-### JJ-30 · ฟอร์มบัตร: เพิ่ม CardX เป็นผู้ออกบัตรแยกจาก SCB
+### JJ-30 · Card form: add CardX as its own issuer, separate from SCB
 | | |
 |---|---|
-| สถานะ | **รอ enhance** อย่าทำจนกว่า PO จะย้ายเข้า sprint |
-| เฟส / ความสำคัญ | ต่ำ (ตอนนี้บัตร CardX บันทึกเป็น `SCB` ใช้งานได้ปกติ) |
-| ขนาด | S |
+| Status | **พร้อมทำ** (PO 26 Dec 2026: separate SCB and CardX) |
+| Phase / Priority | Enhance / low |
+| Size | S |
+| Owner | `feature-dev` |
 | Branch | `feat/cardx-issuer` |
-| ไฟล์ที่น่าจะแตะ | `src/features/cards-and-debt/CardForm.tsx` (`BANKS`), `src/lib/statement/newCard.ts` (จาก JJ-21) |
-| ขึ้นกับ | JJ-21 (ใช้ตารางแปลงธนาคารของ `cardDraftFrom`) |
+| Design | none (one more chip in the existing bank chip row) |
+| Depends on | none (JJ-21 is merged) |
+| Likely files | `src/lib/banks.ts` (`BANKS`), `src/lib/statement/newCard.ts` (`CARD_BANK`), `src/lib/statement/newCard.test.ts`, `src/lib/bankStatement/match.ts` (check only, ~line 90), `docs/REGRESSION.md` |
 
-**ที่มา:** CardX แยกบริษัทออกจาก SCB แล้ว แต่ฟอร์มเพิ่มบัตรมีแค่ชิป `SCB` ใน JJ-21 PO ให้บันทึกบัตร CardX เป็น `SCB` ไปก่อน (คำถามข้อ 5)
+**User story:** As a CardX card holder, I want CardX to be its own bank in the card form, so that my card is not labelled SCB and shared limits do not mix with SCB cards.
 
-**ถ้าได้ทำ:**
-- เพิ่มชิป `CardX` ในรายการผู้ออกบัตรของฟอร์ม พร้อมสีของตัวเอง
-- Statement ของ CardX (`bank: 'cardx'`) กรอกธนาคารเป็น `CardX` แทน `SCB`
-- วงเงินร่วมจับกลุ่มด้วย `bank_name` บัตร CardX จึงแชร์วงเงินได้แค่กับบัตร CardX ด้วยกัน
-- บัตร CardX ที่บันทึกเป็น `SCB` ไว้แล้ว: ไม่ย้ายให้อัตโนมัติ ผู้ใช้เปลี่ยนเองในฟอร์มแก้ไขบัตร (ถ้า PO อยากให้ย้ายให้ ต้องคุยกันก่อน เพราะแยกไม่ได้แน่ว่าบัตร SCB ใบไหนเป็น CardX)
+**Now (checked against code):**
+- The card form chips come from `BANKS` in `src/lib/banks.ts` (`CardForm.tsx:129` maps it); there is no `CardX` entry. Colour comes from the same list (`bankColor`), so a bank colour map does not exist elsewhere.
+- `CARD_BANK` in `src/lib/statement/newCard.ts:7` maps `cardx: 'SCB'`, so `cardDraftFrom` fills the new card from a CardX statement as `SCB`.
+- Shared limit groups by exact `bank_name` (`CardForm.tsx:45` filters `c.bank_name === f.bank`), so after the change CardX cards only share a limit with other CardX cards. No change needed there.
+- `src/lib/bankStatement/match.ts:90` lists `cardx` as a card word under the `scb` issuer. It reads `${bank_name} ${card_name}`, so a card with bank `CardX` still matches a bank-statement row that names SCB plus a credit word. Verify with a test.
+
+**Suggested fix:**
+- Add `['CardX', <colour>]` to `BANKS`, before `'อื่นๆ'` (colour is a dev pick that reads differently from SCB's `#1E293B`; PO may change it).
+- Change `CARD_BANK.cardx` to `'CardX'`.
+- Update `newCard.test.ts` (the CardX case now expects `CardX` and its chip colour).
+- Add a `match.ts` test: a card with `bank_name: 'CardX'` is matched by an SCB-named bank row with a credit-card word or its last 4 digits.
+
+**Acceptance criteria**
+- [ ] The card form shows a `CardX` chip with its own colour; picking it saves `bank_name = 'CardX'`.
+- [ ] Importing a CardX statement into a new card pre-fills bank `CardX` with that chip's colour (not `SCB`).
+- [ ] A CardX card and an SCB card never appear in each other's shared-limit pool list; two CardX cards can share a limit.
+- [ ] A bank-statement row that pays a `CardX` card still matches it (test in `match` tests).
+- [ ] Existing cards saved as `SCB` are not changed by the app (no migration).
+- [ ] `npm test`, lint and build pass; `docs/REGRESSION.md` statement-import / cards flow gets a line: "import a CardX statement, new card is bank CardX; add a card by hand and the CardX chip exists".
+
+**junior can do:** the `BANKS` entry and the `newCard.test.ts` expectation update.
+
+**Question for PO (not decided here):** existing CardX cards saved as `SCB` stay as they are and the user changes the bank in the edit form. The code cannot tell which SCB cards are CardX (no field says so), except by guessing from `card_name` containing "CardX". Do you want that guess applied as a one-time automatic move, or leave it to users? Default if no answer: leave to users.
+
+**Out of scope (noted):** auto-moving existing cards; other issuers.
+
+---
 
 ### JJ-103 · Linked-transactions multi-delete: no URL-length limit (RPC with an id array)
 | | |
@@ -590,7 +647,7 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 ### JJ-06 · แท็บสุขภาพการเงิน
 | | |
 |---|---|
-| สถานะ | **พักไว้** ยังไม่ทำเร็วๆ นี้ |
+| สถานะ | **พักไว้ (PO 26 ธ.ค.)** ยังไม่ทำเร็วๆ นี้ |
 | ดีไซน์ | `3` สุขภาพการเงิน |
 | อ้างอิง | `src/features/financial-health/README.md` |
 
@@ -700,7 +757,7 @@ Expected:
 
 | | |
 |---|---|
-| Status | **เขียนเตรียมไว้ ยังไม่ทำ** · only when the case becomes reachable |
+| Status | **พักไว้ (PO 26 ธ.ค.)** · was: written ahead, not started · only when the case becomes reachable |
 | Phase / Priority | low |
 | Size | S |
 | Owner | `bug-fixer` opus |
@@ -719,7 +776,7 @@ Expected:
 
 | | |
 |---|---|
-| Status | **Waiting on PO** |
+| Status | **พักไว้ (PO 26 ธ.ค.)** (was: Waiting on PO) |
 | Phase / Priority | low |
 | Size | S |
 | Owner | `feature-dev` (main session) once answered |
@@ -843,7 +900,7 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 
 | | |
 |---|---|
-| Status | **รอ PO สั่งเริ่ม** (Lab) |
+| Status | **รอ PO สั่งเริ่ม** (Lab) · PO decided 26 Dec: goal is tied to a savings wallet (JJ-138); design must be updated first |
 | Phase / Priority | Lab · medium |
 | Size | M–L (may split: `S1`+`S2` then `S3`) |
 | Owner | `feature-dev` **opus** (`scripts/dispatch.sh JJ-86 feat/savings-goal --model opus --review-model opus`) |
@@ -854,6 +911,11 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 | Migration | none (JJ-83 table) |
 
 **User story:** As a user (with or without debt), I want to set an amount to save by a month in a savings wallet and see my progress, so that I save steadily.
+
+**PO decision 26 Dec 2026 (JJ-138): the goal lives on a savings wallet.** A savings goal is a target (amount, month) attached to one `save` wallet; progress is that wallet's balance, the same figure as บัญชีของฉัน. Rules that follow:
+- Every goal has a wallet (`account_id` required for `kind: 'save'`); no goal without a wallet and no separate deposit ledger. "โอนเข้าเป้านี้" stays the normal wallet transfer.
+- The S2 wallet choice (new `save` wallet or an existing one) already matches this. Keep the S1–S3 screens below as the scope; the design `S1`–`S3` must be updated to the wallet-based version first (wallet shown on S2 and S3, wallet balance as progress, wallet-gone state) before a dev starts. Design task goes to the Design canvas; this ticket stays "รอ PO สั่งเริ่ม".
+- Open for design: whether the wallet row in บัญชีของฉัน shows a small progress bar for its goal.
 
 **`S1` · no debt, no savings goal**
 - Praise line that there is no debt left (artboard copy).
@@ -1220,10 +1282,12 @@ Source: code + design-system review approved by the PO on 25 Dec. Suggested orde
 
 | | |
 |---|---|
-| Status | **บันทึกไว้ · PO ยังไม่ตัดสินใจ** |
+| Status | **Decided 26 Dec 2026: CUT** (PO) |
 | Related | JJ-87 has PR #211 open (conflicting with main) |
 
-**Proposal:** do not ship G4. Close PR #211 instead of rebasing it.
+**Decision:** JJ-87 is cut: no more work on the celebration card `G4`. Note: JJ-87 is recorded as done in `docs/BACKLOG-DONE.md` (PR #211 merged, live: `src/features/goals/GoalChatCard.tsx`), so the proposal text below ("close PR #211") is out of date. **Open question for PO:** also remove the card that is already live (small removal ticket), or leave it as is? Until answered, nothing is removed.
+
+**Original proposal:** do not ship G4. Close PR #211 instead of rebasing it.
 
 **Trade-off:**
 - Gain: no rebase work, less chat clutter, fewer celebration edge cases (repeat, reset, undo).
@@ -1235,10 +1299,12 @@ Source: code + design-system review approved by the PO on 25 Dec. Suggested orde
 
 | | |
 |---|---|
-| Status | **บันทึกไว้ · PO ยังไม่ตัดสินใจ** |
+| Status | **Decided 26 Dec 2026: YES, tie the goal to a wallet** (PO) |
 | Related | JJ-86 (S1–S3, M–L); savings wallets already exist |
 
-**Proposal:** keep S1 only: a savings goal is a target amount (and optional date) attached to an existing "save" wallet; progress = that wallet's balance. No separate goal ledger or deposit flow.
+**Decision:** the goal is tied to a savings wallet. JJ-86 is rewritten to say so (S1–S3 kept as scope; design to be updated). The "S1 only" size cut below was not chosen.
+
+**Original proposal:** keep S1 only: a savings goal is a target amount (and optional date) attached to an existing "save" wallet; progress = that wallet's balance. No separate goal ledger or deposit flow.
 
 **Trade-off:**
 - Gain: no second system that overlaps savings wallets; size M–L → about S–M.
@@ -1250,15 +1316,24 @@ Source: code + design-system review approved by the PO on 25 Dec. Suggested orde
 
 | | |
 |---|---|
-| Status | **บันทึกไว้ · PO ยังไม่ตัดสินใจ** |
+| Status | **Partly decided 26 Dec 2026; stays open for the rest** |
+
+**Decided so far (PO, 26 Dec):**
+- JJ-11 comes OUT of the park list: PO wants it built (now a proper ticket, "รอดีไซน์").
+- JJ-30 comes OUT: PO wants it built (now "พร้อมทำ").
+- JJ-05 is already done (PR #225); removed from the list.
+
+**Also decided (PO, 26 Dec, later):** PARK JJ-06, JJ-10, JJ-12, JJ-64, JJ-69, JJ-76 (status "พักไว้ (PO 26 ธ.ค.)" on each). JJ-48 was meant to be done now, but it is already done (PR #209, live), so nothing to start; see the change log.
+
+**Still undecided:** only the "no new bank statement parsers" point. JJ-139 stays open for it.
 
 **Proposal:** move these to "parked" (or close):
-- JJ-05 delete chat messages
+- ~~JJ-05 delete chat messages~~ (done, PR #225)
 - JJ-06 health tab
 - JJ-10 duplicate warning
-- JJ-11 suggestions
+- ~~JJ-11 suggestions~~ (PO: build)
 - JJ-12 tutorial
-- JJ-30 CardX issuer
+- ~~JJ-30 CardX issuer~~ (PO: build)
 - JJ-48 reviewer follow-ups
 - JJ-64 loan-by-card double count
 - JJ-69 login chip colour
@@ -1419,3 +1494,5 @@ Also: no new bank statement parsers until users ask for a bank.
 | 25 ธ.ค. 69 | JJ-152, JJ-150 | PO approved the CuApp design frames; JJ-152 + JJ-150 go to one worker after JJ-151 merges. |
 | 25 ธ.ค. 69 | JJ-153 (new) | PO read the payment buttons "แก้ไข / ยกเลิก" as the loan's own edit and delete. Not a bug. PO approved: rename to "แก้ยอดที่จ่าย / ยกเลิกการจ่าย" and add an arrow on every loan row. Ticket only, no code yet. |
 | 26 ธ.ค. 69 | JJ-154 (new) | PO: the "จ่ายจาก" switch is a pin for the chat only. Card and loan payments must list every wallet. Replaces the list rule of the card-payment wallet ticket. |
+| 26 ธ.ค. 69 | JJ-137, JJ-138, JJ-139, JJ-11, JJ-30 | PO decided: JJ-137 cut the celebration card (JJ-87); JJ-138 savings goal tied to a savings wallet (JJ-86 rewritten, design to be updated); JJ-139 partly: JJ-11 and JJ-30 taken out of the park list and will be built, rest still open. JJ-11 expanded into a ticket, "รอดีไซน์" (Design canvas, chat page). JJ-30 ready for `feature-dev`; existing SCB-labelled CardX cards not auto-moved (question left for PO). JJ-109 and JJ-119 marked done in the overview. Open question: remove the already-live JJ-87 card? |
+| 26 ธ.ค. 69 | JJ-139, JJ-06, JJ-10, JJ-12, JJ-64, JJ-69, JJ-76, JJ-48 | PO parked JJ-06, 10, 12, 64, 69, 76 (status rows updated). PO asked to do JJ-48 now, but JJ-48 is already done (PR #209) and its follow-ups JJ-107 (PR #264) and JJ-108 (PR #263) are done too, so it was NOT moved back from `BACKLOG-DONE.md`. Waiting for PO to say what is still missing, if anything. |
