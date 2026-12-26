@@ -308,49 +308,65 @@ JJ-13 เพิ่ม sheet/screen ทุกตัวใน `store/ui.ts` ไว
 ### JJ-11 · Frequent-entry suggestions while typing in chat
 | | |
 |---|---|
-| Status | **พร้อมทำ (ดีไซน์เสร็จ 26 ธ.ค., แก้เป็น tooltip)** |
+| Status | **พร้อมทำ (ดีไซน์เสร็จ 26 ธ.ค., แก้เป็น tooltip; PO เพิ่มปุ่ม X ไม่แนะนำอีก 26 ธ.ค., ดีไซน์ X เสร็จ: 1i–1l)** |
 | Phase / Priority | Enhance / medium |
 | Size | M |
 | Owner | `feature-dev` |
 | Branch | `feat/frequent-suggestions` |
-| Design | Design canvas, chat page: [1i SuggestTyping](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SuggestTyping) · [1j SuggestNarrow](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SuggestNarrow) · [1k SuggestPicked](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SuggestPicked) |
+| Design | Design canvas, chat page: [1i SuggestTyping](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SuggestTyping) · [1j SuggestNarrow](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SuggestNarrow) · [1k SuggestPicked](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SuggestPicked) · [1l SuggestDismissed](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SuggestDismissed) (X dismissed) |
 | Depends on | none |
-| Likely files | `src/features/chat-logger/ChatTab.tsx` (input form ~line 717 needs `relative`; `text` state), new `src/features/chat-logger/SuggestPopover.tsx`, new `src/features/chat-logger/frequentItems.ts` + test (pure function), `src/store/data.ts` (read `transactions` only), `docs/REGRESSION.md` |
-| Migration | none (computed from existing transactions) |
+| Likely files | `src/features/chat-logger/ChatTab.tsx` (input form ~line 717 needs `relative`; `text` state), new `src/features/chat-logger/SuggestPopover.tsx`, new `src/features/chat-logger/frequentItems.ts` + test (pure function), new `src/features/chat-logger/suggestDismiss.ts` + test (re-show rule + storage), `src/services/authService.ts` (updateUser helper if needed), `src/store/data.ts` (read `transactions` only), `docs/REGRESSION.md` |
+| Migration | none (computed from existing transactions; dismissals in auth `user_metadata`) |
 
 **User story:** As a user who logs the same things often (e.g. "grabwin"), I want to see my usual names as I type the first letters, so that I can fill the input with one tap.
 
 **Now:** the chat input is a plain `textarea`; nothing is suggested while typing. Every entry is typed in full or parsed by the AI.
 
-**Decided (PO, 26 Dec, from a canvas comment; replaces the earlier chip-row decisions):**
+**Decided (PO, 26 Dec; replaces the earlier chip-row and 8-in-90 decisions):**
 1. Not chips. A small tooltip/popover anchored to the chat input, opening UPWARD (never below).
-2. Frequent = same normalized name logged more than 7 times (8 or more) in the last 3 months (90 days).
+2. Frequent = same normalized name logged 5 or more times in the last 30 days (counting back from now; 30 days ago counts, 31 does not). Constants (5 threshold, 30 days, 5 max items) live in one place.
 3. At most 5 items, most frequent first; ties: most recent first.
 4. Match = case-insensitive prefix of the name. Example: frequent Grabfood, Grabwin, Grabcard: typing "G" shows all three; "Grabw" or "grabw" shows only Grabwin. (Thai has no spaces, so prefix on the whole name.)
-5. Tap fills the input with the NAME ONLY (no amount). It does NOT send, the user can edit, the selected wallet/card is unchanged, and the category comes from the parser as today.
-6. Hidden on empty input, when the text already equals a suggestion name exactly (case-insensitive), multi-line text, while recording, and when nothing matches. Never built from deleted or transfer rows.
+5. Tap on a row fills the input with the name plus ONE trailing space (e.g. "Grabwin "), caret at the end, and the input keeps focus so the keyboard stays open. It does NOT send, the user types the amount next, the selected wallet/card is unchanged, and the category comes from the parser as today.
+6. Hidden on empty input, when the text already equals a suggestion name exactly (case-insensitive, ignoring the trailing space), multi-line text, while recording, and when nothing matches.
+7. Dismiss: each row has an X button. Tapping X removes that name from the popover and remembers it; a dismissed name stays hidden. It comes back only when, in a calendar month AFTER the month it was dismissed, it is logged 5+ times again. When it comes back, the dismissal record is cleared and the user can dismiss it again.
+8. Close the popover on tap outside, when the input loses focus, and on Escape (mobile has no Escape).
 
-**UI:** popover with header "จดบ่อย", then one row per item: 44px tap target, history icon, the typed prefix in bold, rest of the name normal. Small caret at the bottom pointing down to the input. It sits inside the input form wrapper (`relative`), absolute `bottom-full` above the input, and covers the pay-chip row ("จ่ายด้วย") while open. No layout shift (nothing below or around moves). Frames: 1i typing "G" (all matches), 1j narrowed ("Grabw"), 1k after tap (input filled, popover closed). Escape closes it. Arrow-key navigation is nice-to-have, not required.
+**Name source (checked in code):** there is no `note` field. Use `item_title` (`src/types/database.ts:186`), trimmed + lowercased. Count only rows typed in chat (have `metadata.message_id`). Exclude: types TRANSFER and CARD_BILL_PAYMENT; statement imports (`metadata.statement`); slips (`metadata.slip`); subscriptions and loans (`metadata.subscription_id`, `metadata.loan_id`); the placeholder title `รายการ`. Known limitation, accepted by PO: the parser appends text after the amount to the title ("grabwin 50 ไปออฟฟิศ" becomes "grabwin ไปออฟฟิศ", see `src/lib/multiParser.ts:110-133`), so such variants count as separate names. Transactions are hard-deleted (no `deleted_at`), so deleted rows are never counted without any extra code.
 
-**Findings / suggested approach:** build a pure `frequentItems(transactions, now, typed)` returning names only (no amount logic). Normalize the note (trim, lowercase), count within 90 days, keep count >= 8, filter by prefix of the normalized `typed`, drop a name equal to the typed text, sort by count desc then latest date desc, top 5. Show the original-case name of the latest entry. Constants (8, 90, 5) live in one place. `SuggestPopover` is a small local component in the chat-logger folder; it only reads the list and calls `onPick(name)`.
+**UI:** popover with header "จดบ่อย", then one row per item: 44px tap target, history icon, the typed prefix in bold, rest of the name normal, and an X button on the right (44px target, `aria-label` "ไม่แนะนำ <name> อีก"). Small caret at the bottom pointing down to the input. It sits inside the input form wrapper (`relative`), absolute `bottom-full` above the input, and covers the pay-chip row ("จ่ายด้วย") while open. No layout shift. Frames: 1i typing "G" (all matches), 1j narrowed ("Grabw"), 1k after tap (input filled, popover closed). The designer is adding the X to 1i/1j/1k on the same canvas; follow the frames once updated. Tapping X must not fill the input and must not close the popover through the blur rule while other items remain (use `onMouseDown`/`onPointerDown` `preventDefault` so the input keeps focus). Accessibility: popover is `role="listbox"` labelled "รายการที่จดบ่อย"; rows are options; the input has `aria-expanded` and `aria-controls` pointing at the popover. Arrow-key navigation is nice-to-have, not required.
+
+**Dismiss storage (decided by main session):** Supabase auth `user_metadata` key `suggest_dismissed`: a map of normalized name to dismissal date `YYYY-MM-DD`, saved with `supabase.auth.updateUser({ data })` (usage example: `src/services/authService.ts:75`; merge with existing metadata keys, do not overwrite them). Syncs across devices, no migration. Demo mode: `localStorage`. If saving fails: keep it hidden locally for the session, no error toast. Prune entries older than about 3 months on write to keep it small.
+
+**Findings / suggested approach:**
+- `src/features/chat-logger/frequentItems.ts`: pure `frequentItems(transactions, now, typed, dismissed)` returning names only. Apply the exclusions above, normalize, count within 30 days, keep count >= 5, drop dismissed names unless the re-show rule says otherwise, filter by prefix of the normalized `typed`, drop a name equal to the typed text, sort by count desc then latest date desc, top 5. Show the original-case title of the latest entry.
+- `src/features/chat-logger/suggestDismiss.ts` (+ test): pure re-show rule `shouldReshow(dismissedOn, entryDates, now)`: count only entries dated on or after the 1st of a calendar month later than the month of `dismissedOn`, and inside the 30-day window; re-show when that count >= 5. Plus storage helpers: read/write the map (user_metadata or localStorage in demo), prune old entries, clear a name's record when it re-shows.
+- Example: dismissed 2026-12-26; 5 more logs on 28 Dec do NOT bring it back (same month); 4 logs in Jan 2027 do not; 5 logs in Jan 2027 do, and the record is cleared. Edge: if a dismissal is on 31 Dec and 5 logs fall on 1-5 Jan, it comes back.
+- `SuggestPopover` is a small local component in the chat-logger folder; it reads the list and calls `onPick(name)` and `onDismiss(name)`.
 
 **Acceptance criteria**
-- [ ] A name logged 8 times shows; 7 times does not (threshold edge).
-- [ ] An entry dated 90 days ago counts; 91 days ago does not. Entries outside the window are not counted toward the 8.
+- [ ] A name logged 5 times in 30 days shows; 4 times does not (threshold edge).
+- [ ] An entry dated 30 days ago counts; 31 days ago does not.
 - [ ] At most 5 items; ordered by count desc, ties by most recent first.
 - [ ] Prefix match is case-insensitive for Latin ("g" and "G" match "Grabwin"; "grabw" shows only Grabwin when Grabfood/Grabcard are also frequent) and works for Thai names; a name that only contains the typed text in the middle does not match.
-- [ ] Tapping an item sets the input to the name only (no amount), does not send, input stays editable, selected wallet/card unchanged, popover closes.
-- [ ] Hidden for empty input, text exactly equal to a suggestion name (case-insensitive), multi-line text, while recording, and when nothing matches.
-- [ ] Popover opens upward above the input (`bottom-full`), never below; covers the pay-chip row while open; no layout shift of other elements; caret points down to the input.
-- [ ] Header "จดบ่อย"; rows are 44px high with a history icon and the typed prefix in bold; Escape closes.
-- [ ] Deleted and transfer transactions are never counted or suggested.
+- [ ] Not counted: TRANSFER, CARD_BILL_PAYMENT, statement-import, slip, subscription and loan rows, rows without `metadata.message_id`, and the title `รายการ`.
+- [ ] Tapping a row sets the input to the name plus one trailing space, caret at the end, input keeps focus, does not send, wallet/card unchanged, popover closes.
+- [ ] Tapping X hides that name from the popover at once, does NOT fill the input, and the popover stays open if other items remain.
+- [ ] A dismissed name is still hidden after a page reload (and on another device for a signed-in user).
+- [ ] Re-logging a dismissed name 5+ times in the same calendar month does not bring it back.
+- [ ] In a later calendar month, 5 new logs bring it back and clear the dismissal record; 4 do not. After it returns the user can dismiss it again.
+- [ ] Failed save: still hidden for the session, no error toast. Demo mode uses `localStorage`. Entries older than ~3 months are pruned; other `user_metadata` keys are kept.
+- [ ] Hidden for empty input, text exactly equal to a suggestion name, multi-line text, while recording, and when nothing matches.
+- [ ] Popover closes on tap outside, when the input loses focus, and on Escape.
+- [ ] Popover opens upward above the input (`bottom-full`), never below; covers the pay-chip row while open; no layout shift; caret points down.
+- [ ] Header "จดบ่อย"; rows 44px high with history icon, bold typed prefix and X button (44px target, `aria-label` "ไม่แนะนำ <name> อีก"); popover is a listbox labelled "รายการที่จดบ่อย"; input has `aria-expanded` and `aria-controls`.
 - [ ] Works in demo mode and with no transactions (nothing shown, no error).
-- [ ] Tests: `frequentItems` unit tests (edges above, ties, max 5, Thai, Latin case, exact-match hide, deleted/transfer) and a `ChatTab` test for show / tap (name only, not sent, wallet unchanged) / hide.
-- [ ] `docs/REGRESSION.md` chat-logger flow gets the suggestion steps.
+- [ ] Tests: `frequentItems` unit tests (5 vs 4, 30 vs 31 days, ties, max 5, Thai, Latin case, exact-match hide, excluded row types), `suggestDismiss` unit tests (re-show rule: same month, next month 4 vs 5, record cleared, prune), and a `ChatTab` test for show / tap (name + space, focus, not sent, wallet unchanged) / X (hidden, input not filled) / tap-outside close.
+- [ ] `docs/REGRESSION.md` chat-logger flow gets the suggestion and dismiss steps.
 
-**junior can do:** the `frequentItems` unit tests once the function signature is fixed.
+**junior can do:** unit tests for `frequentItems` and for the re-show rule in `suggestDismiss.ts` once the signatures are fixed.
 
-**Out of scope (noted):** the recurring-reminder idea (JJ-10); suggestions from other apps or from the AI; filling amount, category or wallet on tap; required arrow-key navigation.
+**Out of scope (noted):** the recurring-reminder idea (JJ-10); suggestions from other apps or from the AI; filling amount, category or wallet on tap; required arrow-key navigation; merging name variants such as "grabwin" and "grabwin ไปออฟฟิศ"; an "undo dismiss" screen (a dismissed name returns only by the re-show rule). New users will not see the feature for about a month after they start logging (30-day window); just a note.
 
 ---
 
@@ -1632,3 +1648,4 @@ Also: no new bank statement parsers until users ask for a bank.
 | 26 ธ.ค. 69 | JJ-11 | Design done (frames 1i, 1j). Settled: 5+ times, 90 days, max 3, tap fills "name amount" without sending, prefix match. Status now ready for `feature-dev`. |
 | 26 ธ.ค. 69 | JJ-11 | PO changed design from canvas comment: tooltip popover above the input (not chips); frequent = 8+ times in 90 days; max 5; prefix match; tap fills name only. Frames 1i, 1j, 1k. Still ready for `feature-dev`. |
 | 26 ธ.ค. 69 | JJ-156, JJ-157, JJ-158 (new) | From a REGRESSION.md audit against main: stale RW-5 label, goals has no e2e spec, three sections without flow ids. No PO decision needed. Last regression run 25 ธ.ค. 14:20; user should run /regression. |
+| 26 ธ.ค. 69 | JJ-11 | PO decisions: frequent = 5+ times in 30 days (was 8 in 90); each suggestion has an X to dismiss, it returns only when logged 5+ times again in a later calendar month; dismissals stored in auth `user_metadata.suggest_dismissed` (localStorage in demo, no migration); name from `item_title`, chat-typed rows only; tap fills name + trailing space and keeps focus; close on tap outside/blur/Escape; listbox a11y. Size M. Designer to add the X to frames 1i/1j/1k. |
