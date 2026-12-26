@@ -313,6 +313,7 @@ Use a fake 2-card UOB statement (cards •••• 1111 and •••• 2222, 
 | SM-5 | App has another card. Import; on tab •••• 2222 pick "เป็นบัตรที่มีอยู่แล้วในแอป" | The list disappears (one new card left); flow as before | |
 | SM-6 | Statement with no due date printed (fake). SM-1, tap the button | A card form opens per card (prefilled); "‹" on the 2nd card's form: card 1 stays added, nothing imported, review still usable, card 2 still new | |
 | SM-7 | Any 1-card statement (TTB, Krungsri, CardX, UOB) with an unknown card | Same as before: no list, "เพิ่มบัตรและบันทึก N รายการ" opens the card form | |
+| SM-8 | Import a fake CardX statement (card •••• 1111) with an unknown card, open the card form | Bank chip "CardX" is selected (not "SCB") and the CardX chip is in the bank list with its own colour (JJ-30); a CardX card does not offer a shared limit with an "SCB" card; cards already saved as SCB stay SCB until edited | |
 
 ### bank-statement-import (JJ-43, JJ-44, no spec yet)
 

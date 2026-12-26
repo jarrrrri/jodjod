@@ -37,7 +37,7 @@
 | JJ-08 | นำเข้า Statement กรุงศรี | เสร็จ (PR #32) |
 | JJ-09 | หน้าแนบไฟล์: สลิปขึ้นบน | เสร็จ (PR #37) |
 | JJ-10 | เตือนจดซ้ำ | **พักไว้ (PO 26 ธ.ค.)** |
-| JJ-11 | แนะนำรายการที่จดบ่อยตอนพิมพ์ | **พร้อมทำ (ดีไซน์เสร็จ 26 ธ.ค.)** · `feature-dev` · ดีไซน์ 1i / 1j บน Design canvas · ขนาด M |
+| JJ-11 | แนะนำรายการที่จดบ่อยตอนพิมพ์ | **พร้อมทำ (ดีไซน์เสร็จ 26 ธ.ค., แก้เป็น tooltip)** · `feature-dev` · ดีไซน์ 1i / 1j / 1k บน Design canvas · ขนาด M |
 | JJ-12 | Tutorial ครั้งแรก แตะตามจุด 4 ขั้น | **พักไว้ (PO 26 ธ.ค.)** · เดิม: รอ enhance · priority ต่ำ · ยังไม่ต้องทำ · รอ PO ตอบ 6 ข้อ · ดีไซน์ `T0`–`T5` |
 | JJ-13 | ข้อมูลกระเป๋าเงิน + migration 0009 | เสร็จ (PR #24) ขึ้น prod แล้ว · `0009_wallets.sql` รันแล้ว |
 | JJ-14 ถึง JJ-18 | หน้ากระเป๋าเงิน, รายละเอียด, ชีตเงินเข้าออก, เพิ่มกระเป๋า, แชทจ่ายจากกระเป๋า | เสร็จ (PR #25–#29) ขึ้น prod แล้ว |
@@ -308,48 +308,49 @@ JJ-13 เพิ่ม sheet/screen ทุกตัวใน `store/ui.ts` ไว
 ### JJ-11 · Frequent-entry suggestions while typing in chat
 | | |
 |---|---|
-| Status | **พร้อมทำ (ดีไซน์เสร็จ 26 ธ.ค.)** |
+| Status | **พร้อมทำ (ดีไซน์เสร็จ 26 ธ.ค., แก้เป็น tooltip)** |
 | Phase / Priority | Enhance / medium |
-| Size | M (S for logic + tests, M with the chip row UI) |
+| Size | M |
 | Owner | `feature-dev` |
 | Branch | `feat/frequent-suggestions` |
-| Design | Design canvas, chat page: [1i SuggestTyping](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SuggestTyping) · [1j SuggestPicked](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SuggestPicked) |
+| Design | Design canvas, chat page: [1i SuggestTyping](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SuggestTyping) · [1j SuggestNarrow](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SuggestNarrow) · [1k SuggestPicked](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SuggestPicked) |
 | Depends on | none |
-| Likely files | `src/features/chat-logger/ChatTab.tsx` (pay-chip row "จ่ายด้วย" / `PayChip` and the input form, ~line 650-760; `text` state), new `src/features/chat-logger/frequentItems.ts` + test (pure function), optional small `SuggestChip` next to `PayChip`, `src/store/data.ts` (read `transactions` only), `docs/REGRESSION.md` |
+| Likely files | `src/features/chat-logger/ChatTab.tsx` (input form ~line 717 needs `relative`; `text` state), new `src/features/chat-logger/SuggestPopover.tsx`, new `src/features/chat-logger/frequentItems.ts` + test (pure function), `src/store/data.ts` (read `transactions` only), `docs/REGRESSION.md` |
 | Migration | none (computed from existing transactions) |
 
-**User story:** As a user who logs the same things often (e.g. "grabwin"), I want to see my usual entries as I type the first letters, so that I can log with one tap.
+**User story:** As a user who logs the same things often (e.g. "grabwin"), I want to see my usual names as I type the first letters, so that I can fill the input with one tap.
 
 **Now:** the chat input is a plain `textarea`; nothing is suggested while typing. Every entry is typed in full or parsed by the AI.
 
-**Decided (design, PO delegated; settled):**
-1. Frequent = same normalized name logged 5 or more times.
-2. Lookback = last 90 days.
-3. At most 3 suggestions, most frequent first; ties: most recent first.
-4. Tap fills the input with `<name> <usual amount>` (most common amount for that name). It does NOT send, the user can edit, the selected wallet/card is unchanged, and the category comes from the parser as today.
-5. Match = case-insensitive prefix of the name (Thai has no spaces, so prefix on the whole name).
-6. Hidden on empty input, multi-line text, while recording, or when nothing matches. Never built from deleted or transfer rows.
+**Decided (PO, 26 Dec, from a canvas comment; replaces the earlier chip-row decisions):**
+1. Not chips. A small tooltip/popover anchored to the chat input, opening UPWARD (never below).
+2. Frequent = same normalized name logged more than 7 times (8 or more) in the last 3 months (90 days).
+3. At most 5 items, most frequent first; ties: most recent first.
+4. Match = case-insensitive prefix of the name. Example: frequent Grabfood, Grabwin, Grabcard: typing "G" shows all three; "Grabw" or "grabw" shows only Grabwin. (Thai has no spaces, so prefix on the whole name.)
+5. Tap fills the input with the NAME ONLY (no amount). It does NOT send, the user can edit, the selected wallet/card is unchanged, and the category comes from the parser as today.
+6. Hidden on empty input, when the text already equals a suggestion name exactly (case-insensitive), multi-line text, while recording, and when nothing matches. Never built from deleted or transfer rows.
 
-**UI:** one extra chip row labelled "จดบ่อย" between the pay-chip row ("จ่ายด้วย" / `PayChip`) and the input form. Chips reuse the `PayChip` look (40px pill, name + muted amount), `aria-label` "จดบ่อย: <name> <amount> บาท". Row is `role="group"` `aria-label="รายการที่จดบ่อย"` and scrolls horizontally like the pay row. No new shared component beyond an optional small `SuggestChip`. See frames 1i (typing) and 1j (after tap).
+**UI:** popover with header "จดบ่อย", then one row per item: 44px tap target, history icon, the typed prefix in bold, rest of the name normal. Small caret at the bottom pointing down to the input. It sits inside the input form wrapper (`relative`), absolute `bottom-full` above the input, and covers the pay-chip row ("จ่ายด้วย") while open. No layout shift (nothing below or around moves). Frames: 1i typing "G" (all matches), 1j narrowed ("Grabw"), 1k after tap (input filled, popover closed). Escape closes it. Arrow-key navigation is nice-to-have, not required.
 
-**Findings / suggested approach:** build a pure `frequentItems(transactions, now, typed)` that normalizes the note (trim, lowercase), counts within 90 days, keeps count >= 5, filters by prefix of `typed`, sorts by count desc then latest date desc, returns top 3 each with its most common amount. Constants (5, 90, 3) live in one place. The UI only reads it.
+**Findings / suggested approach:** build a pure `frequentItems(transactions, now, typed)` returning names only (no amount logic). Normalize the note (trim, lowercase), count within 90 days, keep count >= 8, filter by prefix of the normalized `typed`, drop a name equal to the typed text, sort by count desc then latest date desc, top 5. Show the original-case name of the latest entry. Constants (8, 90, 5) live in one place. `SuggestPopover` is a small local component in the chat-logger folder; it only reads the list and calls `onPick(name)`.
 
 **Acceptance criteria**
-- [ ] A name logged 5 times shows; 4 times does not (threshold edge).
-- [ ] An entry dated 90 days ago counts; 91 days ago does not (window edge). Entries outside the window are not counted toward the 5.
-- [ ] At most 3 chips; ordered by count desc, ties by most recent first.
-- [ ] Prefix match is case-insensitive for Latin ("g" matches "Grabwin") and works for Thai names; a name that only contains the typed text in the middle does not match.
-- [ ] Tapping a chip sets the input to `<name> <usual amount>` (usual = most common amount; amount tie: most recent), does not send, input is editable, selected wallet/card is unchanged.
-- [ ] Chips hidden for empty input, multi-line text, while recording, and when nothing matches.
+- [ ] A name logged 8 times shows; 7 times does not (threshold edge).
+- [ ] An entry dated 90 days ago counts; 91 days ago does not. Entries outside the window are not counted toward the 8.
+- [ ] At most 5 items; ordered by count desc, ties by most recent first.
+- [ ] Prefix match is case-insensitive for Latin ("g" and "G" match "Grabwin"; "grabw" shows only Grabwin when Grabfood/Grabcard are also frequent) and works for Thai names; a name that only contains the typed text in the middle does not match.
+- [ ] Tapping an item sets the input to the name only (no amount), does not send, input stays editable, selected wallet/card unchanged, popover closes.
+- [ ] Hidden for empty input, text exactly equal to a suggestion name (case-insensitive), multi-line text, while recording, and when nothing matches.
+- [ ] Popover opens upward above the input (`bottom-full`), never below; covers the pay-chip row while open; no layout shift of other elements; caret points down to the input.
+- [ ] Header "จดบ่อย"; rows are 44px high with a history icon and the typed prefix in bold; Escape closes.
 - [ ] Deleted and transfer transactions are never counted or suggested.
-- [ ] Works in demo mode and with no transactions (row hidden, no error).
-- [ ] Row has `role="group"`, `aria-label="รายการที่จดบ่อย"`; chips have the aria-label above; chips are 40px high and the row scrolls horizontally.
-- [ ] Tests: `frequentItems` unit tests (edges above, ties, Thai, Latin case, deleted/transfer) and a `ChatTab` test for show / tap (text filled, not sent, wallet unchanged) / hide.
+- [ ] Works in demo mode and with no transactions (nothing shown, no error).
+- [ ] Tests: `frequentItems` unit tests (edges above, ties, max 5, Thai, Latin case, exact-match hide, deleted/transfer) and a `ChatTab` test for show / tap (name only, not sent, wallet unchanged) / hide.
 - [ ] `docs/REGRESSION.md` chat-logger flow gets the suggestion steps.
 
 **junior can do:** the `frequentItems` unit tests once the function signature is fixed.
 
-**Out of scope (noted):** the recurring-reminder idea (JJ-10); suggestions from other apps or from the AI; setting the category or wallet on tap.
+**Out of scope (noted):** the recurring-reminder idea (JJ-10); suggestions from other apps or from the AI; filling amount, category or wallet on tap; required arrow-key navigation.
 
 ---
 
@@ -1629,4 +1630,5 @@ Also: no new bank statement parsers until users ask for a bank.
 | 26 ธ.ค. 69 | JJ-139, JJ-06, JJ-10, JJ-12, JJ-64, JJ-69, JJ-76, JJ-48 | PO parked JJ-06, 10, 12, 64, 69, 76 (status rows updated). PO asked to do JJ-48 now, but JJ-48 is already done (PR #209) and its follow-ups JJ-107 (PR #264) and JJ-108 (PR #263) are done too, so it was NOT moved back from `BACKLOG-DONE.md`. Waiting for PO to say what is still missing, if anything. |
 | 26 ธ.ค. 69 | JJ-87, JJ-137, JJ-30, JJ-139, JJ-155 (new) | PO answers: JJ-87 live card stays (done, nothing to remove; JJ-137 closed); JJ-30 existing SCB-labelled CardX cards are not auto-migrated, users edit them; JJ-139 closed: stop adding new bank statement parsers. Opened JJ-155 (parked) to start a bank only when a user asks for it |
 | 26 ธ.ค. 69 | JJ-11 | Design done (frames 1i, 1j). Settled: 5+ times, 90 days, max 3, tap fills "name amount" without sending, prefix match. Status now ready for `feature-dev`. |
+| 26 ธ.ค. 69 | JJ-11 | PO changed design from canvas comment: tooltip popover above the input (not chips); frequent = 8+ times in 90 days; max 5; prefix match; tap fills name only. Frames 1i, 1j, 1k. Still ready for `feature-dev`. |
 | 26 ธ.ค. 69 | JJ-156, JJ-157, JJ-158 (new) | From a REGRESSION.md audit against main: stale RW-5 label, goals has no e2e spec, three sections without flow ids. No PO decision needed. Last regression run 25 ธ.ค. 14:20; user should run /regression. |
