@@ -37,7 +37,7 @@
 | JJ-08 | นำเข้า Statement กรุงศรี | เสร็จ (PR #32) |
 | JJ-09 | หน้าแนบไฟล์: สลิปขึ้นบน | เสร็จ (PR #37) |
 | JJ-10 | เตือนจดซ้ำ | **พักไว้ (PO 26 ธ.ค.)** |
-| JJ-11 | แนะนำรายการที่จดบ่อยตอนพิมพ์ | **พร้อมทำ (ดีไซน์เสร็จ 26 ธ.ค., แก้เป็น tooltip)** · `feature-dev` · ดีไซน์ 1i / 1j / 1k บน Design canvas · ขนาด M |
+| JJ-11 | แนะนำรายการที่จดบ่อยตอนพิมพ์ | เสร็จ (PR #294) |
 | JJ-12 | Tutorial ครั้งแรก แตะตามจุด 4 ขั้น | **พักไว้ (PO 26 ธ.ค.)** · เดิม: รอ enhance · priority ต่ำ · ยังไม่ต้องทำ · รอ PO ตอบ 6 ข้อ · ดีไซน์ `T0`–`T5` |
 | JJ-13 | ข้อมูลกระเป๋าเงิน + migration 0009 | เสร็จ (PR #24) ขึ้น prod แล้ว · `0009_wallets.sql` รันแล้ว |
 | JJ-14 ถึง JJ-18 | หน้ากระเป๋าเงิน, รายละเอียด, ชีตเงินเข้าออก, เพิ่มกระเป๋า, แชทจ่ายจากกระเป๋า | เสร็จ (PR #25–#29) ขึ้น prod แล้ว |
@@ -59,7 +59,7 @@
 | JJ-38 | สลับบัญชีหลักโดยยอดไม่เพี้ยน + ลบบัญชีหลักได้ (change request ของ JJ-24) | เสร็จ (PR #75) ขึ้น prod แล้ว · `0012_switch_default_wallet.sql` รันแล้ว · ฝาก/ถอนคงชนิดเดิม ผูก `to_account_id` (PO ยืนยัน) · follow-up เล็ก 3 ข้อจาก reviewer เปิดเป็น JJ-48 แล้ว (รอ PO สั่งเริ่ม) |
 | JJ-47 | JJ-38 follow-ups: pins ตกตอน replay, sign-out ระหว่างบันทึก, ลบกระเป๋าไม่ผ่าน `archive_wallet` | เสร็จ (PR #81) ขึ้น prod แล้ว · แก้บัคที่ tester/reviewer เจอเพิ่ม (show_in_chat หลัง replay, แถวเพิ่มระหว่างรอ) · follow-up เล็ก 3 ข้อจาก reviewer เปิดเป็น JJ-48 แล้ว (รอ PO สั่งเริ่ม) |
 | JJ-39 | ตั้งเป็นบัญชีหลักในฟอร์มกระเป๋า + ป้าย + บัญชีหลักขึ้นก่อน | เสร็จ (PR #83) ขึ้น prod แล้ว · regression WA-8–WA-10 ยังไม่มี e2e spec (อยู่ใน JJ-45b) · ยังไม่ได้ดูหน้าตาในเบราว์เซอร์เทียบ W14 |
-| JJ-30 | ฟอร์มบัตร: เพิ่ม CardX เป็นผู้ออกบัตรแยกจาก SCB | **พร้อมทำ (PO สั่งทำ 26 ธ.ค.)** · `feature-dev` · ขนาด S |
+| JJ-30 | ฟอร์มบัตร: เพิ่ม CardX เป็นผู้ออกบัตรแยกจาก SCB | เสร็จ (PR #288) |
 | JJ-31 | หน้าแนบไฟล์ตามดีไซน์ใหม่: อ่านและบันทึกสลิปในชีต + เมนูใบเสร็จ / Statement บัญชีธนาคาร (ปิดไว้ก่อน) | เสร็จ (PR #56) ขึ้น prod แล้ว · ส่วนผลอ่านสลิปสะอาดยังไม่ได้ลองในเบราว์เซอร์ |
 | JJ-35 | หน้ากระเป๋าเงิน: ไม่กางแถวแรกให้เอง | เสร็จ (PR #69) ขึ้น prod แล้ว · change request ของ JJ-14 |
 | JJ-40 | บัค: ปิด "แสดงในปุ่มจ่ายจาก" แล้ว กระเป๋ายังแสดงในแชท | เสร็จ (PR #87) ขึ้น prod แล้ว · ข้อสังเกตจาก reviewer (ยังไม่แก้): กระเป๋าที่เลือกค้างไว้ในเครื่องอื่นจะกลับมาถูกเลือกหลังเปิดสวิตช์คืนแล้วรีโหลด |
@@ -168,15 +168,16 @@
 | JJ-150 | วงเงินร่วมในหน้า "อัปเดตยอดจากแอปธนาคาร" และกล่องวงเงิน | เสร็จ (PR #274) ขึ้น prod แล้ว · PO ลองบน iPhone จริงแล้ว ไม่มีปัญหา |
 | JJ-153 | แถวสินเชื่อ: ปุ่ม "แก้ยอดที่จ่าย / ยกเลิกการจ่าย" และลูกศร › ที่ทุกแถว | เสร็จ (PR #276) ขึ้น prod แล้ว |
 | JJ-155 | ตัวอ่าน Statement ธนาคารอื่นๆ (ธนาคารใหม่) | **พักไว้ (PO 26 ธ.ค.)**: ทำเมื่อมีผู้ใช้ขอธนาคารนั้น |
-| JJ-154 | จ่ายบิลบัตร / สินเชื่อ: "จ่ายจาก" ต้องแสดงทุกบัญชี ไม่ใช่แค่ที่เปิดให้แสดงในแชท | พร้อมทำ |
+| JJ-154 | จ่ายบิลบัตร / สินเชื่อ: "จ่ายจาก" ต้องแสดงทุกบัญชี ไม่ใช่แค่ที่เปิดให้แสดงในแชท | เสร็จ (PR #286) |
 | JJ-156 | Docs: แก้ชื่อสวิตช์ใน flow RW-5 ของ REGRESSION.md ให้ตรงหน้าจอ | พร้อมทำ |
 | JJ-157 | Test: e2e spec ของเป้าหมาย (`goals.spec.ts`) | พร้อมทำ |
 | JJ-158 | Docs: แปลง 3 section ท้าย REGRESSION.md เป็นตาราง flow | พร้อมทำ |
-| JJ-159 | Bug: นำเข้า Statement จาก sheet แนบไฟล์เปิดไม่ได้ (SI-1, SI-2) | พร้อมทำ (ต้องหาสาเหตุก่อน) |
-| JJ-160 | Test: แก้ AS-3 และ AS-5 ที่ไม่ตรงกฎแล้ว (test ผิด แอปถูก) | พร้อมทำ |
+| JJ-159 | Bug: นำเข้า Statement จาก sheet แนบไฟล์เปิดไม่ได้ (SI-1, SI-2) | เสร็จ (PR #298) |
+| JJ-160 | Test: แก้ AS-3 และ AS-5 ที่ไม่ตรงกฎแล้ว (test ผิด แอปถูก) | เสร็จ (PR #297) |
 | JJ-161 | Test: แก้ SD-1, SD-3, SD-5, SD-15, CD-10 ให้ตรงหน้าจอปัจจุบัน | พร้อมทำ |
 | JJ-162 | Chore: เตือนชัดเจนเมื่อใช้ Node ต่ำกว่า 22 | พร้อมทำ |
 | JJ-163 | Chore: script รอผล CI/PR แทนการ poll `gh pr checks` ของ session | พร้อมทำ |
+| JJ-164 | บางครั้งไม่ขึ้นรายการที่จดบ่อย (JJ-11) | รอ investigate (เป็นอีกค่อยดู) · `bug-fixer` · ขนาดยังไม่รู้ |
 
 **ลำดับที่แนะนำจาก review 25 ธ.ค.:** JJ-121 → JJ-117 และ JJ-118 → JJ-120 → JJ-119 (หลัง JJ-117, JJ-118) → ข้อเสนอลดขอบเขต JJ-136–139 (PO ตัดสินใจ) → JJ-126/JJ-127 ทีละหน้า → JJ-134 → JJ-131 → JJ-132
 
@@ -307,71 +308,6 @@ JJ-13 เพิ่ม sheet/screen ทุกตัวใน `store/ui.ts` ไว
 **แนวคิด:** ก่อนบันทึก ถ้าเจอรายการวันเดียวกัน ยอดเท่ากัน หมวดเดียวกัน และข้อความที่พิมพ์คล้ายกัน ให้ถามผู้ใช้ว่า "รายการนี้จดซ้ำหรือเปล่า" ผู้ใช้ต้องกดยืนยันก่อนจึงจะบันทึก เพื่อกันข้อมูลซ้ำ
 
 **ต้องตัดสินตอนดีไซน์:** "คล้ายกัน" วัดแค่ไหน, หน้าตาคำถาม (ในแชทหรือ sheet), ใช้กับรายการที่นำเข้าจากสลิป/Statement ด้วยไหม
-
----
-
-### JJ-11 · Frequent-entry suggestions while typing in chat
-| | |
-|---|---|
-| Status | **พร้อมทำ (ดีไซน์เสร็จ 26 ธ.ค., แก้เป็น tooltip; PO เพิ่มปุ่ม X ไม่แนะนำอีก 26 ธ.ค., ดีไซน์ X เสร็จ: 1i–1l)** |
-| Phase / Priority | Enhance / medium |
-| Size | M |
-| Owner | `feature-dev` |
-| Branch | `feat/frequent-suggestions` |
-| Design | Design canvas, chat page: [1i SuggestTyping](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SuggestTyping) · [1j SuggestNarrow](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SuggestNarrow) · [1k SuggestPicked](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SuggestPicked) · [1l SuggestDismissed](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SuggestDismissed) (X dismissed) |
-| Depends on | none |
-| Likely files | `src/features/chat-logger/ChatTab.tsx` (input form ~line 717 needs `relative`; `text` state), new `src/features/chat-logger/SuggestPopover.tsx`, new `src/features/chat-logger/frequentItems.ts` + test (pure function), new `src/features/chat-logger/suggestDismiss.ts` + test (re-show rule + storage), `src/services/authService.ts` (updateUser helper if needed), `src/store/data.ts` (read `transactions` only), `docs/REGRESSION.md` |
-| Migration | none (computed from existing transactions; dismissals in auth `user_metadata`) |
-
-**User story:** As a user who logs the same things often (e.g. "grabwin"), I want to see my usual names as I type the first letters, so that I can fill the input with one tap.
-
-**Now:** the chat input is a plain `textarea`; nothing is suggested while typing. Every entry is typed in full or parsed by the AI.
-
-**Decided (PO, 26 Dec; replaces the earlier chip-row and 8-in-90 decisions):**
-1. Not chips. A small tooltip/popover anchored to the chat input, opening UPWARD (never below).
-2. Frequent = same normalized name logged 5 or more times in the last 30 days (counting back from now; 30 days ago counts, 31 does not). Constants (5 threshold, 30 days, 5 max items) live in one place.
-3. At most 5 items, most frequent first; ties: most recent first.
-4. Match = case-insensitive prefix of the name. Example: frequent Grabfood, Grabwin, Grabcard: typing "G" shows all three; "Grabw" or "grabw" shows only Grabwin. (Thai has no spaces, so prefix on the whole name.)
-5. Tap on a row fills the input with the name plus ONE trailing space (e.g. "Grabwin "), caret at the end, and the input keeps focus so the keyboard stays open. It does NOT send, the user types the amount next, the selected wallet/card is unchanged, and the category comes from the parser as today.
-6. Hidden on empty input, when the text already equals a suggestion name exactly (case-insensitive, ignoring the trailing space), multi-line text, while recording, and when nothing matches.
-7. Dismiss: each row has an X button. Tapping X removes that name from the popover and remembers it; a dismissed name stays hidden. It comes back only when, in a calendar month AFTER the month it was dismissed, it is logged 5+ times again. When it comes back, the dismissal record is cleared and the user can dismiss it again.
-8. Close the popover on tap outside, when the input loses focus, and on Escape (mobile has no Escape).
-
-**Name source (checked in code):** there is no `note` field. Use `item_title` (`src/types/database.ts:186`), trimmed + lowercased. Count only rows typed in chat (have `metadata.message_id`). Exclude: types TRANSFER and CARD_BILL_PAYMENT; statement imports (`metadata.statement`); slips (`metadata.slip`); subscriptions and loans (`metadata.subscription_id`, `metadata.loan_id`); the placeholder title `รายการ`. Known limitation, accepted by PO: the parser appends text after the amount to the title ("grabwin 50 ไปออฟฟิศ" becomes "grabwin ไปออฟฟิศ", see `src/lib/multiParser.ts:110-133`), so such variants count as separate names. Transactions are hard-deleted (no `deleted_at`), so deleted rows are never counted without any extra code.
-
-**UI:** popover with header "จดบ่อย", then one row per item: 44px tap target, history icon, the typed prefix in bold, rest of the name normal, and an X button on the right (44px target, `aria-label` "ไม่แนะนำ <name> อีก"). Small caret at the bottom pointing down to the input. It sits inside the input form wrapper (`relative`), absolute `bottom-full` above the input, and covers the pay-chip row ("จ่ายด้วย") while open. No layout shift. Frames: 1i typing "G" (all matches), 1j narrowed ("Grabw"), 1k after tap (input filled, popover closed). The designer is adding the X to 1i/1j/1k on the same canvas; follow the frames once updated. Tapping X must not fill the input and must not close the popover through the blur rule while other items remain (use `onMouseDown`/`onPointerDown` `preventDefault` so the input keeps focus). Accessibility: popover is `role="listbox"` labelled "รายการที่จดบ่อย"; rows are options; the input has `aria-expanded` and `aria-controls` pointing at the popover. Arrow-key navigation is nice-to-have, not required.
-
-**Dismiss storage (decided by main session):** Supabase auth `user_metadata` key `suggest_dismissed`: a map of normalized name to dismissal date `YYYY-MM-DD`, saved with `supabase.auth.updateUser({ data })` (usage example: `src/services/authService.ts:75`; merge with existing metadata keys, do not overwrite them). Syncs across devices, no migration. Demo mode: `localStorage`. If saving fails: keep it hidden locally for the session, no error toast. Prune entries older than about 3 months on write to keep it small.
-
-**Findings / suggested approach:**
-- `src/features/chat-logger/frequentItems.ts`: pure `frequentItems(transactions, now, typed, dismissed)` returning names only. Apply the exclusions above, normalize, count within 30 days, keep count >= 5, drop dismissed names unless the re-show rule says otherwise, filter by prefix of the normalized `typed`, drop a name equal to the typed text, sort by count desc then latest date desc, top 5. Show the original-case title of the latest entry.
-- `src/features/chat-logger/suggestDismiss.ts` (+ test): pure re-show rule `shouldReshow(dismissedOn, entryDates, now)`: count only entries dated on or after the 1st of a calendar month later than the month of `dismissedOn`, and inside the 30-day window; re-show when that count >= 5. Plus storage helpers: read/write the map (user_metadata or localStorage in demo), prune old entries, clear a name's record when it re-shows.
-- Example: dismissed 2026-12-26; 5 more logs on 28 Dec do NOT bring it back (same month); 4 logs in Jan 2027 do not; 5 logs in Jan 2027 do, and the record is cleared. Edge: if a dismissal is on 31 Dec and 5 logs fall on 1-5 Jan, it comes back.
-- `SuggestPopover` is a small local component in the chat-logger folder; it reads the list and calls `onPick(name)` and `onDismiss(name)`.
-
-**Acceptance criteria**
-- [ ] A name logged 5 times in 30 days shows; 4 times does not (threshold edge).
-- [ ] An entry dated 30 days ago counts; 31 days ago does not.
-- [ ] At most 5 items; ordered by count desc, ties by most recent first.
-- [ ] Prefix match is case-insensitive for Latin ("g" and "G" match "Grabwin"; "grabw" shows only Grabwin when Grabfood/Grabcard are also frequent) and works for Thai names; a name that only contains the typed text in the middle does not match.
-- [ ] Not counted: TRANSFER, CARD_BILL_PAYMENT, statement-import, slip, subscription and loan rows, rows without `metadata.message_id`, and the title `รายการ`.
-- [ ] Tapping a row sets the input to the name plus one trailing space, caret at the end, input keeps focus, does not send, wallet/card unchanged, popover closes.
-- [ ] Tapping X hides that name from the popover at once, does NOT fill the input, and the popover stays open if other items remain.
-- [ ] A dismissed name is still hidden after a page reload (and on another device for a signed-in user).
-- [ ] Re-logging a dismissed name 5+ times in the same calendar month does not bring it back.
-- [ ] In a later calendar month, 5 new logs bring it back and clear the dismissal record; 4 do not. After it returns the user can dismiss it again.
-- [ ] Failed save: still hidden for the session, no error toast. Demo mode uses `localStorage`. Entries older than ~3 months are pruned; other `user_metadata` keys are kept.
-- [ ] Hidden for empty input, text exactly equal to a suggestion name, multi-line text, while recording, and when nothing matches.
-- [ ] Popover closes on tap outside, when the input loses focus, and on Escape.
-- [ ] Popover opens upward above the input (`bottom-full`), never below; covers the pay-chip row while open; no layout shift; caret points down.
-- [ ] Header "จดบ่อย"; rows 44px high with history icon, bold typed prefix and X button (44px target, `aria-label` "ไม่แนะนำ <name> อีก"); popover is a listbox labelled "รายการที่จดบ่อย"; input has `aria-expanded` and `aria-controls`.
-- [ ] Works in demo mode and with no transactions (nothing shown, no error).
-- [ ] Tests: `frequentItems` unit tests (5 vs 4, 30 vs 31 days, ties, max 5, Thai, Latin case, exact-match hide, excluded row types), `suggestDismiss` unit tests (re-show rule: same month, next month 4 vs 5, record cleared, prune), and a `ChatTab` test for show / tap (name + space, focus, not sent, wallet unchanged) / X (hidden, input not filled) / tap-outside close.
-- [ ] `docs/REGRESSION.md` chat-logger flow gets the suggestion and dismiss steps.
-
-**junior can do:** unit tests for `frequentItems` and for the re-show rule in `suggestDismiss.ts` once the signatures are fixed.
-
-**Out of scope (noted):** the recurring-reminder idea (JJ-10); suggestions from other apps or from the AI; filling amount, category or wallet on tap; required arrow-key navigation; merging name variants such as "grabwin" and "grabwin ไปออฟฟิศ"; an "undo dismiss" screen (a dismissed name returns only by the re-show rule). New users will not see the feature for about a month after they start logging (30-day window); just a note.
 
 ---
 
@@ -508,48 +444,6 @@ Flow ตามดีไซน์ (ตัวเลขขั้นที่แส�
 ---
 
 ## รอ enhance (ยังไม่ตัดสินใจว่าจะทำ)
-
-### JJ-30 · Card form: add CardX as its own issuer, separate from SCB
-| | |
-|---|---|
-| Status | **พร้อมทำ** (PO 26 Dec 2026: separate SCB and CardX) |
-| Phase / Priority | Enhance / low |
-| Size | S |
-| Owner | `feature-dev` |
-| Branch | `feat/cardx-issuer` |
-| Design | none (one more chip in the existing bank chip row) |
-| Depends on | none (JJ-21 is merged) |
-| Likely files | `src/lib/banks.ts` (`BANKS`), `src/lib/statement/newCard.ts` (`CARD_BANK`), `src/lib/statement/newCard.test.ts`, `src/lib/bankStatement/match.ts` (check only, ~line 90), `docs/REGRESSION.md` |
-
-**User story:** As a CardX card holder, I want CardX to be its own bank in the card form, so that my card is not labelled SCB and shared limits do not mix with SCB cards.
-
-**Now (checked against code):**
-- The card form chips come from `BANKS` in `src/lib/banks.ts` (`CardForm.tsx:129` maps it); there is no `CardX` entry. Colour comes from the same list (`bankColor`), so a bank colour map does not exist elsewhere.
-- `CARD_BANK` in `src/lib/statement/newCard.ts:7` maps `cardx: 'SCB'`, so `cardDraftFrom` fills the new card from a CardX statement as `SCB`.
-- Shared limit groups by exact `bank_name` (`CardForm.tsx:45` filters `c.bank_name === f.bank`), so after the change CardX cards only share a limit with other CardX cards. No change needed there.
-- `src/lib/bankStatement/match.ts:90` lists `cardx` as a card word under the `scb` issuer. It reads `${bank_name} ${card_name}`, so a card with bank `CardX` still matches a bank-statement row that names SCB plus a credit word. Verify with a test.
-
-**Suggested fix:**
-- Add `['CardX', <colour>]` to `BANKS`, before `'อื่นๆ'` (colour is a dev pick that reads differently from SCB's `#1E293B`; PO may change it).
-- Change `CARD_BANK.cardx` to `'CardX'`.
-- Update `newCard.test.ts` (the CardX case now expects `CardX` and its chip colour).
-- Add a `match.ts` test: a card with `bank_name: 'CardX'` is matched by an SCB-named bank row with a credit-card word or its last 4 digits.
-
-**Acceptance criteria**
-- [ ] The card form shows a `CardX` chip with its own colour; picking it saves `bank_name = 'CardX'`.
-- [ ] Importing a CardX statement into a new card pre-fills bank `CardX` with that chip's colour (not `SCB`).
-- [ ] A CardX card and an SCB card never appear in each other's shared-limit pool list; two CardX cards can share a limit.
-- [ ] A bank-statement row that pays a `CardX` card still matches it (test in `match` tests).
-- [ ] Existing cards saved as `SCB` are not changed by the app (no migration).
-- [ ] `npm test`, lint and build pass; `docs/REGRESSION.md` statement-import / cards flow gets a line: "import a CardX statement, new card is bank CardX; add a card by hand and the CardX chip exists".
-
-**junior can do:** the `BANKS` entry and the `newCard.test.ts` expectation update.
-
-**Decided (PO, 26 Dec):** existing CardX cards saved as `SCB` are NOT migrated automatically. Users change the bank themselves in the edit-card form.
-
-**Out of scope (noted):** auto-moving existing cards; other issuers.
-
----
 
 ### JJ-103 · Linked-transactions multi-delete: no URL-length limit (RPC with an id array)
 | | |
@@ -995,43 +889,6 @@ JJ-85 and JJ-86 can run in parallel after JJ-84 (different files except `src/sto
 
 ## E2E follow-ups from JJ-45b (PR #208, three `test.fixme`)
 
-### JJ-109 · e2e specs for the card/account delete flows (JJ-97, JJ-100, JJ-82 base)
-
-| | |
-|---|---|
-| Status | Ready |
-| Phase / priority | Test coverage · low |
-| Size | M |
-| Owner | `tester` (test-only, sonnet: no money calculation logic) |
-| Branch | `test/card-delete-e2e` |
-| Design | none |
-| Migration | none |
-| Depends on | none (JJ-97 and JJ-100 are merged). WA-6b/WA-6c (JJ-48) are NOT here: they stay in JJ-108 |
-| Likely files | new `e2e/specs/card-delete.spec.ts`, `e2e/pages/cards.ts` (add locators), `e2e/support/seed.ts` (only if a seed builder is missing), `docs/REGRESSION.md` |
-
-**User story:** As the PO I want the delete-card flows covered by Playwright, so that `/regression` checks the delete pop-up, the linked-transactions list and multi-delete without manual steps.
-
-**Now:** `docs/REGRESSION.md` section "ลบบัตร/บัญชีแล้วรายการยังอยู่" has SD-1 to SD-17 (JJ-82 base, JJ-97 pop-up and linked list, JJ-100 multi-delete) marked "no spec yet". `e2e/specs/cards-and-debt.spec.ts` covers only CD-31..33; no `SD-*` test exists.
-
-**Findings / suggested fix:** one new spec file `e2e/specs/card-delete.spec.ts`, one `test()` per flow id, title starting with the id (e.g. `SD-3 ...`), following `e2e/specs/_template.spec.ts` and the fixtures in `e2e/support/fixtures.ts`. Seed cards and transactions with `seed.store(...)` (no clicking through other features); made-up names only. Demo mode has no network, so the two offline flows cannot reach a failing save.
-
-Scope (flow id → decision):
-- Real tests: SD-1, SD-2, SD-3, SD-4, SD-5, SD-6, SD-7, SD-8, SD-9, SD-10, SD-12, SD-13, SD-14, SD-15, SD-17. Tags as in the REGRESSION table (`smoke` on SD-1, SD-2, SD-3, SD-15) plus `@cards`.
-- `test.fixme` with reason "demo store has no remote, save cannot fail": SD-11 and SD-16. Each fixme body states the manual steps in a comment. Try `context.setOffline(true)` first; keep the fixme only if the toast and rollback cannot be reached.
-- Not here: WA-6b, WA-6c (JJ-108); CD-5 is already in `cards-and-debt.spec.ts`.
-
-**Acceptance criteria:**
-- [ ] `e2e/specs/card-delete.spec.ts` exists with a test for each flow id listed under "Real tests", each asserting that row's Expected column.
-- [ ] SD-11 and SD-16 are `test.fixme` with the reason above (or real tests if offline mode works in demo).
-- [ ] Tags: REGRESSION `smoke` rows tagged `@smoke`, all tagged with the feature tag used by existing specs.
-- [ ] `npx playwright test --list` shows every new test; the agent does not run them (only `/regression` does).
-- [ ] `docs/REGRESSION.md`: section header "(JJ-82, no spec yet)" updated to name the spec file; coverage table updated; SD-11/SD-16 marked as fixme.
-- [ ] `npm test`, `npm run lint`, `npm run build` pass.
-
-**Out of scope (noted):** WA-6b/WA-6c (JJ-108); running `/regression`; app code changes.
-
----
-
 ## App review 25 Dec (JJ-117 to JJ-139)
 
 Source: code + design-system review approved by the PO on 25 Dec. Suggested order: JJ-121 (T5) → JJ-117 (T1) and JJ-118 (F5) → JJ-120 (T7) → JJ-119 (T2, after T1 and F5 merged) → scope proposals (PO decides) → JJ-126/JJ-127 screen by screen → JJ-134 → JJ-131 → JJ-132.
@@ -1403,40 +1260,6 @@ Also: no new bank statement parsers until users ask for a bank.
 
 ---
 
-### JJ-154 · Bug: card and loan pay sheets hide wallets that are switched off for the chat
-
-| | |
-|---|---|
-| Status | พร้อมทำ |
-| Phase / Priority | Bug · high |
-| Size | S |
-| Owner | `bug-fixer` (list filter only, no money calculation) |
-| Branch | `fix/pay-sheet-all-wallets` |
-| Design | none; same chips, more of them (they already wrap) |
-| Files | `src/lib/wallets.ts` (`payWallets`), `src/features/wallets/PayFromChips.tsx` (comments), `src/features/chat-logger/TransactionForm.tsx` (stale comment), tests in `PaySheet.test.tsx`, `LoanPaySheet.test.tsx`, `TransactionForm.test.tsx`, `docs/REGRESSION.md` |
-| Migration | none |
-
-**Reported (PO, 26 Dec 2026, iPhone):** "ชำระบิลบัตร" and the loan pay sheet list only the wallets switched on for "จ่ายจาก". That switch is a pin for the chat row only. It must not limit other screens.
-
-**Cause:** `payWallets` keeps only wallets with `show_in_chat`, the default wallet and the saved one. This was the written rule of the original card-payment ticket (`feat/card-payment-wallet`); **this ticket replaces that rule**. `PayFromChips` is the only app code that uses it, so the pay sheets and the edit/slip forms of card and loan payments are all affected.
-
-**Rules**
-- `show_in_chat` affects only the chat's "จ่ายจาก" row (`chat-logger/payFrom.ts`). Don't change that file.
-- "จ่ายจาก" when paying a card bill or a loan lists every wallet in use: spending first, then savings, the default first in its group. This is the order and list of `walletChoices` (`payMethod.ts`); reuse one helper rather than keeping two copies.
-- Still never listed: cards, investments, deleted wallets. Exception as today: the deleted wallet a saved payment came from, shown as "(ลบแล้ว)".
-- The default wallet is still picked first. The "ยอดใน … มีแค่ …" warning is unchanged.
-
-**Acceptance criteria**
-- [ ] Card pay sheet (`PaySheet`) shows a wallet with "แสดงในปุ่ม จ่ายจาก" off, savings included; paying from it lowers only that wallet's balance
-- [ ] Loan pay sheet (`LoanPaySheet`): same
-- [ ] Editing a card or loan payment, and a slip that pays an own card: same list
-- [ ] The chat's "จ่ายจาก" row still hides wallets that are switched off
-- [ ] Investments and deleted wallets are not listed; a payment saved from a deleted wallet still shows it
-- [ ] Tests that expect the hidden wallet to be missing (`payWallets` and "starts with the default wallet" in `PaySheet.test.tsx`) now expect it; a new test covers the loan sheet
-- [ ] `docs/REGRESSION.md`: add a flow for paying a card and a loan from a wallet hidden in the chat (e2e spec optional)
-
----
-
 ### JJ-156 · Docs: fix stale RW-5 wallet label in REGRESSION.md
 
 | | |
@@ -1531,73 +1354,6 @@ Also: no new bank statement parsers until users ask for a bank.
 - [ ] No real data
 
 **Out of scope (noted):** writing specs for these flows.
-
----
-
-### JJ-159 · Bug: statement import sheet closes before the import page opens (SI-1, SI-2)
-
-| | |
-|---|---|
-| Status | พร้อมทำ (cause not confirmed, reproduce first) |
-| Phase / Priority | Bug · high (statement import is a smoke flow) |
-| Size | S–M |
-| Owner | `bug-fixer` |
-| Branch | `fix/attach-statement-sheet` |
-| Design | none |
-| Likely files | `src/features/statement-import/AttachSheet.tsx`, `src/App.tsx` (sheet routing, `ChunkGuard`), `src/store/ui.ts` (`replaceSheet`, `listenToBack`), `e2e/pages/statements.ts` |
-| Migration | none |
-
-**User story:** As a user, I want "นำเข้า Statement บัตรเครดิต" in the attach sheet to open the import page so that I can load my monthly statement.
-
-**Now:** regression run on main `d600881` (26 Dec) failed both SI flows, new since the last run.
-- SI-2: after the click on `แนบสลิป ใบเสร็จ หรือ statement`, `getByRole('button', {name: /นำเข้า Statement บัตรเครดิต/})` is never found. The failure snapshot is the plain chat tab with no sheet open.
-- SI-1: gets past that click, then `getByLabel('เลือกไฟล์ PDF')` (`StatementPage.tsx:375`) is never found; the snapshot is again the plain chat tab.
-- The tile still exists (`AttachSheet.tsx:91`, `replaceSheet({ kind: 'statement' })`), and the slip flow SL-1 through the same attach button passes, so the button and the sheet can open.
-- The trace of SI-2 shows `AttachSheet.tsx` loaded but `StatementPage.tsx` never requested, and Playwright logged a navigation to `/` after the click. So the sheet seems to be closed (popstate or reload) rather than the tile missing.
-- PR #288 (JJ-30 CardX) only touched `banks.ts`, `newCard.ts` and tests, so it is probably not the cause. Both specs seed a CardX card (`bank_name: 'CardX'`); SL-1 does not. Suspect something card-dependent, or a race in `Nav.toChat()` then click (`e2e/pages/statements.ts:15-17`).
-
-**Findings / suggested fix**
-- Reproduce first: `npm run e2e -- --grep @statement-import` (run only on request, per CLAUDE.md; otherwise open the app in demo mode with one CardX card, tap the attach button, tap the statement tile). Open the Playwright trace for the first closing event.
-- Decide the verdict and write it in the PR: app bug (fix in `src/`) or e2e race (fix the page object, e.g. wait for the sheet before clicking). Do not weaken the assertions.
-- If `ChunkGuard` closed the sheet (lazy chunk failed), the toast "โหลดหน้านี้ไม่ได้ ลองใหม่เมื่อออนไลน์" would show; check whether the e2e network block blocks the `StatementPage` chunk (it imports pdf.js).
-
-**Acceptance criteria**
-- [ ] Cause found and stated in the PR (app or test)
-- [ ] SI-1 and SI-2 pass in `npm run e2e -- --grep @statement-import` (ask the user to run it; agents do not start `/regression`)
-- [ ] If the app was wrong, a unit or component test covers the fix; `npm test`, `npm run lint`, `npm run build` pass
-
-**Out of scope (noted):** parser changes, new banks (JJ-155).
-
----
-
-### JJ-160 · Test: fix stale AS-3 and AS-5 expectations (all-cards summary)
-
-| | |
-|---|---|
-| Status | พร้อมทำ |
-| Phase / Priority | Test · low |
-| Size | S |
-| Owner | `tester` (or main session) |
-| Branch | `test/as-3-as-5-stale` |
-| Design | none |
-| Likely files | `e2e/specs/monthly-summary.spec.ts` (AS-3 line ~160, AS-5 line ~177) |
-| Migration | none |
-
-**User story:** As the person running `/regression`, I want AS-3 and AS-5 to match the documented rules so that a red run means a real bug.
-
-**Verdict: the e2e test is wrong, the app is right.** No money code to change, so no opus needed.
-
-**Now:** the suite runs this block with today = 20 Dec 2569 (`TODAY_20_DEC`, not the 15 Dec default). Seed `billingExample`: card A statement day 3, due 23; card B statement day 24, due 10; card C new.
-- AS-3 expects `dueOrder()` = `[บัตรเอทดสอบ, บัตรบีทดสอบ]`; the app shows B then A. The rule in JJ-54 (BACKLOG-DONE) and `REGRESSION.md` AS-3 is "sorted by due date". On 20 Dec, B's bill (cut 24 Nov) was due 10 Dec (paid) and A's is due 23 Dec, so B comes first.
-- AS-5 expects "บิลครบกำหนด 10 ม.ค. · จ่ายครบแล้ว" for B; the app shows "บิลครบกำหนด 10 ธ.ค. · จ่ายครบแล้ว". Today is before B's 24 Dec cut, so its latest bill is the November one, due 10 Dec. 10 Jan is B's next due date and belongs to AS-4 ("ตัดยอด 24 ธ.ค. · ครบกำหนด 10 ม.ค."). The app unit test `AllCardsSummary.test.tsx:108` already asserts "10 ธ.ค.".
-
-**Acceptance criteria**
-- [ ] AS-3 expects order `[บัตรบีทดสอบ, บัตรเอทดสอบ]` (keep the paid-row and "อีก 3 วัน" checks)
-- [ ] AS-5 expects "บิลครบกำหนด 10 ธ.ค. · จ่ายครบแล้ว"
-- [ ] `docs/REGRESSION.md` AS-3 wording gets an example if it says nothing about a paid card with an earlier due date (optional)
-- [ ] AS-1 to AS-6 pass in `npm run e2e -- --grep @monthly-summary` (user runs it)
-
-**Out of scope (noted):** any change to the sorting rule. If the PO wants unpaid bills first, that is a new ticket.
 
 ---
 
@@ -1712,6 +1468,49 @@ Also: no new bank statement parsers until users ask for a bank.
 **junior can do:** the fake-`gh` fixtures and unit tests in the last-but-one acceptance item once the lib's function signatures are fixed; the one-line edits in the agent files and settings templates.
 
 **Out of scope (noted):** migration-number reservation, board hooks, a pm status script (separate tickets later); auto-merging; changing what counts as "PR ready" in CLAUDE.md; watching Supabase or Pages status beyond the existing deploy check.
+
+---
+
+### JJ-164 · Bug: JJ-11 frequent-entry popover intermittently does not show
+
+| | |
+|---|---|
+| Status | รอ investigate (เป็นอีกค่อยดู) (parked, not ready for dev; reopen when it recurs) |
+| Phase / Priority | Bug · medium |
+| Size | unknown |
+| Owner | bug-fixer (when reopened) |
+| Branch | `fix/jj11-popover-intermittent` |
+| Design | none (see JJ-11, frames 1i / 1j / 1k) |
+| Depends on | JJ-11 (shipped, PR #294) |
+| Likely files | `src/features/chat-logger/ChatTab.tsx`, `src/features/chat-logger/frequentItems.ts`, `src/features/chat-logger/suggestDismiss.ts`, `src/features/chat-logger/SuggestPopover.tsx` |
+
+**User story:** As a user who logs the same item often, I want the suggestion popover to show every time I type a matching prefix so that I can rely on it.
+
+**Now:** Reported 2026-12-26 by PO right after JJ-11 shipped (PR #294, deployed about 11:24 local). PO had logged the same item 5+ times via chat (e.g. "item 5") and typed its first letters in normal order (not a Thai tone-mark ordering issue). The popover did not show on iPhone Safari (also after force-closing the app and in a Private tab), and later not on desktop Chrome after a refresh, though desktop Chrome had shown it earlier. A few minutes later it showed again with no change. Not reproducible now.
+
+**Findings (ruled out):**
+- Deploy: the bundle contains the feature.
+- Stale service worker: a Private tab also failed.
+- Dismissal via X: it would hide the item until next month, but it came back the same day.
+- WebKit date parsing of Supabase timestamps: checked.
+- Playwright WebKit / iPhone 13 emulation with the demo build: popover shows. Chromium: shows.
+- Data load is `select('*')` of all rows; `message_text` survives reload, so metadata persists.
+
+**Leads to check when it recurs:**
+- Textarea `focused` state going stale (`ChatTab.tsx` `onFocus` / `onBlur`, about line 805; `suggestOpen`, about line 590).
+- `escaped` state staying true.
+- The `nowMs`-keyed `useMemo` of suggestions (about line 584) not recomputing.
+- Transactions not yet loaded, or a race with `loadDismissed` (`suggestDismiss.ts`).
+- Real-device-only behaviour (iOS keyboard); needs Safari Web Inspector.
+
+**When it recurs, ask the PO:** which device, what time, what was typed, and a screenshot. With PO consent, do a read-only check of that account's `user_metadata.suggest_dismissed` and the matching rows' `item_title`, `metadata.message_id`, `tx_date`. Keep real data out of the ticket.
+
+**Acceptance criteria:**
+- [ ] Root cause found and written under this ticket.
+- [ ] Fix makes the popover show whenever a prefix matches an item logged 5+ times in 30 days and not dismissed.
+- [ ] Regression test for the cause found (unit test on `frequentItems.ts` / `suggestDismiss.ts`, or component test for the focus state).
+
+**Out of scope (noted):** any change to JJ-11 rules (5+ times, 30 days, max 5, prefix match).
 
 ---
 
@@ -1837,3 +1636,4 @@ Also: no new bank statement parsers until users ask for a bank.
 | 26 ธ.ค. 69 | JJ-11 | PO decisions: frequent = 5+ times in 30 days (was 8 in 90); each suggestion has an X to dismiss, it returns only when logged 5+ times again in a later calendar month; dismissals stored in auth `user_metadata.suggest_dismissed` (localStorage in demo, no migration); name from `item_title`, chat-typed rows only; tap fills name + trailing space and keeps focus; close on tap outside/blur/Escape; listbox a11y. Size M. Designer to add the X to frames 1i/1j/1k. |
 | 26 ธ.ค. 69 | JJ-159, JJ-160, JJ-161, JJ-162 (new) | From regression run main d600881 (9 failures). SI-1/SI-2 cause unconfirmed (app or e2e race); AS-3/AS-5, SD-*, CD-10 are stale e2e (app correct); Node 22 guard. Goals e2e already exists as JJ-157. No PO decision needed. |
 | 26 ธ.ค. 69 | JJ-163 (new) | PO asked for a script that watches PR/CI so sessions stop polling (CI / PR polling = 116M tokens, 13%). Size M, no migration. Docs say nothing for PO to decide; ticket enforces adoption through dispatch.sh and agent files, not CLAUDE.md. |
+| 26 ธ.ค. 69 | JJ-164 (new) | PO saw the JJ-11 popover not show on iPhone Safari and desktop Chrome, then show again by itself. Not reproducible; ticket parked until it recurs, with leads and what to ask the PO. |
