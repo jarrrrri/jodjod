@@ -7,11 +7,11 @@ interface Props {
   /** The wallet picked; null while the wallets are not loaded. */
   walletId: string | null
   onPick: (id: string) => void
-  /** The wallet the saved payment came from: listed even when it is hidden from "จ่ายจาก" or deleted. */
+  /** The wallet the saved payment came from: listed even when it is deleted. */
   savedId?: string | null
 }
 
-/** "จ่ายจาก" of a card bill payment: the wallets the user pays from. Never a card. */
+/** "จ่ายจาก" of a card bill or loan payment: every wallet in use. Never a card. */
 export function PayFromChips({ accounts, walletId, onPick, savedId }: Props) {
   const wallets = payWallets(accounts, savedId)
   return (

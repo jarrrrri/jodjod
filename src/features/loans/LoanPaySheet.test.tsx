@@ -74,6 +74,18 @@ describe('LoanPaySheet, a regular payment', () => {
     expect(view()).toMatchObject({ paid: 11, balance: 118600, due: 0 })
   })
 
+  it('lists wallets hidden in the chat, never an investment, and takes the money from the one picked (JJ-154)', async () => {
+    const save = wallet({ id: 'save', kind: 'save', name: 'ใบออม', show_in_chat: false, base_amount: 9000 })
+    useData.setState({ accounts: [main, cash, save, wallet({ id: 'fund', kind: 'invest', name: 'พอร์ต' })] })
+    const html = renderToStaticMarkup(<LoanPaySheet loan={view()} />)
+    expect(html).toContain('ใบออม</span></button>')
+    expect(html).not.toContain('พอร์ต')
+    expect(wallet_(html)).toContain('บัญชีหลัก')
+    await payLoan(view(), 2000, 'save')
+    expect(walletBalance(save, rows())).toBe(7000)
+    expect(balances()).toEqual([5000, 4000])
+  })
+
   it('never asks more than the pay-off amount for this period', () => {
     const html = renderToStaticMarkup(<LoanPaySheet loan={view({ ...raw, base_balance: 1000 })} />)
     // 1,000 + 5 interest.

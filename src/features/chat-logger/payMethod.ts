@@ -1,5 +1,5 @@
 // "จ่ายด้วย" and "เข้ากระเป๋า" of the transaction form: one wallet or one card.
-import { activeWallets, walletGroups } from '../../lib/wallets'
+import { activeWallets } from '../../lib/wallets'
 import type { TxInput } from '../../store/data'
 import type { Account, Transaction } from '../../types/database'
 
@@ -22,9 +22,6 @@ export function startMethod(tx: Row | undefined, slipCardId?: string): PayMethod
 /** Money in after picking a card goes to the default wallet, not the one picked before the card. */
 export const pickCard = (cardId: string | null | undefined): PayMethod => ({ cardId, walletId: null })
 export const pickWallet = (walletId: string): PayMethod => ({ cardId: null, walletId })
-
-/** Every wallet in use, savings and those left out of the chat too: spending first, then savings. */
-export const walletChoices = (accounts: Account[]) => walletGroups(activeWallets(accounts)).flatMap((g) => g.wallets)
 
 /** The deleted wallet `tx` belongs to, if it does: `account` is undefined when nothing is left of it. */
 export function deletedWallet(tx: Row | undefined, accounts: Account[]): { id: string; account: Account | undefined } | undefined {
