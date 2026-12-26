@@ -523,6 +523,8 @@ The PDF is built by `e2e/fixtures/pdf.ts` from made-up lines (`e2e/fixtures/card
 | SI-1 | Card "CardX •••• 1111" (statement day 23, due 13). Chat "+" > "นำเข้า Statement บัตรเครดิต", pick the fake PDF, "เริ่มอ่าน Statement" | Review shows the card, "พบบัตรในแอป", "พร้อมบันทึก 3" (the ฿4,000 payment is not ticked); "บันทึก 3 รายการ" > "บันทึกแล้ว 3 รายการ"; "ดูในสรุปรายเดือน" opens the summary tab | smoke |
 | SI-2 | Same, locked PDF; type the fake password in "รหัสเปิดไฟล์ PDF" before reading | Same review as SI-1 | |
 
+JJ-159: if SI-1/SI-2 lose the open sheet (page logs a navigation to `/`), suspect a dev-server dependency re-optimize reload; `optimizeDeps.include` in `vite.config.ts` pre-bundles the lazy-chunk deps.
+
 ### qr-slip-scanner · R10 (JJ-45b, JJ-104)
 
 | Id | Steps | Expected | Tags |
