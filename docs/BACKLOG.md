@@ -176,6 +176,7 @@
 | JJ-160 | Test: แก้ AS-3 และ AS-5 ที่ไม่ตรงกฎแล้ว (test ผิด แอปถูก) | พร้อมทำ |
 | JJ-161 | Test: แก้ SD-1, SD-3, SD-5, SD-15, CD-10 ให้ตรงหน้าจอปัจจุบัน | พร้อมทำ |
 | JJ-162 | Chore: เตือนชัดเจนเมื่อใช้ Node ต่ำกว่า 22 | พร้อมทำ |
+| JJ-163 | Chore: script รอผล CI/PR แทนการ poll `gh pr checks` ของ session | พร้อมทำ |
 
 **ลำดับที่แนะนำจาก review 25 ธ.ค.:** JJ-121 → JJ-117 และ JJ-118 → JJ-120 → JJ-119 (หลัง JJ-117, JJ-118) → ข้อเสนอลดขอบเขต JJ-136–139 (PO ตัดสินใจ) → JJ-126/JJ-127 ทีละหน้า → JJ-134 → JJ-131 → JJ-132
 
@@ -1663,6 +1664,55 @@ Also: no new bank statement parsers until users ask for a bank.
 
 **Out of scope (noted):** polyfills, changing `engines`.
 
+### JJ-163 · Chore: script that waits for PR checks so sessions stop polling `gh pr checks` / `gh run`
+
+| | |
+|---|---|
+| Status | พร้อมทำ |
+| Phase / Priority | Tech debt (token cost) · medium |
+| Size | M |
+| Owner | feature-dev (or `scripts/dispatch.sh`) |
+| Branch | `chore/pr-ready-script` |
+| Design | none (no app or UI change) |
+| Likely files | new `scripts/pr-ready.sh` (+ `scripts/pr-ready-lib.mjs`, test), `scripts/merge-queue.mjs`, `scripts/merge-queue-lib.mjs`, `scripts/dispatch.sh`, `scripts/dispatch/prompt.txt`, `.claude/agents/feature-dev.md`, `.claude/agents/bug-fixer.md`, `.claude/skills/merge/SKILL.md`, `docs/TOKENS.md` |
+| Migration | none |
+
+**User story:** As the PO paying for tokens, I want CI and PR state to be watched by a script so that Claude sessions do not spend a full large-context turn on every `gh pr checks` / `gh run` poll.
+
+**Now:** `npm run tokens` (By task, 19-26 Dec, 909M total): "CI / PR polling" = 115.9M tokens (13%), about 1,500 calls. Main-checkout sessions (merge desk, pm) ~61M / 722 calls; worktree sessions ~48M / 477; subagents ~4M. Each poll is one full turn re-reading the whole context. Where sessions are told to wait or look:
+- `.claude/skills/merge/SKILL.md`: line 58 (`gh pr checks <n>`), line 98 (`gh pr checks <n> --watch --fail-fast`), line 118 (`gh run list --workflow deploy.yml ...` for the deploy).
+- `.claude/skills/pm/SKILL.md`: lines 13 and 22 (`gh pr list`, `gh run list --limit 5`).
+- `scripts/dispatch/prompt.txt` and `scripts/dispatch.sh`: the worker is told to open the PR and stop, but nothing gives it a way to wait for checks, so it (and sessions run by hand) improvise with `gh pr checks` loops. `.claude/agents/feature-dev.md` / `bug-fixer.md` say nothing about waiting for CI.
+- `scripts/dispatch/settings.template.json` and `.claude/night-run/settings.template.json` allow `Bash(gh pr checks:*)`; they must also allow the new script.
+- Already good: `scripts/merge-queue.mjs` (`auto`) polls inside Node and wakes the desk only when someone must look. Reuse its `gh` wrappers and board parsing (`merge-queue-lib.mjs` `parseBoard`).
+
+**Findings / suggested fix**
+1. **`scripts/pr-ready.sh <pr> [--board <file>] [--migration <file|none>] [--depends <none|#n>]`** (thin wrapper over a Node lib so it can be unit-tested):
+   - Blocks until all checks on the PR head commit finish (poll inside the script, e.g. every 20 s, timeout 20 min, exit code 3 on timeout). "No checks reported yet" right after pushing is retried for about 60 s, then an error.
+   - Prints at most ~6 lines on pass: `PR #<n> checks pass <sha7>`. On fail: the failing job name(s) plus the last ~30 lines of that job's log (`gh run view --log-failed`, tail), exit 1. A pending/skipped/cancelled state is never read as pass.
+   - **Board line.** Only when checks pass AND (a) the PR is docs-only per CLAUDE.md (only `.md` outside `src/`, `supabase/`, `.github/`, `.claude/`, `CLAUDE.md`) or (b) the board has a reviewer "ready to merge" verdict for this branch (reuse `parseBoard`). Then append `PR #<n> ready · <branch> · migration: <none|file> · depends on: <none|#n>` to the board. Default target is the main-checkout board (`git rev-parse --git-common-dir`); `--board <file>` writes to the worker's `$OUT/board-<name>.md` instead, because dispatch workers must not touch the real board. Migration is detected from the PR file list (`supabase/migrations/*`), the flag only overrides when it cannot be.
+   - If the verdict is missing for a code PR, the branch name is ambiguous, the PR is a draft, or anything is unexpected: print the reason, exit 2, write nothing. It never merges, never approves, never edits the PR.
+2. **CI is the source of truth.** Read `gh pr checks <n> --json name,state,bucket,link` (or `gh run`); if the JSON shape or auth is not what the lib expects, stop with `pr-ready: unexpected gh output (<what>)` and exit 1. No guessing from log text.
+3. **Merge desk side.** Move checks and deploy watching into `merge-queue.mjs` (it already polls); `/merge` SKILL.md replaces the manual `gh pr checks --watch` and `gh run list` steps with the script output, and the desk session is woken only when a PR is mergeable or has a clash, failure or failed deploy (existing exit codes). The script itself never merges; merging stays in `/merge`. Add a read-only `merge-queue.mjs plan` line per PR for check state so `pm` can stop running `gh pr list` / `gh run list` itself (pm SKILL.md points to `plan`). Only edit `merge-queue*.mjs` here if no other open PR touches them (check `gh pr list --json files`).
+4. **Adoption is enforced, not requested.** `dispatch.sh` calls `pr-ready.sh <pr> --board "$OUT/board-$NAME.md"` itself after `claude -p` exits (it knows the branch, finds the PR with `gh pr list --head`), so a worker never has to poll or remember to write the ready line. The prompt tells the worker only "open the PR, then stop". For hand-run sessions, `feature-dev.md` and `bug-fixer.md` get one line: "after opening the PR run `scripts/pr-ready.sh <pr>` once instead of polling" (agent files, not CLAUDE.md). Optionally a `PreToolUse` hook that rejects `gh pr checks --watch` / repeated `gh run list` from non-merge-desk sessions with a message naming the script; decide in the PR, mention why if skipped. No new rule in CLAUDE.md (lesson from `junior`: a rule agents must remember is not used).
+5. **Rule sources to keep in sync:** the "PR ready" definition in CLAUDE.md is the contract; the script implements it and must not change it.
+
+**Acceptance criteria**
+- [ ] `scripts/pr-ready.sh <pr>` blocks until checks finish; pass prints <= 6 lines; fail prints the failing job and last ~30 log lines and exits non-zero; timeout exits 3
+- [ ] Ready line written only when checks pass AND (docs-only OR a reviewer "ready to merge" for that branch is on the board); otherwise exit 2 with a reason and nothing written; draft PRs never get a line
+- [ ] `--board <file>` writes there and leaves the real board untouched; default writes to the main-checkout board by append only (`>>`), never overwrite
+- [ ] Unexpected `gh` output (JSON shape, auth error, no PR) stops with one clear message and exit 1; nothing written
+- [ ] `dispatch.sh` runs the script after the worker exits and its ready line (or the reason it was withheld) lands in the worker board note that dispatch copies to the board
+- [ ] `feature-dev.md`, `bug-fixer.md`, `scripts/dispatch/prompt.txt` and both settings templates updated; CLAUDE.md untouched
+- [ ] `/merge` SKILL.md and `pm` SKILL.md use script/`plan` output instead of manual `gh pr checks` / `gh run` polls; the merge-queue still never merges without approval
+- [ ] Unit tests (`node --test` or the repo's runner, like `merge-queue.test.mjs`) with fake `gh` JSON: pass, fail, pending then pass, no checks, docs-only vs code PR with/without verdict, unexpected shape, draft
+- [ ] `npm test`, `npm run lint`, `npm run build` still pass; no real data in fixtures
+- [ ] **Measurement** in the PR description and board: run `node scripts/tokens.mjs --since <a> --until <b>` for the 7 days before the merge and, after 7 days of use, the 7 days after (same TASKS rule order, no changes to the rules in between). Report the "CI / PR polling" row and tokens per merged PR for both. Target: polling row down at least 50% (from ~116M per week-equivalent). Add the result to `docs/TOKENS.md`. The "after" number is filled by a follow-up board note, not by blocking the PR.
+
+**junior can do:** the fake-`gh` fixtures and unit tests in the last-but-one acceptance item once the lib's function signatures are fixed; the one-line edits in the agent files and settings templates.
+
+**Out of scope (noted):** migration-number reservation, board hooks, a pm status script (separate tickets later); auto-merging; changing what counts as "PR ready" in CLAUDE.md; watching Supabase or Pages status beyond the existing deploy check.
+
 ---
 
 ## บันทึกการเปลี่ยนแปลงจาก PO
@@ -1786,3 +1836,4 @@ Also: no new bank statement parsers until users ask for a bank.
 | 26 ธ.ค. 69 | JJ-156, JJ-157, JJ-158 (new) | From a REGRESSION.md audit against main: stale RW-5 label, goals has no e2e spec, three sections without flow ids. No PO decision needed. Last regression run 25 ธ.ค. 14:20; user should run /regression. |
 | 26 ธ.ค. 69 | JJ-11 | PO decisions: frequent = 5+ times in 30 days (was 8 in 90); each suggestion has an X to dismiss, it returns only when logged 5+ times again in a later calendar month; dismissals stored in auth `user_metadata.suggest_dismissed` (localStorage in demo, no migration); name from `item_title`, chat-typed rows only; tap fills name + trailing space and keeps focus; close on tap outside/blur/Escape; listbox a11y. Size M. Designer to add the X to frames 1i/1j/1k. |
 | 26 ธ.ค. 69 | JJ-159, JJ-160, JJ-161, JJ-162 (new) | From regression run main d600881 (9 failures). SI-1/SI-2 cause unconfirmed (app or e2e race); AS-3/AS-5, SD-*, CD-10 are stale e2e (app correct); Node 22 guard. Goals e2e already exists as JJ-157. No PO decision needed. |
+| 26 ธ.ค. 69 | JJ-163 (new) | PO asked for a script that watches PR/CI so sessions stop polling (CI / PR polling = 116M tokens, 13%). Size M, no migration. Docs say nothing for PO to decide; ticket enforces adoption through dispatch.sh and agent files, not CLAUDE.md. |
