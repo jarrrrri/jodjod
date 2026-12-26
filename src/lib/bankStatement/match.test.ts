@@ -211,6 +211,12 @@ describe('buildBankRows', () => {
       expect(rows[0]).toMatchObject({ flag: 'pay', cardId: 'cx', flagRef: 'CardX สมมติ', on: true })
     })
 
+    it('a CardX-bank card is matched by an SCB-named row with a credit word', () => {
+      const cx = { ...cardx, bank_name: 'CardX' }
+      const rows = build(statement([line('2026-12-12', '11:00', -3000, 1000, 'ชำระบัตรเครดิต SCB')]), main, [], [cx])
+      expect(rows[0]).toMatchObject({ flag: 'pay', cardId: 'cx', on: true })
+    })
+
     it('a card payment with no card of the app: unticked, no card', () => {
       const rows = build(statement([line('2026-12-12', '11:00', -3000, 1000, 'KTC CREDIT CARD PAYMENT')]), main, [], [cardx])
       expect(rows[0]).toMatchObject({ flag: 'pay', cardId: null, on: false })
