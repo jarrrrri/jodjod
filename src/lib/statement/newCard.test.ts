@@ -14,7 +14,7 @@ describe('cardDraftFrom', () => {
     ['ttb', 'TTB'],
     ['uob', 'UOB'],
     ['krungsri', 'Krungsri'],
-    ['cardx', 'SCB'],
+    ['cardx', 'CardX'],
   ] as const)('%s becomes the %s chip with its colour', (bank, chip) => {
     const d = cardDraftFrom(statement(bank), 0, [null])
     expect(d.bank).toBe(chip)
@@ -48,7 +48,7 @@ describe('cardDraftFrom', () => {
 
   it('does not offer a shared limit for other banks', () => {
     const s = statement('cardx', { cards: [sc({ last4: '1111' }), sc({ last4: '2222' })] })
-    expect(cardDraftFrom(s, 1, [{ id: 'app-scb', bank_name: 'SCB' }, null]).shareWith).toBeNull()
+    expect(cardDraftFrom(s, 1, [{ id: 'app-scb', bank_name: 'CardX' }, null]).shareWith).toBeNull()
   })
 
   it('never starts with a negative balance', () => {
