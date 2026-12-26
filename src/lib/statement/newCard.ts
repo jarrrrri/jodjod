@@ -3,8 +3,8 @@ import { bankColor } from '../banks'
 import type { CreditCard } from '../../types/database'
 import { BANK_LABEL, type Statement, type StatementBank } from './types'
 
-/** The form's bank chip for each bank that prints statements. CardX is under SCB for now (JJ-30). */
-export const CARD_BANK: Record<StatementBank, string> = { ttb: 'TTB', uob: 'UOB', krungsri: 'Krungsri', cardx: 'SCB' }
+/** The form's bank chip for each bank that prints statements. */
+export const CARD_BANK: Record<StatementBank, string> = { ttb: 'TTB', uob: 'UOB', krungsri: 'Krungsri', cardx: 'CardX' }
 
 export interface CardDraft {
   bank: string
