@@ -308,12 +308,12 @@ JJ-13 เพิ่ม sheet/screen ทุกตัวใน `store/ui.ts` ไว
 ### JJ-11 · Frequent-entry suggestions while typing in chat
 | | |
 |---|---|
-| Status | **พร้อมทำ (ดีไซน์เสร็จ 26 ธ.ค., แก้เป็น tooltip; PO เพิ่มปุ่ม X ไม่แนะนำอีก 26 ธ.ค., รอ designer ใส่ X ใน 1i/1j/1k)** |
+| Status | **พร้อมทำ (ดีไซน์เสร็จ 26 ธ.ค., แก้เป็น tooltip; PO เพิ่มปุ่ม X ไม่แนะนำอีก 26 ธ.ค., ดีไซน์ X เสร็จ: 1i–1l)** |
 | Phase / Priority | Enhance / medium |
 | Size | M |
 | Owner | `feature-dev` |
 | Branch | `feat/frequent-suggestions` |
-| Design | Design canvas, chat page: [1i SuggestTyping](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SuggestTyping) · [1j SuggestNarrow](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SuggestNarrow) · [1k SuggestPicked](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SuggestPicked) |
+| Design | Design canvas, chat page: [1i SuggestTyping](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SuggestTyping) · [1j SuggestNarrow](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SuggestNarrow) · [1k SuggestPicked](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SuggestPicked) · [1l SuggestDismissed](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SuggestDismissed) (X dismissed) |
 | Depends on | none |
 | Likely files | `src/features/chat-logger/ChatTab.tsx` (input form ~line 717 needs `relative`; `text` state), new `src/features/chat-logger/SuggestPopover.tsx`, new `src/features/chat-logger/frequentItems.ts` + test (pure function), new `src/features/chat-logger/suggestDismiss.ts` + test (re-show rule + storage), `src/services/authService.ts` (updateUser helper if needed), `src/store/data.ts` (read `transactions` only), `docs/REGRESSION.md` |
 | Migration | none (computed from existing transactions; dismissals in auth `user_metadata`) |
