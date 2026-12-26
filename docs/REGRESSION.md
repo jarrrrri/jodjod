@@ -265,7 +265,7 @@ Seed: the JJ-50 worked example moved to the e2e clock (cards A statement 3 / due
 |---|---|---|---|
 | AS-1 | Summary (current month) > "สรุปบัตรทุกใบ" | Page opens; (ก) "บิลที่ยังต้องจ่ายทั้งหมด", "{n} ใบ · ครบ {date}" (one date for one card), "ครบถัดไป {d mon} ฿Z" | |
 | AS-2 | AS-1, read (ข) "ยอดใช้แยกตามการตัดเงิน" | จ่ายสด/โอน · รูดบัตรอยู่ในบิลแล้ว · งวดผ่อนในบิล · ยังไม่ตัดรอบบิล (~); "ใช้ไป" equals ใช้ไป on the summary | |
-| AS-3 | AS-1, read (ค) "ต้องจ่ายวันไหน" | Cards with a bill sorted by due date; paid card faded with "จ่ายครบแล้ว"; unpaid shows amount and "อีก N วัน" / "วันนี้"; new card with no bill not listed | |
+| AS-3 | AS-1, read (ค) "ต้องจ่ายวันไหน" | Cards with a bill sorted by due date, paid or not (e.g. on 20 Dec a paid card due 10 Dec lists before an unpaid one due 23 Dec); paid card faded with "จ่ายครบแล้ว"; unpaid shows amount and "อีก N วัน" / "วันนี้"; new card with no bill not listed | |
 | AS-4 | AS-1, read (ง) "ตัดยอดรอบถัดไป" | Every card sorted by next statement date: "ตัดยอด {d mon} · ครบกำหนด {d mon}" and ~spending this cycle | |
 | AS-5 | AS-1, read (จ) | Per card, most spent first; "ยังไม่มีบิล" on the new card; "รวมทุกใบ" = รูดบัตร + งวดผ่อน + ยังไม่ตัดรอบบิล of (ข); each "ต้องจ่าย" equals the card carousel / detail amount | |
 | AS-6 | Pay every bill, open the page | (ก) "ไม่มีบิลที่ยังต้องจ่าย" | |
