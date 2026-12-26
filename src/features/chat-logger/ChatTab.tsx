@@ -616,6 +616,7 @@ function Composer({ cards, onUnread, onWait }: ComposerProps) {
   function pickSuggestion(name: string) {
     const value = `${name} `
     setText(value)
+    setEscaped(true) // close even if a longer variant still matches; typing reopens it
     const el = input.current
     if (!el) return
     el.focus()

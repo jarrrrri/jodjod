@@ -38,8 +38,11 @@ function clean(raw: unknown): Dismissed {
 export async function loadDismissed(): Promise<Dismissed> {
   try {
     if (!supabase) return clean(JSON.parse(localStorage.getItem(KEY) ?? '{}'))
-    const { data } = await supabase.auth.getSession()
-    return clean(data.session?.user.user_metadata?.[META])
+    // getUser reads the server copy (dismissals made on another device); the cached session is the offline fallback.
+    const { data, error } = await supabase.auth.getUser()
+    if (!error && data.user) return clean(data.user.user_metadata?.[META])
+    const { data: cached } = await supabase.auth.getSession()
+    return clean(cached.session?.user.user_metadata?.[META])
   } catch {
     return {}
   }
