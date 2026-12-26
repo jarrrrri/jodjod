@@ -10,6 +10,8 @@ npm run tokens -- --since 2026-12-21 --until 2026-12-24 --top 10
 
 The script reads the Claude Code transcripts for this repo (main checkout, worktrees, subagents) under `~/.claude/projects`, plus finished sessions that auto-close moved to `~/.claude/session-archive` and old merge desks in `~/.claude/merge-desk-old`, and counts input + output + cache write + cache read per API message. It prints totals by kind and model, the largest sessions, and **tokens per merged PR**, the number to compare. Totals alone fall when less work gets done.
 
+The **By task** section says what turns were for, from their tool calls (CI / PR polling, test / lint / build, team board, git / PR, read code, edit code, agents / messages, ...; turns with no tool call show as "no tool"). A turn's tokens are split evenly across its calls, so the rows add up to the total. Use it to measure automation: run the same window length before and after a change and compare that row and tokens per merged PR. A row is an upper bound on what automating it saves: some of those turns (a test run inside a fix loop, say) would happen anyway. Categories live in `TASKS` at the top of the script; the first match wins, so a command that does several things (open a PR, then append to the board) counts under the earlier rule. Rule order moves rows by tens of millions: keep it fixed between a before and an after run.
+
 Baseline, 2026-12-21 to 2026-12-24: 565M tokens.
 - main sessions 71%, average context 128k–181k per turn
 - subagents 24%, 80% of them on opus
