@@ -602,3 +602,8 @@ Everything in R1 to R12 has a section above. Add a section here (table: Id, Step
 
 ## JJ-119 · Data store split by domain (no behaviour change)
 - Smoke only, nothing should look different: log a chat expense, edit and delete it (undo toast works), pay a card bill, add/edit/delete a loan, a wallet switch (set default, archive), add a goal, add a subscription. Each saves, survives a reload and rolls back on offline failure exactly as before.
+
+## JJ-163 · pr-ready script (tooling, no app screen; checked by `scripts/pr-ready.test.mjs`)
+- Open a code PR with a reviewer "ready to merge" on the board → `scripts/pr-ready.sh <pr>` waits, prints `PR #n checks pass <sha7>` and appends the ready line once. A docs-only PR gets the line without a verdict.
+- Failing check → prints the job and about 30 log lines, exit 1, no line. Code PR without a verdict, or a draft → exit 2 with the reason, no line. Checks still running after 20 min → exit 3.
+- `--board <file>` writes only to that file. `dispatch.sh` runs it after the worker exits and the result lands in the worker board note.

@@ -55,7 +55,7 @@ Read the tail of the team board (`"$(git rev-parse --path-format=absolute --git-
 `git fetch -q --prune`, then for each open PR collect
 
 - `gh pr view <n> --json number,title,headRefName,headRefOid,isDraft,mergeable,mergeStateStatus,files,body` (`mergeable: UNKNOWN` means GitHub is still computing: ask again after a few seconds)
-- checks: `gh pr checks <n>`
+- checks: the `checks:` line under each PR in `node scripts/merge-queue.mjs plan` (don't run `gh pr checks`)
 - the branch's latest board entry
 - its worktree, if any (`git worktree list`): `git status --short` and `git log --oneline origin/<branch>..<branch>`
 
@@ -95,7 +95,7 @@ Approval covers only the listed PRs. New commits pushed by someone after approva
 
 1. Re-read the PR head. If it differs from the approved `headRefOid`, stop and ask.
 2. If the branch is behind main: `gh pr update-branch <n>` (merges main into the branch on GitHub; never rebase or force-push someone else's branch). Then read the new `headRefOid`.
-3. Wait for checks on that commit: `gh pr checks <n> --watch --fail-fast`, in the background if it may exceed 2 minutes. "No checks reported" right after a push means they haven't started; retry shortly. Never merge without passing checks.
+3. Wait for checks on that commit with `scripts/pr-ready.sh <n> --board /dev/null`, in the background if it may exceed 2 minutes (it polls inside the script and prints only pass, or the failing job with its log tail; exit 1 = failed, 3 = timeout; exit 2 after a `checks pass` line only means no ready line was written, which is fine here). Don't loop on `gh pr checks`. Never merge without passing checks.
 4. `gh pr merge <n> --merge --match-head-commit <headRefOid>`. Never use `--admin` or `--auto`.
 5. Don't wait for the deploy here: checks already passed on a branch that contains main. Go on with the queue, and check the deploy once in step 7.
 6. Clean up, without asking: run `scripts/cleanup-merged.sh <branch>` from the main checkout. It deletes the remote branch, removes the branch's worktree with plain `git worktree remove` (no `--force`, so it refuses if anything is uncommitted or untracked) and deletes the local branch with `git branch -d`. If it skips something, note it for step 7; never force it.
@@ -115,7 +115,7 @@ Code PRs don't touch `docs/BACKLOG.md`; you close their tickets in one PR a day,
 
 ## 7. Finish
 
-- If anything outside docs-only PRs merged, wait for the deploy of the newest commit on main: `gh run list --workflow deploy.yml --branch main --limit 3 --json databaseId,headSha,status`, then `gh run watch <id> --exit-status`. If it failed, check which merge broke it (`gh run view <id> --log-failed | tail -30`), tell the user and merge nothing more. Don't revert without their yes.
+- If anything outside docs-only PRs merged, wait for the deploy of the newest commit on main: the `deploy:` line of `node scripts/merge-queue.mjs plan` (`auto` and `run` already watch it themselves); only if it says `in_progress`, look again later, don't poll. If it failed, check which merge broke it (`gh run view <id> --log-failed | tail -30`), tell the user and merge nothing more. Don't revert without their yes.
 - Append a `done` (or `blocked`) board entry: PRs merged, skipped and why, deploy result, backlog PR or `Backlog pending: JJ-xx (#n), ...`.
 - Tell the user: what is live, what was skipped and who must act. List what step 5.6 cleaned up, and anything it skipped and why.
 - Sessions whose branch you updated must `git pull` before working on: say so on the board.

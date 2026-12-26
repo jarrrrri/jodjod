@@ -10,7 +10,7 @@ Scope
 - While running this skill you are read-only: no editing project files, no commit, push, merge, deleting branches or worktrees, no `git switch` or `git checkout`.
 - You may message other sessions only to ask for status (see "Chasing").
 - You may close idle sessions only through `scripts/close-idle-sessions.mjs` and only after the user approves the list (see "Closing idle sessions").
-- Bash only for reading, e.g. `git`, `gh pr list`, `gh run list`, `cat`, `grep`, except appending to the team board at the end.
+- Bash only for reading, e.g. `git`, `node scripts/merge-queue.mjs plan`, `cat`, `grep`, except appending to the team board at the end.
 - Merging is `/merge`'s job. When PRs are ready, tell the user to type `/merge`, unless a session named `Merge desk` is running: it merges ready PRs itself, so list only what it holds for the user.
 - Don't decide for the user. If something needs choosing, write it as a short question with options.
 - Don't guess. If sources disagree or you don't know, write "unsure" and say what you saw where.
@@ -19,7 +19,7 @@ Sources (check all before summarizing)
 1. Team board `"$(git rev-parse --path-format=absolute --git-common-dir)/../.claude/team-board.md"`: focus on today's and yesterday's entries; each branch's latest entry is its status. Older entries are in Thai, newer in English.
 2. The "สถานะรวม" table in `docs/BACKLOG.md` on `origin/main` shows which tickets are ready, waiting on PO or done. Read only that table, never the whole file: `git show origin/main:docs/BACKLOG.md | sed -n '/^## สถานะรวม/,/^---$/p'`
 3. git: `git fetch -q --prune`, then `git worktree list`, and in each worktree `git status --short` and `git log --oneline origin/main..HEAD`, plus `git branch -r --no-merged origin/main`
-4. GitHub: `gh pr list --state open`, `gh pr list --state merged --limit 10`, and `gh run list --limit 5` to see whether the latest deploy passed
+4. GitHub: `node scripts/merge-queue.mjs plan` (open PRs with their checks and the latest deploy result; read-only, no `gh pr list` / `gh run list` polling) and `gh pr list --state merged --limit 10`
 
 Check for mismatches (what the user wants most)
 - Board says "started" but the worktree has no commits and no changed files: probably not started, or the session stopped.
