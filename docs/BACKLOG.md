@@ -166,6 +166,7 @@
 | JJ-149 | หน้าบัตร: ปุ่ม "แก้ยอดบิล" ย้ายขึ้นมาบรรทัดเดียวกับหัวข้อ "บิลล่าสุด" | เสร็จ (PR #260) ขึ้น prod แล้ว |
 | JJ-150 | วงเงินร่วมในหน้า "อัปเดตยอดจากแอปธนาคาร" และกล่องวงเงิน | เสร็จ (PR #274) ขึ้น prod แล้ว · PO ลองบน iPhone จริงแล้ว ไม่มีปัญหา |
 | JJ-153 | แถวสินเชื่อ: ปุ่ม "แก้ยอดที่จ่าย / ยกเลิกการจ่าย" และลูกศร › ที่ทุกแถว | เสร็จ (PR #276) ขึ้น prod แล้ว |
+| JJ-154 | จ่ายบิลบัตร / สินเชื่อ: "จ่ายจาก" ต้องแสดงทุกบัญชี ไม่ใช่แค่ที่เปิดให้แสดงในแชท | พร้อมทำ |
 
 **ลำดับที่แนะนำจาก review 25 ธ.ค.:** JJ-121 → JJ-117 และ JJ-118 → JJ-120 → JJ-119 (หลัง JJ-117, JJ-118) → ข้อเสนอลดขอบเขต JJ-136–139 (PO ตัดสินใจ) → JJ-126/JJ-127 ทีละหน้า → JJ-134 → JJ-131 → JJ-132
 
@@ -1271,6 +1272,40 @@ Also: no new bank statement parsers until users ask for a bank.
 
 ---
 
+### JJ-154 · Bug: card and loan pay sheets hide wallets that are switched off for the chat
+
+| | |
+|---|---|
+| Status | พร้อมทำ |
+| Phase / Priority | Bug · high |
+| Size | S |
+| Owner | `bug-fixer` (list filter only, no money calculation) |
+| Branch | `fix/pay-sheet-all-wallets` |
+| Design | none; same chips, more of them (they already wrap) |
+| Files | `src/lib/wallets.ts` (`payWallets`), `src/features/wallets/PayFromChips.tsx` (comments), `src/features/chat-logger/TransactionForm.tsx` (stale comment), tests in `PaySheet.test.tsx`, `LoanPaySheet.test.tsx`, `TransactionForm.test.tsx`, `docs/REGRESSION.md` |
+| Migration | none |
+
+**Reported (PO, 26 Dec 2026, iPhone):** "ชำระบิลบัตร" and the loan pay sheet list only the wallets switched on for "จ่ายจาก". That switch is a pin for the chat row only. It must not limit other screens.
+
+**Cause:** `payWallets` keeps only wallets with `show_in_chat`, the default wallet and the saved one. This was the written rule of the original card-payment ticket (`feat/card-payment-wallet`); **this ticket replaces that rule**. `PayFromChips` is the only app code that uses it, so the pay sheets and the edit/slip forms of card and loan payments are all affected.
+
+**Rules**
+- `show_in_chat` affects only the chat's "จ่ายจาก" row (`chat-logger/payFrom.ts`). Don't change that file.
+- "จ่ายจาก" when paying a card bill or a loan lists every wallet in use: spending first, then savings, the default first in its group. This is the order and list of `walletChoices` (`payMethod.ts`); reuse one helper rather than keeping two copies.
+- Still never listed: cards, investments, deleted wallets. Exception as today: the deleted wallet a saved payment came from, shown as "(ลบแล้ว)".
+- The default wallet is still picked first. The "ยอดใน … มีแค่ …" warning is unchanged.
+
+**Acceptance criteria**
+- [ ] Card pay sheet (`PaySheet`) shows a wallet with "แสดงในปุ่ม จ่ายจาก" off, savings included; paying from it lowers only that wallet's balance
+- [ ] Loan pay sheet (`LoanPaySheet`): same
+- [ ] Editing a card or loan payment, and a slip that pays an own card: same list
+- [ ] The chat's "จ่ายจาก" row still hides wallets that are switched off
+- [ ] Investments and deleted wallets are not listed; a payment saved from a deleted wallet still shows it
+- [ ] Tests that expect the hidden wallet to be missing (`payWallets` and "starts with the default wallet" in `PaySheet.test.tsx`) now expect it; a new test covers the loan sheet
+- [ ] `docs/REGRESSION.md`: add a flow for paying a card and a loan from a wallet hidden in the chat (e2e spec optional)
+
+---
+
 ## บันทึกการเปลี่ยนแปลงจาก PO
 
 | วันที่ | เรื่อง | การเปลี่ยนแปลง |
@@ -1383,3 +1418,4 @@ Also: no new bank statement parsers until users ask for a bank.
 | 25 ธ.ค. 69 | JJ-150, JJ-151, JJ-152 | PO took the three JJ-150 defaults. Duplicate ids fixed: used-anchor ticket JJ-143 → JJ-151, bank-update sheet JJ-144 → JJ-152 (the linked-rows JJ-143 and e2e JJ-144 keep their ids). |
 | 25 ธ.ค. 69 | JJ-152, JJ-150 | PO approved the CuApp design frames; JJ-152 + JJ-150 go to one worker after JJ-151 merges. |
 | 25 ธ.ค. 69 | JJ-153 (new) | PO read the payment buttons "แก้ไข / ยกเลิก" as the loan's own edit and delete. Not a bug. PO approved: rename to "แก้ยอดที่จ่าย / ยกเลิกการจ่าย" and add an arrow on every loan row. Ticket only, no code yet. |
+| 26 ธ.ค. 69 | JJ-154 (new) | PO: the "จ่ายจาก" switch is a pin for the chat only. Card and loan payments must list every wallet. Replaces the list rule of the card-payment wallet ticket. |
