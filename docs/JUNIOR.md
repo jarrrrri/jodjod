@@ -38,7 +38,7 @@ Done when: ...
 EOF
 ```
 
-Run it with `run_in_background: true` or a 5-minute timeout, and do not edit files meanwhile. Qwen sees only the files in the brief, so:
+Always run it with `run_in_background: true` (a killed run leaves its edits behind), and do not edit files meanwhile. Qwen sees only the files in the brief, so:
 - Give every case as an exact input and output. Tasks that need helper objects or interpretation go straight to haiku.
 - An existing file over 150 lines needs a range in Edit (`Form.tsx:235-245`). Keep ranges narrow, in Read too.
 - At most 2 or 3 functions (about 150 lines of output) per brief, or the answer is cut off.
@@ -83,7 +83,7 @@ Eligible only if all hold: at most 3 files, you can say exactly what changes to 
 
 ## Setup
 
-On the PC, run `scripts/home-pc/install-qwen-autostart.cmd` once (double-click, then Yes). It registers a scheduled task that starts Ollama at every boot, before login and with no window, checks every 5 minutes that it still runs, and turns off Ollama's own login-time start. Undo: `Unregister-ScheduledTask QwenAutostart` in an admin PowerShell, then open Ollama once.
+On the PC, run `scripts/home-pc/install-qwen-autostart.cmd` once (double-click, then Yes). It registers a scheduled task that starts Ollama at every boot, before login and with no window, checks every 5 minutes that it still runs, and turns off Ollama's own login-time start. Undo: `Unregister-ScheduledTask QwenAutostart` and `Remove-NetFirewallRule -Name QwenAutostart` in an admin PowerShell, then move `Ollama.lnk` from `%ProgramData%\QwenAutostart` back to the Startup folder.
 
 On the Mac, set in `.env.local` of the main checkout (not in git; every worktree reads it):
 - `OLLAMA_HOST=http://<pc-name>.local:11434`. Use the PC's name, not its IP: the router hands out a new IP now and then.

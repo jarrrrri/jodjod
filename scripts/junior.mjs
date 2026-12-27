@@ -9,11 +9,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import {
-  applyEdit, applyRange, buildPrompt, checkPaths, checkRefs, exportsOf, findWarnings, lostTests, MAX_CONTEXT_CHARS, MAX_WHOLE_FILE_LINES,
+  applyEdit, applyRange, buildPrompt, checkRefs, exportsOf, findWarnings, lostTests, MAX_CONTEXT_CHARS, MAX_WHOLE_FILE_LINES,
   parseEdits, parseEnv, parseRanges, parseTarget, parseWholeFile, RANGE_CONTEXT_LINES, retryAfterSecs, reviewText,
   sliceLines, stripThink, SYSTEM_PROMPT, tail, tscErrorsFor, wantsWholeFile,
 } from './junior-lib.mjs'
-import { briefProblems, listFiles, log as scoreLog, parseBrief } from './junior-brief.mjs'
+import { briefProblems, listFiles, log as scoreLog, parseBrief, shortcuts } from './junior-brief.mjs'
 
 // The Groq key lives in .env.local of the main checkout, so every worktree finds it.
 // Only GROQ_*, OLLAMA_HOST and JUNIOR_* values are read from it; Vite never exposes non-VITE_ values to the app.
@@ -95,7 +95,7 @@ async function askGroq(prompt) {
   }
   // Any other failure: bad key, too large for the free tier, retired model, outage.
   // 413 = this one request is over the per-minute token limit, so waiting never helps.
-  fallbackNote = `Groq ${res.status}${res.status === 413 ? ' งานใหญ่เกินลิมิตต่อนาที ให้ตัด --ref เป็นช่วงบรรทัด (ไฟล์:เริ่ม-จบ)' : ''}: ${body}`
+  fallbackNote = `Groq ${res.status}${res.status === 413 ? ' งานใหญ่เกินลิมิตต่อนาที ให้ตัด Read เป็นช่วงบรรทัด (ไฟล์:เริ่ม-จบ)' : ''}: ${body}`
   return null
 }
 
@@ -258,8 +258,8 @@ async function main() {
   for (const r of args.ref) {
     const t = parseTarget(r)
     const c = read(t.path)
-    const problem = c === null ? `ไม่มีไฟล์ --ref ${t.path}`
-      : t.end > c.split('\n').length ? `--ref ${t.path} มีไม่ถึงบรรทัด ${t.end}` : null
+    const problem = c === null ? `ไม่มีไฟล์ Read ${t.path}`
+      : t.end > c.split('\n').length ? `Read ${t.path} มีไม่ถึงบรรทัด ${t.end}` : null
     if (problem) { console.log(`JUNIOR: REFUSED · ${problem}`); process.exit(2) }
     refs.push({ path: r, content: sliceLines(c, t), exports: t.start === undefined ? [] : exportsOf(c) })
   }
@@ -341,7 +341,9 @@ async function main() {
     console.log(`ปัญหาล่าสุด:\n${tail(feedback, 1500)}\nส่ง brief เดิมให้ Agent junior (haiku)`)
     process.exit(1)
   }
-  scoreLog({ event: 'check', model: who, ok: true, files: paths, rounds: attempt, secs })
+  // Scored like junior:check, so qwen and haiku compare fairly.
+  const clean = paths.every((p) => read(p) !== original[p] && !shortcuts(p, read(p)).length)
+  scoreLog({ event: 'check', model: who, ok: clean, files: paths, rounds: attempt, secs })
   console.log(`JUNIOR: PASS · ${attempt} รอบ · ${secs} วินาที · ${via} · lint + tsc + vitest related ผ่าน`)
   console.log(`log: ${log}`)
   // Everything the reviewer needs, so no second command is spent on reading it.
