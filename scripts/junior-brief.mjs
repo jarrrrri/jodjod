@@ -9,10 +9,11 @@ import { createHash } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { checkPaths, parseTarget } from './junior-lib.mjs'
+import { checkPaths, matchesPath, parseTarget } from './junior-lib.mjs'
 
 const isTest = (p) => /\.test\.[jt]sx?$/.test(p)
-const MONEY = /^src\/(lib\/(billingCycle|loans|goals|wallets|bankUpdate|subscriptions|bankStatement)|services\/|store\/)/
+// Lower case: matchesPath folds the path before testing.
+const MONEY = [/^src\/(lib\/(billingcycle|loans|goals|wallets|bankupdate|subscriptions|bankstatement)|services\/|store\/)/]
 const VAGUE = /\b(as discussed|as above|same as before|and so on|etc\.?|if needed|as appropriate)(?!\w)/i
 const PARTS = ['Edit', 'Read', 'Do', "Don't", 'Done when']
 
@@ -40,7 +41,7 @@ export function briefProblems(prompt, model, exists = existsSync) {
   const bad = checkPaths(edit)
   if (bad) out.push(bad)
   const paths = edit.map((f) => parseTarget(f).path)
-  for (const p of paths) if (!isTest(p) && MONEY.test(p)) out.push(`money or store code stays with you: ${p}`)
+  for (const p of paths) if (!isTest(p) && matchesPath(MONEY, p)) out.push(`money or store code stays with you: ${p}`)
   // JJ-83: the source under test was sent as a file to edit, and every answer was rejected
   const tests = paths.filter(isTest)
   for (const p of paths) if (tests.includes(p.replace(/(\.[jt]sx?)$/, '.test$1'))) out.push(`${p} is the code under test: move it to Read, or send the code change as its own task`)
@@ -99,7 +100,8 @@ function hook() {
   log({ event: 'start', model, edit: listFiles(parseBrief(t.prompt).Edit) })
 }
 
-function check(files) {
+function check(args) {
+  const files = args.map((f) => parseTarget(f).path) // git status prints paths without ./
   if (!files.length) { console.log('usage: npm run junior:check -- <files junior was told to edit>'); process.exit(2) }
   process.chdir(git('rev-parse', '--show-toplevel').trim())
   const start = existsSync(snapFile()) ? JSON.parse(readFileSync(snapFile(), 'utf8')) : { model: 'haiku', files: {} }

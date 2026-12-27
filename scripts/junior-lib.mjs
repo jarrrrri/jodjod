@@ -1,11 +1,12 @@
 // Pure helpers for scripts/junior.mjs: path rules, prompt building, parsing and applying edits.
 
-// Files junior must never touch: money math, parsers, data store, auth, migrations, config.
+// Files junior must never touch: money math, parsers, data store, auth, migrations, config, backlog.
+// Test with matchesPath, never re.test: it also catches other spellings of the same file.
 export const FORBIDDEN = [
   /^supabase\//,
   /^src\/lib\/calculators/,
   /^src\/lib\/statement\//,
-  /[Pp]arser/,
+  /parser/,
   /^src\/store\/data/,
   /^src\/features\/auth\//,
   /^src\/lib\/supabase/,
@@ -13,7 +14,17 @@ export const FORBIDDEN = [
   /^package(-lock)?\.json$/,
   /^\.claude\//,
   /^\.github\//,
+  /^docs\/backlog(-done)?\.md$/,
 ]
+
+// macOS opens package.json for "Package.json" and even for "pac\u212Aage.json" (Kelvin sign), so fold both away.
+export const matchesPath = (patterns, p) => {
+  const folded = p.normalize('NFKC').toLowerCase()
+  return patterns.some((re) => re.test(folded))
+}
+
+// "./a//b/./c" -> "a/b/c". A leading "/" and any ".." stay, so the checks below can refuse them.
+const normalizePath = (p) => (p.startsWith('/') ? '/' : '') + p.split('/').filter((s) => s && s !== '.').join('/')
 
 export const MAX_EDIT_FILES = 3
 export const MAX_CONTEXT_CHARS = 60_000
@@ -21,12 +32,12 @@ export const MAX_CONTEXT_CHARS = 60_000
 export const MAX_WHOLE_FILE_LINES = 150
 export const RANGE_CONTEXT_LINES = 12
 
-// "src/a.tsx:120-140" -> { path, start: 120, end: 140 }; "src/a.tsx" -> { path }
+// "src/a.tsx:120-140" -> { path, start: 120, end: 140 }; "src/a.tsx" -> { path }. The path comes back normalized.
 export function parseTarget(arg) {
   const m = arg.match(/^(.+):(\d+)-(\d+)$/)
-  if (!m) return { path: arg }
+  if (!m) return { path: normalizePath(arg) }
   const start = Number(m[2]), end = Number(m[3])
-  return { path: m[1], start, end }
+  return { path: normalizePath(m[1]), start, end }
 }
 
 export function checkPaths(paths) {
@@ -35,14 +46,14 @@ export function checkPaths(paths) {
   for (const t of paths) {
     const { path: p, start, end } = parseTarget(t)
     if (start !== undefined && (start < 1 || end < start)) return `ช่วงบรรทัดไม่ถูกต้อง: ${t}`
-    if (p.startsWith('/') || p.includes('..')) return `ใช้ path แบบ relative ในโปรเจกต์เท่านั้น: ${p}`
-    if (FORBIDDEN.some((re) => re.test(p))) return `ไฟล์นี้ห้ามส่ง junior: ${p}`
+    if (!p || p.startsWith('/') || p.includes('..')) return `ใช้ path แบบ relative ในโปรเจกต์เท่านั้น: ${t}`
+    if (matchesPath(FORBIDDEN, p)) return `ไฟล์นี้ห้ามส่ง junior: ${p}`
   }
   return null
 }
 
 // Reference files leave the machine too: refuse secrets, real statement data and paths outside the project.
-const PRIVATE_REFS = [/(^|\/)\.env/, /^statement/, /^example data\//, /^\.claude\//, /\.pdf$/i]
+const PRIVATE_REFS = [/(^|\/)\.env/, /^statement/, /^example data\//, /^\.claude\//, /\.pdf$/]
 
 export function checkRefs(refs) {
   for (const r of refs) {
@@ -50,7 +61,7 @@ export function checkRefs(refs) {
     if (!p) return '--ref ต้องตามด้วยชื่อไฟล์'
     if (start !== undefined && (start < 1 || end < start)) return `ช่วงบรรทัดไม่ถูกต้อง: ${r}`
     if (p.startsWith('/') || p.split('/').includes('..')) return `ใช้ path แบบ relative ในโปรเจกต์เท่านั้น: ${p}`
-    if (PRIVATE_REFS.some((re) => re.test(p.replace(/^(\.\/)+/, '')))) return `ไฟล์นี้ห้ามส่งเป็น --ref: ${p}`
+    if (matchesPath(PRIVATE_REFS, p)) return `ไฟล์นี้ห้ามส่งเป็น --ref: ${p}`
   }
   return null
 }
