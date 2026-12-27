@@ -16,7 +16,8 @@ $ErrorActionPreference = 'Stop'
 $task = 'QwenAutostart'
 $port = 11434
 $keep = Join-Path $env:ProgramData 'QwenAutostart'
-$moved = $null
+$moved = Join-Path $keep 'Ollama.lnk'
+$swapped = $false
 $lnk = $null
 $exe = $null
 
@@ -69,9 +70,9 @@ try {
   $lnk = Join-Path $userDir 'AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\Ollama.lnk'
   if (Test-Path $lnk) {
     New-Item -ItemType Directory -Force $keep | Out-Null
-    $moved = Join-Path $keep 'Ollama.lnk'
     Move-Item $lnk $moved -Force
   }
+  $swapped = $true
   if (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue) { Stop-ScheduledTask -TaskName $task }
   Get-Process 'ollama app' -ErrorAction SilentlyContinue | Stop-Process -Force
   Get-Process 'ollama' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
@@ -98,13 +99,15 @@ try {
 } catch {
   Write-Host ''
   Write-Host "FAILED - $($_.Exception.Message)" -ForegroundColor Red
-  # Put everything back as it was.
-  Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue
-  Remove-NetFirewallRule -Name $task -ErrorAction SilentlyContinue
-  if ($moved -and (Test-Path $moved)) { Move-Item $moved $lnk -Force }
-  if ($exe -and -not (Get-Process 'ollama' -ErrorAction SilentlyContinue)) {
+  # Put everything back as it was (only if step 3 was reached).
+  if ($lnk -and (Test-Path $moved)) { Move-Item $moved $lnk -Force }
+  if ($swapped) {
+    Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue
+    Remove-NetFirewallRule -Name $task -ErrorAction SilentlyContinue
+    Get-Process 'ollama' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     $app = Join-Path (Split-Path $exe) 'ollama app.exe'
     if (Test-Path $app) { explorer.exe $app }
   }
-  Write-Host 'Nothing was changed. Send a photo of this window to Claude.'
+  Write-Host 'Ollama was put back the way it was. Send a photo of this window to Claude.'
 }
