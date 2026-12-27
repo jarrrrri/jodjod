@@ -37,7 +37,9 @@ it('shortcuts finds skipped tests, missing expects and disabled checks', () => {
   expect(shortcuts('a.test.ts', "it('x', () => { expect(1).toBe(1) })")).toEqual([])
 })
 
-it('score leaves out sonnet retries', () => {
+it('score counts each model on its own', () => {
   const c = (model, ok) => ({ event: 'check', model, ok })
-  expect(score([{ event: 'start' }, c('haiku', true), c('haiku', false), c('sonnet', true)])).toEqual({ sent: 1, checked: 2, passed: 1 })
+  const rows = [{ event: 'start', model: 'haiku' }, c('haiku', true), c('haiku', false), c('sonnet', true), { event: 'start', model: 'qwen' }, c('qwen', true)]
+  expect(score(rows)).toEqual({ sent: 1, checked: 2, passed: 1 })
+  expect(score(rows, 'qwen')).toEqual({ sent: 1, checked: 1, passed: 1 })
 })

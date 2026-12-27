@@ -2,8 +2,7 @@
 // junior-dev: hand a small, clear task to a cheap model so Claude spends fewer tokens.
 // Runs on Qwen (Ollama) on the home PC, OLLAMA_HOST in .env.local. Groq only with JUNIOR_PROVIDER=groq: its free quota is too small.
 // PC off → JUNIOR: UNAVAILABLE within 3 s, and the Claude session hands the task to a haiku agent.
-// Usage: npm run junior -- "task" <file to edit>... [--ref <read-only file or file:start-end>]... [--retries N] [--keep]
-// --exact is still accepted from old instructions and does nothing.
+// Usage: npm run -s junior <<'EOF' ...brief... EOF   (same brief as the haiku agent) [--retries N] [--keep]
 // See docs/JUNIOR.md for which tasks may go to junior.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -14,6 +13,7 @@ import {
   parseEdits, parseEnv, parseRanges, parseTarget, parseWholeFile, RANGE_CONTEXT_LINES, retryAfterSecs, reviewText,
   sliceLines, stripThink, SYSTEM_PROMPT, tail, tscErrorsFor, wantsWholeFile,
 } from './junior-lib.mjs'
+import { briefProblems, listFiles, log as scoreLog, parseBrief } from './junior-brief.mjs'
 
 // The Groq key lives in .env.local of the main checkout, so every worktree finds it.
 // Only GROQ_*, OLLAMA_HOST and JUNIOR_* values are read from it; Vite never exposes non-VITE_ values to the app.
@@ -47,15 +47,11 @@ function writeLog(text) {
 }
 
 function parseArgs(argv) {
-  const out = { task: '', edit: [], ref: [], retries: 2, keep: false, exact: false }
+  const out = { retries: 2, keep: false }
   for (let i = 0; i < argv.length; i++) {
-    const a = argv[i]
-    if (a === '--ref') out.ref.push(argv[++i])
-    else if (a === '--retries') out.retries = Number(argv[++i])
-    else if (a === '--keep') out.keep = true
-    else if (a === '--exact') out.exact = true
-    else if (!out.task) out.task = a
-    else out.edit.push(a)
+    if (argv[i] === '--retries') out.retries = Number(argv[++i])
+    else if (argv[i] === '--keep') out.keep = true
+    else { console.log('JUNIOR: REFUSED · ส่งงานเป็น brief ทาง stdin เท่านั้น ดู docs/JUNIOR.md'); process.exit(2) }
   }
   return out
 }
@@ -219,14 +215,16 @@ async function editOne(t, task, refs, feedback, attempt, original) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2))
-  if (!args.task) {
-    console.error('ใช้: npm run junior -- "งาน" <ไฟล์ที่แก้>... [--ref <ไฟล์อ่านอย่างเดียว>]')
-    process.exit(2)
-  }
-  const bad = checkPaths(args.edit)
-  if (bad) { console.log(`JUNIOR: REFUSED · ${bad}`); process.exit(2) }
+  // Same brief and same checks as the haiku agent, so one brief works for both.
+  const text = process.stdin.isTTY ? '' : readFileSync(0, 'utf8')
+  const problems = briefProblems(text)
+  if (problems.length) { console.log(`JUNIOR: REFUSED · brief ยังไม่ครบ\n- ${problems.join('\n- ')}`); process.exit(2) }
+  const brief = parseBrief(text)
+  args.task = `${brief.Do}\n\nDON'T: ${brief["Don't"]}\nDONE WHEN: ${brief['Done when']}`
+  args.edit = listFiles(brief.Edit)
+  args.ref = brief.Read === 'none' ? [] : listFiles(brief.Read)
   if (provider === 'ollama' && !(await ollamaUp())) {
-    console.log(`JUNIOR: UNAVAILABLE · ต่อ PC (${OLLAMA}) ไม่ได้ · ส่งงานเดิมให้ Agent model haiku ทำแทน`)
+    console.log(`JUNIOR: UNAVAILABLE · ต่อ PC (${OLLAMA}) ไม่ได้ · ส่ง brief เดิมให้ Agent junior (haiku)`)
     process.exit(3)
   }
 
@@ -284,6 +282,8 @@ async function main() {
   let down = null
   let cutOff = null
   const started = Date.now()
+  const who = provider === 'groq' ? 'groq' : 'qwen'
+  scoreLog({ event: 'start', model: who, edit: args.edit })
 
   // One model call per target: a 7b model answers only the first of several files.
   // A target that applied cleanly is not asked again unless the checks fail.
@@ -331,15 +331,17 @@ async function main() {
       }
     }
     if (down) {
-      console.log(`JUNIOR: UNAVAILABLE · ${tail(down, 300)} · ${args.keep ? 'เก็บไฟล์ไว้' : 'คืนไฟล์เดิมแล้ว'} · ส่งงานเดิมให้ Agent model haiku ทำแทน`)
+      console.log(`JUNIOR: UNAVAILABLE · ${tail(down, 300)} · ${args.keep ? 'เก็บไฟล์ไว้' : 'คืนไฟล์เดิมแล้ว'} · ส่ง brief เดิมให้ Agent junior (haiku)`)
       console.log(`log: ${log}`)
       process.exit(3)
     }
+    scoreLog({ event: 'check', model: who, ok: false, files: paths, rounds: attempt - 1, secs })
     console.log(`JUNIOR: FAIL · ${attempt - 1} รอบ · ${secs} วินาที · ${via} · ${args.keep ? 'เก็บไฟล์ไว้' : 'คืนไฟล์เดิมแล้ว'}`)
     console.log(`log: ${log}`)
-    console.log(`ปัญหาล่าสุด:\n${tail(feedback, 1500)}`)
+    console.log(`ปัญหาล่าสุด:\n${tail(feedback, 1500)}\nส่ง brief เดิมให้ Agent junior (haiku)`)
     process.exit(1)
   }
+  scoreLog({ event: 'check', model: who, ok: true, files: paths, rounds: attempt, secs })
   console.log(`JUNIOR: PASS · ${attempt} รอบ · ${secs} วินาที · ${via} · lint + tsc + vitest related ผ่าน`)
   console.log(`log: ${log}`)
   // Everything the reviewer needs, so no second command is spent on reading it.

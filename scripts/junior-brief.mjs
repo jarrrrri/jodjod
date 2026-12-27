@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Guard and scorecard for the haiku `junior` agent. Rules: docs/JUNIOR.md
+// Guard and scorecard for junior: the haiku agent (hook, check) and Qwen (scripts/junior.mjs reuses both). Rules: docs/JUNIOR.md
 //   hook            PreToolUse on Agent: rejects a brief that is incomplete or names forbidden files
 //   check <files>   the caller's own check after junior is done; logs PASS or FAIL
 //   score           first-try pass rate so far
@@ -64,14 +64,15 @@ export function shortcuts(path, text) {
   return out
 }
 
-/** First tries only: a sonnet retry does not count for haiku. */
-export function score(rows) {
-  const checks = rows.filter((r) => r.event === 'check' && r.model === 'haiku')
-  return { sent: rows.filter((r) => r.event === 'start').length, checked: checks.length, passed: checks.filter((r) => r.ok).length }
+/** Per model, so qwen and haiku can be compared and a sonnet retry never counts for haiku. */
+export function score(rows, model = 'haiku') {
+  const mine = rows.filter((r) => r.model === model)
+  const checks = mine.filter((r) => r.event === 'check')
+  return { sent: mine.filter((r) => r.event === 'start').length, checked: checks.length, passed: checks.filter((r) => r.ok).length }
 }
 
 const LOG = join(homedir(), '.claude-dispatch', 'junior.jsonl')
-const log = (row) => { mkdirSync(join(LOG, '..'), { recursive: true }); appendFileSync(LOG, `${JSON.stringify({ at: new Date().toISOString(), ...row })}\n`) }
+export const log = (row) => { mkdirSync(join(LOG, '..'), { recursive: true }); appendFileSync(LOG, `${JSON.stringify({ at: new Date().toISOString(), ...row })}\n`) }
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8' })
 const snapFile = () => join(git('rev-parse', '--absolute-git-dir').trim(), 'junior-start.json')
 function dirty() {
@@ -126,7 +127,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (mode === 'hook') hook()
   else if (mode === 'check') check(rest)
   else {
-    const s = score(existsSync(LOG) ? readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [])
-    console.log(`junior: sent ${s.sent} · haiku checked ${s.checked} · passed first try ${s.passed} (trial target: 8 of 10)`)
+    const rows = existsSync(LOG) ? readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []
+    for (const m of ['qwen', 'haiku']) {
+      const s = score(rows, m)
+      console.log(`${m}: sent ${s.sent} · checked ${s.checked} · passed first send ${s.passed} (trial target: 8 of 10)`)
+    }
   }
 }
