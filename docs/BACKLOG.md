@@ -178,7 +178,7 @@
 | JJ-162 | Chore: เตือนชัดเจนเมื่อใช้ Node ต่ำกว่า 22 | พร้อมทำ |
 | JJ-163 | Chore: script รอผล CI/PR แทนการ poll `gh pr checks` ของ session | พร้อมทำ |
 | JJ-164 | บางครั้งไม่ขึ้นรายการที่จดบ่อย (JJ-11) | รอ investigate (เป็นอีกค่อยดู) · `bug-fixer` · ขนาดยังไม่รู้ |
-| JJ-165 | สรุปสลิปแทนเมนูแนบไฟล์ พร้อมข้อความให้เช็กบัญชีที่จ่าย | รอ PO (อนุมัติดีไซน์) ยังไม่ให้ dev ทำ |
+| JJ-165 | สรุปสลิปแทนเมนูแนบไฟล์ พร้อมข้อความให้เช็กบัญชีที่จ่าย | พร้อมทำ |
 
 **ลำดับที่แนะนำจาก review 25 ธ.ค.:** JJ-121 → JJ-117 และ JJ-118 → JJ-120 → JJ-119 (หลัง JJ-117, JJ-118) → ข้อเสนอลดขอบเขต JJ-136–139 (PO ตัดสินใจ) → JJ-126/JJ-127 ทีละหน้า → JJ-134 → JJ-131 → JJ-132
 
@@ -1519,7 +1519,7 @@ Also: no new bank statement parsers until users ask for a bank.
 
 | Field | |
 |---|---|
-| Status | **Waiting on PO** (design approval). Not ready for dev |
+| Status | Ready (design approved by PO 27 Dec) |
 | Phase / Priority | User request 27 Dec |
 | Size | M |
 | Owner | `feature-dev`, then `reviewer` (opus only if save/pay logic changes) |
@@ -1541,7 +1541,7 @@ Also: no new bank statement parsers until users ask for a bank.
 - "จ่ายด้วย" works exactly as today. New remark: "เช็กอีกครั้งว่าจ่ายจากบัญชีนี้ใช่ไหม แตะเพื่อเปลี่ยนได้".
 - Several slips: same rule, the remark once, above the save button.
 
-**Proposed details** (settled by the design approval):
+**Details** (approved with the design):
 - Title "สรุปสลิป"; "ย้อนกลับ" on the left, no X. The phone's back button (and Escape) returns to the menu. Tapping the backdrop does nothing on the summary.
 - With a card selected the remark says "บัตรนี้" instead of "บัญชีนี้". Several slips: "เช็กอีกครั้งว่าแต่ละสลิปจ่ายถูกบัญชีหรือบัตรไหม แตะเพื่อเปลี่ยนได้" (suits rows mixing accounts and cards).
 - No remark when there is nothing to check: no wallets and no cards, or no savable row in the list.
@@ -1573,12 +1573,11 @@ Also: no new bank statement parsers until users ask for a bank.
 - [ ] Tests: `AttachSheet` (menu hidden on summary, back discards, save closes, read error stays on menu), `SlipResult` and `SlipBatchList` (remark once, card vs account), `store/ui.ts` history (save pops both entries, form over summary returns to it, no stacking, reload).
 - [ ] `docs/REGRESSION.md`: update SL-1 to SL-4 and add a row for back and the backdrop. Extend the e2e spec or note a follow-up.
 
-**junior can do:** a small remark component (account/card copy) with its test, once the design is approved. History and save wiring: not junior.
+**junior can do:** a small remark component (account/card copy) with its test. History and save wiring: not junior.
 
 **Out of scope (noted):** account chips; an accounts-only payment list; detecting the bank from the slip (all three dropped by the user); changes to the full form.
 
-**Questions to answer first:**
-1. Approve the design (the four frames above, including the proposed details).
+**Questions to answer first:** none.
 
 ---
 
@@ -1705,4 +1704,4 @@ Also: no new bank statement parsers until users ask for a bank.
 | 26 ธ.ค. 69 | JJ-159, JJ-160, JJ-161, JJ-162 (new) | From regression run main d600881 (9 failures). SI-1/SI-2 cause unconfirmed (app or e2e race); AS-3/AS-5, SD-*, CD-10 are stale e2e (app correct); Node 22 guard. Goals e2e already exists as JJ-157. No PO decision needed. |
 | 26 ธ.ค. 69 | JJ-163 (new) | PO asked for a script that watches PR/CI so sessions stop polling (CI / PR polling = 116M tokens, 13%). Size M, no migration. Docs say nothing for PO to decide; ticket enforces adoption through dispatch.sh and agent files, not CLAUDE.md. |
 | 26 ธ.ค. 69 | JJ-164 (new) | PO saw the JJ-11 popover not show on iPhone Safari and desktop Chrome, then show again by itself. Not reproducible; ticket parked until it recurs, with leads and what to ask the PO. |
-| 27 ธ.ค. 69 | JJ-165 (new, rescoped same day) | PO: after a slip is read show only its summary (upload menu hidden, back returns to the menu, save from there); "จ่ายด้วย" unchanged plus a remark to recheck the account; same for several slips. Dropped: account chips, accounts-only list, bank detection. Waiting on design approval |
+| 27 ธ.ค. 69 | JJ-165 (new, rescoped same day) | PO: after a slip is read show only its summary (upload menu hidden, back returns to the menu, save from there); "จ่ายด้วย" unchanged plus a remark to recheck the account; same for several slips. Dropped: account chips, accounts-only list, bank detection. Design approved 27 Dec, ready for dev |
