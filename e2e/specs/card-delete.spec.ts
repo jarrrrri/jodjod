@@ -60,7 +60,7 @@ test.describe('card-delete', () => {
     await cards.openDelete(CARD)
 
     await cards.expectPopupLine(CARD, true, 'รายการที่บันทึกด้วยบัตรนี้ 2 รายการยังอยู่ในประวัติและสรุปรายเดือน')
-    await cards.expectPopupLine(CARD, false, 'รายการผ่อน 1 รายการ และรายจ่ายประจำ 1 รายการของบัตรนี้จะถูกลบด้วย')
+    await cards.expectPopupLine(CARD, false, 'รายการผ่อน 1 รายการ และ รายจ่ายประจำ 1 รายการของบัตรนี้จะถูกลบด้วย')
     await cards.expectPopupLine(CARD, false, /^จะถูกลบ: ยอดค้าง ฿/)
     await expect(cards.popupButton(CARD, 'ยืนยัน ลบบัตร')).toBeVisible()
     await expect(cards.popupButton(CARD, 'ดูรายการที่ผูกกับบัตรนี้ (2)')).toBeVisible()

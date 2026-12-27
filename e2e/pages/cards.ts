@@ -237,7 +237,7 @@ export class Cards {
   /** The no-bill link opens the bill form with both fields empty (CD-10). */
   async openBillFormFromNoBill() {
     await this.page.getByRole('button', { name: /^มีบิลที่ยังไม่ได้จ่ายอยู่/ }).click()
-    return this.page.getByRole('dialog', { name: 'แก้ยอดบิลล่าสุด' })
+    return this.page.getByRole('dialog', { name: 'อัปเดตยอดจากแอปธนาคาร' })
   }
 
   // Delete a card (JJ-82, JJ-97 pop-up, JJ-100 multi-delete) -------------------------------
