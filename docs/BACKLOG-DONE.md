@@ -5292,3 +5292,280 @@ Scope (flow id → decision):
 **Out of scope (noted):** any change to the sorting rule. If the PO wants unpaid bills first, that is a new ticket.
 
 ---
+
+### JJ-156 · Docs: fix stale RW-5 wallet label in REGRESSION.md
+
+| | |
+|---|---|
+| Status | พร้อมทำ |
+| Phase / Priority | Docs · low |
+| Size | XS |
+| Owner | main session |
+| Branch | `docs/regression-rw5` |
+| Design | none |
+| Files | `docs/REGRESSION.md` (flow RW-5, section "recurring items · wallet (JJ-72, JJ-73)", ~line 373) |
+| Migration | none |
+
+**User story:** As the person running `/regression`, I want the flow text to match the screen so that I don't hunt for a toggle that was renamed.
+
+**Now:** RW-5 says 'Savings wallet with "แสดงในแชท" off'. The wallet form toggle is now "แสดงในปุ่ม “จ่ายจาก” ตอนจดในแชท" (`src/features/wallets/WalletForm.tsx:263`). `ba` may not edit `docs/REGRESSION.md`, so this is a ticket, not a direct fix.
+
+**Acceptance criteria**
+- [ ] RW-5 uses the current toggle label; grep `docs/REGRESSION.md` for other uses of "แสดงในแชท" and fix any that refer to the same toggle
+- [ ] Same check for `e2e/` page objects and specs (report only if they use the old label; fix if text-matched)
+
+**Context:** last recorded regression run was 2026-12-25 14:20 (52/52). About 13 PRs have merged since, so the user should run `/regression` (agents never start it).
+
+**Out of scope (noted):** other wording changes.
+
+---
+
+### JJ-158 · Docs: turn three bullet-only REGRESSION.md sections into flow tables
+
+| | |
+|---|---|
+| Status | พร้อมทำ |
+| Phase / Priority | Docs · low |
+| Size | S |
+| Owner | main session |
+| Branch | `docs/regression-flow-tables` |
+| Design | none |
+| Files | `docs/REGRESSION.md` only (~lines 583–600) |
+| Migration | none |
+
+**User story:** As the person running `/regression`, I want every flow to have an id and a table row so that I can cite it, tag it and see it in coverage.
+
+**Now:** the last three sections use `##` (not `###` under Flows) and plain bullets with no ids: "JJ-117 · Installments move on by billing cycle", "JJ-134 · Export all my data as CSV (zip)", "JJ-119 · Data store split by domain".
+
+**Findings / suggested fix**
+- Use the file's table format (Id | Steps | Expected | Tags), `###` headings, same content, no new behaviour.
+- JJ-117 belongs in the `cards-and-debt` group (ids like `CD-*`, continue the highest existing number; check the Coverage table so spec-less rows are labelled). JJ-134 can sit under accounts/profile or stay its own section; pick the closest existing group and say so in the PR. JJ-119 is a smoke-only flow: one row, tag `smoke`.
+- Tag `smoke` only where a break would block core use (e.g. export download, JJ-119 smoke).
+- Update the Coverage table if rows land under a feature whose spec status text lists ranges.
+
+**Acceptance criteria**
+- [ ] The three sections are `###` with Id | Steps | Expected | Tags tables; each bullet maps to one row, nothing dropped
+- [ ] Ids are unique (grep the file); JJ-117 rows sit with cards-and-debt
+- [ ] `npm run e2e:coverage` still runs and its output is unchanged except for any new "no spec" notes
+- [ ] No real data
+
+**Out of scope (noted):** writing specs for these flows.
+
+---
+
+### JJ-157 · Test: e2e spec for goals (`goals.spec.ts`)
+
+| | |
+|---|---|
+| Status | พร้อมทำ (SG rows wait for JJ-138, see below) |
+| Phase / Priority | Test · medium |
+| Size | M |
+| Owner | `tester` |
+| Branch | `test/e2e-goals` |
+| Design | none |
+| Depends on | JJ-138 decides what the savings-goal rows (SG-*) look like; do the debt-goal rows first |
+| Files | new `e2e/specs/goals.spec.ts`, new `e2e/pages/goals.ts`, seed builders in `e2e/` (goals), `docs/REGRESSION.md` (Coverage table, flow headings) |
+| Migration | none |
+
+**User story:** As the PO, I want the goals flows covered by an automated spec so that `/regression` catches goal breakage without me tapping through it.
+
+**Now:** `npm run e2e:coverage` reports "missing: e2e/specs/goals.spec.ts". The flows exist only on paper in `docs/REGRESSION.md`: "เป้าหมาย data (JJ-83)" (GD-*, SQL checks, not e2e), "เป้าปลดหนี้: ตั้งเป้า (JJ-84)" (DG-*), "เป้าเก็บเงิน (JJ-86)" (SG-1..SG-13), "เป้าปลดหนี้: ระหว่างทาง (JJ-85)" (GP-*), ~lines 410–483. Headings still say "no spec yet".
+
+**Findings / suggested fix**
+- Follow the "Add a feature" steps in `docs/REGRESSION.md` (line 47): page object, seed builders, spec, Coverage table row.
+- Cover at least the rows tagged `smoke`; skip GD-* (database checks, not UI).
+- JJ-138 (proposal) rewrites the JJ-86 savings goal as a target on a "save" wallet. Check its status first; if undecided, automate DG-* and GP-* only, mark SG-* as pending in the table and say so in the PR.
+
+**Acceptance criteria**
+- [ ] `e2e/pages/goals.ts`, goal seed builders and `e2e/specs/goals.spec.ts` exist; flows tagged `@goals`
+- [ ] Every `smoke` row of DG-*, GP-* (and SG-* if JJ-138 allows) is covered, with the flow id in the test title
+- [ ] `docs/REGRESSION.md`: Coverage table has a goals row, flow headings drop "no spec yet"
+- [ ] `npm run e2e:coverage` reports 13/13 (or lists SG-* as the only gap, with the reason)
+- [ ] Spec is green under `npm run e2e -- --grep @goals`. The user runs regression; the agent writes the spec and reports what it could not run
+- [ ] No real data in seeds
+
+**Context:** last recorded regression run was 2026-12-25 14:20 (52/52); about 13 PRs merged since, so the user should run `/regression`.
+
+**Out of scope (noted):** GD-* SQL checks, unit tests.
+
+---
+
+### JJ-161 · Test: bring card-delete (SD-1, SD-3, SD-5, SD-15) and CD-10 e2e in line with the UI
+
+| | |
+|---|---|
+| Status | พร้อมทำ |
+| Phase / Priority | Test · medium (SD-1, SD-3, SD-15 are smoke) |
+| Size | S |
+| Owner | `tester` (or main session) |
+| Branch | `test/card-delete-stale` |
+| Design | none |
+| Likely files | `e2e/pages/summary.ts` (`dayCell`, line ~102), `e2e/pages/cards.ts` (`openBillFormFromNoBill`, line ~240), `e2e/specs/card-delete.spec.ts` (SD-1 text), `e2e/specs/cards-and-debt.spec.ts` (CD-10) |
+| Migration | none |
+
+**User story:** As the person running `/regression`, I want the card-delete and new-card flows to match the current screens so that a red run means a real bug.
+
+**Verdict: all five failures are stale e2e code. The app is right.** Correction to the run note: in SD-1 the dialog `ลบบัตร บัตรลบทดสอบ?` does appear (the snapshot shows it); only a list item text differs.
+
+**Findings (three causes, one ticket because each is a one-line fix in the e2e files)**
+- SD-1: the app text is built in `src/lib/deletedLabel.ts` `cardEffects`: `plans` joins with `' และ '`, so the item reads "จะถูกลบ: รายการผ่อน 1 รายการ และ รายจ่ายประจำ 1 รายการของบัตรนี้จะถูกลบด้วย". The spec expects "และรายจ่ายประจำ" without a space. Fix the spec string.
+- SD-3, SD-5, SD-15: `Summary.dayCell` matches `ที่ 15 ธ\.ค\. 2569 ใช้จ่าย ฿120`, but the day button label comes from `longDate` (`src/lib/format.ts:35`) with the full month, e.g. "จันทร์ที่ 15 ธันวาคม 2569 ใช้จ่าย ฿120" (`SummaryTab.tsx:151`). Fix the regex to `ธันวาคม 2569`. Check that `expectDayRow` and `openDay` in the same file use the same pattern.
+- CD-10: JJ-152 (PR #274) replaced the bill form with the sheet "อัปเดตยอดจากแอปธนาคาร". `openBillFormFromNoBill()` still waits for dialog "แก้ยอดบิลล่าสุด". The new dialog has "ยอดบิลเต็มจำนวน" and "ขั้นต่ำ (ไม่บังคับ)" as empty fields (verified in the snapshot), so only the dialog name changes. Also grep `e2e/` for other uses of "แก้ยอดบิลล่าสุด".
+- Also check that the `docs/REGRESSION.md` rows for SD-1 and CD-10 name the current dialog text.
+
+**Acceptance criteria**
+- [ ] SD-1, SD-3, SD-5, SD-15 and CD-10 pass in `npm run e2e -- --grep @cards-and-debt` (user runs it)
+- [ ] No assertion removed or weakened; only the stale text, regex and dialog name change
+- [ ] No other e2e spec or page object still uses the old day-button regex or dialog name (grep)
+
+**Out of scope (noted):** changing the app text.
+
+---
+
+### JJ-162 · Chore: fail early with a clear message when Node is older than 22
+
+| | |
+|---|---|
+| Status | พร้อมทำ |
+| Phase / Priority | Tech debt · low |
+| Size | S |
+| Owner | main session |
+| Branch | `chore/node-version-guard` |
+| Design | none |
+| Likely files | new `scripts/check-node.mjs`, `package.json` (`pretest`, `pree2e`) |
+| Migration | none |
+
+**User story:** As a dev on a laptop with Node 20, I want `npm test` to say "use Node 22" so that I do not mistake 3 files that fail to load for real failures.
+
+**Now:** JJ-121 added `.nvmrc` (22) and `"engines": { "node": ">=22" }`, but npm only warns. On Node v20.20.2 the run on 26 Dec had 3 test files that fail to load ("Node.js 20 detected without native WebSocket support"): `slipBatch.test.ts`, `WalletFormModel.test.ts`, `WalletPrimaryHint.test.ts`. Everything else passed (2575 tests), so the failure looks like noise.
+
+**Findings / suggested fix**
+- `scripts/check-node.mjs`: if `process.versions.node` major is below 22, print one line (current version, "run `nvm use`, see `.nvmrc`") and exit 1. Hook as `pretest` and `pree2e`.
+- Do not add a WebSocket polyfill; the app targets Node 22.
+- The merge desk and CI already use Node 22, so nothing changes there.
+
+**Acceptance criteria**
+- [ ] On Node 20, `npm test` stops before vitest with the one-line message; on Node 22 it runs as before
+- [ ] `npm run lint` and `npm run build` still pass
+- [ ] CLAUDE.md untouched (not in scope for this file); mention in the PR that a one-line note there is optional
+
+**junior can do:** `scripts/check-node.mjs` (about 8 lines, fixed spec above).
+
+**Out of scope (noted):** polyfills, changing `engines`.
+
+### JJ-163 · Chore: script that waits for PR checks so sessions stop polling `gh pr checks` / `gh run`
+
+| | |
+|---|---|
+| Status | พร้อมทำ |
+| Phase / Priority | Tech debt (token cost) · medium |
+| Size | M |
+| Owner | feature-dev (or `scripts/dispatch.sh`) |
+| Branch | `chore/pr-ready-script` |
+| Design | none (no app or UI change) |
+| Likely files | new `scripts/pr-ready.sh` (+ `scripts/pr-ready-lib.mjs`, test), `scripts/merge-queue.mjs`, `scripts/merge-queue-lib.mjs`, `scripts/dispatch.sh`, `scripts/dispatch/prompt.txt`, `.claude/agents/feature-dev.md`, `.claude/agents/bug-fixer.md`, `.claude/skills/merge/SKILL.md`, `docs/TOKENS.md` |
+| Migration | none |
+
+**User story:** As the PO paying for tokens, I want CI and PR state to be watched by a script so that Claude sessions do not spend a full large-context turn on every `gh pr checks` / `gh run` poll.
+
+**Now:** `npm run tokens` (By task, 19-26 Dec, 909M total): "CI / PR polling" = 115.9M tokens (13%), about 1,500 calls. Main-checkout sessions (merge desk, pm) ~61M / 722 calls; worktree sessions ~48M / 477; subagents ~4M. Each poll is one full turn re-reading the whole context. Where sessions are told to wait or look:
+- `.claude/skills/merge/SKILL.md`: line 58 (`gh pr checks <n>`), line 98 (`gh pr checks <n> --watch --fail-fast`), line 118 (`gh run list --workflow deploy.yml ...` for the deploy).
+- `.claude/skills/pm/SKILL.md`: lines 13 and 22 (`gh pr list`, `gh run list --limit 5`).
+- `scripts/dispatch/prompt.txt` and `scripts/dispatch.sh`: the worker is told to open the PR and stop, but nothing gives it a way to wait for checks, so it (and sessions run by hand) improvise with `gh pr checks` loops. `.claude/agents/feature-dev.md` / `bug-fixer.md` say nothing about waiting for CI.
+- `scripts/dispatch/settings.template.json` and `.claude/night-run/settings.template.json` allow `Bash(gh pr checks:*)`; they must also allow the new script.
+- Already good: `scripts/merge-queue.mjs` (`auto`) polls inside Node and wakes the desk only when someone must look. Reuse its `gh` wrappers and board parsing (`merge-queue-lib.mjs` `parseBoard`).
+
+**Findings / suggested fix**
+1. **`scripts/pr-ready.sh <pr> [--board <file>] [--migration <file|none>] [--depends <none|#n>]`** (thin wrapper over a Node lib so it can be unit-tested):
+   - Blocks until all checks on the PR head commit finish (poll inside the script, e.g. every 20 s, timeout 20 min, exit code 3 on timeout). "No checks reported yet" right after pushing is retried for about 60 s, then an error.
+   - Prints at most ~6 lines on pass: `PR #<n> checks pass <sha7>`. On fail: the failing job name(s) plus the last ~30 lines of that job's log (`gh run view --log-failed`, tail), exit 1. A pending/skipped/cancelled state is never read as pass.
+   - **Board line.** Only when checks pass AND (a) the PR is docs-only per CLAUDE.md (only `.md` outside `src/`, `supabase/`, `.github/`, `.claude/`, `CLAUDE.md`) or (b) the board has a reviewer "ready to merge" verdict for this branch (reuse `parseBoard`). Then append `PR #<n> ready · <branch> · migration: <none|file> · depends on: <none|#n>` to the board. Default target is the main-checkout board (`git rev-parse --git-common-dir`); `--board <file>` writes to the worker's `$OUT/board-<name>.md` instead, because dispatch workers must not touch the real board. Migration is detected from the PR file list (`supabase/migrations/*`), the flag only overrides when it cannot be.
+   - If the verdict is missing for a code PR, the branch name is ambiguous, the PR is a draft, or anything is unexpected: print the reason, exit 2, write nothing. It never merges, never approves, never edits the PR.
+2. **CI is the source of truth.** Read `gh pr checks <n> --json name,state,bucket,link` (or `gh run`); if the JSON shape or auth is not what the lib expects, stop with `pr-ready: unexpected gh output (<what>)` and exit 1. No guessing from log text.
+3. **Merge desk side.** Move checks and deploy watching into `merge-queue.mjs` (it already polls); `/merge` SKILL.md replaces the manual `gh pr checks --watch` and `gh run list` steps with the script output, and the desk session is woken only when a PR is mergeable or has a clash, failure or failed deploy (existing exit codes). The script itself never merges; merging stays in `/merge`. Add a read-only `merge-queue.mjs plan` line per PR for check state so `pm` can stop running `gh pr list` / `gh run list` itself (pm SKILL.md points to `plan`). Only edit `merge-queue*.mjs` here if no other open PR touches them (check `gh pr list --json files`).
+4. **Adoption is enforced, not requested.** `dispatch.sh` calls `pr-ready.sh <pr> --board "$OUT/board-$NAME.md"` itself after `claude -p` exits (it knows the branch, finds the PR with `gh pr list --head`), so a worker never has to poll or remember to write the ready line. The prompt tells the worker only "open the PR, then stop". For hand-run sessions, `feature-dev.md` and `bug-fixer.md` get one line: "after opening the PR run `scripts/pr-ready.sh <pr>` once instead of polling" (agent files, not CLAUDE.md). Optionally a `PreToolUse` hook that rejects `gh pr checks --watch` / repeated `gh run list` from non-merge-desk sessions with a message naming the script; decide in the PR, mention why if skipped. No new rule in CLAUDE.md (lesson from `junior`: a rule agents must remember is not used).
+5. **Rule sources to keep in sync:** the "PR ready" definition in CLAUDE.md is the contract; the script implements it and must not change it.
+
+**Acceptance criteria**
+- [ ] `scripts/pr-ready.sh <pr>` blocks until checks finish; pass prints <= 6 lines; fail prints the failing job and last ~30 log lines and exits non-zero; timeout exits 3
+- [ ] Ready line written only when checks pass AND (docs-only OR a reviewer "ready to merge" for that branch is on the board); otherwise exit 2 with a reason and nothing written; draft PRs never get a line
+- [ ] `--board <file>` writes there and leaves the real board untouched; default writes to the main-checkout board by append only (`>>`), never overwrite
+- [ ] Unexpected `gh` output (JSON shape, auth error, no PR) stops with one clear message and exit 1; nothing written
+- [ ] `dispatch.sh` runs the script after the worker exits and its ready line (or the reason it was withheld) lands in the worker board note that dispatch copies to the board
+- [ ] `feature-dev.md`, `bug-fixer.md`, `scripts/dispatch/prompt.txt` and both settings templates updated; CLAUDE.md untouched
+- [ ] `/merge` SKILL.md and `pm` SKILL.md use script/`plan` output instead of manual `gh pr checks` / `gh run` polls; the merge-queue still never merges without approval
+- [ ] Unit tests (`node --test` or the repo's runner, like `merge-queue.test.mjs`) with fake `gh` JSON: pass, fail, pending then pass, no checks, docs-only vs code PR with/without verdict, unexpected shape, draft
+- [ ] `npm test`, `npm run lint`, `npm run build` still pass; no real data in fixtures
+- [ ] **Measurement** in the PR description and board: run `node scripts/tokens.mjs --since <a> --until <b>` for the 7 days before the merge and, after 7 days of use, the 7 days after (same TASKS rule order, no changes to the rules in between). Report the "CI / PR polling" row and tokens per merged PR for both. Target: polling row down at least 50% (from ~116M per week-equivalent). Add the result to `docs/TOKENS.md`. The "after" number is filled by a follow-up board note, not by blocking the PR.
+
+**junior can do:** the fake-`gh` fixtures and unit tests in the last-but-one acceptance item once the lib's function signatures are fixed; the one-line edits in the agent files and settings templates.
+
+**Out of scope (noted):** migration-number reservation, board hooks, a pm status script (separate tickets later); auto-merging; changing what counts as "PR ready" in CLAUDE.md; watching Supabase or Pages status beyond the existing deploy check.
+
+---
+
+### JJ-165 · Slip summary takes over the attach sheet, with a check-the-account remark
+
+| Field | |
+|---|---|
+| Status | Ready (design approved by PO 27 Dec) |
+| Phase / Priority | User request 27 Dec |
+| Size | M |
+| Owner | `feature-dev`, then `reviewer` (opus only if save/pay logic changes) |
+| Branch | `feat/slip-summary-view` |
+| Design | Design canvas: [SlipMenu](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SlipMenu) · [SlipSum](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SlipSum) · [SlipSumPay](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SlipSumPay) · [SlipSumMany](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SlipSumMany) |
+| Likely files | `src/features/statement-import/AttachSheet.tsx` (+test), `src/components/ui/Sheet.tsx`, `src/store/ui.ts`, `src/features/qr-slip-scanner/SlipResult.tsx` (+test), `SlipBatchList.tsx` (+test), `docs/REGRESSION.md`, `e2e/specs/qr-slip-scanner.spec.ts` (optional) |
+
+**User story:** As a user saving a slip, I want to see only what was read and be reminded to check the paying account, so I do not record the money in the wrong account.
+
+**Now:**
+- `AttachSheet` renders the slip result (`SlipSave` or `SlipBatchSave`) under the whole upload menu; `SlipSave` scrolls it into view.
+- "จ่ายด้วย" (`SlipPicks`) is preselected by `slipTarget` and nothing asks the user to check it.
+- `caption` is state of `AttachSheet`, so it survives picking another slip. Picks live inside `SlipSave` / `SlipBatchSave`.
+- `Sheet` always closes on a backdrop tap (`closeSheet()`). Each sheet is one history entry and `listenToBack` only compares `depth` with `sheets.length` (`store/ui.ts`).
+
+**Scope:**
+- Once a slip has been read, the sheet shows only the slip summary; the whole upload menu (tiles, headings, statement buttons) is hidden.
+- From there the user saves, or goes back to the menu, which discards the slip, caption and picks.
+- "จ่ายด้วย" works exactly as today. New remark: "เช็กอีกครั้งว่าจ่ายจากบัญชีนี้ใช่ไหม แตะเพื่อเปลี่ยนได้".
+- Several slips: same rule, the remark once, above the save button.
+
+**Details** (approved with the design):
+- Title "สรุปสลิป"; "ย้อนกลับ" on the left, no X. The phone's back button (and Escape) returns to the menu. Tapping the backdrop does nothing on the summary.
+- With a card selected the remark says "บัตรนี้" instead of "บัญชีนี้". Several slips: "เช็กอีกครั้งว่าแต่ละสลิปจ่ายถูกบัญชีหรือบัตรไหม แตะเพื่อเปลี่ยนได้" (suits rows mixing accounts and cards).
+- No remark when there is nothing to check: no wallets and no cards, or no savable row in the list.
+- A batch where no slip is readable or ready still opens the list, as today.
+
+**Findings / suggested fix:**
+- Save button labels and save logic stay as they are. The "over" message ("เลือกได้ครั้งละ …") stays visible on the summary (today it sits outside the list, in `AttachSheet`).
+- Reading progress and the single-slip read error stay on the menu. Slips that `slipNeedsForm` sends to the full form still open it (`readSlipFile` uses `replaceSheet`, so no summary and no extra entry). A `needsForm` row in the list opens the form on top and returns to the list.
+- Put the remark in `SlipResult` and `SlipBatchList`, not in `SlipPicks` (which repeats per row).
+- `Sheet`: the existing `closeButton={false}` and `avatar` slot can hold the back button. Only the backdrop needs a new opt-in prop; other sheets keep closing.
+- Phone back needs one extra history entry over the attach sheet. Traps:
+  - After save, `closeSheet()` pops only that entry and leaves the sheet open. `closeSheet(2)` does not help: it is clamped to `sheets.length` (1). `store/ui.ts` must count the extra entry.
+  - The full form and new-category sheet push on top of the summary and pop back to it. The summary entry has the same `depth` as the attach entry, so mark it in `HistoryState` and discard only when popstate leaves it.
+  - Never stack entries (back then pick again gives one entry). After a reload, or forward onto a discarded summary, show the menu or the plain tab, never an empty summary.
+  - The entry is pushed after the OCR wait, not on a tap: check phone back on a real Android Chrome and iOS Safari.
+- Reset `caption`, `slip`, `batch` and `over` when leaving the summary.
+
+**Acceptance criteria:**
+- [ ] One clean slip: the sheet shows only the summary (title, back, what was read, caption, category, "จ่ายด้วย", remark, save). No file input, tiles or statement buttons; no X.
+- [ ] Several slips: after reading, only the list, the "over" message when more than 10 were picked, the remark once above save, and back.
+- [ ] "ย้อนกลับ", the phone's back button and Escape each return to the menu with the sheet still open and nothing saved. Picking again starts with an empty caption and default picks. Back once more closes the sheet.
+- [ ] Backdrop tap does nothing on the summary; it still closes the menu and other sheets.
+- [ ] Save (one slip and several) closes the sheet completely with one tap, saves as today, and one later back press does not reopen it or do nothing. A double tap saves once.
+- [ ] Opening the full form ("กรอกเพิ่ม") or "หมวดใหม่" from the summary and leaving it (save, X or back) returns to the same summary with picks kept; a row saved in the form shows "บันทึกแล้ว".
+- [ ] Reading progress and "เปิดรูปนี้ไม่ได้ ลองเลือกรูปอื่น" show on the menu. A single slip that `slipNeedsForm` rejects opens the full form, and back from it closes as today.
+- [ ] One slip: the remark says "บัญชีนี้" for a wallet and "บัตรนี้" for a card, and follows a change of pick. Several slips: the copy from the design, shown once also when rows mix accounts and cards.
+- [ ] "จ่ายด้วย" choices, default and saved wallet/card are unchanged.
+- [ ] At 375px: title, back button, remark and save button fit with no horizontal scroll; a list of 10 slips scrolls to the save button.
+- [ ] Tests: `AttachSheet` (menu hidden on summary, back discards, save closes, read error stays on menu), `SlipResult` and `SlipBatchList` (remark once, card vs account), `store/ui.ts` history (save pops both entries, form over summary returns to it, no stacking, reload).
+- [ ] `docs/REGRESSION.md`: update SL-1 to SL-4 and add a row for back and the backdrop. Extend the e2e spec or note a follow-up.
+
+**junior can do:** a small remark component (account/card copy) with its test. History and save wiring: not junior.
+
+**Out of scope (noted):** account chips; an accounts-only payment list; detecting the bank from the slip (all three dropped by the user); changes to the full form.
+
+**Questions to answer first:** none.
+
+---
