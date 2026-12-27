@@ -4,7 +4,8 @@ import { categoryStyle } from '../../lib/categories'
 import { baht, shortDate } from '../../lib/format'
 import { useUi } from '../../store/ui'
 import type { BatchItem } from './slipBatch'
-import { slipTarget, slipTitle, type SlipData, type SlipPicked } from './slipCaption'
+import { hasPayChoices, slipTarget, slipTitle, type SlipData, type SlipPicked } from './slipCaption'
+import { PayRemark } from './PayRemark'
 import { SlipPicks } from './SlipPicks'
 
 export interface BatchRowState {
@@ -35,6 +36,8 @@ export function SlipBatchList({
   onSave: () => void
 }) {
   const count = rows.filter((r) => r.ticked && !r.saved).length
+  // JJ-165: once, above save, only when some row can still be changed.
+  const remark = rows.some((r) => r.item.status === 'ready' && !r.saved) && hasPayChoices(data)
   return (
     <div className="flex flex-col gap-2.5">
       <ul className="flex flex-col gap-2">
@@ -100,6 +103,7 @@ export function SlipBatchList({
           )
         })}
       </ul>
+      {remark && <PayRemark many />}
       <button
         type="button"
         disabled={count === 0}

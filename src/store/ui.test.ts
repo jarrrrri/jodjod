@@ -22,7 +22,7 @@ vi.stubGlobal('history', {
 })
 const tick = () => new Promise((r) => setTimeout(r))
 
-const { closeWalletDetail, listenToBack, openSheet, openWalletDetail, selectTab, useUi } = await import('./ui')
+const { closeSheet, closeSlipSummary, closeWalletDetail, listenToBack, openSheet, openSlipSummary, openWalletDetail, selectTab, useUi } = await import('./ui')
 listenToBack()
 
 beforeEach(() => {
@@ -160,6 +160,100 @@ describe('back after a reload', () => {
     reloadOver({ depth: 0, walletDetailId: 'C' })
     openWalletDetail('B')
     expect(entries[1]).toEqual({ depth: 0, walletDetailId: 'C', load: 'before-reload' })
+  })
+})
+
+describe('slip summary (JJ-165)', () => {
+  const state = () => useUi.getState()
+  beforeEach(async () => {
+    // A popstate onto a plain entry forgets any summary left by an earlier test.
+    history.go(0)
+    await tick()
+    useUi.setState({ sheets: [], slipSummary: false })
+    entries = [null]
+    at = 0
+  })
+  const attach = () => {
+    openSheet({ kind: 'attach' })
+    expect(openSlipSummary()).toBe(true)
+  }
+
+  it('adds one entry over the attach sheet', () => {
+    attach()
+    expect(entries).toHaveLength(3)
+    expect(state()).toMatchObject({ slipSummary: true })
+    expect(state().sheets).toHaveLength(1)
+  })
+
+  it('back goes to the menu, then back again closes the sheet', async () => {
+    attach()
+    closeSheet()
+    await tick()
+    expect(state()).toMatchObject({ slipSummary: false })
+    expect(state().sheets).toHaveLength(1)
+    history.go(-1)
+    await tick()
+    expect(state().sheets).toHaveLength(0)
+  })
+
+  it('save pops both entries in one step, and forward does not bring the summary back', async () => {
+    attach()
+    closeSlipSummary()
+    await tick()
+    expect(at).toBe(0)
+    expect(state()).toMatchObject({ sheets: [], slipSummary: false })
+    history.go(1)
+    history.go(1)
+    await tick()
+    expect(state().slipSummary).toBe(false)
+  })
+
+  it('never stacks a second entry when read again', () => {
+    attach()
+    expect(openSlipSummary()).toBe(true)
+    expect(entries).toHaveLength(3)
+  })
+
+  it('reading again after back gives one new entry', async () => {
+    attach()
+    closeSheet()
+    await tick()
+    openSlipSummary()
+    expect(entries).toHaveLength(3)
+    expect(state().slipSummary).toBe(true)
+  })
+
+  it('a form over the summary pops back to the same summary', async () => {
+    attach()
+    openSheet({ kind: 'tx', date: new Date() })
+    expect(state().sheets).toHaveLength(2)
+    expect(state().slipSummary).toBe(true)
+    closeSheet()
+    await tick()
+    expect(state().sheets).toHaveLength(1)
+    expect(state().slipSummary).toBe(true)
+  })
+
+  it('closing the attach sheet with a form over it passes the summary entry too', async () => {
+    attach()
+    openSheet({ kind: 'tx', date: new Date() })
+    closeSheet(2)
+    await tick()
+    expect(at).toBe(0)
+    expect(state()).toMatchObject({ sheets: [], slipSummary: false })
+  })
+
+  it('does not push when the attach sheet is no longer on top', () => {
+    expect(openSlipSummary()).toBe(false)
+    expect(entries).toHaveLength(1)
+  })
+
+  it('shows no summary on an entry from before a reload', async () => {
+    attach()
+    entries[at] = { ...(entries[at] as object), load: 'before-reload' }
+    history.go(0)
+    await tick()
+    expect(state()).toMatchObject({ sheets: [], slipSummary: false })
   })
 })
 

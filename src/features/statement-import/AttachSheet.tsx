@@ -1,18 +1,19 @@
-import { ChevronRight, FileText, Landmark, Receipt, ScrollText, type LucideIcon } from 'lucide-react'
+import { ChevronLeft, ChevronRight, FileText, Landmark, Receipt, ScrollText, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ErrorNote } from '../../components/ui/controls'
 import { Sheet } from '../../components/ui/Sheet'
 import { baht, shortDate } from '../../lib/format'
 import { useData } from '../../store/data'
-import { closeSheet, openSheet, replaceSheet, showToast, useUi } from '../../store/ui'
+import { closeSheet, closeSlipSummary, openSheet, openSlipSummary, replaceSheet, showToast, useUi } from '../../store/ui'
 import { saveChatMessage } from '../chat-logger/payFrom'
 import type { Slip } from '../qr-slip-scanner/readSlip'
 import { readSlipFile, readSlipFiles } from '../qr-slip-scanner/readSlipFile'
+import { PayRemark } from '../qr-slip-scanner/PayRemark'
 import { BatchProgress, SlipBatchList } from '../qr-slip-scanner/SlipBatchList'
 import { capBatch, classifyBatch, MAX_BATCH, type BatchItem } from '../qr-slip-scanner/slipBatch'
 import { SlipPicks } from '../qr-slip-scanner/SlipPicks'
 import { SlipResult } from '../qr-slip-scanner/SlipResult'
-import { slipMessage, slipTarget, slipTitle, type SlipData, type SlipPicked } from '../qr-slip-scanner/slipCaption'
+import { hasPayChoices, slipMessage, slipTarget, slipTitle, type SlipData, type SlipPicked } from '../qr-slip-scanner/slipCaption'
 import { ATTACH_FEATURES } from './attachFeatures'
 
 /**
@@ -28,6 +29,20 @@ export function AttachSheet() {
   const [caption, setCaption] = useState('')
   const [batch, setBatch] = useState<BatchItem[] | null>(null)
   const [over, setOver] = useState(false)
+  const summaryOpen = useUi((s) => s.slipSummary)
+  const summary = summaryOpen && (slip !== null || batch !== null)
+
+  // JJ-165: leaving the summary (back, Escape, phone back) forgets the slip, caption and picks.
+  const wasSummary = useRef(false)
+  useEffect(() => {
+    if (wasSummary.current && !summaryOpen) {
+      setSlip(null)
+      setBatch(null)
+      setOver(false)
+      setCaption('')
+    }
+    wasSummary.current = summaryOpen
+  }, [summaryOpen])
 
   async function pickMany(all: File[]) {
     const { files, over } = capBatch(all)
@@ -40,6 +55,7 @@ export function AttachSheet() {
     if (!done) return
     const { cards, transactions } = useData.getState()
     setBatch(classifyBatch(slips, cards, transactions))
+    openSlipSummary()
   }
 
   async function pick(file: File) {
@@ -47,8 +63,36 @@ export function AttachSheet() {
     setBatch(null)
     setOver(false)
     const read = await readSlipFile(file)
-    if (read.kind === 'clean') setSlip(read.slip)
+    if (read.kind === 'clean') {
+      setSlip(read.slip)
+      openSlipSummary()
+    }
     else if (read.kind === 'error') setFailed(true)
+  }
+
+  if (summary) {
+    return (
+      <Sheet
+        title={batch ? `สรุปสลิป ${batch.length} รายการ` : 'สรุปสลิป'}
+        subtitle="ตรวจให้ถูกต้องก่อนบันทึก"
+        closeButton={false}
+        backdropCloses={false}
+        avatar={
+          <button aria-label="ย้อนกลับ" onClick={() => closeSheet()} className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700">
+            <ChevronLeft size={20} />
+          </button>
+        }
+      >
+        {batch ? (
+          <>
+            {over && <p className="text-xs font-semibold text-amber-700">เลือกได้ครั้งละ {MAX_BATCH} สลิป อ่าน {MAX_BATCH} รูปแรกให้แล้ว</p>}
+            <SlipBatchSave items={batch} />
+          </>
+        ) : (
+          slip && <SlipSave slip={slip} caption={caption} onCaption={setCaption} />
+        )}
+      </Sheet>
+    )
   }
 
   return (
@@ -107,20 +151,15 @@ export function AttachSheet() {
       ) : (
         <ComingSoonTile icon={Landmark} title="นำเข้า Statement บัญชีธนาคาร" />
       )}
-      {over && <p className="text-xs font-semibold text-amber-700">เลือกได้ครั้งละ {MAX_BATCH} สลิป อ่าน {MAX_BATCH} รูปแรกให้แล้ว</p>}
       {reading && batchActive ? (
         <BatchProgress />
       ) : reading ? (
         <span role="status" className="text-xs font-semibold text-slate-600">
           กำลังอ่านสลิป{progress > 0 && ` ${progress}%`}
         </span>
-      ) : batch ? (
-        <SlipBatchSave items={batch} />
       ) : failed ? (
         <ErrorNote>เปิดรูปนี้ไม่ได้ ลองเลือกรูปอื่น</ErrorNote>
-      ) : (
-        slip && <SlipSave slip={slip} caption={caption} onCaption={setCaption} />
-      )}
+      ) : null}
     </Sheet>
   )
 }
@@ -153,7 +192,7 @@ function SlipBatchSave({ items }: { items: BatchItem[] }) {
     if (saving.current) return
     saving.current = true
     const chosen = rows.flatMap((r) => (r.ticked && !r.saved && r.item.status === 'ready' ? [{ slip: r.item.slip!, picked: r.picked }] : []))
-    closeSheet()
+    closeSlipSummary()
     void (async () => {
       let n = 0
       for (const { slip, picked } of chosen) {
@@ -187,12 +226,8 @@ function SlipSave({ slip, caption, onCaption }: { slip: Slip; caption: string; o
   const data = useSlipData()
   // Picked for this slip only: the chat's own wallet or card stays as it is.
   const [picked, setPicked] = useState<SlipPicked>({})
-  const ref = useRef<HTMLDivElement>(null)
   // The sheet closes on the next popstate; a second tap before then must not save the slip twice.
   const saving = useRef(false)
-  useEffect(() => {
-    ref.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-  }, [slip])
 
   const amount = slip.amount!
   const date = slip.date!
@@ -202,7 +237,7 @@ function SlipSave({ slip, caption, onCaption }: { slip: Slip; caption: string; o
   function save() {
     if (saving.current) return
     saving.current = true
-    closeSheet()
+    closeSlipSummary()
     void saveChatMessage(slipMessage(caption), [{ title, amount, ...category }], pay.to, date, { slip: { ref: slip.ref } }).then(({ saved, check }) => {
       // An older slip lands further up the chat, out of view.
       if (saved) showToast(check.status === 'ok' ? `บันทึก ${baht(amount)} ลงวันที่ ${shortDate(date)} แล้ว` : check.message)
@@ -210,17 +245,16 @@ function SlipSave({ slip, caption, onCaption }: { slip: Slip; caption: string; o
   }
 
   return (
-    <div ref={ref}>
-      <SlipResult
+    <SlipResult
         amount={amount}
         date={date}
         payee={slip.payee}
         caption={caption}
         onCaption={onCaption}
         picks={<SlipPicks slip={slip} title={title} picked={picked} data={data} onPick={(change) => setPicked((p) => ({ ...p, ...change }))} />}
+        remark={hasPayChoices(data) ? <PayRemark card={!!pay.to.cardId} /> : undefined}
         onSave={save}
       />
-    </div>
   )
 }
 

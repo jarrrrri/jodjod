@@ -2,7 +2,7 @@
 // and whether the slip has to go through the full form instead.
 import { customRef, matchCustom, type CategoryRef } from '../../lib/categories'
 import { detectExpenseCategory } from '../../lib/multiParser'
-import { activeWallets, walletColor } from '../../lib/wallets'
+import { activeWallets, walletChoices, walletColor } from '../../lib/wallets'
 import { EXPENSE_CATEGORIES, type Account, type CreditCard, type CustomCategory, type Transaction } from '../../types/database'
 import { chatWallet, type ChatTarget } from '../chat-logger/payFrom'
 import type { Slip } from './readSlip'
@@ -114,3 +114,6 @@ export const slipTarget = (slip: Slip, title: string, picked: SlipPicked, { cust
   category: pickedCategory(picked.category ?? null, title, custom),
   pay: pickedPayMethod(picked.pay ?? null, cards, accounts) ?? slipPayMethod(slip, cards, payWith, chatWalletId, accounts),
 })
+
+/** JJ-165: is there any wallet or card to pay with? Without one there is nothing to check. */
+export const hasPayChoices = ({ accounts, cards }: Pick<SlipData, 'accounts' | 'cards'>) => walletChoices(accounts).length + cards.length > 0
