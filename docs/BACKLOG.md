@@ -1524,7 +1524,7 @@ Also: no new bank statement parsers until users ask for a bank.
 | Size | M |
 | Owner | `feature-dev`, then `reviewer` (opus only if save/pay logic changes) |
 | Branch | `feat/slip-summary-view` |
-| Design | Frames `SlipMenu`, `SlipSum`, `SlipSumPay`, `SlipSumMany` on the Design canvas: DESIGN_LINKS_TODO |
+| Design | Design canvas: [SlipMenu](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SlipMenu) · [SlipSum](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SlipSum) · [SlipSumPay](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SlipSumPay) · [SlipSumMany](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SlipSumMany) |
 | Likely files | `src/features/statement-import/AttachSheet.tsx` (+test), `src/components/ui/Sheet.tsx`, `src/store/ui.ts`, `src/features/qr-slip-scanner/SlipResult.tsx` (+test), `SlipBatchList.tsx` (+test), `docs/REGRESSION.md`, `e2e/specs/qr-slip-scanner.spec.ts` (optional) |
 
 **User story:** As a user saving a slip, I want to see only what was read and be reminded to check the paying account, so I do not record the money in the wrong account.
@@ -1543,7 +1543,7 @@ Also: no new bank statement parsers until users ask for a bank.
 
 **Proposed details** (settled by the design approval):
 - Title "สรุปสลิป"; "ย้อนกลับ" on the left, no X. The phone's back button (and Escape) returns to the menu. Tapping the backdrop does nothing on the summary.
-- With a card selected the remark says "บัตรนี้" instead of "บัญชีนี้". The copy for several slips comes from the design and must suit a list mixing account and card rows.
+- With a card selected the remark says "บัตรนี้" instead of "บัญชีนี้". Several slips: "เช็กอีกครั้งว่าแต่ละสลิปจ่ายถูกบัญชีหรือบัตรไหม แตะเพื่อเปลี่ยนได้" (suits rows mixing accounts and cards).
 - No remark when there is nothing to check: no wallets and no cards, or no savable row in the list.
 - A batch where no slip is readable or ready still opens the list, as today.
 
