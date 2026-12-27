@@ -57,7 +57,7 @@ The script runs lint, tsc and the related tests, and gives Qwen up to 2 more rou
 3. Read the diff against the brief. For tests, compare every expected value.
 4. On a fail, fix the brief if it was wrong, then send it once more with `model: "sonnet"`. If that fails too, do it yourself.
 
-Dispatch workers (`scripts/dispatch.sh`) are not allowed to run the Qwen script, so they start at haiku.
+Dispatch workers (`scripts/dispatch.sh`) follow the same order, but run Qwen in the foreground with a 10-minute timeout, because a headless session does not wait for background commands.
 
 ## What junior can take
 
