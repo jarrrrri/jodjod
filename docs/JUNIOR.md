@@ -67,10 +67,10 @@ Eligible only if all hold: at most 3 files, you can say exactly what changes to 
 
 | Sub-task | Worth it? |
 |---|---|
-| Tests of a pure function from the case list in the acceptance criteria (pass existing tests as `--ref`) | ✅ best: 5-line instruction yields 60–100 lines of tests |
+| Tests of a pure function from the case list in the acceptance criteria (existing tests go in Read) | ✅ best: 5-line instruction yields 60–100 lines of tests |
 | Fixed lists or mappings, e.g. bank chips (JJ-30), multiple text entries | ✅ |
 | Small pure functions with a clear spec and input/output examples | ✅ |
-| Repeated components or rows following a pattern, with an example as `--ref` | 🟡 worth a try |
+| Repeated components or rows following a pattern, with an example in Read | 🟡 worth a try |
 | Editing 1–3 lines of copy, labels or Tailwind classes | ❌ cheaper for Claude to do |
 
 ## Never send (the script refuses some itself)
