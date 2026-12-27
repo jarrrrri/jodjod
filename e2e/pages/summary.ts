@@ -99,7 +99,7 @@ export class Summary {
   // Day cell, day sheet and "รายการทั้งหมด" (JJ-82 deleted-card rows) --------------------
 
   private dayCell = (day: number, amount?: string) =>
-    this.page.getByRole('button', { name: new RegExp(`ที่ ${day} ธ\\.ค\\. 2569 ใช้จ่าย${amount ? ` ${amount}` : ''}`) })
+    this.page.getByRole('button', { name: new RegExp(`ที่ ${day} ธันวาคม 2569 ใช้จ่าย${amount ? ` ${amount}` : ''}`) })
 
   /** The calendar cell of a December day says it spent `amount`, e.g. "ใช้จ่าย ฿120". */
   async expectDayExpense(day: number, amount: string) {
@@ -112,7 +112,7 @@ export class Summary {
   }
 
   daySheet(day: number) {
-    return this.page.getByRole('dialog', { name: new RegExp(`ที่ ${day} ธ\\.ค\\. 2569$`) })
+    return this.page.getByRole('dialog', { name: new RegExp(`ที่ ${day} ธันวาคม 2569$`) })
   }
 
   async expectDayRow(day: number, text: string | RegExp) {
