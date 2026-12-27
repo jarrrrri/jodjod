@@ -18,14 +18,45 @@ describe('checkPaths', () => {
     'src/features/auth/Account.tsx',
     '.env.local',
     'package.json',
+    'docs/BACKLOG.md',
+    'docs/BACKLOG-DONE.md',
+    // other spellings of a protected file
+    './package.json',
+    '././package.json',
+    './/package.json',
+    'package.json/',
+    './package.json:1-5',
+    './supabase/x.sql',
+    'supabase//x.sql',
+    './.claude/settings.local.json',
+    '.claude/./settings.json',
+    'src/./store//data.ts',
+    './docs/BACKLOG.md',
+    'docs/./BACKLOG-DONE.md',
+    // macOS file names ignore case
+    'Package.json',
+    'SUPABASE/x.sql',
+    '.Claude/settings.json',
+    'src/lib/Calculators.ts',
+    'src/lib/multiPARSER.ts',
+    '.ENV.local',
+    'docs/backlog.md',
+    'pac\u212Aage.json',
+    '\u017Fupabase/x.sql',
   ])('refuses %s', (p) => {
     expect(checkPaths([p])).toMatch(/ห้ามส่ง junior/)
+  })
+  it.each(['./src/features/wallets/WalletList.tsx', 'src//features/./wallets/WalletList.tsx:3-9', 'docs/JUNIOR.md', 'docs/BACKLOG-notes.md'])('accepts %s', (p) => {
+    expect(checkPaths([p])).toBeNull()
   })
   it('refuses no files, too many files and paths outside the project', () => {
     expect(checkPaths([])).toMatch(/อย่างน้อย/)
     expect(checkPaths(['a.ts', 'b.ts', 'c.ts', 'd.ts'])).toMatch(/ไม่เกิน/)
     expect(checkPaths(['../x.ts'])).toMatch(/relative/)
     expect(checkPaths(['/etc/x.ts'])).toMatch(/relative/)
+    expect(checkPaths(['//etc/x.ts'])).toMatch(/relative/)
+    expect(checkPaths(['src/./../../x.ts'])).toMatch(/relative/)
+    expect(checkPaths(['./'])).toMatch(/relative/)
   })
 })
 
@@ -93,7 +124,8 @@ describe('checkRefs and sliceLines', () => {
   it('accepts source, forbidden-to-edit files and ticket ranges', () => {
     expect(checkRefs(['src/lib/calculators.ts', 'docs/BACKLOG.md:10-20'])).toBeNull()
   })
-  it.each(['.env.local', './.env.local', '.claude/team-board.md', 'statement/a.txt', 'example data/x.csv', 'docs/x.pdf'])('refuses private %s', (r) => {
+  it.each(['.env.local', './.env.local', '.claude/team-board.md', 'statement/a.txt', 'example data/x.csv', 'docs/x.pdf',
+    './/.env.local', '.claude//team-board.md', './statement/a.txt', '.ENV.local', 'Statement/a.txt', 'Example Data/x.csv', 'docs/x.PDF'])('refuses private %s', (r) => {
     expect(checkRefs([r])).toMatch(/ห้ามส่ง/)
   })
   it('refuses bad ranges, a missing name and paths outside the project', () => {
@@ -207,6 +239,8 @@ describe('line ranges', () => {
     const { parseTarget } = await import('./junior-lib.mjs')
     expect(parseTarget('src/a.tsx:12-30')).toEqual({ path: 'src/a.tsx', start: 12, end: 30 })
     expect(parseTarget('src/a.tsx')).toEqual({ path: 'src/a.tsx' })
+    expect(parseTarget('./src//b/./a.tsx:12-30')).toEqual({ path: 'src/b/a.tsx', start: 12, end: 30 })
+    expect(parseTarget('/etc//x')).toEqual({ path: '/etc/x' })
     expect(checkPaths(['src/a.tsx:30-12'])).toMatch(/ช่วงบรรทัด/)
     expect(checkPaths(['src/store/data.ts:1-5'])).toMatch(/ห้ามส่ง/)
   })
