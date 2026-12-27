@@ -98,3 +98,4 @@ Thinking is off (`JUNIOR_THINK=1` turns it on: 90 s instead of 3 s on a trivial 
 | 2026-12-25 | tests for 2 tickets the old script had failed | haiku | 2 of 2 passed, 47 s and 39 s |
 | 2026-12-27 | tests for 7 `format.ts` helpers, 16 cases | Qwen | passed in round 2, 174 s |
 | 2026-12-27 | new function with 4 rules | Qwen | passed in round 1, 23 s |
+| 2026-12-27 | tests for 7 `format.ts` helpers, 9 cases, sent by a headless dispatch worker | Qwen | passed in round 1, 158 s, no permission or timeout error |
