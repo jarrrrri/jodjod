@@ -38,7 +38,7 @@ Done when: ...
 EOF
 ```
 
-Always run it with `run_in_background: true` (a killed run leaves its edits behind), and do not edit files meanwhile. Qwen sees only the files in the brief, so:
+Always run it with `run_in_background: true` (a killed run leaves its edits behind; dispatch workers are the exception, see the end of section 2), and do not edit files meanwhile. Qwen sees only the files in the brief, so:
 - Give every case as an exact input and output. Tasks that need helper objects or interpretation go straight to haiku.
 - An existing file over 150 lines needs a range in Edit (`Form.tsx:235-245`). Keep ranges narrow, in Read too.
 - At most 2 or 3 functions (about 150 lines of output) per brief, or the answer is cut off.
@@ -57,7 +57,7 @@ The script runs lint, tsc and the related tests, and gives Qwen up to 2 more rou
 3. Read the diff against the brief. For tests, compare every expected value.
 4. On a fail, fix the brief if it was wrong, then send it once more with `model: "sonnet"`. If that fails too, do it yourself.
 
-Dispatch workers (`scripts/dispatch.sh`) are not allowed to run the Qwen script, so they start at haiku.
+Dispatch workers (`scripts/dispatch.sh`) follow the same order, but run Qwen in the foreground with a 10-minute timeout, because a headless session does not wait for background commands. They send one Edit file per brief so a run fits in that time; what to do on a timeout is in `scripts/dispatch/prompt.txt`.
 
 ## What junior can take
 
@@ -98,3 +98,4 @@ Thinking is off (`JUNIOR_THINK=1` turns it on: 90 s instead of 3 s on a trivial 
 | 2026-12-25 | tests for 2 tickets the old script had failed | haiku | 2 of 2 passed, 47 s and 39 s |
 | 2026-12-27 | tests for 7 `format.ts` helpers, 16 cases | Qwen | passed in round 2, 174 s |
 | 2026-12-27 | new function with 4 rules | Qwen | passed in round 1, 23 s |
+| 2026-12-27 | tests for 7 `format.ts` helpers, 9 cases, sent by a headless dispatch worker | Qwen | passed in round 1, 158 s, no permission or timeout error |
