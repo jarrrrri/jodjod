@@ -178,6 +178,7 @@
 | JJ-162 | Chore: เตือนชัดเจนเมื่อใช้ Node ต่ำกว่า 22 | พร้อมทำ |
 | JJ-163 | Chore: script รอผล CI/PR แทนการ poll `gh pr checks` ของ session | พร้อมทำ |
 | JJ-164 | บางครั้งไม่ขึ้นรายการที่จดบ่อย (JJ-11) | รอ investigate (เป็นอีกค่อยดู) · `bug-fixer` · ขนาดยังไม่รู้ |
+| JJ-165 | สรุปสลิปแทนเมนูแนบไฟล์ พร้อมข้อความให้เช็กบัญชีที่จ่าย | พร้อมทำ |
 
 **ลำดับที่แนะนำจาก review 25 ธ.ค.:** JJ-121 → JJ-117 และ JJ-118 → JJ-120 → JJ-119 (หลัง JJ-117, JJ-118) → ข้อเสนอลดขอบเขต JJ-136–139 (PO ตัดสินใจ) → JJ-126/JJ-127 ทีละหน้า → JJ-134 → JJ-131 → JJ-132
 
@@ -1514,6 +1515,72 @@ Also: no new bank statement parsers until users ask for a bank.
 
 ---
 
+### JJ-165 · Slip summary takes over the attach sheet, with a check-the-account remark
+
+| Field | |
+|---|---|
+| Status | Ready (design approved by PO 27 Dec) |
+| Phase / Priority | User request 27 Dec |
+| Size | M |
+| Owner | `feature-dev`, then `reviewer` (opus only if save/pay logic changes) |
+| Branch | `feat/slip-summary-view` |
+| Design | Design canvas: [SlipMenu](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SlipMenu) · [SlipSum](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SlipSum) · [SlipSumPay](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SlipSumPay) · [SlipSumMany](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-SlipSumMany) |
+| Likely files | `src/features/statement-import/AttachSheet.tsx` (+test), `src/components/ui/Sheet.tsx`, `src/store/ui.ts`, `src/features/qr-slip-scanner/SlipResult.tsx` (+test), `SlipBatchList.tsx` (+test), `docs/REGRESSION.md`, `e2e/specs/qr-slip-scanner.spec.ts` (optional) |
+
+**User story:** As a user saving a slip, I want to see only what was read and be reminded to check the paying account, so I do not record the money in the wrong account.
+
+**Now:**
+- `AttachSheet` renders the slip result (`SlipSave` or `SlipBatchSave`) under the whole upload menu; `SlipSave` scrolls it into view.
+- "จ่ายด้วย" (`SlipPicks`) is preselected by `slipTarget` and nothing asks the user to check it.
+- `caption` is state of `AttachSheet`, so it survives picking another slip. Picks live inside `SlipSave` / `SlipBatchSave`.
+- `Sheet` always closes on a backdrop tap (`closeSheet()`). Each sheet is one history entry and `listenToBack` only compares `depth` with `sheets.length` (`store/ui.ts`).
+
+**Scope:**
+- Once a slip has been read, the sheet shows only the slip summary; the whole upload menu (tiles, headings, statement buttons) is hidden.
+- From there the user saves, or goes back to the menu, which discards the slip, caption and picks.
+- "จ่ายด้วย" works exactly as today. New remark: "เช็กอีกครั้งว่าจ่ายจากบัญชีนี้ใช่ไหม แตะเพื่อเปลี่ยนได้".
+- Several slips: same rule, the remark once, above the save button.
+
+**Details** (approved with the design):
+- Title "สรุปสลิป"; "ย้อนกลับ" on the left, no X. The phone's back button (and Escape) returns to the menu. Tapping the backdrop does nothing on the summary.
+- With a card selected the remark says "บัตรนี้" instead of "บัญชีนี้". Several slips: "เช็กอีกครั้งว่าแต่ละสลิปจ่ายถูกบัญชีหรือบัตรไหม แตะเพื่อเปลี่ยนได้" (suits rows mixing accounts and cards).
+- No remark when there is nothing to check: no wallets and no cards, or no savable row in the list.
+- A batch where no slip is readable or ready still opens the list, as today.
+
+**Findings / suggested fix:**
+- Save button labels and save logic stay as they are. The "over" message ("เลือกได้ครั้งละ …") stays visible on the summary (today it sits outside the list, in `AttachSheet`).
+- Reading progress and the single-slip read error stay on the menu. Slips that `slipNeedsForm` sends to the full form still open it (`readSlipFile` uses `replaceSheet`, so no summary and no extra entry). A `needsForm` row in the list opens the form on top and returns to the list.
+- Put the remark in `SlipResult` and `SlipBatchList`, not in `SlipPicks` (which repeats per row).
+- `Sheet`: the existing `closeButton={false}` and `avatar` slot can hold the back button. Only the backdrop needs a new opt-in prop; other sheets keep closing.
+- Phone back needs one extra history entry over the attach sheet. Traps:
+  - After save, `closeSheet()` pops only that entry and leaves the sheet open. `closeSheet(2)` does not help: it is clamped to `sheets.length` (1). `store/ui.ts` must count the extra entry.
+  - The full form and new-category sheet push on top of the summary and pop back to it. The summary entry has the same `depth` as the attach entry, so mark it in `HistoryState` and discard only when popstate leaves it.
+  - Never stack entries (back then pick again gives one entry). After a reload, or forward onto a discarded summary, show the menu or the plain tab, never an empty summary.
+  - The entry is pushed after the OCR wait, not on a tap: check phone back on a real Android Chrome and iOS Safari.
+- Reset `caption`, `slip`, `batch` and `over` when leaving the summary.
+
+**Acceptance criteria:**
+- [ ] One clean slip: the sheet shows only the summary (title, back, what was read, caption, category, "จ่ายด้วย", remark, save). No file input, tiles or statement buttons; no X.
+- [ ] Several slips: after reading, only the list, the "over" message when more than 10 were picked, the remark once above save, and back.
+- [ ] "ย้อนกลับ", the phone's back button and Escape each return to the menu with the sheet still open and nothing saved. Picking again starts with an empty caption and default picks. Back once more closes the sheet.
+- [ ] Backdrop tap does nothing on the summary; it still closes the menu and other sheets.
+- [ ] Save (one slip and several) closes the sheet completely with one tap, saves as today, and one later back press does not reopen it or do nothing. A double tap saves once.
+- [ ] Opening the full form ("กรอกเพิ่ม") or "หมวดใหม่" from the summary and leaving it (save, X or back) returns to the same summary with picks kept; a row saved in the form shows "บันทึกแล้ว".
+- [ ] Reading progress and "เปิดรูปนี้ไม่ได้ ลองเลือกรูปอื่น" show on the menu. A single slip that `slipNeedsForm` rejects opens the full form, and back from it closes as today.
+- [ ] One slip: the remark says "บัญชีนี้" for a wallet and "บัตรนี้" for a card, and follows a change of pick. Several slips: the copy from the design, shown once also when rows mix accounts and cards.
+- [ ] "จ่ายด้วย" choices, default and saved wallet/card are unchanged.
+- [ ] At 375px: title, back button, remark and save button fit with no horizontal scroll; a list of 10 slips scrolls to the save button.
+- [ ] Tests: `AttachSheet` (menu hidden on summary, back discards, save closes, read error stays on menu), `SlipResult` and `SlipBatchList` (remark once, card vs account), `store/ui.ts` history (save pops both entries, form over summary returns to it, no stacking, reload).
+- [ ] `docs/REGRESSION.md`: update SL-1 to SL-4 and add a row for back and the backdrop. Extend the e2e spec or note a follow-up.
+
+**junior can do:** a small remark component (account/card copy) with its test. History and save wiring: not junior.
+
+**Out of scope (noted):** account chips; an accounts-only payment list; detecting the bank from the slip (all three dropped by the user); changes to the full form.
+
+**Questions to answer first:** none.
+
+---
+
 ## บันทึกการเปลี่ยนแปลงจาก PO
 
 | วันที่ | เรื่อง | การเปลี่ยนแปลง |
@@ -1637,3 +1704,4 @@ Also: no new bank statement parsers until users ask for a bank.
 | 26 ธ.ค. 69 | JJ-159, JJ-160, JJ-161, JJ-162 (new) | From regression run main d600881 (9 failures). SI-1/SI-2 cause unconfirmed (app or e2e race); AS-3/AS-5, SD-*, CD-10 are stale e2e (app correct); Node 22 guard. Goals e2e already exists as JJ-157. No PO decision needed. |
 | 26 ธ.ค. 69 | JJ-163 (new) | PO asked for a script that watches PR/CI so sessions stop polling (CI / PR polling = 116M tokens, 13%). Size M, no migration. Docs say nothing for PO to decide; ticket enforces adoption through dispatch.sh and agent files, not CLAUDE.md. |
 | 26 ธ.ค. 69 | JJ-164 (new) | PO saw the JJ-11 popover not show on iPhone Safari and desktop Chrome, then show again by itself. Not reproducible; ticket parked until it recurs, with leads and what to ask the PO. |
+| 27 ธ.ค. 69 | JJ-165 (new, rescoped same day) | PO: after a slip is read show only its summary (upload menu hidden, back returns to the menu, save from there); "จ่ายด้วย" unchanged plus a remark to recheck the account; same for several slips. Dropped: account chips, accounts-only list, bank detection. Design approved 27 Dec, ready for dev |
