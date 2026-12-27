@@ -87,7 +87,7 @@ On the PC, run `scripts/home-pc/install-qwen-autostart.cmd` once (double-click, 
 
 On the Mac, set in `.env.local` of the main checkout (not in git; every worktree reads it):
 - `OLLAMA_HOST=http://<pc-name>.local:11434`. Use the PC's name, not its IP: the router hands out a new IP now and then.
-- `JUNIOR_MODEL=qwen35-cpu:latest`
+- `JUNIOR_MODEL=qwen3.5:9b`
 
 Thinking is off (`JUNIOR_THINK=1` turns it on: 90 s instead of 3 s on a trivial task, same answer). Groq was dropped on 2026-12-27 because its free quota is too small; `JUNIOR_PROVIDER=groq` with a `GROQ_API_KEY` still works by hand, but then the code in the brief leaves the home network.
 
