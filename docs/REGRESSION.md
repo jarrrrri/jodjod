@@ -61,10 +61,10 @@ Locators: `getByRole` / `getByText` with the Thai UI text first. Add `data-testi
 | Feature (src/features) | Spec | Status |
 |---|---|---|
 | chat-logger | e2e/specs/chat-logger.spec.ts | covered (R1, R2) |
-| accounts | e2e/specs/accounts.spec.ts | covered (R3, investment side) |
+| accounts | e2e/specs/accounts.spec.ts | covered (R3, investment side; AC-5 to AC-8 export still no spec) |
 | ai | e2e/specs/ai.spec.ts | yes (R11: privacy page, consent + mocked ai-parse; AI UI only with the e2e flag) |
 | auth | e2e/specs/auth.spec.ts | covered (R5) |
-| cards-and-debt | e2e/specs/cards-and-debt.spec.ts | covered (R6: CD-7 to CD-16 and CD-31 to CD-35; CD-1 to CD-6 and CD-17 to CD-30 still no spec); e2e/specs/card-delete.spec.ts covers SD-1 to SD-17 (SD-11 and SD-16 are `test.fixme`, manual only; SD-18 to SD-20 still no spec) |
+| cards-and-debt | e2e/specs/cards-and-debt.spec.ts | covered (R6: CD-7 to CD-16 and CD-31 to CD-35; CD-1 to CD-6, CD-17 to CD-30 and CD-50 to CD-55 still no spec); e2e/specs/card-delete.spec.ts covers SD-1 to SD-17 (SD-11 and SD-16 are `test.fixme`, manual only; SD-18 to SD-20 still no spec) |
 | categories | e2e/specs/categories.spec.ts | covered (R4) |
 | loans | e2e/specs/loans.spec.ts | covered (R7) |
 | monthly-summary | e2e/specs/monthly-summary.spec.ts | covered (R12: MS-1; JJ-53 MS-1 to MS-8; JJ-54 AS-1 to AS-10) |
@@ -374,7 +374,7 @@ A recurring item with no card uses the wallet picked in its form (money out and 
 | RW-2 | Switch to money in | Chips titled "เข้ากระเป๋า", wallets only; text reads "บันทึกเป็นรายรับเข้า <wallet>"; a wallet picked before stays picked; coming from a card, the default wallet is picked | |
 | RW-3 | Open the recurring list with a non-card out item, an in item and a card item | Non-card badges show their wallet's name and colour; the card item shows its card; a long-cycle item due soon says "จะตัดจาก<wallet>" / "จะเข้า<wallet>" | |
 | RW-4 | Main wallet ฿1,000, e-Wallet ฿500: add "YouTube Premium" ฿179 on the e-Wallet, billing day today | Recorded as an expense on the e-Wallet: e-Wallet ฿321, main ฿1,000; "เหลือใช้ได้" same as with main picked; reopening the item shows the e-Wallet selected | smoke |
-| RW-5 | Savings wallet with "แสดงในแชท" off: add "เงินเดือน" ฿30,000 into it under "เข้ากระเป๋า", day today | Recorded as income into the savings wallet; main unchanged | smoke |
+| RW-5 | Savings wallet with "แสดงในปุ่ม “จ่ายจาก” ตอนจดในแชท" off: add "เงินเดือน" ฿30,000 into it under "เข้ากระเป๋า", day today | Recorded as income into the savings wallet; main unchanged | smoke |
 | RW-6 | Pick a card, then a wallet, then a card again, save; reopen | Only the card is selected; the item has a card and no wallet (never both) | |
 | RW-7 | Switch the default wallet to another one, reopen the list, the items and wait for the next charge | No item moves: old items, items saved on the old default and items on another wallet keep their wallet | smoke |
 | RW-8 | Delete a wallet used by 2 active recurring items (plus one paused and one card item) | Confirm sheet says "รายการประจำ 2 รายการที่ใช้กระเป๋านี้จะเปลี่ยนไปใช้ “<default>”"; deleting the default wallet names the wallet that becomes the default; no line for a wallet no item uses | smoke |
@@ -587,22 +587,31 @@ Everything in R1 to R12 has a section above. Add a section here (table: Id, Step
 | LZ1 | Open categories, privacy, subscriptions, statement import and attach sheets, each from a fresh load | A short spinner may flash, then the screen renders and works as before | smoke |
 | LZ2 | Open each of those screens once online, go offline, reload and open them again | Screens still open (service worker cached the chunks) | offline |
 
-## JJ-117 · Installments move on by billing cycle
-- Installment sheet: no "ผ่อนเดือนนี้แล้ว (งวดที่ n)" button, helper line or undo row (replaces older flows that tick it). Chip: "ปิดยอดแล้ว", "งวดนี้เข้าบิลแล้ว", "เริ่มในบิลรอบหน้า" or none, also on the card's installment rows.
-- Statement date passes → period moves on: card with statement day D, plan 0 paid added before D → on D the plan shows 1/N, the bill includes one period, chip "งวดนี้เข้าบิลแล้ว". A plan added after D shows "เริ่มในบิลรอบหน้า" and starts on the next bill.
-- Paying, editing or deleting a bill payment changes the bill due, never the plan's periods.
-- Edit "จ่ายแล้ว (งวด)" → the sheet shows exactly the typed value; it moves on at the next statement date.
-- "ปิดยอดทั้งหมด" → plan closed, normal spending unchanged.
-- Statement import: a new plan shows the printed n/N; an existing plan updates to n/N; the bill equals the statement total; importing the same file again changes nothing.
+### cards-and-debt · installments by billing cycle (JJ-117, no spec yet)
 
-## JJ-134 · Export all my data as CSV (zip)
-- Seeded account (2+ wallets incl. one archived, 1 deleted card, 1 loan, 1 goal, 1 recurring, 3 transactions) → บัญชี → "ส่งออกข้อมูลทั้งหมด": row shows "กำลังเตรียมไฟล์…" then one `jodjai-export-YYYY-MM-DD.zip` downloads and the green note "ดาวน์โหลดไฟล์แล้ว…" shows.
-- Unzip (macOS Finder / Windows Explorer): 9 CSVs with Thai names. `รายการ.csv` has Thai header row, 3 data rows, no uuid anywhere, time (Bangkok, Gregorian year) matches the app list. `โปรไฟล์.csv` shows display name and income. The deleted card and archived wallet appear with their deletion/archive dates. Opens in Excel with Thai text intact.
-- New empty account: zip holds header-only files, and `โปรไฟล์.csv` still has its row; no error.
-- Row is disabled until data has loaded; works in demo mode.
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| CD-50 | Installment sheet | no "ผ่อนเดือนนี้แล้ว (งวดที่ n)" button, helper line or undo row (replaces older flows that tick it). Chip: "ปิดยอดแล้ว", "งวดนี้เข้าบิลแล้ว", "เริ่มในบิลรอบหน้า" or none, also on the card's installment rows. | |
+| CD-51 | Statement date passes | period moves on: card with statement day D, plan 0 paid added before D → on D the plan shows 1/N, the bill includes one period, chip "งวดนี้เข้าบิลแล้ว". A plan added after D shows "เริ่มในบิลรอบหน้า" and starts on the next bill. | |
+| CD-52 | Paying, editing or deleting a bill payment | changes the bill due, never the plan's periods. | |
+| CD-53 | Edit "จ่ายแล้ว (งวด)" | the sheet shows exactly the typed value; it moves on at the next statement date. | |
+| CD-54 | "ปิดยอดทั้งหมด" | plan closed, normal spending unchanged. | |
+| CD-55 | Statement import | a new plan shows the printed n/N; an existing plan updates to n/N; the bill equals the statement total; importing the same file again changes nothing. | |
 
-## JJ-119 · Data store split by domain (no behaviour change)
-- Smoke only, nothing should look different: log a chat expense, edit and delete it (undo toast works), pay a card bill, add/edit/delete a loan, a wallet switch (set default, archive), add a goal, add a subscription. Each saves, survives a reload and rolls back on offline failure exactly as before.
+### accounts · export all data as CSV zip (JJ-134, no spec yet)
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| AC-5 | Seeded account (2+ wallets incl. one archived, 1 deleted card, 1 loan, 1 goal, 1 recurring, 3 transactions) → บัญชี → "ส่งออกข้อมูลทั้งหมด" | Row shows "กำลังเตรียมไฟล์…" then one `jodjai-export-YYYY-MM-DD.zip` downloads and the green note "ดาวน์โหลดไฟล์แล้ว…" shows. | smoke |
+| AC-6 | Unzip (macOS Finder / Windows Explorer) | 9 CSVs with Thai names. `รายการ.csv` has Thai header row, 3 data rows, no uuid anywhere, time (Bangkok, Gregorian year) matches the app list. `โปรไฟล์.csv` shows display name and income. The deleted card and archived wallet appear with their deletion/archive dates. Opens in Excel with Thai text intact. | |
+| AC-7 | New empty account | zip holds header-only files, and `โปรไฟล์.csv` still has its row; no error. | |
+| AC-8 | Open บัญชี before data has loaded; then repeat in demo mode | Row is disabled until data has loaded; works in demo mode. | |
+
+### data store split by domain (JJ-119, no behaviour change, no spec yet)
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| DS-1 | Smoke only: log a chat expense, edit and delete it (undo toast works), pay a card bill, add/edit/delete a loan, a wallet switch (set default, archive), add a goal, add a subscription. | Each saves, survives a reload and rolls back on offline failure exactly as before; nothing looks different | smoke |
 
 ## JJ-163 · pr-ready script (tooling, no app screen; checked by `scripts/pr-ready.test.mjs`)
 - Open a code PR with a reviewer "ready to merge" on the board → `scripts/pr-ready.sh <pr>` waits, prints `PR #n checks pass <sha7>` and appends the ready line once. A docs-only PR gets the line without a verdict.
