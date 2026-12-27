@@ -8,6 +8,7 @@ import { Auth } from '../pages/auth'
 import { Cards } from '../pages/cards'
 import { Categories } from '../pages/categories'
 import { Chat } from '../pages/chat'
+import { Goals } from '../pages/goals'
 import { Loans } from '../pages/loans'
 import { Nav } from '../pages/nav'
 import { Slips } from '../pages/slips'
@@ -48,6 +49,7 @@ interface Fixtures {
   cards: Cards
   categories: Categories
   chat: Chat
+  goals: Goals
   loans: Loans
   nav: Nav
   slips: Slips
@@ -125,6 +127,7 @@ export const test = base.extend<Fixtures>({
   cards: async ({ page }, use) => use(new Cards(page)),
   categories: async ({ page }, use) => use(new Categories(page)),
   chat: async ({ page }, use) => use(new Chat(page)),
+  goals: async ({ page }, use) => use(new Goals(page)),
   loans: async ({ page }, use) => use(new Loans(page)),
   nav: async ({ page }, use) => use(new Nav(page)),
   slips: async ({ page }, use) => use(new Slips(page)),

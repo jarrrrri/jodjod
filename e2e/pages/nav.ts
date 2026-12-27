@@ -35,6 +35,6 @@ export class Nav {
 
   /** Every tab shows; used by the smoke test. */
   async expectAllTabs() {
-    for (const label of ['แชทจดบันทึก', 'สรุปรายเดือน', 'บัญชีของฉัน']) await expect(this.tab(label)).toBeVisible()
+    for (const label of ['แชทจดบันทึก', 'สรุปรายเดือน', 'บัญชีของฉัน', 'เป้าหมาย']) await expect(this.tab(label)).toBeVisible()
   }
 }

@@ -1,7 +1,7 @@
 // Typed builders for the demo database (localStorage key DEMO_KEY, shape = Store in src/lib/db.ts).
 // Row types come from the app, so a schema change becomes a TypeScript error here.
 // Fake data only: never names, card numbers or amounts from real statements or slips.
-import type { Account, CreditCard, CustomCategory, Installment, Loan, Profile, Subscription, TableName, Tables, Transaction } from '../../src/types/database'
+import type { Account, CreditCard, CustomCategory, Goal, Installment, Loan, Profile, Subscription, TableName, Tables, Transaction } from '../../src/types/database'
 
 export const DEMO_KEY = 'jodjai:demo'
 /** Set by the app's demo login; without it the app shows the login screen. */
@@ -15,6 +15,9 @@ export const at = (month: number, day: number, hour = 12) => new Date(`2026-${St
 
 /** "Today" of the billing-cycle flows (JJ-50 worked example). Pass it as `app.open(store, { today: TODAY_20_DEC })`. */
 export const TODAY_20_DEC = at(12, 20)
+
+/** "Today" of the goal flows in docs/REGRESSION.md (DG-*, GP-*): 24 Dec 2569. */
+export const TODAY_24_DEC = at(12, 24)
 
 /** What gets written to localStorage: every table, as the app stores it. */
 export type SeedStore = { [T in TableName]: Tables[T][] }
@@ -195,6 +198,31 @@ function billingExample(options: { cards?: ('A' | 'B' | 'C')[]; loan?: boolean; 
   }
 }
 
+/**
+ * An active debt goal as DG-12 saves it: 6 months from 24 Dec 2569 (target พ.ค. 70), start ฿100,000
+ * over `card` (฿30,000) and `loan` (฿70,000). Pass the ids of the seeded card and loan.
+ */
+const debtGoal = (cardId: string, loanId: string, over: Partial<Goal> = {}): Goal => ({
+  id: nextId('goal'),
+  ...BASE,
+  kind: 'debt',
+  name: null,
+  target_amount: null,
+  target_month: '2027-05-01',
+  account_id: null,
+  start_date: '2026-12-24',
+  start_amount: 100000,
+  start_items: [
+    { kind: 'card', id: cardId, balance: 30000 },
+    { kind: 'loan', id: loanId, balance: 70000 },
+  ],
+  monthly_amount: 16667,
+  status: 'active',
+  completed_at: null,
+  updated_at: BASE.created_at,
+  ...over,
+})
+
 const profile = (over: Partial<Profile> = {}): Profile => ({
   id: 'demo',
   display_name: null,
@@ -227,4 +255,4 @@ function store(tables: Partial<SeedStore> = {}): SeedStore {
   }
 }
 
-export const seed = { store, mainWallet, wallet, card, tx, charge, cardPayment, billingExample, category, loan, installment, subscription, profile }
+export const seed = { store, mainWallet, wallet, card, tx, charge, cardPayment, billingExample, category, loan, installment, subscription, profile, debtGoal }
