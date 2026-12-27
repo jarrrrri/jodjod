@@ -38,7 +38,7 @@ Done when: ...
 EOF
 ```
 
-Always run it with `run_in_background: true` (a killed run leaves its edits behind), and do not edit files meanwhile. Qwen sees only the files in the brief, so:
+Always run it with `run_in_background: true` (a killed run leaves its edits behind; dispatch workers are the exception, see the end of section 2), and do not edit files meanwhile. Qwen sees only the files in the brief, so:
 - Give every case as an exact input and output. Tasks that need helper objects or interpretation go straight to haiku.
 - An existing file over 150 lines needs a range in Edit (`Form.tsx:235-245`). Keep ranges narrow, in Read too.
 - At most 2 or 3 functions (about 150 lines of output) per brief, or the answer is cut off.
@@ -57,7 +57,7 @@ The script runs lint, tsc and the related tests, and gives Qwen up to 2 more rou
 3. Read the diff against the brief. For tests, compare every expected value.
 4. On a fail, fix the brief if it was wrong, then send it once more with `model: "sonnet"`. If that fails too, do it yourself.
 
-Dispatch workers (`scripts/dispatch.sh`) follow the same order, but run Qwen in the foreground with a 10-minute timeout, because a headless session does not wait for background commands.
+Dispatch workers (`scripts/dispatch.sh`) follow the same order, but run Qwen in the foreground with a 10-minute timeout, because a headless session does not wait for background commands. They send one Edit file per brief so a run fits in that time; what to do on a timeout is in `scripts/dispatch/prompt.txt`.
 
 ## What junior can take
 
