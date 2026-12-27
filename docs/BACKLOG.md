@@ -178,7 +178,7 @@
 | JJ-162 | Chore: เตือนชัดเจนเมื่อใช้ Node ต่ำกว่า 22 | พร้อมทำ |
 | JJ-163 | Chore: script รอผล CI/PR แทนการ poll `gh pr checks` ของ session | พร้อมทำ |
 | JJ-164 | บางครั้งไม่ขึ้นรายการที่จดบ่อย (JJ-11) | รอ investigate (เป็นอีกค่อยดู) · `bug-fixer` · ขนาดยังไม่รู้ |
-| JJ-165 | หน้าผลสลิป: เลือกบัญชีได้เลย เดาบัญชีจากธนาคารบนสลิป | รอ PO (อนุมัติดีไซน์) ยังไม่ให้ dev ทำ |
+| JJ-165 | สรุปสลิปแทนเมนูแนบไฟล์ พร้อมข้อความให้เช็กบัญชีที่จ่าย | รอ PO (อนุมัติดีไซน์) ยังไม่ให้ dev ทำ |
 
 **ลำดับที่แนะนำจาก review 25 ธ.ค.:** JJ-121 → JJ-117 และ JJ-118 → JJ-120 → JJ-119 (หลัง JJ-117, JJ-118) → ข้อเสนอลดขอบเขต JJ-136–139 (PO ตัดสินใจ) → JJ-126/JJ-127 ทีละหน้า → JJ-134 → JJ-131 → JJ-132
 
@@ -1515,57 +1515,70 @@ Also: no new bank statement parsers until users ask for a bank.
 
 ---
 
-### JJ-165 · Slip result: account chips, preselected from the slip's bank
+### JJ-165 · Slip summary takes over the attach sheet, with a check-the-account remark
 
 | Field | |
 |---|---|
 | Status | **Waiting on PO** (design approval). Not ready for dev |
 | Phase / Priority | User request 27 Dec |
 | Size | M |
-| Owner | `feature-dev` with `--model opus --review-model opus` (decides where money is recorded), then `tester` |
-| Branch | `feat/slip-account-chips` |
-| Design | In progress on the Design canvas, link to be added |
-| Likely files | `src/features/qr-slip-scanner/SlipPicks.tsx`, `slipCaption.ts` (+test), new `slipBank.ts` (+test), `SlipBatchList.test.tsx`, `docs/REGRESSION.md`; possibly `src/features/statement-import/AttachSheet.tsx` |
+| Owner | `feature-dev`, then `reviewer` (opus only if save/pay logic changes) |
+| Branch | `feat/slip-summary-view` |
+| Design | Frames `SlipMenu`, `SlipSum`, `SlipSumPay`, `SlipSumMany` on the Design canvas: DESIGN_LINKS_TODO |
+| Likely files | `src/features/statement-import/AttachSheet.tsx` (+test), `src/components/ui/Sheet.tsx`, `src/store/ui.ts`, `src/features/qr-slip-scanner/SlipResult.tsx` (+test), `SlipBatchList.tsx` (+test), `docs/REGRESSION.md`, `e2e/specs/qr-slip-scanner.spec.ts` (optional) |
 
-**User story:** As a user saving a slip, I want to see my accounts and have the slip's own bank preselected, so the money is recorded in the right account with no or one tap.
+**User story:** As a user saving a slip, I want to see only what was read and be reminded to check the paying account, so I do not record the money in the wrong account.
 
 **Now:**
-- `SlipPicks` shows a collapsed "จ่ายด้วย" `PickRow`; tapping it lists wallets (`walletChoices`) and credit cards together. Choosing is possible but hidden.
-- `slipPayMethod` (`slipCaption.ts`): card matching `slip.payerCard`, else the chat's card (`payWith`), else `chatWallet(accounts, chatWalletId)` (chat wallet if shown in chat or default, else the default wallet), else "โอน/เงินสด". The bank is never used.
-- `SlipPicks` serves both the single-slip sheet (`SlipSave` in `AttachSheet.tsx`) and the several-slips list (`SlipBatchList`), so both change together. The list only shows it on `ready` rows.
+- `AttachSheet` renders the slip result (`SlipSave` or `SlipBatchSave`) under the whole upload menu; `SlipSave` scrolls it into view.
+- "จ่ายด้วย" (`SlipPicks`) is preselected by `slipTarget` and nothing asks the user to check it.
+- `caption` is state of `AttachSheet`, so it survives picking another slip. Picks live inside `SlipSave` / `SlipBatchSave`.
+- `Sheet` always closes on a backdrop tap (`closeSheet()`). Each sheet is one history entry and `listenToBack` only compares `depth` with `sheets.length` (`store/ui.ts`).
+
+**Scope:**
+- Once a slip has been read, the sheet shows only the slip summary; the whole upload menu (tiles, headings, statement buttons) is hidden.
+- From there the user saves, or goes back to the menu, which discards the slip, caption and picks.
+- "จ่ายด้วย" works exactly as today. New remark: "เช็กอีกครั้งว่าจ่ายจากบัญชีนี้ใช่ไหม แตะเพื่อเปลี่ยนได้".
+- Several slips: same rule, the remark once, above the save button.
+
+**Proposed details** (settled by the design approval):
+- Title "สรุปสลิป"; "ย้อนกลับ" on the left, no X. The phone's back button (and Escape) returns to the menu. Tapping the backdrop does nothing on the summary.
+- With a card selected the remark says "บัตรนี้" instead of "บัญชีนี้". The copy for several slips comes from the design and must suit a list mixing account and card rows.
+- No remark when there is nothing to check: no wallets and no cards, or no savable row in the list.
+- A batch where no slip is readable or ready still opens the list, as today.
 
 **Findings / suggested fix:**
-- `parseSlipQr` returns `"<bank>:<reference>"`, kept as `slip.ref`. **Assumption to verify on real slips before coding:** `<bank>` is the sending bank's 3-digit Bank of Thailand code (002 BBL, 004 KBank, 006 KTB, 011 ttb, 014 SCB, 025 Krungsri, 030 GSB). Also check what TrueMoney and other non-bank slips carry. Example: `014:FAKEREF0001` means SCB. If the assumption is wrong, come back to BA. No OCR change otherwise.
-- `Account` has no bank code, only free-text `name` and nullable `institution`. Match both against a fixed alias list per code (e.g. 014: `SCB`, `ไทยพาณิชย์`; 004: `KBank`, `กสิกร`; 011: `ttb`, `ทีทีบี`, `ทหารไทย`). Ignore case; Latin aliases match whole words only (`bay` must not match `ebay`). `กรุงไทย`, `กรุงเทพ`, `กรุงศรี` are different banks: never match on `กรุง`. `src/lib/banks.ts` is for card forms and has no codes.
-- Only wallets of kind `bank` or `save` can match; never `cash`, `ewallet` or deleted ones.
-- **Trap:** a detected wallet must be returned as `{ cardId: null, walletId, exact: true }`. Without `exact`, `targetWallet` falls back to the chat or default wallet for a wallet hidden from the chat, so it would be saved elsewhere.
-- Order of choice: manual pick > card matching `payerCard` > wallet matching the bank > today's wallet fallback. A card matching `payerCard` wins over the bank (see question 1).
-- Several wallets at the same bank: the chat wallet if it is one, else the default wallet if it is one, else the first in `walletChoices` order.
-- Nothing about the pick is stored except the saved transaction; the chat's own wallet and card stay unchanged. No migration.
+- Save button labels and save logic stay as they are. The "over" message ("เลือกได้ครั้งละ …") stays visible on the summary (today it sits outside the list, in `AttachSheet`).
+- Reading progress and the single-slip read error stay on the menu. Slips that `slipNeedsForm` sends to the full form still open it (`readSlipFile` uses `replaceSheet`, so no summary and no extra entry). A `needsForm` row in the list opens the form on top and returns to the list.
+- Put the remark in `SlipResult` and `SlipBatchList`, not in `SlipPicks` (which repeats per row).
+- `Sheet`: the existing `closeButton={false}` and `avatar` slot can hold the back button. Only the backdrop needs a new opt-in prop; other sheets keep closing.
+- Phone back needs one extra history entry over the attach sheet. Traps:
+  - After save, `closeSheet()` pops only that entry and leaves the sheet open. `closeSheet(2)` does not help: it is clamped to `sheets.length` (1). `store/ui.ts` must count the extra entry.
+  - The full form and new-category sheet push on top of the summary and pop back to it. The summary entry has the same `depth` as the attach entry, so mark it in `HistoryState` and discard only when popstate leaves it.
+  - Never stack entries (back then pick again gives one entry). After a reload, or forward onto a discarded summary, show the menu or the plain tab, never an empty summary.
+  - The entry is pushed after the OCR wait, not on a tap: check phone back on a real Android Chrome and iOS Safari.
+- Reset `caption`, `slip`, `batch` and `over` when leaving the summary.
 
 **Acceptance criteria:**
-- [ ] Account chips show on the slip result without opening a row: every wallet in `walletChoices` order, including ones hidden from the chat; no investments, no deleted wallets, no credit cards (except as in question 1). One tap selects. The "จ่ายด้วย" collapsed row is gone; the category row is unchanged.
-- [ ] With no manual pick and no payer card, the wallet matching the slip's bank is preselected and saving records it there, also when it is hidden from the chat.
-- [ ] Only when preselected by bank, a small hint says it was chosen from the slip (copy and look from the design). The hint goes away after the user picks another chip.
-- [ ] No matching wallet, unknown bank code, or unreadable QR (`ref` undefined): no hint; today's fallback wallet is selected and the user can tap another.
-- [ ] A manual pick is never overwritten (e.g. typing a caption afterwards, ticking or picking on another row). A picked wallet deleted meanwhile falls back to the order above.
-- [ ] Several slips: each `ready` row detects from its own slip and keeps its own pick; rows that can't be saved behave as today.
-- [ ] No wallets loaded: no chips and no hint; the slip still saves as today ("โอน/เงินสด").
-- [ ] Long wallet names truncate, and many wallets wrap without horizontal scroll at 375px, in both the sheet and the list. Chips show which one is selected to screen readers.
-- [ ] Unit tests (bank matching): each listed code by Thai and English alias, matched through `name` and through `institution`; `institution` null; case; `ebay` does not match 025; unknown code; `ref` undefined or without `:`; cash, ewallet and deleted wallets ignored.
-- [ ] Unit tests (`slipTarget`): the order of choice; each same-bank tie-break; hidden-from-chat match saved with `exact`; manual pick beats detection; deleted picked wallet; `payerCard` card beats bank; chat card (`payWith`) as answered in question 2; no wallets.
-- [ ] Component tests: chips visible without a tap, hint only when detected, two rows in `SlipBatchList` with different banks preselect different wallets.
-- [ ] `docs/REGRESSION.md`: rewrite SL-3 and SL-4 (they tap "จ่ายด้วย" and pick a card), check SL-1 and SL-2, add an SL row for bank detection, no match, and a card slip. Update `e2e/specs/qr-slip-scanner.spec.ts` if it breaks, or note a follow-up.
+- [ ] One clean slip: the sheet shows only the summary (title, back, what was read, caption, category, "จ่ายด้วย", remark, save). No file input, tiles or statement buttons; no X.
+- [ ] Several slips: after reading, only the list, the "over" message when more than 10 were picked, the remark once above save, and back.
+- [ ] "ย้อนกลับ", the phone's back button and Escape each return to the menu with the sheet still open and nothing saved. Picking again starts with an empty caption and default picks. Back once more closes the sheet.
+- [ ] Backdrop tap does nothing on the summary; it still closes the menu and other sheets.
+- [ ] Save (one slip and several) closes the sheet completely with one tap, saves as today, and one later back press does not reopen it or do nothing. A double tap saves once.
+- [ ] Opening the full form ("กรอกเพิ่ม") or "หมวดใหม่" from the summary and leaving it (save, X or back) returns to the same summary with picks kept; a row saved in the form shows "บันทึกแล้ว".
+- [ ] Reading progress and "เปิดรูปนี้ไม่ได้ ลองเลือกรูปอื่น" show on the menu. A single slip that `slipNeedsForm` rejects opens the full form, and back from it closes as today.
+- [ ] One slip: the remark says "บัญชีนี้" for a wallet and "บัตรนี้" for a card, and follows a change of pick. Several slips: the copy from the design, shown once also when rows mix accounts and cards.
+- [ ] "จ่ายด้วย" choices, default and saved wallet/card are unchanged.
+- [ ] At 375px: title, back button, remark and save button fit with no horizontal scroll; a list of 10 slips scrolls to the save button.
+- [ ] Tests: `AttachSheet` (menu hidden on summary, back discards, save closes, read error stays on menu), `SlipResult` and `SlipBatchList` (remark once, card vs account), `store/ui.ts` history (save pops both entries, form over summary returns to it, no stacking, reload).
+- [ ] `docs/REGRESSION.md`: update SL-1 to SL-4 and add a row for back and the backdrop. Extend the e2e spec or note a follow-up.
 
-**junior can do:** the alias list, matching function and its tests in `slipBank.ts` (pure), once the bank codes are verified. Wiring into `slipCaption.ts` is money code: not junior.
+**junior can do:** a small remark component (account/card copy) with its test, once the design is approved. History and save wiring: not junior.
 
-**Out of scope (noted):** the full "เพิ่มจากสลิป" form (slips that `slipNeedsForm` sends there get no detection); adding a bank field to wallets; reading the bank by OCR; detecting the receiving account or own-account transfers.
+**Out of scope (noted):** account chips; an accounts-only payment list; detecting the bank from the slip (all three dropped by the user); changes to the full form.
 
-**Questions to answer first** (with proposed default):
-1. A slip paid by a credit card that is in the app (`payerCard` matches): keep recording it to that card? Proposed: yes, so the bill stays right; that one card shows as the selected chip beside the account chips, and tapping an account overrides it. Other cards are not offered.
-2. A card is picked in the chat (`payWith`) and the slip names no card: proposed: use an account (bank match, else fallback), not the chat's card. This changes today's behaviour, and a card payment whose card number OCR missed would land on an account until there is a way to pick the card (today the user can; with no card chips they cannot, short of editing the saved item).
-3. "Accounts" means every wallet, including e-wallet, cash and savings? Proposed: yes.
-4. The design itself, including the hint copy.
+**Questions to answer first:**
+1. Approve the design (the four frames above, including the proposed details).
 
 ---
 
@@ -1692,4 +1705,4 @@ Also: no new bank statement parsers until users ask for a bank.
 | 26 ธ.ค. 69 | JJ-159, JJ-160, JJ-161, JJ-162 (new) | From regression run main d600881 (9 failures). SI-1/SI-2 cause unconfirmed (app or e2e race); AS-3/AS-5, SD-*, CD-10 are stale e2e (app correct); Node 22 guard. Goals e2e already exists as JJ-157. No PO decision needed. |
 | 26 ธ.ค. 69 | JJ-163 (new) | PO asked for a script that watches PR/CI so sessions stop polling (CI / PR polling = 116M tokens, 13%). Size M, no migration. Docs say nothing for PO to decide; ticket enforces adoption through dispatch.sh and agent files, not CLAUDE.md. |
 | 26 ธ.ค. 69 | JJ-164 (new) | PO saw the JJ-11 popover not show on iPhone Safari and desktop Chrome, then show again by itself. Not reproducible; ticket parked until it recurs, with leads and what to ask the PO. |
-| 27 ธ.ค. 69 | JJ-165 (new) | PO: on the slip upload screen let me choose the account, accounts only, preselect the slip's bank if it can be detected. Design in progress on the Design canvas; waiting on approval and questions under the ticket |
+| 27 ธ.ค. 69 | JJ-165 (new, rescoped same day) | PO: after a slip is read show only its summary (upload menu hidden, back returns to the menu, save from there); "จ่ายด้วย" unchanged plus a remark to recheck the account; same for several slips. Dropped: account chips, accounts-only list, bank detection. Waiting on design approval |
