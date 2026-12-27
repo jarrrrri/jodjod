@@ -178,6 +178,7 @@
 | JJ-162 | Chore: เตือนชัดเจนเมื่อใช้ Node ต่ำกว่า 22 | พร้อมทำ |
 | JJ-163 | Chore: script รอผล CI/PR แทนการ poll `gh pr checks` ของ session | พร้อมทำ |
 | JJ-164 | บางครั้งไม่ขึ้นรายการที่จดบ่อย (JJ-11) | รอ investigate (เป็นอีกค่อยดู) · `bug-fixer` · ขนาดยังไม่รู้ |
+| JJ-165 | หน้าผลสลิป: เลือกบัญชีได้เลย เดาบัญชีจากธนาคารบนสลิป | รอ PO (อนุมัติดีไซน์) ยังไม่ให้ dev ทำ |
 
 **ลำดับที่แนะนำจาก review 25 ธ.ค.:** JJ-121 → JJ-117 และ JJ-118 → JJ-120 → JJ-119 (หลัง JJ-117, JJ-118) → ข้อเสนอลดขอบเขต JJ-136–139 (PO ตัดสินใจ) → JJ-126/JJ-127 ทีละหน้า → JJ-134 → JJ-131 → JJ-132
 
@@ -1514,6 +1515,60 @@ Also: no new bank statement parsers until users ask for a bank.
 
 ---
 
+### JJ-165 · Slip result: account chips, preselected from the slip's bank
+
+| Field | |
+|---|---|
+| Status | **Waiting on PO** (design approval). Not ready for dev |
+| Phase / Priority | User request 27 Dec |
+| Size | M |
+| Owner | `feature-dev` with `--model opus --review-model opus` (decides where money is recorded), then `tester` |
+| Branch | `feat/slip-account-chips` |
+| Design | In progress on the Design canvas, link to be added |
+| Likely files | `src/features/qr-slip-scanner/SlipPicks.tsx`, `slipCaption.ts` (+test), new `slipBank.ts` (+test), `SlipBatchList.test.tsx`, `docs/REGRESSION.md`; possibly `src/features/statement-import/AttachSheet.tsx` |
+
+**User story:** As a user saving a slip, I want to see my accounts and have the slip's own bank preselected, so the money is recorded in the right account with no or one tap.
+
+**Now:**
+- `SlipPicks` shows a collapsed "จ่ายด้วย" `PickRow`; tapping it lists wallets (`walletChoices`) and credit cards together. Choosing is possible but hidden.
+- `slipPayMethod` (`slipCaption.ts`): card matching `slip.payerCard`, else the chat's card (`payWith`), else `chatWallet(accounts, chatWalletId)` (chat wallet if shown in chat or default, else the default wallet), else "โอน/เงินสด". The bank is never used.
+- `SlipPicks` serves both the single-slip sheet (`SlipSave` in `AttachSheet.tsx`) and the several-slips list (`SlipBatchList`), so both change together. The list only shows it on `ready` rows.
+
+**Findings / suggested fix:**
+- `parseSlipQr` returns `"<bank>:<reference>"`, kept as `slip.ref`. **Assumption to verify on real slips before coding:** `<bank>` is the sending bank's 3-digit Bank of Thailand code (002 BBL, 004 KBank, 006 KTB, 011 ttb, 014 SCB, 025 Krungsri, 030 GSB). Also check what TrueMoney and other non-bank slips carry. Example: `014:FAKEREF0001` means SCB. If the assumption is wrong, come back to BA. No OCR change otherwise.
+- `Account` has no bank code, only free-text `name` and nullable `institution`. Match both against a fixed alias list per code (e.g. 014: `SCB`, `ไทยพาณิชย์`; 004: `KBank`, `กสิกร`; 011: `ttb`, `ทีทีบี`, `ทหารไทย`). Ignore case; Latin aliases match whole words only (`bay` must not match `ebay`). `กรุงไทย`, `กรุงเทพ`, `กรุงศรี` are different banks: never match on `กรุง`. `src/lib/banks.ts` is for card forms and has no codes.
+- Only wallets of kind `bank` or `save` can match; never `cash`, `ewallet` or deleted ones.
+- **Trap:** a detected wallet must be returned as `{ cardId: null, walletId, exact: true }`. Without `exact`, `targetWallet` falls back to the chat or default wallet for a wallet hidden from the chat, so it would be saved elsewhere.
+- Order of choice: manual pick > card matching `payerCard` > wallet matching the bank > today's wallet fallback. A card matching `payerCard` wins over the bank (see question 1).
+- Several wallets at the same bank: the chat wallet if it is one, else the default wallet if it is one, else the first in `walletChoices` order.
+- Nothing about the pick is stored except the saved transaction; the chat's own wallet and card stay unchanged. No migration.
+
+**Acceptance criteria:**
+- [ ] Account chips show on the slip result without opening a row: every wallet in `walletChoices` order, including ones hidden from the chat; no investments, no deleted wallets, no credit cards (except as in question 1). One tap selects. The "จ่ายด้วย" collapsed row is gone; the category row is unchanged.
+- [ ] With no manual pick and no payer card, the wallet matching the slip's bank is preselected and saving records it there, also when it is hidden from the chat.
+- [ ] Only when preselected by bank, a small hint says it was chosen from the slip (copy and look from the design). The hint goes away after the user picks another chip.
+- [ ] No matching wallet, unknown bank code, or unreadable QR (`ref` undefined): no hint; today's fallback wallet is selected and the user can tap another.
+- [ ] A manual pick is never overwritten (e.g. typing a caption afterwards, ticking or picking on another row). A picked wallet deleted meanwhile falls back to the order above.
+- [ ] Several slips: each `ready` row detects from its own slip and keeps its own pick; rows that can't be saved behave as today.
+- [ ] No wallets loaded: no chips and no hint; the slip still saves as today ("โอน/เงินสด").
+- [ ] Long wallet names truncate, and many wallets wrap without horizontal scroll at 375px, in both the sheet and the list. Chips show which one is selected to screen readers.
+- [ ] Unit tests (bank matching): each listed code by Thai and English alias, matched through `name` and through `institution`; `institution` null; case; `ebay` does not match 025; unknown code; `ref` undefined or without `:`; cash, ewallet and deleted wallets ignored.
+- [ ] Unit tests (`slipTarget`): the order of choice; each same-bank tie-break; hidden-from-chat match saved with `exact`; manual pick beats detection; deleted picked wallet; `payerCard` card beats bank; chat card (`payWith`) as answered in question 2; no wallets.
+- [ ] Component tests: chips visible without a tap, hint only when detected, two rows in `SlipBatchList` with different banks preselect different wallets.
+- [ ] `docs/REGRESSION.md`: rewrite SL-3 and SL-4 (they tap "จ่ายด้วย" and pick a card), check SL-1 and SL-2, add an SL row for bank detection, no match, and a card slip. Update `e2e/specs/qr-slip-scanner.spec.ts` if it breaks, or note a follow-up.
+
+**junior can do:** the alias list, matching function and its tests in `slipBank.ts` (pure), once the bank codes are verified. Wiring into `slipCaption.ts` is money code: not junior.
+
+**Out of scope (noted):** the full "เพิ่มจากสลิป" form (slips that `slipNeedsForm` sends there get no detection); adding a bank field to wallets; reading the bank by OCR; detecting the receiving account or own-account transfers.
+
+**Questions to answer first** (with proposed default):
+1. A slip paid by a credit card that is in the app (`payerCard` matches): keep recording it to that card? Proposed: yes, so the bill stays right; that one card shows as the selected chip beside the account chips, and tapping an account overrides it. Other cards are not offered.
+2. A card is picked in the chat (`payWith`) and the slip names no card: proposed: use an account (bank match, else fallback), not the chat's card. This changes today's behaviour, and a card payment whose card number OCR missed would land on an account until there is a way to pick the card (today the user can; with no card chips they cannot, short of editing the saved item).
+3. "Accounts" means every wallet, including e-wallet, cash and savings? Proposed: yes.
+4. The design itself, including the hint copy.
+
+---
+
 ## บันทึกการเปลี่ยนแปลงจาก PO
 
 | วันที่ | เรื่อง | การเปลี่ยนแปลง |
@@ -1637,3 +1692,4 @@ Also: no new bank statement parsers until users ask for a bank.
 | 26 ธ.ค. 69 | JJ-159, JJ-160, JJ-161, JJ-162 (new) | From regression run main d600881 (9 failures). SI-1/SI-2 cause unconfirmed (app or e2e race); AS-3/AS-5, SD-*, CD-10 are stale e2e (app correct); Node 22 guard. Goals e2e already exists as JJ-157. No PO decision needed. |
 | 26 ธ.ค. 69 | JJ-163 (new) | PO asked for a script that watches PR/CI so sessions stop polling (CI / PR polling = 116M tokens, 13%). Size M, no migration. Docs say nothing for PO to decide; ticket enforces adoption through dispatch.sh and agent files, not CLAUDE.md. |
 | 26 ธ.ค. 69 | JJ-164 (new) | PO saw the JJ-11 popover not show on iPhone Safari and desktop Chrome, then show again by itself. Not reproducible; ticket parked until it recurs, with leads and what to ask the PO. |
+| 27 ธ.ค. 69 | JJ-165 (new) | PO: on the slip upload screen let me choose the account, accounts only, preselect the slip's bank if it can be detected. Design in progress on the Design canvas; waiting on approval and questions under the ticket |
