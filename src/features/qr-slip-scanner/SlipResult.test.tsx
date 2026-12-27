@@ -7,6 +7,7 @@ vi.stubGlobal('window', globalThis)
 
 const { SlipPicks } = await import('./SlipPicks')
 const { SlipResult } = await import('./SlipResult')
+const { PayRemark } = await import('./PayRemark')
 
 // Made-up slip.
 const data = {
@@ -70,5 +71,21 @@ describe('SlipResult', () => {
     const picked = renderToStaticMarkup(rows({ category: { category: 'อาหาร', category_id: null } }))
     expect(picked).toContain('>หมวด<')
     expect(picked).not.toContain('หมวดที่ตรวจพบ')
+  })
+})
+
+describe('SlipResult remark (JJ-165)', () => {
+  const out = (card: boolean) => renderToStaticMarkup(<SlipResult {...props} remark={<PayRemark card={card} />} />)
+  it('shows the account note once, between the picks and the save button', () => {
+    const o = out(false)
+    expect(o.match(/เช็กอีกครั้งว่าจ่ายจากบัญชีนี้ใช่ไหม แตะเพื่อเปลี่ยนได้/g)).toHaveLength(1)
+    expect(o.indexOf('จ่ายด้วย')).toBeLessThan(o.indexOf('เช็กอีกครั้ง'))
+    expect(o.indexOf('เช็กอีกครั้ง')).toBeLessThan(o.indexOf('บันทึกสลิปเข้าแชท'))
+  })
+  it('says "บัตรนี้" for a card', () => {
+    expect(out(true)).toContain('จ่ายจากบัตรนี้ใช่ไหม')
+  })
+  it('has no note without a remark', () => {
+    expect(html).not.toContain('เช็กอีกครั้ง')
   })
 })
