@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // junior-dev: hand a small, clear task to a cheap model so Claude spends fewer tokens.
-// Tiers: 1. Groq (free tier, when GROQ_API_KEY is set) 2. Ollama on the home PC (OLLAMA_HOST in .env.local)
-// 3. both down → JUNIOR: UNAVAILABLE, and the Claude session hands the task to a haiku agent.
+// Runs on Qwen (Ollama) on the home PC, OLLAMA_HOST in .env.local. Groq only with JUNIOR_PROVIDER=groq: its free quota is too small.
+// PC off → JUNIOR: UNAVAILABLE within 3 s, and the Claude session hands the task to a haiku agent.
 // Usage: npm run junior -- "task" <file to edit>... [--ref <read-only file or file:start-end>]... [--retries N] [--keep]
 // --exact is still accepted from old instructions and does nothing.
 // See docs/JUNIOR.md for which tasks may go to junior.
@@ -32,8 +32,7 @@ const THINK = (process.env.JUNIOR_THINK ?? fileEnv.JUNIOR_THINK) === '1'
 const GROQ_KEY = process.env.GROQ_API_KEY ?? fileEnv.GROQ_API_KEY ?? ''
 const GROQ_MODEL = process.env.GROQ_MODEL ?? fileEnv.GROQ_MODEL ?? 'openai/gpt-oss-120b'
 const GROQ_URL = `${process.env.GROQ_BASE_URL ?? 'https://api.groq.com/openai/v1'}/chat/completions`
-// JUNIOR_PROVIDER=ollama forces local even with a key.
-let provider = process.env.JUNIOR_PROVIDER === 'ollama' || !GROQ_KEY ? 'ollama' : 'groq'
+let provider = (process.env.JUNIOR_PROVIDER ?? fileEnv.JUNIOR_PROVIDER) === 'groq' && GROQ_KEY ? 'groq' : 'ollama'
 let fallbackNote = ''
 
 // Free-tier limits reset every minute, and a wait is still faster and better than the local model.
@@ -227,7 +226,7 @@ async function main() {
   const bad = checkPaths(args.edit)
   if (bad) { console.log(`JUNIOR: REFUSED · ${bad}`); process.exit(2) }
   if (provider === 'ollama' && !(await ollamaUp())) {
-    console.log(`JUNIOR: UNAVAILABLE · ไม่มี GROQ_API_KEY และต่อ PC (${OLLAMA}) ไม่ได้ · ส่งงานเดิมให้ Agent model haiku ทำแทน`)
+    console.log(`JUNIOR: UNAVAILABLE · ต่อ PC (${OLLAMA}) ไม่ได้ · ส่งงานเดิมให้ Agent model haiku ทำแทน`)
     process.exit(3)
   }
 

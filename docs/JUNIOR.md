@@ -28,35 +28,29 @@ Done when: 3 tests pass, tsc and lint are clean.
 3. Read the diff against the brief. For tests, compare every expected value.
 4. On a fail, fix the brief if it was wrong, then send it once more with `model: "sonnet"`. If that fails too, do it yourself.
 
-# Old script (Groq and home PC)
+# Qwen on the home PC (tried first)
 
-No agent uses this any more; `npm run junior` still works by hand. It lost to an 8,000 tokens per minute limit and strict answer formats.
+`npm run junior` sends the task to `qwen35-cpu:latest` (qwen3.5 9B, Ollama) on the home PC. It replaced Groq on 2026-12-27, whose free quota was too small. The PC is used by other people and is not always on:
 
+- PC answers within 3 s: Qwen does the task.
+- `JUNIOR: UNAVAILABLE` (PC off or asleep) or `JUNIOR: FAIL`: send the same task to the `junior` haiku agent with a brief as above.
 
-junior-dev is a cheap non-Claude model, tried in this order:
+Send Qwen only tasks where every case is an exact input and output. Dispatch workers (`scripts/dispatch.sh`) are not allowed to run it and keep using haiku.
 
-1. Groq's free tier (`openai/gpt-oss-120b`) when a key is set.
-2. Ollama on the home PC (`qwen35-cpu:latest`, qwen3.5 9B, set by `OLLAMA_HOST`/`JUNIOR_MODEL` in the main checkout's `.env.local`). The PC is not always on.
-3. Both down: `JUNIOR: UNAVAILABLE`. Claude hands the same instruction to an `Agent` with `model: "haiku"` instead of doing it on its own model.
+It costs no Claude tokens. Use it for small tasks that can be specified precisely, then have Claude review only the diff.
 
- It costs no Claude tokens. Use it for small tasks that can be specified precisely, then have Claude review only the diff.
-
-It is not an agent in `.claude/agents`, because Claude Code agents can't use non-Claude models. The main session and the `tester` agent call it through a script instead.
+It is a script, not an agent in `.claude/agents`, because Claude Code agents can't use non-Claude models.
 
 ## First-time setup
 
-Groq (recommended: faster, a 120B model, no local queue between sessions):
+On the PC, run `scripts/home-pc/install-qwen-autostart.cmd` once (double-click, then Yes). It registers a scheduled task that starts Ollama at every boot, before login and with no window, checks every 5 minutes that it still runs, and turns off Ollama's own login-time start. Undo: `Unregister-ScheduledTask QwenAutostart` in an admin PowerShell, then open Ollama once.
 
-1. Get a free key at console.groq.com.
-2. Add `GROQ_API_KEY=...` to `.env.local` in the **main checkout** (not in git; every worktree reads it from there).
+On the Mac, set in `.env.local` of the main checkout (not in git; every worktree reads it):
+- `OLLAMA_HOST=http://<pc-name>.local:11434`. Use the PC's name, not its IP: the router hands out a new IP now and then.
+- `JUNIOR_MODEL=qwen35-cpu:latest`
 
-Ollama (tier 2) runs on the home PC, reached over the LAN; nothing runs on the Mac. Without `OLLAMA_HOST` the script tries `localhost:11434`.
+Thinking is off by default (`JUNIOR_THINK=1` turns it on: a trivial task took 90 s with thinking vs 3 s without, same answer). `JUNIOR_PROVIDER=groq` with a `GROQ_API_KEY` still runs Groq by hand; code in the task then leaves the home network.
 
-Settings (env var or `.env.local`): `GROQ_MODEL=...` changes the Groq model (list yours: `GET https://api.groq.com/openai/v1/models`; `llama-3.3-70b-versatile` is gone); `JUNIOR_PROVIDER=ollama` forces local; `JUNIOR_MODEL=...` and `OLLAMA_HOST=...` set the local model and address (also read from `.env.local`); thinking is off by default (`JUNIOR_THINK=1` turns it on: a trivial task took 90 s with thinking vs 3 s without on the PC's CPU, same answer).
-
-How the switch works:
-- A 429 with `retry-after` of 90 s or less: wait and retry Groq, up to 180 s of waiting per run.
-- Any other Groq failure (bad key, request too big for the free tier, retired model, outage): switch to the PC for the rest of that run. If the PC doesn't answer within 3 s, stop with `UNAVAILABLE`.
 - `--exact` is no longer needed (qwen3.5 9B passed the 17-case displayName task in 1 round, 54 s, where qwen2.5-coder 7B took 2 rounds, 94 s); it is accepted and ignored. The output line shows which model ran and why it switched; the log has every Groq error and which provider gave each answer.
 - Free-tier limits are shared by every session and run. Large requests (near the 60,000-character cap) may exceed the per-minute token limit and fail. Seen on 2026-12-23: 8,000 tokens per minute for `gpt-oss-120b`, prompt included. A single request over that gets a 413 at once and waiting does not help, so pass big files such as `src/lib/calculators.ts` as `--ref file:start-end`. After a 413, resending once with smaller refs is fine (nothing was generated).
 - Code in the given range and `--ref` files leaves the machine. That's acceptable because test data is fake (CLAUDE.md), and forbidden files are still refused before anything is sent.
@@ -83,8 +77,8 @@ npm run junior -- "task" <file or line range>... [--ref <read-only file or range
 
 The first output line is one of
 - `JUNIOR: PASS`: the output already holds what to review: `⚠️` warnings (type or lint checks switched off, skipped tests, tests without `expect`), then the diff, or for a new test file just its cases. No second command needed.
-- `JUNIOR: FAIL`: the model answered but checks kept failing; files restored. Don't resend; Claude does it.
-- `JUNIOR: UNAVAILABLE` (exit 3): Groq and the PC are both down; files restored. Send the same instruction and files to `Agent` with `model: "haiku"`, then review its diff as usual.
+- `JUNIOR: FAIL`: the model answered but checks kept failing; files restored. Don't resend to Qwen; send it to the `junior` haiku agent.
+- `JUNIOR: UNAVAILABLE` (exit 3): the PC is off; files restored. Send the task to the `junior` haiku agent.
 - `JUNIOR: REFUSED`: task not eligible (forbidden file, long file without range, or too big).
 
 ## Writing tasks that pass (from real trials)
