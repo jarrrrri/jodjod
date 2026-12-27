@@ -14,6 +14,7 @@ export const FORBIDDEN = [
   /^package(-lock)?\.json$/,
   /^\.claude\//,
   /^\.github\//,
+  /^\.git(\/|$)/, // a hook written here runs on the next commit; in a worktree .git is a file
   /^docs\/backlog(-done)?\.md$/,
 ]
 

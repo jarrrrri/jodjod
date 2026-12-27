@@ -20,6 +20,11 @@ describe('checkPaths', () => {
     'package.json',
     'docs/BACKLOG.md',
     'docs/BACKLOG-DONE.md',
+    '.git',
+    '.git/config',
+    '.git/hooks/pre-commit',
+    './.git/hooks/pre-commit',
+    '.GIT/config',
     // other spellings of a protected file
     './package.json',
     '././package.json',
@@ -46,7 +51,7 @@ describe('checkPaths', () => {
   ])('refuses %s', (p) => {
     expect(checkPaths([p])).toMatch(/ห้ามส่ง junior/)
   })
-  it.each(['./src/features/wallets/WalletList.tsx', 'src//features/./wallets/WalletList.tsx:3-9', 'docs/JUNIOR.md', 'docs/BACKLOG-notes.md'])('accepts %s', (p) => {
+  it.each(['./src/features/wallets/WalletList.tsx', 'src//features/./wallets/WalletList.tsx:3-9', 'docs/JUNIOR.md', 'docs/BACKLOG-notes.md', '.gitignore', '.gitattributes'])('accepts %s', (p) => {
     expect(checkPaths([p])).toBeNull()
   })
   it('refuses no files, too many files and paths outside the project', () => {
