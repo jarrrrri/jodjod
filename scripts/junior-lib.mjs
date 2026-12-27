@@ -120,7 +120,15 @@ const countTests = (text) => (text.match(/^\s*(it|test)\b[.(]/gm) ?? []).length
 
 // Read a whole-file answer: "=== FILE:" + code, a fenced block, or one block with an empty SEARCH.
 // Returns the file text, or null when the answer is something else (prose, a partial edit, cut off).
-export function parseWholeFile(text, path) {
+export function parseWholeFile(answer, path) {
+  // qwen3.5 sometimes copies the format example from the prompt first, then writes the real file with no header.
+  const text = answer.replace(/^\s*=== FILE:.*\nevery line of the file\n=== END[ \t]*\n/, '')
+  if (text !== answer && !/^(=== FILE:|<<<<<<< SEARCH|```)/m.test(text)) {
+    // Only code files: tsc and lint catch prose there, nothing would in .md or .json.
+    if (!/\.m?[jt]sx?$/.test(path)) return null
+    const code = text.replace(/^=== END[ \t]*$[\s\S]*/m, '').trim()
+    return code === '' ? null : code + '\n'
+  }
   const edits = parseEdits(text)
   if (edits.length > 0) {
     return edits.length === 1 && edits[0].path === path && edits[0].search.trim() === '' ? edits[0].replace + '\n' : null
@@ -133,7 +141,7 @@ export function parseWholeFile(text, path) {
   if (fences.length > 1 || (!heads[0] && fences.length === 0)) return null
   const code = (fences[0]?.[1] ?? body.replace(/^```.*$/gm, '').replace(/^=== END[ \t]*$[\s\S]*/m, ''))
     .replace(/^=== END[ \t]*$/gm, '').trim()
-  return code === '' ? null : code + '\n'
+  return code === '' || code === 'every line of the file' ? null : code + '\n'
 }
 
 // Error message when a whole-file answer would lose tests the file had before the run, else null.

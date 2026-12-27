@@ -57,6 +57,9 @@ describe('parseEdits', () => {
 })
 
 describe('parseWholeFile', () => {
+  it('refuses text after a copied format example when no check would catch prose', () => {
+    expect(parseWholeFile('=== FILE: docs/a.md\nevery line of the file\n=== END\nSorry, I cannot do this.', 'docs/a.md')).toBeNull()
+  })
   const p = 'src/a.test.ts'
   const code = "import { it } from 'vitest'\n\nit('a', () => {})"
   it.each([
@@ -67,6 +70,8 @@ describe('parseWholeFile', () => {
     ['prose and one fence', `Here it is:\n\`\`\`ts\n${code}\n\`\`\`\nDone.`],
     ['empty SEARCH block', `=== FILE: ${p}\n<<<<<<< SEARCH\n=======\n${code}\n>>>>>>> REPLACE`],
     ['prose after END', `=== FILE: ${p}\n${code}\n=== END\nHope this helps`],
+    ['copied format example, then bare code', `=== FILE: ${p}\nevery line of the file\n=== END\n\n${code}`],
+    ['copied format example, then a normal answer', `=== FILE: ${p}\nevery line of the file\n=== END\n=== FILE: ${p}\n${code}\n=== END`],
   ])('reads %s', (_, reply) => {
     expect(parseWholeFile(reply, p)).toBe(code + '\n')
   })
@@ -77,6 +82,8 @@ describe('parseWholeFile', () => {
     ['a partial edit', `=== FILE: ${p}\n<<<<<<< SEARCH\na\n=======\nb\n>>>>>>> REPLACE`],
     ['a block that was cut off', `=== FILE: ${p}\n<<<<<<< SEARCH\n=======\n${code}`],
     ['an empty file', `=== FILE: ${p}\n=== END`],
+    ['a format example in the middle of the file', `${code}\n=== FILE: ${p}\nevery line of the file\n=== END\n`],
+    ['only the copied format example', `=== FILE: ${p}\nevery line of the file\n=== END\n`],
   ])('refuses %s', (_, reply) => {
     expect(parseWholeFile(reply, p)).toBeNull()
   })
