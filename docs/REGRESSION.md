@@ -62,6 +62,7 @@ Locators: `getByRole` / `getByText` with the Thai UI text first. Add `data-testi
 |---|---|---|
 | chat-logger | e2e/specs/chat-logger.spec.ts | covered (R1, R2) |
 | accounts | e2e/specs/accounts.spec.ts | covered (R3, investment side; AC-5 to AC-8 export still no spec) |
+| goals | e2e/specs/goals.spec.ts | partly (JJ-157: DG-1, DG-2, DG-3, DG-5, GP-1, GP-9; SG-* pending JJ-138, GP-2 to GP-8 and GP-10 to GP-12, DG-4, DG-6 to DG-15 still no spec; GD-* are database checks) |
 | ai | e2e/specs/ai.spec.ts | yes (R11: privacy page, consent + mocked ai-parse; AI UI only with the e2e flag) |
 | auth | e2e/specs/auth.spec.ts | covered (R5) |
 | cards-and-debt | e2e/specs/cards-and-debt.spec.ts | covered (R6: CD-7 to CD-16 and CD-31 to CD-35; CD-1 to CD-6, CD-17 to CD-30 and CD-50 to CD-55 still no spec); e2e/specs/card-delete.spec.ts covers SD-1 to SD-17 (SD-11 and SD-16 are `test.fixme`, manual only; SD-18 to SD-20 still no spec) |
@@ -425,7 +426,7 @@ Goal table, store actions and goal math only; the screens come with JJ-84 to JJ-
 | GD-5 | Log in after the deploy, before the migration ran | App loads as before (no goals table: no goals, no error) | |
 | GD-6 | (JJ-88, unit tests until JJ-86) Set a savings goal today with a monthly amount, deposit nothing; check again the day before and on the same day next month (month-end start: the last day of next month) | On track from the start day until the day before the mark; behind by one monthly amount from the mark day; on track again once that amount is deposited. A withdrawal below the start balance before the mark shows behind | |
 
-### เป้าปลดหนี้: ตั้งเป้า (JJ-84, no spec yet)
+### เป้าปลดหนี้: ตั้งเป้า (JJ-84; spec: DG-1, DG-2, DG-3, DG-5)
 
 Fake data: today 24 Dec 2569; card owing ฿30,000; personal loan with ฿70,000 left; no payments in the last 3 months unless the row says so.
 
@@ -447,7 +448,7 @@ Fake data: today 24 Dec 2569; card owing ฿30,000; personal loan with ฿70,000
 | DG-14 | (JJ-112) DG-12, "แก้เป้า" (also a goal saved earlier with 9 or 18 months) | "กำหนดเอง" picked with the months left (6) and the goal's own target month; change to 10 and save: "ปลดหมดภายใน ก.ย. 70"; `start_date`, `start_amount`, `start_items` unchanged | |
 | DG-15 | (JJ-112) DG-12 at 375 px, on an iPhone | Nothing overflows sideways; tapping the months field opens the number keypad without zooming | |
 
-### เป้าเก็บเงิน (JJ-86, no spec yet)
+### เป้าเก็บเงิน (JJ-86, no spec yet: waits for JJ-138, which moves the goal onto a savings wallet)
 
 Fake data: today 24 Dec 2569; no card or loan debt; default wallet "บัญชีหลัก" ฿50,000; savings wallet "ออมทั่วไป" ฿12,000.
 
@@ -467,7 +468,7 @@ Fake data: today 24 Dec 2569; no card or loan debt; default wallet "บัญช
 | SG-12 | Card owing ฿30,000, no savings goal. Open เป้าหมาย | Under the debt goal card "หรือตั้งเป้าเก็บเงินควบคู่ไปด้วย" → S2; after starting, the debt card and the savings card both show | |
 | SG-13 | Offline after the wallet was added (new wallet, goal save fails) | Toast "สร้างกระเป๋าแล้ว แต่ตั้งเป้าไม่สำเร็จ ลองกดอีกครั้ง"; the wallet stays and is now picked; no goal; tapping again adds no second wallet | |
 
-### เป้าปลดหนี้: ระหว่างทาง (JJ-85, no spec yet)
+### เป้าปลดหนี้: ระหว่างทาง (JJ-85; spec: GP-1, GP-9)
 
 Fake data: as DG-12 (goal set 24 Dec 2569, "กำหนดเอง" 6 months, target พ.ค. 70, start ฿100,000 over a card ฿30,000 and a personal loan ฿70,000), no payments yet unless the row says so.
 
