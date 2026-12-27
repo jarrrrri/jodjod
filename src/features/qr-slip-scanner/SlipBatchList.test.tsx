@@ -62,3 +62,26 @@ describe('SlipBatchList', () => {
     expect(o).toContain('ไม่ได้เลือกสลิป')
   })
 })
+
+describe('SlipBatchList remark (JJ-165)', () => {
+  const account = { id: 'main', user_id: 'u', kind: 'bank' as const, type: 'บัญชีธนาคาร', name: 'บัญชีหลัก', institution: null, base_amount: 0, value_updated_at: null, sort_order: 0, color: 0, show_in_chat: true, is_default: true, created_at: '' }
+  const withData = (rows: BatchRowState[], accounts: (typeof account)[]) =>
+    renderToStaticMarkup(
+      <SlipBatchList rows={rows} data={{ custom: [], cards: [], accounts, payWith: null, chatWalletId: null }} onToggle={noop} onPick={noop} onForm={noop} onSave={noop} />,
+    )
+  const ready = [row({ status: 'ready', slip: slip('a', 'ร้านทดสอบ หนึ่ง', 120) }, true), row({ status: 'ready', slip: slip('b', 'ร้านทดสอบ สอง', 80) }, true)]
+  const copy = 'เช็กอีกครั้งว่าแต่ละสลิปจ่ายถูกบัญชีหรือบัตรไหม แตะเพื่อเปลี่ยนได้'
+
+  it('shows the note once, above the save button', () => {
+    const o = withData(ready, [account])
+    expect(o.match(new RegExp(copy, 'g'))).toHaveLength(1)
+    expect(o.indexOf(copy)).toBeLessThan(o.indexOf('บันทึก 2 สลิป'))
+  })
+  it('has no note without wallets or cards', () => {
+    expect(withData(ready, [])).not.toContain('เช็กอีกครั้ง')
+  })
+  it('has no note when no row can be saved', () => {
+    const none = [row({ status: 'duplicate', slip: slip('a', 'ร้านทดสอบ หนึ่ง', 120) }), row({ status: 'failed' }), row({ status: 'ready', slip: slip('c', 'ร้านทดสอบ สาม', 50) }, true, true)]
+    expect(withData(none, [account])).not.toContain('เช็กอีกครั้ง')
+  })
+})

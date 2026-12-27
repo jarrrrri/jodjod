@@ -11,13 +11,19 @@ interface Props {
   action?: ReactNode
   /** false: no X, for a question answered with its own buttons. */
   closeButton?: boolean
+  /** false: a tap outside does nothing (JJ-165, the slip summary). */
+  backdropCloses?: boolean
   children: ReactNode
 }
 
-export function Sheet({ title, subtitle, avatar, action, closeButton = true, children }: Props) {
+export function Sheet({ title, subtitle, avatar, action, closeButton = true, backdropCloses = true, children }: Props) {
   return (
     <div className="absolute inset-0 z-20">
-      <button aria-label="ปิดหน้าต่าง" tabIndex={-1} className="absolute inset-0 size-full bg-slate-900/45" onClick={() => closeSheet()} />
+      {backdropCloses ? (
+        <button aria-label="ปิดหน้าต่าง" tabIndex={-1} className="absolute inset-0 size-full bg-slate-900/45" onClick={() => closeSheet()} />
+      ) : (
+        <div className="absolute inset-0 size-full bg-slate-900/45" />
+      )}
       <div
         role="dialog"
         aria-modal="true"

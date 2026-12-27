@@ -10,11 +10,13 @@ interface Props {
   onCaption: (caption: string) => void
   /** The category and payment rows (`SlipPicks`). */
   picks: ReactNode
+  /** JJ-165: the note to check the paying account, right under the picks. */
+  remark?: ReactNode
   onSave: () => void
 }
 
 /** What was read from a clean slip, a caption to say what it was for, the category and what it was paid with (both can be changed), and the button that saves it into the chat. */
-export function SlipResult({ amount, date, payee, caption, onCaption, picks, onSave }: Props) {
+export function SlipResult({ amount, date, payee, caption, onCaption, picks, remark, onSave }: Props) {
   function submit(e: FormEvent) {
     e.preventDefault()
     onSave()
@@ -64,6 +66,7 @@ export function SlipResult({ amount, date, payee, caption, onCaption, picks, onS
         />
       </div>
       {picks}
+      {remark}
       <button type="submit" className="h-12 w-full rounded-2xl bg-emerald-700 text-[15px] font-bold text-white">
         บันทึกสลิปเข้าแชท
       </button>

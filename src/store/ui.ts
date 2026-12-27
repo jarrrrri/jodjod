@@ -104,6 +104,8 @@ interface UiState {
   slipProgress: number | null
   /** JJ-118: which slip of a batch is being read (1-based). */
   slipBatch: { index: number; total: number } | null
+  /** JJ-165: the attach sheet shows the slip summary (it has its own history entry). */
+  slipSummary: boolean
   /** Email of an account just deleted, while the page that says so shows. */
   deletedEmail: string | null
 }
@@ -124,6 +126,7 @@ export const useUi = create<UiState>(() => ({
   summaryBack: 0,
   slipProgress: null,
   slipBatch: null,
+  slipSummary: false,
   deletedEmail: null,
 }))
 
@@ -132,16 +135,43 @@ interface HistoryState {
   depth?: number
   walletDetailId?: string | null
   load?: string
+  /** JJ-165: id of the slip summary this entry is, or lies over. */
+  summary?: string
 }
 
 // Entries pushed before a reload outlive the store: back must not reopen what they name.
 const load = Math.random().toString(36).slice(2)
 
+// JJ-165: the slip summary is one more history entry over the attach sheet, so the phone's back goes to the menu.
+// `liveSummary` names the summary on screen; an entry with another id (or none) is a discarded one. `summaryDepth` is the attach sheet's depth.
+let liveSummary: string | null = null
+let summaryDepth = 0
+
+/** Pushes the summary entry over the attach sheet. False when that sheet is not on top (closed while the slip was read). Never stacks a second entry. */
+export function openSlipSummary(): boolean {
+  const { sheets, walletDetailId } = useUi.getState()
+  if (sheets[sheets.length - 1]?.kind !== 'attach') return false
+  const first = liveSummary === null
+  if (first) liveSummary = Math.random().toString(36).slice(2)
+  summaryDepth = sheets.length
+  const state = { depth: sheets.length, walletDetailId, load, summary: liveSummary! } satisfies HistoryState
+  if (first) history.pushState(state, '')
+  else history.replaceState(state, '')
+  useUi.setState({ slipSummary: true })
+  return true
+}
+
+/** Saved from the summary: closes the attach sheet with its summary entry, in one step. */
+export function closeSlipSummary() {
+  if (useUi.getState().slipSummary) history.go(-2)
+  else closeSheet()
+}
+
 // Each open sheet is one browser history entry, so the phone's back gesture closes it.
 export function openSheet(sheet: Sheet) {
   const { sheets: open, walletDetailId } = useUi.getState()
   const sheets = [...open, sheet]
-  history.pushState({ depth: sheets.length, walletDetailId, load } satisfies HistoryState, '')
+  history.pushState({ depth: sheets.length, walletDetailId, load, ...(liveSummary && { summary: liveSummary }) } satisfies HistoryState, '')
   useUi.setState({ sheets })
 }
 
@@ -198,7 +228,11 @@ export function replaceSheet(sheet: Sheet) {
 
 export function closeSheet(count = 1) {
   const open = useUi.getState().sheets.length
-  if (open) history.go(-Math.min(count, open))
+  if (!open) return
+  const n = Math.min(count, open)
+  // Closing the attach sheet together with others also passes the summary entry under them. One step alone is "back to the menu".
+  const extra = liveSummary && n > 1 && open - n < summaryDepth ? 1 : 0
+  history.go(-(n + extra))
 }
 
 export function listenToBack() {
@@ -207,7 +241,10 @@ export function listenToBack() {
     // An entry from before a reload counts as the plain tab, sheets and details closed.
     const state = raw?.load === load ? raw : null
     const depth = state?.depth ?? 0
-    useUi.setState((s) => ({ sheets: s.sheets.slice(0, depth), walletDetailId: s.tab === 'cards' ? (state?.walletDetailId ?? null) : null }))
+    // On the summary entry, or over it: the summary stays. Anywhere else it is discarded for good.
+    const summary = liveSummary !== null && state?.summary === liveSummary
+    if (!summary) liveSummary = null
+    useUi.setState((s) => ({ slipSummary: summary, sheets: s.sheets.slice(0, depth), walletDetailId: s.tab === 'cards' ? (state?.walletDetailId ?? null) : null }))
   }
   window.addEventListener('popstate', onPop)
   return () => window.removeEventListener('popstate', onPop)
