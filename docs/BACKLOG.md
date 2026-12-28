@@ -179,6 +179,11 @@
 | JJ-163 | Chore: script รอผล CI/PR แทนการ poll `gh pr checks` ของ session | เสร็จ (PR #301) |
 | JJ-164 | บางครั้งไม่ขึ้นรายการที่จดบ่อย (JJ-11) | รอ investigate (เป็นอีกค่อยดู) · `bug-fixer` · ขนาดยังไม่รู้ |
 | JJ-165 | สรุปสลิปแทนเมนูแนบไฟล์ พร้อมข้อความให้เช็กบัญชีที่จ่าย | เสร็จ (PR #307) |
+| JJ-166 | ทดลองคำสั่งลัดอ่านสลิปบน iPhone จริง (ปิดแอปธนาคารแล้วอ่านให้) | รอ PO สั่งเริ่ม · ขนาด S |
+| JJ-167 | ช่องรับข้อมูลจาก iPhone + รหัสส่วนตัว + รายการรอยืนยัน (เซิร์ฟเวอร์) | รอ PO สั่งเริ่ม · รอ JJ-166 · มี migration · ขนาด L |
+| JJ-168 | หน้า "รอยืนยัน" และหน้าตั้งค่า iPhone | รอดีไซน์ · รอ JJ-167 · ขนาด L |
+| JJ-169 | จดจากแจ้งเตือนและ SMS บัตร | รอ PO สั่งเริ่ม · รอ JJ-132, JJ-168 · ขนาด M |
+| JJ-170 | วิดเจ็ตหน้าโฮมผ่าน Scriptable | **พักไว้** · ทำท้ายสุด · ขนาด M |
 
 **ลำดับที่แนะนำจาก review 25 ธ.ค.:** JJ-121 → JJ-117 และ JJ-118 → JJ-120 → JJ-119 (หลัง JJ-117, JJ-118) → ข้อเสนอลดขอบเขต JJ-136–139 (PO ตัดสินใจ) → JJ-126/JJ-127 ทีละหน้า → JJ-134 → JJ-131 → JJ-132
 
@@ -1304,6 +1309,166 @@ Also: no new bank statement parsers until users ask for a bank.
 
 ---
 
+## Auto-capture from iPhone (JJ-166 to JJ-170) · PO 28 Dec, not started
+
+**Goal:** a transfer or card charge reaches จดจ่าย without typing. จดจ่าย is a web app and cannot read the photo library or notifications, so an Apple Shortcuts automation on the user's iPhone reads the text and sends it in.
+
+**Audience (PO 28 Dec):** the PO and people close to them, not the public. Opening it wider needs a separate consent and security review first.
+
+**Order:** JJ-166 (try it on a real phone) → JJ-167 (server) → JJ-168 (screens) → JJ-169 (card notifications) → JJ-170 (widget, parked).
+
+**Privacy rules (apply to every ticket here):**
+- The slip image never leaves the phone. Only recognised text is sent.
+- Raw text is parsed in memory, then dropped: never stored, never logged, never sent to an external AI.
+- Stored fields only: amount, direction, date/time, payee, card last four digits, slip reference, source.
+- Bank passwords and bank account links are never used.
+- Tests and tickets use made-up texts only.
+
+**Not doing:** reading email. Server-side Gmail reading uses a restricted scope that needs Google's verification and security assessment.
+
+**Reference (idea only):** https://www.kohi.day/slip-dashboard/ (Scriptable + Shortcuts). Licensed CC BY-NC-SA, so do not copy its code.
+
+### JJ-166 · Spike: slip Shortcut on a real iPhone
+
+| | |
+|---|---|
+| Status | รอ PO สั่งเริ่ม |
+| Phase / Priority | New feature · medium |
+| Size | S |
+| Owner | main session with the PO (needs the PO's phone) |
+| Branch | `docs/slip-shortcut-spike` |
+| Design | none |
+| Depends on | none |
+| Likely files | a findings section under this ticket |
+| Migration | none |
+
+**User story:** As the PO I want to know the automation works with my bank apps before anything is built on it.
+
+**Idea to test:** automation "when bank app X is closed" → get the latest photo → recognise its text on the phone → show the text. Nothing is sent anywhere.
+
+**Acceptance criteria:**
+- [ ] iOS version and the bank apps to support are written down (PO to answer).
+- [ ] For each bank app: does it save the slip to the photo library, does the automation run without asking, and is the slip saved before the automation reads the photo.
+- [ ] Opening a bank app without making a transfer: what the Shortcut picks up, and whether it can skip a photo that is old or not a slip.
+- [ ] Whether the Shortcut can also read the slip's QR code from the image. If it can't, whether the printed reference can be matched to the QR `ref` the app stores.
+- [ ] How well `parseSlipText` reads Apple's recognised text, compared with today's Tesseract text (amount, date, payee, card digits).
+- [ ] Go / no-go, and changes needed in JJ-167 to JJ-169.
+
+**Out of scope:** server, app code, notifications.
+
+---
+
+### JJ-167 · Capture endpoint, personal keys and pending items (server)
+
+| | |
+|---|---|
+| Status | รอ PO สั่งเริ่ม · blocked by JJ-166 |
+| Phase / Priority | New feature · medium |
+| Size | L |
+| Owner | `feature-dev` **model opus** (migration, RLS, auth), reviewer opus |
+| Branch | `feat/capture-endpoint` |
+| Design | none (screens are JJ-168) |
+| Depends on | JJ-166 go |
+| Likely files | `supabase/functions/capture/` (new), `supabase/config.toml`, a new migration, `src/features/qr-slip-scanner/parseSlip.ts` (shared parser), `src/types/database.ts` |
+| Migration | yes, next free number (2 tables: capture keys, pending items) |
+
+**User story:** As a user I want my phone to hand a slip's text to my account so that it waits there for me to confirm.
+
+**Acceptance criteria:**
+- [ ] A signed-in user can create, name, list and revoke keys. The key is shown once; only its hash is stored.
+- [ ] A key can only add pending items. It cannot read, edit or delete anything.
+- [ ] The owner comes from the key alone; any user id in the request is ignored. Tested with two accounts.
+- [ ] An unknown or revoked key gets the same generic error. Requests have a size limit and a per-key daily limit.
+- [ ] Text containing an OTP or without an amount is rejected and nothing is stored.
+- [ ] The privacy rules above hold; a test checks that raw text is in neither the stored row nor the logs.
+- [ ] Saving goes to pending items, never straight to `transactions`.
+- [ ] The same slip reference sent twice, or already in `transactions.metadata.slip.ref`, gives one item at most. The reply says added, duplicate or rejected, so the Shortcut can show it.
+- [ ] Both tables: RLS with policies, and `user_id ... on delete cascade`, so deleting the account deletes them.
+- [ ] Unconfirmed items are deleted after 30 days (proposed, PO to confirm).
+
+**Out of scope:** automatic saving without confirmation, notifications (JJ-169).
+
+---
+
+### JJ-168 · "รอยืนยัน" inbox and iPhone setup screen
+
+| | |
+|---|---|
+| Status | รอดีไซน์ · รอ PO สั่งเริ่ม |
+| Phase / Priority | New feature · medium |
+| Size | L |
+| Owner | `feature-dev` |
+| Branch | `feat/capture-inbox` |
+| Design | needed: inbox, setup screen with consent, empty and error states |
+| Depends on | JJ-167 |
+| Likely files | new `src/features/capture/`, `src/store/data/transactions.ts`, settings screen, `docs/REGRESSION.md` |
+| Migration | none |
+
+**User story:** As a user I want to check what my phone captured and save it with one tap so that nothing wrong gets into my records.
+
+**Acceptance criteria (draft, final after design):**
+- [ ] The app shows how many items are waiting. Each can be saved, edited first, or discarded; ready items can be saved together.
+- [ ] Category and "จ่ายจาก" are prefilled by the same rules as an attached slip, and can be changed.
+- [ ] Saving writes a normal transaction with its slip reference, so attaching the same slip later is flagged as a duplicate, and removes the pending item.
+- [ ] Pending items never count in any balance or total.
+- [ ] Setup screen: Thai steps, link to the Shortcut, create and revoke a key, and a warning to remove the key before sharing the Shortcut.
+- [ ] Before the first key the user accepts a separate consent that says what is sent, what is kept and how to delete it.
+- [ ] New flows added to `docs/REGRESSION.md`.
+
+**Later, only if the PO asks:** a switch to save clear items without confirming, once reading proves accurate.
+
+---
+
+### JJ-169 · Capture card notifications and SMS
+
+| | |
+|---|---|
+| Status | รอ PO สั่งเริ่ม · blocked by JJ-132, JJ-168 |
+| Phase / Priority | New feature · medium |
+| Size | M |
+| Owner | `feature-dev` **model opus** (duplicate rule touches money totals) |
+| Branch | `feat/capture-notifications` |
+| Design | small: "อาจซ้ำ" mark on an inbox item |
+| Depends on | JJ-132 (parser for bank message text), JJ-167, JJ-168 |
+| Likely files | `supabase/functions/capture/`, the JJ-132 parser, `src/features/capture/` |
+| Migration | none expected |
+
+**User story:** As a user I want card charges, which have no slip, captured from the bank's notification or SMS.
+
+**Known limits:** the notification trigger needs iOS 27; one developer report says it can miss some notifications. A chat app that is open may show no notification, so nothing is captured. The setup screen must say that items can be missed.
+
+**Acceptance criteria (draft):**
+- [ ] The Shortcut sends only messages from apps or senders the user picked, and filters out OTP messages before sending. The server still rejects them (JJ-167).
+- [ ] Promotions, due-date reminders and statement notices do not become items.
+- [ ] The card is matched by its last four digits; no match leaves it for the user to pick.
+- [ ] Duplicates across SMS, notification and slip are compared by amount, time and card, since notifications usually have no reference. A likely duplicate is marked "อาจซ้ำ", never dropped silently.
+- [ ] Two real purchases of the same amount on the same card can both be saved.
+- [ ] Statement import after capture does not count the same charge twice.
+
+**Out of scope:** foreign currency conversion, the general duplicate warning (JJ-10, parked).
+
+---
+
+### JJ-170 · Home Screen widget through Scriptable
+
+| | |
+|---|---|
+| Status | **พักไว้** (last, after JJ-168 is in use) |
+| Phase / Priority | New feature · low |
+| Size | M |
+| Owner | `feature-dev` **model opus** (new read access) |
+| Branch | `feat/scriptable-widget` |
+| Design | needed |
+| Depends on | JJ-167 |
+| Likely files | a read-only function, a Scriptable script, the setup screen |
+| Migration | maybe (key scope) |
+
+**User story:** As a user I want this month's spending on my Home Screen without opening the app.
+
+**Notes:** the user must install Scriptable. The widget needs a key that can read, which is riskier than a capture key: use a separate read-only key that returns the month's totals only, with no item names by default.
+
+---
+
 ## บันทึกการเปลี่ยนแปลงจาก PO
 
 | วันที่ | เรื่อง | การเปลี่ยนแปลง |
@@ -1428,3 +1593,4 @@ Also: no new bank statement parsers until users ask for a bank.
 | 26 ธ.ค. 69 | JJ-163 (new) | PO asked for a script that watches PR/CI so sessions stop polling (CI / PR polling = 116M tokens, 13%). Size M, no migration. Docs say nothing for PO to decide; ticket enforces adoption through dispatch.sh and agent files, not CLAUDE.md. |
 | 26 ธ.ค. 69 | JJ-164 (new) | PO saw the JJ-11 popover not show on iPhone Safari and desktop Chrome, then show again by itself. Not reproducible; ticket parked until it recurs, with leads and what to ask the PO. |
 | 27 ธ.ค. 69 | JJ-165 (new, rescoped same day) | PO: after a slip is read show only its summary (upload menu hidden, back returns to the menu, save from there); "จ่ายด้วย" unchanged plus a remark to recheck the account; same for several slips. Dropped: account chips, accounts-only list, bank detection. Design approved 27 Dec, ready for dev |
+| 28 ธ.ค. 69 | JJ-166 to JJ-170 (new) | PO wants auto-capture from slips and notifications via iPhone Shortcuts, for own use and people close to them. Tickets only, not started. Order: spike, server, screens, card notifications, widget (parked). Email not planned. Server keeps extracted fields only, never images or raw text; items wait for confirmation. Open: iOS version, bank apps, 30-day expiry of unconfirmed items. |
