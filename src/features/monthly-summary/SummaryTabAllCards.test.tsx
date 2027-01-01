@@ -15,7 +15,15 @@ vi.mock('react', async (original) => {
   }
   const useMemo = (f: () => unknown) => f()
   const useEffect = () => {}
-  return { ...real, default: { ...real, useState, useMemo, useEffect }, useState, useMemo, useEffect }
+  const useLayoutEffect = () => {}
+  const useCallback = (f: unknown) => f
+  const useRef = (init: unknown) => {
+    const k = hooks.i++
+    if (!(k in hooks.state)) hooks.state[k] = { current: init }
+    return hooks.state[k]
+  }
+  const stubs = { useState, useMemo, useEffect, useLayoutEffect, useCallback, useRef }
+  return { ...real, default: { ...real, ...stubs }, ...stubs }
 })
 vi.mock('zustand', async () => {
   const { createStore } = await import('zustand/vanilla')
@@ -35,6 +43,7 @@ const { useUi } = await import('../../store/ui')
 const { SummaryTab } = await import('./SummaryTab')
 const { AllCardsSummary } = await import('./AllCardsSummary')
 const { MonthPicker } = await import('./MonthPicker')
+const { CategoryTransactions } = await import('./CategoryTransactions')
 
 // Fake data: one card with a bill (so the button shows), today 20 Dec 2569.
 const TODAY = new Date(2026, 11, 20, 12)
@@ -47,7 +56,18 @@ const charge = {
   payment_method: 'CREDIT_CARD', card_id: 'A', card_name_snapshot: null, account_id: null, is_edited: false, metadata: {}, created_at: '',
 } as Transaction
 
-type El = ReactElement<{ children?: ReactNode; onClick?: () => void; role?: string; 'aria-label'?: string; year?: number; month?: number; onBack?: () => void }>
+type El = ReactElement<{
+  children?: ReactNode
+  onClick?: () => void
+  role?: string
+  'aria-label'?: string
+  year?: number
+  month?: number
+  onBack?: () => void
+  cat?: unknown
+  categories?: { key: string; category: string; category_id: string | null }[]
+  onOpen?: (c: unknown) => void
+}>
 const textOf = (node: ReactNode): string =>
   Array.isArray(node) ? node.map(textOf).join('') : node && typeof node === 'object' && 'props' in node ? textOf((node as El).props.children) : typeof node === 'string' || typeof node === 'number' ? String(node) : ''
 const buttons = (node: ReactNode, out: El[] = []): El[] => {
@@ -109,5 +129,38 @@ describe('SummaryTab → สรุปบัตรทุกใบ', () => {
   it('no cards: no button', () => {
     useData.setState({ cards: [], transactions: [] })
     expect(buttons(render()).some((b) => textOf(b.props.children).includes('สรุปบัตรทุกใบ'))).toBe(false)
+  })
+})
+
+// JJ-172: a category row opens that category's page; back returns to the summary in the same month.
+const findPie = (node: ReactNode): El | undefined => {
+  if (Array.isArray(node)) return node.map(findPie).find(Boolean)
+  if (!node || typeof node !== 'object' || !('props' in node)) return undefined
+  const el = node as El
+  return el.props.onOpen && el.props.categories ? el : findPie(el.props.children)
+}
+
+describe('SummaryTab → category page', () => {
+  it('a category row opens the page with that category; back returns to the summary', () => {
+    const pie = findPie(render())!
+    expect(pie.props.categories!.map((c) => c.key)).toEqual(['อาหาร'])
+    pie.props.onOpen!(pie.props.categories![0])
+
+    const page = render()
+    expect(page.type).toBe(CategoryTransactions)
+    expect(page.props.cat).toEqual({ category: 'อาหาร', category_id: null })
+    page.props.onBack!()
+
+    const back = render()
+    expect(back.type).not.toBe(CategoryTransactions)
+    expect(findPie(back)).toBeTruthy()
+  })
+
+  it('a month changed while the page is open carries back to the summary', () => {
+    const pie = findPie(render())!
+    pie.props.onOpen!(pie.props.categories![0])
+    useUi.setState({ summaryBack: 1 }) // the page's MonthPicker writes the shared store
+    render().props.onBack!()
+    expect(picker(render()).props.back).toBe(1)
   })
 })
