@@ -1,8 +1,9 @@
 import { ChevronRight, CreditCard } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { stillToPay } from '../../lib/billingCycle'
 import { monthSummary, type DayTotal } from '../../lib/calculators'
-import { categoryStyle } from '../../lib/categories'
+import { categoryStyle, type CategoryRef } from '../../lib/categories'
+import { categoryKey } from '../../lib/categoryTransactions'
 import { baht, compact, longDate } from '../../lib/format'
 import { cardsButtonSubtitle, splitText, summaryTop, type SplitPart } from '../../lib/monthlySummary'
 import { useCycleViews, useData, useIncomeToCome, useLoanViews } from '../../store/data'
@@ -10,6 +11,7 @@ import { openSheet, useUi } from '../../store/ui'
 import { AccountButton } from '../auth/Account'
 import { AllCardsSummary } from './AllCardsSummary'
 import { AllTransactions } from './AllTransactions'
+import { CategoryTransactions } from './CategoryTransactions'
 import { MonthPicker } from './MonthPicker'
 
 const HEAT = ['bg-white', 'bg-amber-50', 'bg-amber-100', 'bg-amber-200', 'bg-amber-400']
@@ -22,6 +24,15 @@ export function SummaryTab() {
   const setBack = (n: number) => useUi.setState({ summaryBack: n })
   const [allTx, setAllTx] = useState(false) // "รายการทั้งหมด" page (JJ-79) open
   const [allCards, setAllCards] = useState(false) // "สรุปบัตรทุกใบ" page (JJ-54) open
+  const [cat, setCat] = useState<CategoryRef | null>(null) // one category's page (JJ-172) open
+  // The sub-page replaces the summary DOM, so its scroll position and the tapped row are kept here and restored on back.
+  const scroller = useRef<HTMLDivElement>(null)
+  const returnTo = useRef<{ top: number; key: string } | null>(null)
+  const openCategory = (c: CategoryRef) => {
+    returnTo.current = { top: scroller.current?.scrollTop ?? 0, key: categoryKey(c) }
+    setCat({ category: c.category, category_id: c.category_id })
+  }
+  const closeCategory = useCallback(() => setCat(null), [])
   const month = new Date(today.getFullYear(), today.getMonth() - back, 1)
   const year = month.getFullYear()
   const index = month.getMonth()
@@ -34,11 +45,20 @@ export function SummaryTab() {
 
   // Leaving the tab starts again at the current month; back from a page keeps the month (it is in the store).
   useEffect(() => () => useUi.setState({ summaryBack: 0 }), [])
+  useLayoutEffect(() => {
+    const r = returnTo.current
+    const el = scroller.current
+    if (cat || !r || !el) return
+    returnTo.current = null
+    el.scrollTop = r.top
+    el.querySelector<HTMLElement>(`[data-cat-key="${CSS.escape(r.key)}"]`)?.focus({ preventScroll: true })
+  }, [cat])
+  if (cat) return <CategoryTransactions cat={cat} onBack={closeCategory} />
   if (allTx) return <AllTransactions onBack={() => setAllTx(false)} />
   if (allCards) return <AllCardsSummary year={year} month={index} onBack={() => setAllCards(false)} />
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 pt-[18px] pb-6">
+    <div ref={scroller} className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 pt-[18px] pb-6">
       <div className="relative flex shrink-0 items-center gap-2 px-1">
         <h1 className="flex-1 text-[22px] font-bold">สรุปรายเดือน</h1>
         <MonthPicker back={back} today={today} onChange={setBack} />
@@ -106,7 +126,7 @@ export function SummaryTab() {
             จัดการหมวด <ChevronRight size={15} />
           </button>
         </div>
-        {s.categories.length === 0 ? <p className="py-4 text-center text-[13px] text-muted">ยังไม่มีรายจ่ายในเดือนนี้</p> : <CategoryPie categories={s.categories} total={s.expense} installments={top.split.installments} />}
+        {s.categories.length === 0 ? <p className="py-4 text-center text-[13px] text-muted">ยังไม่มีรายจ่ายในเดือนนี้</p> : <CategoryPie categories={s.categories} total={s.expense} installments={top.split.installments} onOpen={openCategory} />}
       </section>
     </div>
   )
@@ -161,7 +181,15 @@ function DayCell({ day, date }: { day: DayTotal; date: Date }) {
   )
 }
 
-function CategoryPie({ categories, total, installments }: { categories: ReturnType<typeof monthSummary>['categories']; total: number; installments: number }) {
+interface CategoryPieProps {
+  categories: ReturnType<typeof monthSummary>['categories']
+  total: number
+  installments: number
+  /** JJ-172: a category row opens its transactions; the pie and legend stay plain. */
+  onOpen: (c: CategoryRef) => void
+}
+
+function CategoryPie({ categories, total, installments, onOpen }: CategoryPieProps) {
   const custom = useData((s) => s.categories)
   const style = (c: (typeof categories)[number]) => categoryStyle(c, custom)
   const upTo = (n: number) => categories.slice(0, n).reduce((sum, c) => sum + c.percent, 0)
@@ -194,16 +222,23 @@ function CategoryPie({ categories, total, installments }: { categories: ReturnTy
       {installments > 0 && <p className="text-[11px] text-muted">ไม่รวมงวดผ่อนในบิล {baht(installments)}</p>}
       <div className="flex flex-col">
         {categories.map((c) => (
-          <div key={c.key} className="flex items-center gap-2.5 border-t border-slate-100 py-2">
+          <button
+            key={c.key}
+            data-cat-key={c.key}
+            aria-label={`ดูรายการหมวด${label(c)} ${c.count} รายการ ${baht(c.amount)}`}
+            onClick={() => onOpen(c)}
+            className="flex min-h-14 w-full items-center gap-2.5 border-t border-slate-100 py-2 text-left"
+          >
             <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: style(c).pie }} />
             <div className="flex min-w-0 flex-1 flex-col">
-              <span className="text-sm font-semibold">{label(c)}</span>
+              <span className="text-sm font-semibold break-words">{label(c)}</span>
               <span className="text-[11px] text-muted">
                 {c.count} รายการ · {c.percent.toFixed(1)}% ของรายจ่าย
               </span>
             </div>
             <span className="shrink-0 text-sm font-bold">{baht(c.amount)}</span>
-          </div>
+            <ChevronRight size={16} className="shrink-0 text-slate-400" />
+          </button>
         ))}
       </div>
     </>

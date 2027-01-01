@@ -1,20 +1,16 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { CategoryBadge } from '../../components/ui/CategoryBadge'
-import { TickBox } from '../../components/ui/TickBox'
-import { cardLabel } from '../../lib/deletedLabel'
-import { allTransactions, dayTitle, dayTotalsText, daysForLimit, filterRows, howPaid, kindSign, kindWord, neighborId, TX_FILTERS, txKind, type TxFilter } from '../../lib/allTransactions'
-import { categoryStyle } from '../../lib/categories'
-import { baht, monthYear, timeOf } from '../../lib/format'
+import { allTransactions, filterRows, TX_FILTERS, type TxFilter } from '../../lib/allTransactions'
+import { baht, monthYear } from '../../lib/format'
 import { allPicked, pickedRows, toggleAll, toggleId } from '../../lib/txSelection'
 import { useData } from '../../store/data'
-import { openSheet, useUi } from '../../store/ui'
-import type { Transaction } from '../../types/database'
+import { useUi } from '../../store/ui'
 import { confirmBulkDelete } from './allTxDelete'
 import { MonthPicker } from './MonthPicker'
+import { DayList } from './TxDayList'
+import { useFocusReturn } from './useFocusReturn'
 
-/** Rows rendered first; more whole days are added each time the bottom sentinel scrolls into view. */
-const PAGE = 100
+export { Row } from './TxDayList'
 
 /** "รายการทั้งหมด" (JJ-79): every row of the selected month, newest first, opened from the monthly summary. */
 export function AllTransactions({ onBack }: { onBack: () => void }) {
@@ -26,17 +22,12 @@ export function AllTransactions({ onBack }: { onBack: () => void }) {
 
 function Page({ onBack, filter, setFilter: setFilterOnly }: { onBack: () => void; filter: TxFilter; setFilter: (f: TxFilter) => void }) {
   const transactions = useData((s) => s.transactions)
-  const custom = useData((s) => s.categories)
   const today = useUi((s) => s.today)
   const back = useUi((s) => s.summaryBack)
   const month = new Date(today.getFullYear(), today.getMonth() - back, 1)
   const year = month.getFullYear()
   const index = month.getMonth()
   const data = allTransactions(transactions, year, index, today, filter)
-  const [limit, setLimit] = useState(PAGE)
-  const sentinel = useRef<HTMLDivElement>(null)
-  const shown = daysForLimit(data.days, limit)
-  const more = shown < data.days.length
   // JJ-171 select mode. Ticks live here, so a month change (Page is keyed by it) drops them; a filter change clears them below.
   // The ticked set is never pruned when the optimistic delete hides rows: a failed save brings them back still ticked.
   const [selecting, setSelecting] = useState(false)
@@ -62,23 +53,7 @@ function Page({ onBack, filter, setFilter: setFilterOnly }: { onBack: () => void
     setTicked(new Set())
   }
   // Focus goes back to the tapped row when its sheet closes (or to its neighbour if the row is gone).
-  const tapped = useRef<{ id: string; next: string | null } | null>(null)
-  const sheetsOpen = useUi((s) => s.sheets.length)
-  useEffect(() => {
-    const t = tapped.current
-    if (sheetsOpen > 0 || !t) return
-    tapped.current = null
-    const q = (id: string) => document.querySelector<HTMLElement>(`[data-tx-id="${CSS.escape(id)}"]`)
-    ;(q(t.id) ?? (t.next ? q(t.next) : null))?.focus()
-  }, [sheetsOpen])
-
-  useEffect(() => {
-    const el = sentinel.current
-    if (!more || !el || typeof IntersectionObserver === 'undefined') return
-    const io = new IntersectionObserver((e) => e[0]?.isIntersecting && setLimit((n) => n + PAGE), { rootMargin: '400px' })
-    io.observe(el)
-    return () => io.disconnect()
-  }, [more, shown])
+  const onOpen = useFocusReturn(data.days)
 
   const monthName = monthYear(month)
   const onChipKey = (e: React.KeyboardEvent) => {
@@ -158,35 +133,12 @@ function Page({ onBack, filter, setFilter: setFilterOnly }: { onBack: () => void
             <span className="text-[13px] text-muted">ลองเลือกเดือนอื่น หรือพิมพ์จดในแชท</span>
           </div>
         ) : (
-          data.days.slice(0, shown).map((g) => {
-            const totals = dayTotalsText(g, baht)
-            const isToday = g.date.toDateString() === today.toDateString()
-            return (
-              <section key={g.key} aria-labelledby={`day-${g.key}`} className="pb-3">
-                <div className="sticky top-0 z-[1] flex items-baseline justify-between gap-2 bg-slate-100 px-4 py-1.5 text-xs font-semibold text-slate-700">
-                  <h2 id={`day-${g.key}`}>
-                    {dayTitle(g.date)}
-                    {isToday && ' · วันนี้'}
-                  </h2>
-                  {totals && <span className="shrink-0 font-medium text-slate-500">{totals}</span>}
-                </div>
-                <ul className="mx-4 flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white">
-                  {g.rows.map((t) => (
-                    <li key={t.id} className={`px-4 ${selecting && ticked.has(t.id) ? 'bg-rose-50' : ''}`}>
-                      <Row
-                        t={t}
-                        custom={custom}
-                        tick={selecting ? { on: ticked.has(t.id), toggle: () => setTicked(toggleId(ticked, t.id)) } : undefined}
-                        onOpen={() => (tapped.current = { id: t.id, next: neighborId(data.days, t.id) })}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )
-          })
+          <DayList
+            days={data.days}
+            onOpen={onOpen}
+            tickOf={(t) => (selecting ? { on: ticked.has(t.id), toggle: () => setTicked(toggleId(ticked, t.id)) } : undefined)}
+          />
         )}
-        {more && <div ref={sentinel} aria-hidden="true" className="h-8" />}
       </div>
     </div>
   )
@@ -230,54 +182,5 @@ export function ActionRow({ selecting, n, all, onStart, onCancel, onToggleAll, o
         {selecting && n > 0 ? `ลบ ${n} รายการ` : 'ลบรายการที่เลือก'}
       </button>
     </div>
-  )
-}
-
-interface RowProps {
-  t: Transaction
-  custom: ReturnType<typeof useData.getState>['categories']
-  onOpen: () => void
-  /** Select mode: the row is a checkbox and a tap ticks it instead of opening the sheet. */
-  tick?: { on: boolean; toggle: () => void }
-}
-
-export function Row({ t, custom, onOpen, tick }: RowProps) {
-  const kind = txKind(t)
-  const sign = kindSign(kind)
-  const cards = useData((s) => s.cards)
-  const deletedCards = useData((s) => s.deletedCards)
-  // JJ-82: a deleted card reads "<name> (ลบแล้ว)".
-  const how = howPaid(t, t.payment_method === 'CREDIT_CARD' ? cardLabel(t, cards, deletedCards) : undefined)
-  const time = timeOf(new Date(t.tx_date))
-  const label = categoryStyle(t, custom).label
-  return (
-    <button
-      aria-label={`${t.item_title}, ${label}, ${kindWord(kind)} ${baht(t.amount)}, ${time}, ${how}`}
-      data-tx-id={t.id}
-      {...(tick && { role: 'checkbox', 'aria-checked': tick.on })}
-      onClick={() => {
-        if (tick) return tick.toggle()
-        onOpen()
-        openSheet({ kind: 'tx', tx: t, date: new Date(t.tx_date) })
-      }}
-      className="flex w-full items-center gap-3 border-b border-slate-100 py-2.5 text-left [li:last-child_&]:border-b-0"
-    >
-      <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-        <span className="max-w-full text-[15px] font-semibold break-words">{t.item_title}</span>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <CategoryBadge of={t} />
-          <span className="text-[11px] text-muted">
-            {time} · {how}
-            {t.metadata.subscription_id && ' · บันทึกอัตโนมัติ'}
-            {t.is_edited && ' · แก้ไขแล้ว'}
-          </span>
-        </div>
-      </div>
-      <span className={`shrink-0 text-[15px] font-bold ${kind === 'income' ? 'text-emerald-700' : kind === 'deposit' || kind === 'withdraw' || kind === 'wallet' ? 'text-teal-700' : ''}`}>
-        {sign}
-        {baht(t.amount)}
-      </span>
-      {tick ? <TickBox on={tick.on} /> : <ChevronRight size={16} className="shrink-0 text-slate-400" />}
-    </button>
   )
 }

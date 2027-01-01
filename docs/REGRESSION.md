@@ -258,6 +258,23 @@ Tab "สรุปรายเดือน". MS-1 uses the JJ-50 worked example (
 | MS-8 | 390×844 screen, open the summary with cards | At least half of the calendar shows without scrolling | |
 | MS-9 | A card with an installment plan whose period is billed this month (JJ-61) | Under the category pie a muted line "ไม่รวมงวดผ่อนในบิล ฿X"; pie "รวม" + X = ใช้ไป; with no installment billed the line is hidden | |
 
+### monthly-summary · รายการตามหมวด (JJ-172; e2e: none yet, follow-up ticket)
+
+Seed: this month one own category "ค่าเลี้ยงแมว" with 2 expense rows (฿250 on a card, ฿50 cash) plus a ฿100 "อื่นๆ" row, a loan payment and an income row. Open from a category row under the pie in "ใช้จ่ายตามหมวด".
+
+| Id | Steps | Expected | Tags |
+|---|---|---|---|
+| CT-1 | Summary > "ใช้จ่ายตามหมวด" card | Each category row is a button with ">" (at least 44px tall), screen reader reads "ดูรายการหมวดค่าเลี้ยงแมว 2 รายการ ฿300"; tapping the pie or legend does nothing | |
+| CT-2 | Scroll down, tap "ค่าเลี้ยงแมว" | Page: back button, colour dot, title "ค่าเลี้ยงแมว", month picker; stats "ใช้ไป ฿300" (rose) · "จำนวน 2 รายการ" · "% ของรายจ่าย 75.0%", same as the summary row; day groups newest first with "จ่าย ฿X"; rows show time · how paid · flags, −฿ amount, ">", no category badge; no filter chips; bottom nav "สรุปรายเดือน" active | smoke |
+| CT-3 | CT-2, read the rows | Only the 2 own-category rows: no "อื่นๆ" row, loan payment, card bill payment, transfer or income. Open "อื่นๆ" instead: only its ฿100 row, 25.0% | |
+| CT-4 | CT-2, tap a row, change its amount, save | Sheet opens; list, stats and the summary (after back) show the new amount at once; focus returns to the row | |
+| CT-5 | CT-2, open a row, change its category (or date to another month), or delete it | Row leaves the list, stats update, focus goes to the next row; when the last row goes, focus on the back button and K3 shows | |
+| CT-6 | CT-2, change the month with the page's picker, then back | Summary shows the same month | |
+| CT-7 | CT-2, tap back | Summary at the same scroll position, focus on the "ค่าเลี้ยงแมว" row | |
+| CT-8 | CT-2, pick a month with no rows in the category | "ใช้ไป ฿0" · "0 รายการ" · "0.0%", "ยังไม่มีรายจ่ายหมวดค่าเลี้ยงแมวในเดือนนี้", "ลองเลือกเดือนอื่น"; no "NaN" | |
+| CT-9 | CT-2, open a row > "จัดการหมวด" in its sheet > delete "ค่าเลี้ยงแมว", close the sheets | App returns to the summary, no error; its rows count under "อื่นๆ" | |
+| CT-10 | 375px and 390px, long category name (40+ chars), item name of 60 chars, amount ฿123,456.78 | Title truncates with …, stats wrap inside their boxes, rows wrap the name, nothing overflows | |
+
 ### monthly-summary · สรุปบัตรทุกใบ (JJ-54; e2e: AS-1 to AS-10 in e2e/specs/monthly-summary.spec.ts, JJ-60)
 
 Seed: the JJ-50 worked example moved to the e2e clock (cards A statement 3 / due 23 with typed bill, B statement 24 / due 10 paid in full, C new card statement 10 / due 25; cash rows). Open from the monthly summary button "สรุปบัตรทุกใบ".
