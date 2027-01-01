@@ -1,7 +1,7 @@
 // JJ-79. Fake data only.
 import { describe, expect, it } from 'vitest'
 import type { Transaction } from '../types/database'
-import { allTransactions, dayTitle, dayTotalsText, daysForLimit, filterRows, groupByDay, howPaid, kindSign, kindWord, reopensDebt, txKind, type TxKind } from './allTransactions'
+import { allTransactions, dayTitle, dayTotalsText, daysForLimit, filterRows, groupByDay, howPaid, kindSign, kindWord, pickedTotals, pickedTotalsText, reopensDebt, txKind, type TxKind } from './allTransactions'
 import { monthSummary } from './calculators'
 
 const TODAY = new Date(2026, 11, 20, 12)
@@ -150,5 +150,26 @@ describe('reopensDebt (JJ-171)', () => {
   })
   it('empty selection does not reopen debt', () => {
     expect(reopensDebt([])).toBe(false)
+  })
+})
+
+describe('pickedTotals (JJ-171)', () => {
+  it('splits as the filter chips do (ticket example)', () => {
+    const rows = [tx({ amount: 100.1 }), tx({ amount: 200.2 }), tx({ type: 'INCOME', amount: 1000 }), tx({ type: 'CARD_BILL_PAYMENT', amount: 500 }), tx({ amount: 250.5, metadata: { loan_id: 'l1' } })]
+    const s = pickedTotals(rows)
+    expect(s).toEqual({ expense: 300.3, income: 1000, other: 750.5 })
+    expect(pickedTotalsText(s, fmt)).toBe('จ่าย ฿300.3 · รับ ฿1000 · ชำระบัตร/โอนเก็บ ฿750.5')
+  })
+  it('rounds float sums', () => {
+    expect(pickedTotals([tx({ amount: 0.1 }), tx({ amount: 0.2 })]).expense).toBe(0.3)
+  })
+  it('counts deposit, withdraw and wallet moves as the third group', () => {
+    const t = (transfer: string) => tx({ type: 'TRANSFER', amount: 10, metadata: { transfer } as Transaction['metadata'] })
+    expect(pickedTotals([t('deposit'), t('withdraw'), t('wallet')])).toEqual({ expense: 0, income: 0, other: 30 })
+  })
+  it('leaves zero groups out and is empty for no rows', () => {
+    expect(pickedTotalsText(pickedTotals([tx({ type: 'INCOME', amount: 500 }), tx({ amount: 284 })]), fmt)).toBe('จ่าย ฿284 · รับ ฿500')
+    expect(pickedTotals([])).toEqual({ expense: 0, income: 0, other: 0 })
+    expect(pickedTotalsText(pickedTotals([]), fmt)).toBe('')
   })
 })

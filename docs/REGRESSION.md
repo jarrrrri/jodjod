@@ -277,7 +277,7 @@ Seed: the JJ-50 worked example moved to the e2e clock (cards A statement 3 / due
 
 ### monthly-summary · รายการทั้งหมด (JJ-78, JJ-79, no spec yet)
 
-Seed: rows on 3 days of the current month (income, cash expense, card expense with card name, card bill payment, loan payment, deposit to savings, withdraw, wallet move), one older month with a row, one empty month. Open from the summary: "รายการทั้งหมด" next to "ใช้จ่ายรายวัน". Unit tests: `src/lib/allTransactions.test.ts`.
+Seed: rows on 3 days of the current month (income, cash expense, card expense with card name, card bill payment, loan payment, deposit to savings, withdraw, wallet move), one older month with a row, one empty month. Open from the summary: "รายการทั้งหมด" next to "ใช้จ่ายรายวัน". Unit tests: `src/lib/allTransactions.test.ts`, `src/features/monthly-summary/AllTransactions.test.tsx` (JJ-171).
 
 | Id | Steps | Expected | Tags |
 |---|---|---|---|
@@ -303,6 +303,18 @@ Seed: rows on 3 days of the current month (income, cash expense, card expense wi
 | AT-20 | Filter with no rows in the month | Empty state "ยังไม่มีรายการในเดือนนี้" | |
 | AT-21 | Pick "รายจ่าย", change month; then back and reopen the page | Filter stays on month change; reopened page starts on "ทั้งหมด" | |
 | AT-22 | Focus a chip, press ←/→ (Home/End) | Selection and focus move between chips (wraps) | |
+| AT-23 | Page opens with rows (JJ-171) | Action row between chips and list: indigo "ลบรายการที่เลือก" on the right; stays put while the list scrolls; action row text, day label, day total and the day card share the 16px side edge; header (back, title, month, รับ/จ่าย/ทั้งหมด) unchanged in every step below | |
+| AT-24 | Filter or month with no rows | No action row | |
+| AT-25 | Tap "ลบรายการที่เลือก" | Select mode: left "ยกเลิก" (focused) and "เลือกทั้งหมด"; right button grey, disabled; each row shows a checkbox instead of ">"; no bottom bar, no visible count | |
+| AT-26 | In select mode tap rows (also a bill payment, loan payment, wallet move, deposit, withdraw, subscription row, statement-imported row) | Tap ticks / unticks, opens no sheet; ticked row light rose; button "ลบ [n] รายการ" rose; screen reader: rows are checkboxes with checked state, "เลือกแล้ว n รายการ" announced | |
+| AT-27 | Month with >100 rows: "เลือกทั้งหมด", then the same button again | Every row of the month under the filter ticked (count includes rows not scrolled to); button reads "ไม่เลือกเลย"; tap unticks all | |
+| AT-28 | Tick rows, then change the filter (tap or ←/→) / change the month | Nothing stays ticked | |
+| AT-29 | Tick rows, "ยกเลิก" | Normal mode, nothing deleted; re-entering shows no ticks; focus on "ลบรายการที่เลือก" | |
+| AT-30 | Tick 2 rows, tap "ลบ 2 รายการ" | Dialog "ลบ 2 รายการ?"; line with only non-zero groups e.g. "จ่าย ฿284 · รับ ฿500" (third group "ชำระบัตร/โอนเก็บ"); "ยอดสรุป ยอดบัตร และยอดบัญชีจะคำนวณใหม่ ลบแล้วกู้คืนไม่ได้"; "ยกเลิก" / "ลบเลย"; "ยกเลิก" keeps the ticks | |
+| AT-31 | AT-30 with a bill payment, a loan payment, both, neither ticked | "ยอดบิลหรือค่างวดที่เลือกจะกลับไปเป็นยอดที่ต้องชำระ" between totals and the last line for bill / loan / both; absent for neither | |
+| AT-32 | AT-30, "ลบเลย" | Rows gone, normal mode, toast "ลบ 2 รายการแล้ว", totals bar and day totals update; card bill / loan amounts owed again; focus on "ลบรายการที่เลือก" (back button when no rows are left) | |
+| AT-33 | Manual: AT-30 offline, "ลบเลย" | Rows come back still ticked, select mode stays on; toast "บันทึกไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่" | manual |
+| AT-34 | Card page "ลบหลายรายการ" select mode (JJ-100) | Tick box and behaviour unchanged | |
 
 ### statement-import · several new cards (JJ-93, no spec yet)
 
