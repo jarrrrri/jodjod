@@ -1,6 +1,7 @@
 import { Check, ChevronLeft, ChevronRight, Trash2, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { CategoryBadge } from '../../components/ui/CategoryBadge'
+import { TickBox } from '../../components/ui/TickBox'
 import { dayTitle, groupByDay, kindSign, txKind } from '../../lib/allTransactions'
 import type { CardView } from '../../lib/calculators'
 import { cardEffects, linkedRows, net, reduces } from '../../lib/deletedLabel'
@@ -154,12 +155,7 @@ export function CardLinkedPage({ card, view = false }: { card: CardView; view?: 
                         {baht(t.amount)}
                       </span>
                       {selecting ? (
-                        <span
-                          aria-hidden="true"
-                          className={`grid size-[22px] shrink-0 place-items-center rounded-md border-2 ${ticked.has(t.id) ? 'border-rose-600 bg-rose-600 text-white' : 'border-slate-300 bg-white'}`}
-                        >
-                          {ticked.has(t.id) && <Check size={14} strokeWidth={3} />}
-                        </span>
+                        <TickBox on={ticked.has(t.id)} />
                       ) : (
                         <ChevronRight size={16} className="shrink-0 text-slate-400" />
                       )}

@@ -1,13 +1,16 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { CategoryBadge } from '../../components/ui/CategoryBadge'
+import { TickBox } from '../../components/ui/TickBox'
 import { cardLabel } from '../../lib/deletedLabel'
-import { allTransactions, dayTitle, dayTotalsText, daysForLimit, howPaid, kindSign, kindWord, neighborId, TX_FILTERS, txKind, type TxFilter } from '../../lib/allTransactions'
+import { allTransactions, dayTitle, dayTotalsText, daysForLimit, filterRows, howPaid, kindSign, kindWord, neighborId, TX_FILTERS, txKind, type TxFilter } from '../../lib/allTransactions'
 import { categoryStyle } from '../../lib/categories'
 import { baht, monthYear, timeOf } from '../../lib/format'
+import { allPicked, pickedRows, toggleAll, toggleId } from '../../lib/txSelection'
 import { useData } from '../../store/data'
 import { openSheet, useUi } from '../../store/ui'
 import type { Transaction } from '../../types/database'
+import { confirmBulkDelete } from './allTxDelete'
 import { MonthPicker } from './MonthPicker'
 
 /** Rows rendered first; more whole days are added each time the bottom sentinel scrolls into view. */
@@ -21,7 +24,7 @@ export function AllTransactions({ onBack }: { onBack: () => void }) {
   return <Page key={useUi((s) => s.summaryBack)} onBack={onBack} filter={filter} setFilter={setFilter} />
 }
 
-function Page({ onBack, filter, setFilter }: { onBack: () => void; filter: TxFilter; setFilter: (f: TxFilter) => void }) {
+function Page({ onBack, filter, setFilter: setFilterOnly }: { onBack: () => void; filter: TxFilter; setFilter: (f: TxFilter) => void }) {
   const transactions = useData((s) => s.transactions)
   const custom = useData((s) => s.categories)
   const today = useUi((s) => s.today)
@@ -34,6 +37,30 @@ function Page({ onBack, filter, setFilter }: { onBack: () => void; filter: TxFil
   const sentinel = useRef<HTMLDivElement>(null)
   const shown = daysForLimit(data.days, limit)
   const more = shown < data.days.length
+  // JJ-171 select mode. Ticks live here, so a month change (Page is keyed by it) drops them; a filter change clears them below.
+  // The ticked set is never pruned when the optimistic delete hides rows: a failed save brings them back still ticked.
+  const [selecting, setSelecting] = useState(false)
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set())
+  const listed = filterRows(data.rows, filter)
+  const picked = selecting ? pickedRows(ticked, listed) : []
+  const setFilter = (f: TxFilter) => {
+    setFilterOnly(f)
+    setTicked(new Set())
+  }
+  const backRef = useRef<HTMLButtonElement>(null)
+  const cancelRef = useRef<HTMLButtonElement>(null)
+  const deleteRef = useRef<HTMLButtonElement>(null)
+  const wasSelecting = useRef(selecting)
+  useEffect(() => {
+    if (wasSelecting.current === selecting) return
+    wasSelecting.current = selecting
+    // Entering: focus "ยกเลิก". Leaving (also after a delete): the delete button, or the back button when no rows are left.
+    ;(selecting ? cancelRef.current : (deleteRef.current ?? backRef.current))?.focus()
+  }, [selecting])
+  const stopSelect = () => {
+    setSelecting(false)
+    setTicked(new Set())
+  }
   // Focus goes back to the tapped row when its sheet closes (or to its neighbour if the row is gone).
   const tapped = useRef<{ id: string; next: string | null } | null>(null)
   const sheetsOpen = useUi((s) => s.sheets.length)
@@ -67,7 +94,7 @@ function Page({ onBack, filter, setFilter }: { onBack: () => void; filter: TxFil
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="shrink-0 border-b border-slate-200 bg-white">
       <div className="relative flex items-center gap-1 px-4 pt-[18px] pb-2">
-        <button aria-label="กลับไปสรุปรายเดือน" onClick={onBack} className="-ml-2.5 grid size-11 shrink-0 place-items-center rounded-xl">
+        <button ref={backRef} aria-label="กลับไปสรุปรายเดือน" onClick={onBack} className="-ml-2.5 grid size-11 shrink-0 place-items-center rounded-xl">
           <ChevronLeft size={22} />
         </button>
         <h1 className="min-w-0 flex-1 text-[22px] font-bold">รายการทั้งหมด</h1>
@@ -108,6 +135,22 @@ function Page({ onBack, filter, setFilter }: { onBack: () => void; filter: TxFil
         ))}
       </div>
       </div>
+      {listed.length > 0 && (
+        <ActionRow
+          selecting={selecting}
+          n={picked.length}
+          all={allPicked(ticked, listed)}
+          onStart={() => setSelecting(true)}
+          onCancel={stopSelect}
+          onToggleAll={() => setTicked(toggleAll(ticked, listed))}
+          onDelete={() => confirmBulkDelete(picked, stopSelect)}
+          cancelRef={cancelRef}
+          deleteRef={deleteRef}
+        />
+      )}
+      <span role="status" aria-live="polite" className="sr-only">
+        {selecting ? `เลือกแล้ว ${picked.length} รายการ` : ''}
+      </span>
       <div id="tx-panel" role="tabpanel" aria-labelledby={`tx-chip-${filter}`} className="min-h-0 flex-1 overflow-y-auto bg-slate-100 pb-6">
         {data.days.length === 0 ? (
           <div className="flex flex-col items-center gap-1 px-4 py-12 text-center">
@@ -120,17 +163,22 @@ function Page({ onBack, filter, setFilter }: { onBack: () => void; filter: TxFil
             const isToday = g.date.toDateString() === today.toDateString()
             return (
               <section key={g.key} aria-labelledby={`day-${g.key}`} className="pb-3">
-                <div className="sticky top-0 z-[1] flex items-baseline justify-between gap-2 bg-slate-100 px-5 py-1.5 text-xs font-semibold text-slate-700">
+                <div className="sticky top-0 z-[1] flex items-baseline justify-between gap-2 bg-slate-100 px-4 py-1.5 text-xs font-semibold text-slate-700">
                   <h2 id={`day-${g.key}`}>
                     {dayTitle(g.date)}
                     {isToday && ' · วันนี้'}
                   </h2>
                   {totals && <span className="shrink-0 font-medium text-slate-500">{totals}</span>}
                 </div>
-                <ul className="mx-4 flex flex-col rounded-2xl border border-slate-200 bg-white px-4">
+                <ul className="mx-4 flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white">
                   {g.rows.map((t) => (
-                    <li key={t.id}>
-                      <Row t={t} custom={custom} onOpen={() => (tapped.current = { id: t.id, next: neighborId(data.days, t.id) })} />
+                    <li key={t.id} className={`px-4 ${selecting && ticked.has(t.id) ? 'bg-rose-50' : ''}`}>
+                      <Row
+                        t={t}
+                        custom={custom}
+                        tick={selecting ? { on: ticked.has(t.id), toggle: () => setTicked(toggleId(ticked, t.id)) } : undefined}
+                        onOpen={() => (tapped.current = { id: t.id, next: neighborId(data.days, t.id) })}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -144,7 +192,56 @@ function Page({ onBack, filter, setFilter }: { onBack: () => void; filter: TxFil
   )
 }
 
-function Row({ t, custom, onOpen }: { t: Transaction; custom: ReturnType<typeof useData.getState>['categories']; onOpen: () => void }) {
+interface ActionRowProps {
+  selecting: boolean
+  /** Ticked rows still listed. */
+  n: number
+  /** Every listed row is ticked. */
+  all: boolean
+  onStart: () => void
+  onCancel: () => void
+  onToggleAll: () => void
+  onDelete: () => void
+  cancelRef?: React.Ref<HTMLButtonElement>
+  deleteRef?: React.Ref<HTMLButtonElement>
+}
+
+/** JJ-171: row between the chips and the list. Right: one delete button with three states; left, in select mode: "ยกเลิก" and "เลือกทั้งหมด". */
+export function ActionRow({ selecting, n, all, onStart, onCancel, onToggleAll, onDelete, cancelRef, deleteRef }: ActionRowProps) {
+  const tone = !selecting ? 'bg-indigo-600 text-white' : n > 0 ? 'bg-rose-600 text-white' : 'bg-slate-200 text-slate-500'
+  return (
+    <div className="flex shrink-0 items-center gap-1 bg-slate-100 px-4 py-2">
+      {selecting && (
+        <>
+          <button ref={cancelRef} onClick={onCancel} className="-ml-2 min-h-9 rounded-lg px-2 text-[13px] font-semibold text-slate-700">
+            ยกเลิก
+          </button>
+          <button onClick={onToggleAll} className="min-h-9 rounded-lg px-2 text-[13px] font-semibold text-indigo-700">
+            {all ? 'ไม่เลือกเลย' : 'เลือกทั้งหมด'}
+          </button>
+        </>
+      )}
+      <button
+        ref={deleteRef}
+        disabled={selecting && n === 0}
+        onClick={selecting ? onDelete : onStart}
+        className={`ml-auto min-h-9 shrink-0 rounded-full px-4 text-[13px] font-semibold ${tone}`}
+      >
+        {selecting && n > 0 ? `ลบ ${n} รายการ` : 'ลบรายการที่เลือก'}
+      </button>
+    </div>
+  )
+}
+
+interface RowProps {
+  t: Transaction
+  custom: ReturnType<typeof useData.getState>['categories']
+  onOpen: () => void
+  /** Select mode: the row is a checkbox and a tap ticks it instead of opening the sheet. */
+  tick?: { on: boolean; toggle: () => void }
+}
+
+export function Row({ t, custom, onOpen, tick }: RowProps) {
   const kind = txKind(t)
   const sign = kindSign(kind)
   const cards = useData((s) => s.cards)
@@ -157,7 +254,9 @@ function Row({ t, custom, onOpen }: { t: Transaction; custom: ReturnType<typeof 
     <button
       aria-label={`${t.item_title}, ${label}, ${kindWord(kind)} ${baht(t.amount)}, ${time}, ${how}`}
       data-tx-id={t.id}
+      {...(tick && { role: 'checkbox', 'aria-checked': tick.on })}
       onClick={() => {
+        if (tick) return tick.toggle()
         onOpen()
         openSheet({ kind: 'tx', tx: t, date: new Date(t.tx_date) })
       }}
@@ -178,7 +277,7 @@ function Row({ t, custom, onOpen }: { t: Transaction; custom: ReturnType<typeof 
         {sign}
         {baht(t.amount)}
       </span>
-      <ChevronRight size={16} className="shrink-0 text-slate-400" />
+      {tick ? <TickBox on={tick.on} /> : <ChevronRight size={16} className="shrink-0 text-slate-400" />}
     </button>
   )
 }
