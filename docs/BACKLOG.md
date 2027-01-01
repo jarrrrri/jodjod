@@ -184,6 +184,7 @@
 | JJ-168 | หน้า "รอยืนยัน" และหน้าตั้งค่า iPhone | รอดีไซน์ · รอ JJ-167 · ขนาด L |
 | JJ-169 | จดจากแจ้งเตือนและ SMS บัตร | รอ PO สั่งเริ่ม · รอ JJ-132, JJ-168 · ขนาด M |
 | JJ-170 | วิดเจ็ตหน้าโฮมผ่าน Scriptable | **พักไว้** · ทำท้ายสุด · ขนาด M |
+| JJ-172 | แตะหมวดเพื่อดูรายการในหมวด | รอ PO ยืนยันดีไซน์ · ทำหลัง JJ-171 · ขนาด M |
 
 **ลำดับที่แนะนำจาก review 25 ธ.ค.:** JJ-121 → JJ-117 และ JJ-118 → JJ-120 → JJ-119 (หลัง JJ-117, JJ-118) → ข้อเสนอลดขอบเขต JJ-136–139 (PO ตัดสินใจ) → JJ-126/JJ-127 ทีละหน้า → JJ-134 → JJ-131 → JJ-132
 
@@ -791,6 +792,62 @@ Design: canvas row "ฟีเจอร์ใหม่ · รายการท�
   | `TRANSFER` (deposit, withdraw, wallet) | ชำระบัตร / โอนเก็บ | no sign, grey |
 
 - **Totals match the summary (PO 24 Dec):** "รับ" = `monthSummary(...).income` (= box "เงินเข้า", without "รอเข้า"); "จ่าย" = `monthSummary(...).expense` (= total of the category pie, rows only). It is **not** the "ใช้ไป" box: "ใช้ไป" also holds installment periods billed this month, which are not rows. Count = all rows of the month, every kind. Reuse `monthSummary`, don't recompute the rules.
+
+---
+
+### JJ-172 · Tap a category to see its transactions
+
+| | |
+|---|---|
+| Status | รอ PO ยืนยันดีไซน์ |
+| Phase / Priority | New feature · medium |
+| Size | M |
+| Owner | `feature-dev` |
+| Branch | `feat/category-transactions` |
+| Design | 3 frames: [K1 entry](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-CatTxEntry) · [K2 list](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-CatTxList) · [K3 empty month](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-CatTxEmpty) |
+| Depends on | JJ-171 (both change `AllTransactions.tsx`; build after it) |
+| Likely files | `src/features/monthly-summary/SummaryTab.tsx`, `src/features/monthly-summary/AllTransactions.tsx`, new page in `src/features/monthly-summary/`, small pure helper in `src/lib/`, tests, `docs/REGRESSION.md` |
+| Migration | none |
+
+**User story:** As a user I want to tap a category in the monthly summary so that I see which transactions make up its total.
+
+**Now:** the category rows under the pie (`CategoryPie` in `SummaryTab.tsx`) are plain `div`s. To see one category's items the user has to scan "รายการทั้งหมด", which filters by kind only.
+
+**Design:**
+- **K1, entry:** in the "ใช้จ่ายตามหมวด" card each category row becomes a button with a ">" chevron, at least 44px tall. Content is unchanged: colour dot, name, "3 รายการ · 68.4% ของรายจ่าย", amount. Accessible name like "ดูรายการหมวดบิล/ค่าบริการ 3 รายการ ฿2,735". Pie and legend are not tappable.
+- **K2, page:** header = back button (accessible name "กลับไปสรุปรายเดือน"), category colour dot, category name as title (truncates with …), `MonthPicker` on the right.
+  - Three stats: "ใช้ไป" ฿2,735 (rose) · "จำนวน" 3 รายการ · "% ของรายจ่าย" 68.4%. The third label is "% ของรายจ่าย", not "สัดส่วน".
+  - Rows grouped by day, newest first. Day title "เสาร์ที่ 26 ธ.ค." with "จ่าย ฿599" on the right.
+  - Row: name, muted line "20:14 · KTC Platinum · บันทึกอัตโนมัติ" (time · how paid · flags such as แก้ไขแล้ว), −฿ amount, ">". No category badge. Tapping opens the existing transaction sheet.
+  - Bottom nav stays with "สรุปรายเดือน" active. No filter chips.
+- **K3, month with none:** stats ฿0 · 0 รายการ · 0.0%, then "ยังไม่มีรายจ่ายหมวดบิล/ค่าบริการในเดือนนี้" (category name inserted) and "ลองเลือกเดือนอื่น".
+
+**Findings / suggested fix:**
+- `SummaryTab` swaps to a sub-page with an early return, which drops the summary DOM and its scroll position. Save the summary's `scrollTop` when opening and restore it on back.
+- Month: use the shared `useUi` `summaryBack` (`src/store/ui.ts`) with the same `MonthPicker` as `AllTransactions.tsx`, so changing the month here also changes it in the summary.
+- Totals come from `monthSummary().categories` (`src/lib/calculators.ts`). The key is `category_id ?? category`. The user's own categories all have `category` "อื่นๆ", so matching by name alone would mix them.
+- A month with none has no entry in `categories`, so the page must keep the opened `category` / `category_id` itself to draw the dot and title.
+- Percent is of `monthSummary().expense` (the pie's total), not of the "ใช้ไป" box. Format with `toFixed(1)`; no expense = 0.0%, never `NaN`.
+- `deleteCategory` sets `category_id` to null on its transactions. If the open category no longer exists, go back to the summary, don't crash.
+- Reuse: extract `Row` (needs a way to hide `CategoryBadge`), the day list, paging and focus return from `AllTransactions.tsx` and share them between the two pages. Helpers are in `src/lib/allTransactions.ts` (`groupByDay`, `dayTitle`, `dayTotalsText`, `daysForLimit`, `neighborId`). No change to `calculators.ts`.
+
+**Acceptance criteria:**
+- [ ] 1. Category rows match K1: buttons with ">", at least 44px tall, same content, accessible name as above. Tapping the pie or legend does nothing.
+- [ ] 2. The page matches K2: header, three stats with those labels, day groups, rows without a category badge, no filter chips, bottom nav with "สรุปรายเดือน" active.
+- [ ] 3. Amount, count and percent equal those of the tapped summary row.
+- [ ] 4. The list has no loan payments, card bill payments, transfers, deposits or income. Installment periods stay out, as in the pie.
+- [ ] 5. The user's own categories and "อื่นๆ" are never mixed.
+- [ ] 6. Editing (amount, category, date) or deleting a row from its sheet updates the list, stats and summary at once. Focus goes to a neighbouring row, or to the back button if none is left.
+- [ ] 7. Changing the month on the page or in the summary carries to the other.
+- [ ] 8. Back returns to the category card at the same scroll position, with focus on the tapped category row.
+- [ ] 9. A month with none shows K3; no `NaN` anywhere.
+- [ ] 10. If the open category is deleted, the app returns to the summary without an error.
+- [ ] 11. The back button and rows have accessible names.
+- [ ] 12. A long category or item name and amounts of 100,000 or more don't break the layout at 390px or 375px.
+- [ ] 13. Unit test for the helper (own vs "อื่นๆ", loan rows, empty month) and a component test (open, figures, back).
+- [ ] 14. New rows in `docs/REGRESSION.md` next to the monthly-summary MS-* flows.
+
+**Out of scope (noted):** tapping the pie or legend, switching category inside the page, budgets (JJ-131), search, select / bulk delete (JJ-171) on this page.
 
 ---
 
@@ -1594,3 +1651,4 @@ Also: no new bank statement parsers until users ask for a bank.
 | 26 ธ.ค. 69 | JJ-164 (new) | PO saw the JJ-11 popover not show on iPhone Safari and desktop Chrome, then show again by itself. Not reproducible; ticket parked until it recurs, with leads and what to ask the PO. |
 | 27 ธ.ค. 69 | JJ-165 (new, rescoped same day) | PO: after a slip is read show only its summary (upload menu hidden, back returns to the menu, save from there); "จ่ายด้วย" unchanged plus a remark to recheck the account; same for several slips. Dropped: account chips, accounts-only list, bank detection. Design approved 27 Dec, ready for dev |
 | 28 ธ.ค. 69 | JJ-166 to JJ-170 (new) | PO wants auto-capture from slips and notifications via iPhone Shortcuts, for own use and people close to them. Tickets only, not started. Order: spike, server, screens, card notifications, widget (parked). Email not planned. Server keeps extracted fields only, never images or raw text; items wait for confirmation. Open: iOS version, bank apps, 30-day expiry of unconfirmed items. |
+| 1 ม.ค. 70 | JJ-172 (new) | PO wants to tap a category in the monthly summary and see its transactions. Design K1-K3 on the canvas, waiting for approval. Size M, no migration, build after JJ-171. |
