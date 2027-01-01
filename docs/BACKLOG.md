@@ -184,6 +184,7 @@
 | JJ-168 | หน้า "รอยืนยัน" และหน้าตั้งค่า iPhone | รอดีไซน์ · รอ JJ-167 · ขนาด L |
 | JJ-169 | จดจากแจ้งเตือนและ SMS บัตร | รอ PO สั่งเริ่ม · รอ JJ-132, JJ-168 · ขนาด M |
 | JJ-170 | วิดเจ็ตหน้าโฮมผ่าน Scriptable | **พักไว้** · ทำท้ายสุด · ขนาด M |
+| JJ-171 | หน้ารายการทั้งหมด: เลือกหลายรายการแล้วลบทีเดียว | รอ PO ยืนยันดีไซน์ · ขนาด M |
 
 **ลำดับที่แนะนำจาก review 25 ธ.ค.:** JJ-121 → JJ-117 และ JJ-118 → JJ-120 → JJ-119 (หลัง JJ-117, JJ-118) → ข้อเสนอลดขอบเขต JJ-136–139 (PO ตัดสินใจ) → JJ-126/JJ-127 ทีละหน้า → JJ-134 → JJ-131 → JJ-132
 
@@ -791,6 +792,69 @@ Design: canvas row "ฟีเจอร์ใหม่ · รายการท�
   | `TRANSFER` (deposit, withdraw, wallet) | ชำระบัตร / โอนเก็บ | no sign, grey |
 
 - **Totals match the summary (PO 24 Dec):** "รับ" = `monthSummary(...).income` (= box "เงินเข้า", without "รอเข้า"); "จ่าย" = `monthSummary(...).expense` (= total of the category pie, rows only). It is **not** the "ใช้ไป" box: "ใช้ไป" also holds installment periods billed this month, which are not rows. Count = all rows of the month, every kind. Reuse `monthSummary`, don't recompute the rules.
+
+### JJ-171 · Select several transactions on "รายการทั้งหมด" and delete them
+| | |
+|---|---|
+| Status | **Waiting on PO** (design not approved yet) |
+| Phase / Priority | Enhance · not set |
+| Size | M |
+| Owner | `feature-dev` (opus) |
+| Branch | `feat/all-tx-bulk-delete` |
+| Design | [frames M1–M5](https://claude.ai/artifact/SDwz7kXqgrEoqxyKRemBGQ#artboard-AllTxSel): artboards `AllTxSel`, `AllTxSelEmpty`, `AllTxSelPicked`, `AllTxSelConfirm`, `AllTxSelDone`. **Not approved by the PO**, and never rendered or screenshotted: look at them in a browser first |
+| Depends on | none in code (no migration). JJ-172 (category page) waits for this ticket: both touch `AllTransactions.tsx` |
+| Likely files | `src/features/monthly-summary/AllTransactions.tsx` (+ test), `src/lib/allTransactions.ts` (+ test), `src/components/ui/` (checkbox, `ConfirmDialog.tsx`), `src/features/cards-and-debt/CardDeleteSheets.tsx`, `docs/REGRESSION.md` |
+
+**User story:** As a user with several wrong or duplicate rows, I want to tick them on "รายการทั้งหมด" and delete them in one go, so that I do not have to open and delete each one.
+
+**Now:** `AllTransactions.tsx` has no select mode: tapping a row opens the tx sheet, and delete is one row at a time (`remove` in `chat-logger/TransactionForm.tsx`). Multi-delete exists only for card-linked rows (`CardLinkedPage`, JJ-100) and chat messages (`messageSelect.ts`).
+
+**Behaviour** (layout and copy: follow the frames):
+- The button "เลือก" enters select mode, "ยกเลิก" leaves it. In select mode a row tap ticks it and does not open the sheet.
+- "เลือกทั้งหมด" = every row of the selected month under the current filter, **including rows not rendered yet**.
+- Changing the filter clears the ticks. Ticks never carry over to another month.
+- Delete asks first. The dialog shows three totals separately: "จ่าย", "รับ" and "ชำระบัตร / โอนเก็บ". For a group with nothing ticked, follow `AllTxSelConfirm`; if it does not say, leave the group out (as `dayTotalsText` does).
+- Success: leave select mode and show a toast (text in `AllTxSelDone`).
+- Failure: the rows come back and stay ticked, select mode stays on. The store's toast "บันทึกไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่" is enough.
+
+**Findings / suggested fix:**
+- Reuse `deleteTransactions(ids)` (`src/store/data/transactions.ts`): one statement, all or none, resolves `false` on failure. Reuse `toggleId`, `toggleAll`, `allPicked`, `pickedRows` from `src/lib/txSelection.ts`.
+- Move the rose checkbox (inline `<span>` in `CardLinkedPage`) into `components/ui` and use it in both places, with no visual change on the card page.
+- Pass `filterRows(data.rows, filter)` to select all, not `data.days.slice(0, shown)`.
+- The store is optimistic: rows disappear before the save finishes. Do not prune the ticked set when they do. Await the result as `deleteMessages` does (`chat-logger/messageSelect.ts`), not as `onYes` in `CardLinkedPage` does (it leaves select mode before knowing the result).
+- `Page` is keyed by `summaryBack`, so state kept inside it resets on a month change. `filter` lives in the parent: clear the ticks where it changes (chip tap and arrow keys).
+- Totals: a pure helper in `src/lib/allTransactions.ts` using `txKind` and `round2`. "จ่าย" = `expense`, "รับ" = `income`, "ชำระบัตร / โอนเก็บ" = `loan`, `billPayment`, `deposit`, `withdraw`, `wallet` (same split as `filterRows`). Fake example: ticked `EXPENSE` 100.10 and 200.20, `INCOME` 1,000, a bill payment 500 and a loan payment 250.50 give จ่าย 300.30 · รับ 1,000 · ชำระบัตร / โอนเก็บ 750.50.
+- `ConfirmDialog` renders `body` in a single `<p>`. Three lines need e.g. `\n` with `whitespace-pre-line`, or a richer `body`; existing dialogs must look the same.
+- Special rows: single delete (`remove` in `TransactionForm`) blocks no type and adds no extra step, only the confirm wording differs. Bulk delete does the same. Effects, all from deleting the row:
+  - card bill payment: the amount is owed again; an "ปิดยอด" installment payment (`installment_close`) reopens its periods
+  - loan payment: the instalment is unpaid again and the principal left is recalculated (an extra payment: principal only)
+  - wallet move, deposit, withdraw: two balances change
+  - subscription row: not recorded again, because `billed_through` has already moved on
+  - statement-imported row: offered again when the same file is imported (the `done` flag in `lib/statement/match.ts` needs the row)
+- a11y: ticked rows are `role="checkbox"` with `aria-checked`; the selected count is in a polite live region; focus goes to "ยกเลิก" on entering select mode and back to "เลือก" on leaving (also after a successful delete).
+- URL limit (JJ-103): `deleteTransactions` sends every id in the request URL, so a few hundred ids can fail. It fails safely, but the toast blames the internet. "เลือกทั้งหมด" on a busy month makes this easier to hit than on the card page. Not a blocker; recommended as a follow-up. **Do not split the delete into batches**: that breaks all or none.
+
+**Acceptance criteria:**
+- [ ] "เลือก" enters select mode; a row tap ticks and unticks, and opens no sheet; "ยกเลิก" leaves with nothing deleted.
+- [ ] "เลือกทั้งหมด" ticks every row of the month under the filter, including with more than 100 rows (beyond the first rendered page).
+- [ ] Changing the filter (tap or arrow keys) or the month leaves nothing ticked.
+- [ ] The confirm dialog shows the three totals separately and they match the ticked rows; cancel deletes nothing and keeps the ticks.
+- [ ] Confirm deletes all ticked rows with one `deleteTransactions` call, leaves select mode and shows the toast; summary figures update.
+- [ ] When the save fails, the rows come back, the same rows are still ticked and select mode is still on.
+- [ ] Bill payment, loan payment, wallet move, deposit, withdraw, subscription and imported rows can all be ticked and deleted with no extra step.
+- [ ] Focus, `role="checkbox"` / `aria-checked` and the live count work as above.
+- [ ] `CardLinkedPage` select mode looks and behaves as before.
+- [ ] Unit tests for the totals helper (the example above, float rounding, empty selection).
+- [ ] Component test: select all beyond the first page, filter change, failed delete, special rows.
+- [ ] `docs/REGRESSION.md`: new rows after AT-22 for select, select all, confirm and success; failed delete as a manual check.
+
+**Out of scope (noted):** undo; bulk edit (category, date, wallet); selecting across months; swipe or long press to select; extra warnings for special rows; the `delete_transactions` RPC (JJ-103).
+
+**Questions to answer first:**
+1. Approve design M1–M5? Default: yes, after looking at the frames.
+2. The confirm text in the design does not say that a loan instalment or a card bill becomes unpaid again. Add it? Default: no, keep as designed.
+3. Count loan payments under "ชำระบัตร / โอนเก็บ" in the confirm totals (as the filter chip does)? Default: yes.
+4. Unpark JJ-103 as a follow-up? Default: yes (not a blocker for this ticket).
 
 ---
 
@@ -1594,3 +1658,4 @@ Also: no new bank statement parsers until users ask for a bank.
 | 26 ธ.ค. 69 | JJ-164 (new) | PO saw the JJ-11 popover not show on iPhone Safari and desktop Chrome, then show again by itself. Not reproducible; ticket parked until it recurs, with leads and what to ask the PO. |
 | 27 ธ.ค. 69 | JJ-165 (new, rescoped same day) | PO: after a slip is read show only its summary (upload menu hidden, back returns to the menu, save from there); "จ่ายด้วย" unchanged plus a remark to recheck the account; same for several slips. Dropped: account chips, accounts-only list, bank detection. Design approved 27 Dec, ready for dev |
 | 28 ธ.ค. 69 | JJ-166 to JJ-170 (new) | PO wants auto-capture from slips and notifications via iPhone Shortcuts, for own use and people close to them. Tickets only, not started. Order: spike, server, screens, card notifications, widget (parked). Email not planned. Server keeps extracted fields only, never images or raw text; items wait for confirmation. Open: iOS version, bank apps, 30-day expiry of unconfirmed items. |
+| 1 ม.ค. 70 | JJ-171 (new) | Multi-select delete on "รายการทั้งหมด". Design M1–M5 drawn, not approved. "เลือกทั้งหมด" covers the whole month under the filter; confirm totals จ่าย / รับ / ชำระบัตร-โอนเก็บ separately; no migration. Waiting on PO: design, confirm text, loan grouping, unparking JJ-103. |
