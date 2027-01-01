@@ -1,6 +1,7 @@
 import type { Transaction } from '../types/database'
 import { isSameMonth, monthSummary, round2 } from './calculators'
 import { MONTHS_SHORT } from './format'
+import { isLoanPayment } from './loans'
 
 /**
  * Data of the all-transactions page (JJ-79): what each row is, rows grouped by day and the month
@@ -115,3 +116,21 @@ export function neighborId(days: DayGroup[], id: string): string | null {
   if (i < 0) return null
   return ids[i + 1] ?? ids[i - 1] ?? null
 }
+
+/** JJ-171: totals of the ticked rows for the bulk delete dialog, split as `filterRows` splits them. */
+export function pickedTotals(rows: Pick<Transaction, 'type' | 'metadata' | 'amount'>[]) {
+  const sum = { expense: 0, income: 0, other: 0 }
+  for (const t of rows) {
+    const k = txKind(t)
+    const key = k === 'expense' || k === 'income' ? k : 'other'
+    sum[key] = round2(sum[key] + t.amount)
+  }
+  return sum
+}
+
+/** "จ่าย ฿X · รับ ฿Y · ชำระบัตร/โอนเก็บ ฿Z"; a part that is 0 is left out. */
+export const pickedTotalsText = (s: ReturnType<typeof pickedTotals>, fmt: (n: number) => string) =>
+  [s.expense > 0 && `จ่าย ${fmt(s.expense)}`, s.income > 0 && `รับ ${fmt(s.income)}`, s.other > 0 && `ชำระบัตร/โอนเก็บ ${fmt(s.other)}`].filter(Boolean).join(' · ')
+
+/** True when a ticked row is a card bill payment or a loan payment (extra payments too): deleting it makes that amount owed again. */
+export const reopensDebt = (rows: Pick<Transaction, 'type' | 'metadata'>[]) => rows.some((t) => t.type === 'CARD_BILL_PAYMENT' || isLoanPayment(t))

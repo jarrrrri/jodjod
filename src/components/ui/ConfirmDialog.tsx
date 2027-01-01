@@ -11,7 +11,7 @@ export function ConfirmDialog({ sheet }: { sheet: Extract<Sheet, { kind: 'confir
           {danger ? <Trash2 size={22} /> : <CircleCheck size={22} />}
         </span>
         <h2 className="text-[17px] font-bold break-words">{sheet.title}</h2>
-        <p className="text-[13px] leading-relaxed text-slate-600">{sheet.body}</p>
+        <p className="text-[13px] leading-relaxed whitespace-pre-line text-slate-600">{sheet.body}</p>
         <div className="mt-2 grid w-full grid-cols-2 gap-2.5">
           <button autoFocus className="h-11 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700" onClick={() => closeSheet()}>
             ยกเลิก
