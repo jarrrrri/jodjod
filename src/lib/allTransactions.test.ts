@@ -1,7 +1,7 @@
 // JJ-79. Fake data only.
 import { describe, expect, it } from 'vitest'
 import type { Transaction } from '../types/database'
-import { allTransactions, dayTitle, dayTotalsText, daysForLimit, filterRows, groupByDay, howPaid, kindSign, kindWord, txKind, type TxKind } from './allTransactions'
+import { allTransactions, dayTitle, dayTotalsText, daysForLimit, filterRows, groupByDay, howPaid, kindSign, kindWord, reopensDebt, txKind, type TxKind } from './allTransactions'
 import { monthSummary } from './calculators'
 
 const TODAY = new Date(2026, 11, 20, 12)
@@ -129,5 +129,26 @@ describe('filter chips (JJ-80)', () => {
   })
   it('empty result', () => {
     expect(allTransactions([tx({})], 2026, 11, TODAY, 'income').days).toEqual([])
+  })
+})
+
+describe('reopensDebt (JJ-171)', () => {
+  it('expense and income do not reopen debt', () => {
+    expect(reopensDebt([tx({}), tx({ type: 'INCOME' })])).toBe(false)
+  })
+  it('card bill payment reopens debt', () => {
+    expect(reopensDebt([tx({}), tx({ type: 'CARD_BILL_PAYMENT' })])).toBe(true)
+  })
+  it('loan payment reopens debt', () => {
+    expect(reopensDebt([tx({ metadata: { loan_id: 'l1' } })])).toBe(true)
+  })
+  it('mixed selection with a card bill payment reopens debt', () => {
+    expect(reopensDebt([tx({ type: 'CARD_BILL_PAYMENT' }), tx({ metadata: { loan_id: 'l1' } })])).toBe(true)
+  })
+  it('wallet transfer does not reopen debt', () => {
+    expect(reopensDebt([tx({ type: 'TRANSFER', metadata: { transfer: 'wallet' } })])).toBe(false)
+  })
+  it('empty selection does not reopen debt', () => {
+    expect(reopensDebt([])).toBe(false)
   })
 })
